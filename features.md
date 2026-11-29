@@ -1,9 +1,11 @@
-# Voice Workspace dictation features
+# Voice Workspace features
 
-This project's own dictation behavior on top of the code inherited from Handy. Test results and
-timings belong in `../voice-workspace/performance.md` and `../voice-workspace/setup.md`; this file
-says what is implemented and how it was checked. The integrated notes/meeting app is still planned;
-no restricted Granola/Natively code is used here.
+What this app does now, on top of the code inherited from Handy, and how each feature was
+checked. Test results and timings belong in the lab's `../voice-workspace/performance.md` and
+`../voice-workspace/setup.md`. Only dictation is built so far; notes and meeting notes are
+planned ([product-framework.md](product-framework.md),
+[plans/meeting-notes.md](plans/meeting-notes.md)) and get sections here as they ship. No
+restricted Granola/Natively code is used here.
 
 ## Active profile
 

@@ -1,0 +1,124 @@
+# Plan: personal notes and bot-free meeting notes
+
+**Status:** Accepted plan, not implemented. Nothing below is built. The plan starts after G1
+dictation acceptance ([todo.md](../todo.md)). As each phase lands, move what is built into
+[features.md](../features.md) and the design into [architecture.md](../architecture.md); retire
+this file when phase 4 is done.
+
+Requirements come from [product-framework.md](../product-framework.md) (N1, M1, M2, N3) and from
+Akshat's own Granola-alternative spec (`../../granola-alt/spec.md`, `tasks.md`), carried over here
+and rewritten for this Tauri app with local-only speech (decision D5 in architecture.md).
+
+## Ground rules
+
+- **Clean-room:** no Natively code, and no reading Natively source while writing this module.
+  Natively's licence makes any port a derivative that must keep its licence, which conflicts
+  with this MIT app. Work from this plan and MIT/Apache references (Meetily and Anarlog are
+  Tauri/Rust; record path, revision and notice for any reused file, per architecture.md).
+- **Local only:** audio, transcription and diarization run on this computer. No Deepgram or other
+  cloud speech service, no silent fallback, no network listener.
+- **Manual meetings:** the user starts, pauses and stops every recording. No calendar trigger, no
+  "meeting detected" popup, no recording on app launch or reboot.
+- **Transcription tool, never a coach:** no live AI answers or call coaching, ever. Post-meeting
+  summaries are a later, separate feature (N2).
+- **Separate paths:** meeting text never goes through the dictation auto-paste path; dictation
+  keeps priority over queued meeting work.
+- Recordings, transcripts, notes and speaker data stay in the app's private data folder, never in
+  Git, release zips or logs.
+
+## What it must do
+
+**Notes (N1).** A notes inbox with typed or dictated notes, autosave, timestamps, titles and
+tags, keyword search, Markdown export and raw-text recovery. Dictating into a note is an
+explicit action. User-written text, transcript text and any AI-derived text stay distinguishable.
+
+**Meetings (M1, M2).**
+
+1. Live transcript that updates while people speak, not after the meeting.
+2. Text grouped into **blocks**, one per continuous speaker turn, each visibly separate and
+   labelled with a speaker name.
+3. Clicking a block selects it (highlighted); clicking it again or elsewhere deselects it. One
+   block at a time in v1.
+4. One always-visible **Copy** button. With a block selected it copies exactly that block's
+   current text, including words still arriving. With nothing selected it copies the whole
+   transcript in order, every speaker, as `Name [time]:` followed by the text.
+5. Speaker labels stay consistent through the meeting. The microphone is "You"; voices on system
+   audio get "Speaker N" until named. Naming one relabels all of that speaker's blocks in the
+   meeting, past and future.
+6. Every meeting is saved with an editable title (default: start time) and appears in a
+   searchable history; reopening one shows the same blocks with the same select-and-copy
+   behaviour, read-only.
+7. Explicit Start, Pause, Resume and Stop; visible recording state, duration and per-source level
+   meters; gaps and failed chunks are shown, not hidden.
+
+Cross-meeting recognition (enrol a voice once, recognize it in later meetings) is **deferred**:
+voice embeddings are biometric-like data and need Akshat's separate privacy decision, plus
+deletion tests, before any work.
+
+## Design
+
+**Capture.** Two sources kept separate: the microphone through the app's existing recorder, and
+system audio through a new Windows WASAPI loopback adapter in Rust. Both emit bounded PCM chunks
+tagged with session, source, sequence and one session timebase. Echo of system audio picked up
+by the microphone must not duplicate text (headphones first; test with speakers too).
+
+**Transcription and diarization.** The app's English engine transcribes both sources. A local
+diarization model splits system audio into speakers; sherpa-onnx is the first candidate, chosen
+only after measuring real multi-person calls on each laptop. Within one meeting a speaker number
+means "same voice in this call", never identity. Expect weaker results above three or four
+remote voices and in cross-talk: that is a limit of capturing without a bot, so "Unknown
+speaker, click to name" is a first-class path, not an error.
+
+**Block engine (Rust).** A new block starts when the speaker or source changes, after about 2 s
+of silence from the same speaker, or at about 500 words. Provisional text updates the active
+block in place and final text replaces it; there is no separate "finalize then show" step, so
+the UI and Copy both read the live block. The backend sends versioned events (started, partial,
+final, retracted, failed, stopped) keyed by stable block IDs; the React view applies them
+idempotently, by ID rather than arrival order.
+
+**Storage.** New `rusqlite_migration` steps beside the existing history store. Blocks are written
+as they finalize, so a crash keeps the transcript. Confirm FTS5 is compiled into the bundled
+SQLite before relying on it.
+
+| Table      | Fields                                                                                                                                                       |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `meetings` | id, title, started_at, ended_at, capture sources, model revision, recorded gaps                                                                              |
+| `blocks`   | id, meeting_id, source (mic/system), speaker_key, speaker_name, raw text, revised text, start/end on the session timebase, is_final, human lock, order_index |
+| `notes`    | id, title, body, tags, optional meeting_id, created/updated, revision                                                                                        |
+| search     | FTS5 over meeting titles, block text and notes                                                                                                               |
+
+A `speakers` table with stored embeddings is added only if cross-meeting recognition is approved.
+Human-edited names and text are locked and survive any reprocessing.
+
+**UI (React).** A scrolling block list matching the app's existing history view, speaker label
+above each block, provisional text visibly lighter, the Copy button fixed at the top of the pane,
+and the editable title above. History lists meetings newest first with search, beside notes.
+
+## Phases and gates
+
+Each phase starts only when the previous gate passes; builds and tests run on GitHub Actions,
+and live microphone tests need Akshat.
+
+1. **Notes (N1).** Inbox, autosave, migrations + FTS5, explicit dictate-to-note, Markdown export.
+   _Gate:_ CI green; Akshat's live test; no dictation regression.
+2. **Capture spike (G2).** Consented two-source capture with manual controls and level meters;
+   compare against Meetily's and OpenWhispr's Windows capture. _Gate:_ the G2 echo, duplicate,
+   device change, sleep/resume, crash and disk-full tests in [todo.md](../todo.md).
+3. **Meeting notes MVP.** Block engine, live view, copy-per-block, history + search, naming
+   unknown speakers within a meeting. _Gate:_ the acceptance list below, on both laptops.
+4. **Later, each its own decision:** cross-meeting voice recognition, grounded summaries (N2),
+   and D6 (archive the lab, rename this repository), which is decided once the capture spike
+   passes.
+
+**Meeting MVP acceptance list**
+
+- [ ] Start a meeting; speech into the microphone and audio from another speaker on system audio
+      appear as separate, correctly labelled blocks, word by word, while they speak.
+- [ ] Select a block while it is still receiving words, press Copy: the clipboard holds exactly
+      that block's current text.
+- [ ] Deselect, press Copy: the clipboard holds the full transcript, every speaker, in order.
+- [ ] Name an unknown speaker mid-meeting: all of their earlier and later blocks show the name.
+- [ ] Stop, find the meeting in history by title or text search, reopen it: the transcript and
+      labels are intact and select-and-copy still works.
+- [ ] Kill the app mid-meeting: finalized blocks are still in history after restart.
+- [ ] No network traffic carries audio or text during the whole test.

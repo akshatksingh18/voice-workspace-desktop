@@ -1,27 +1,38 @@
-# Voice Workspace Desktop
+# Voice Workspace (desktop app)
 
-Akshat's desktop dictation app: the Tauri (Rust + React) application behind the Voice Workspace
-project. It started from the MIT-licensed Handy app and is now maintained as its own project, with
-its own name ("Voice Workspace"), icons, CI and release process. There is no upstream remote, no
-updater and no runtime download from Handy's servers.
+Akshat's one voice app (decision D1): Wispr Flow-style dictation now, then personal notes and
+bot-free meeting notes, in this Tauri (Rust + React) codebase. This repository owns the product
+requirements, architecture and open work as well as the code (D2); the sibling
+`../voice-workspace/` repository is the test lab. It started from the MIT-licensed Handy app and
+is maintained as its own project, with its own name, icons, CI and release process. There is no
+upstream remote, no updater and no runtime download from Handy's servers. The consolidation
+decisions D1–D6 are recorded in `architecture.md`.
 
-**Status:** Active desktop app, Windows-first. The Snapdragon X
-laptop runs the CI-built ARM64 exe from `main`; the combined live retest (idle re-warm, early
-phrases, rename) is the next acceptance step.
+**Status:** English dictation in acceptance (G1), Windows-first; the Snapdragon X laptop runs the
+CI-built ARM64 exe from `main`; next is the combined live retest (idle re-warm, early phrases,
+rename). Notes, then meeting notes, follow once G1 passes ([todo.md](todo.md)).
 
 ## Files
 
-- `../voice-workspace/CLAUDE.md` — owning context for requirements, evaluation and test results.
 - `README.md` — public entry point: what the app does, platforms, build/run, credits.
+- `product-framework.md` — Wispr capability framework, Akshat's explicit needs, priorities and
+  acceptance requirements for dictation, notes and meetings; read before feature work.
+- `architecture.md` — ownership and decisions D1–D6, module seams, data contracts, licence and
+  privacy constraints, implementation gates; read before integration or dependency work. Its
+  research claims are not runtime verification; refresh external facts before relying on them.
+- `todo.md` — open work and transition gates only; done items live in Git history.
+- `plans/meeting-notes.md` — accepted plan for notes and local bot-free meeting notes
+  (clean-room rule, design, phases, acceptance list); read before notes or meeting work.
+- `../voice-workspace/CLAUDE.md` — the lab: per-laptop setup, measurements, test procedures and
+  fixtures, test scripts and pinned reference sources; read before testing or measuring.
 - `development.md` — architecture map, commands, code conventions and the library pins still
   maintained by Handy's authors; read before code changes.
 - `BUILD.md` — platform prerequisites and source builds; read before building or changing
   dependencies or packaging.
 - `windows-local-setup.md` — CI workflows, Windows build recipes, verified runs and limits; read
   before rebuilding.
-- `voice-workspace-features.md` — this project's dictation features (English profile,
-  full-recording mode, idle re-warm, early phrases, diagnostics) and their evidence; read before
-  dictation changes.
+- `features.md` — what the app does now (English profile, full-recording mode, idle re-warm,
+  early phrases, diagnostics) and its evidence; read before feature changes.
 - `docs/troubleshooting.md` — platform notes and troubleshooting carried over from Handy's README;
   the in-app Linux and Secure Input help links point here.
 - `src-tauri/` — Rust/Tauri backend, transcription pipeline, packaging config and icons.
@@ -56,7 +67,10 @@ phrases, rename) is the next acceptance step.
 - English only is the active scope. Translation, Roman Hinglish and AI cleanup stay off in the
   test profile; keep the dormant converter for recovery, not as a Hindi readiness claim.
 - Keep implemented, CI-verified and live-tested behavior distinct. A live microphone/paste test
-  needs Akshat's speech; record aggregate results in the Voice Workspace documents.
+  needs Akshat's speech; record aggregate results in the lab's `performance.md`/`setup.md`.
+- Notes and meetings: no Natively code (clean-room), local speech only (D5), manual start, no
+  live coaching; `plans/meeting-notes.md` owns the details.
+- Recordings, transcripts, notes and speaker data never enter Git, logs or release zips.
 - Whenever a new project-owned working file or top-level source area is added, add it under
   `## Files` in the same edit. Synchronize README, BUILD, development and setup documents when
   code, build, privacy or platform behavior changes.

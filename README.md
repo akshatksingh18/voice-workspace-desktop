@@ -4,7 +4,8 @@ A private, offline desktop dictation app. Hold a shortcut, speak, let go, and
 the text is pasted where your cursor is. Speech is recognized on your own
 computer; nothing is uploaded.
 
-This is the desktop app of Akshat's Voice Workspace project. It started from
+This is Akshat's Voice Workspace app: dictation today, with personal notes and
+bot-free meeting notes planned in the same app. It started from
 [Handy](https://github.com/cjpais/Handy) by CJ Pais (MIT License) and is now
 maintained on its own, with its own name, icons and release process. It no
 longer tracks Handy's code or downloads anything from Handy's servers.
@@ -61,8 +62,15 @@ pull requests or by hand.
 - [docs/troubleshooting.md](docs/troubleshooting.md): platform notes, paste
   and model-download problems, command-line flags and debug mode.
 - [development.md](development.md): architecture map and coding conventions.
-- [voice-workspace-features.md](voice-workspace-features.md): this project's
-  own features and their test evidence.
+- [features.md](features.md): this project's own features and their test
+  evidence.
+- [product-framework.md](product-framework.md): requirements for dictation,
+  notes and meeting notes.
+- [architecture.md](architecture.md): module design, licence and privacy
+  gates, and the decisions behind them.
+- [todo.md](todo.md): open work and gates.
+- [plans/meeting-notes.md](plans/meeting-notes.md): the plan for notes and
+  bot-free meeting notes.
 
 ## License and credits
 

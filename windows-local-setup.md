@@ -39,7 +39,7 @@ branch other than `main` starts nothing on its own.
 ## Current verified source
 
 `main` holds Handy's final imported source (`73c09585`), this project's features and the
-standalone makeover; its feature CI evidence is in `voice-workspace-features.md`.
+standalone makeover; its feature CI evidence is in `features.md`.
 
 Local recovery copies of the pre-import history are kept under `.git/local-recovery/` and
 `refs/local-recovery/` on the laptop that did the import. They are local only; never push them.
