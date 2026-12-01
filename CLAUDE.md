@@ -10,7 +10,8 @@ decisions D1–D6 are recorded in `architecture.md`.
 
 **Status:** English dictation in acceptance (G1), Windows-first; the Snapdragon X laptop runs
 the release recorded in the lab's `setup.md`; next is the hands-on sitting in its
-`testing-guide.md`. Notes, then meeting notes, follow once G1 passes ([todo.md](todo.md)).
+`testing-guide.md`. At Akshat's request notes are being built alongside G1 (core in source, no page);
+meeting notes follow once G1 passes ([todo.md](todo.md)).
 
 ## Files
 

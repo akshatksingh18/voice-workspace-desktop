@@ -962,6 +962,127 @@ async updateRecordingRetentionPeriod(period: string) : Promise<Result<null, stri
     else return { status: "error", error: e  as any };
 }
 },
+async createNote(title: string, body: string, tags: string[]) : Promise<Result<Note, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("create_note", { title, body, tags }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getNote(id: number) : Promise<Result<Note, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_note", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Saves the note if it is still at `base_revision`; otherwise changes nothing
+ * and returns the stored note.
+ */
+async saveNote(id: number, baseRevision: number, title: string, body: string, tags: string[]) : Promise<Result<NoteSave, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("save_note", { id, baseRevision, title, body, tags }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async listNotes(filter: NoteFilter, offset: number, limit: number) : Promise<Result<NotePage, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_notes", { filter, offset, limit }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async listNoteTags() : Promise<Result<string[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_note_tags") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Starts recording a dictation into the note, until `stop_note_dictation` or
+ * a cancel. Its text goes into the note and is never pasted anywhere.
+ */
+async startNoteDictation(id: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("start_note_dictation", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Stops a running note dictation and transcribes it. Does nothing while any
+ * other recording, or none, is running.
+ */
+async stopNoteDictation() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("stop_note_dictation") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * What was dictated into the note, as transcribed and as inserted.
+ */
+async getNoteDictations(id: number) : Promise<Result<NoteDictation[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_note_dictations", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Moves the note to the trash.
+ */
+async trashNote(id: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("trash_note", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async restoreNote(id: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("restore_note", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Deletes a note in the trash for good.
+ */
+async deleteNoteForever(id: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_note_forever", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Asks where to save the note and writes it there as Markdown. Returns whether
+ * it was saved; the interface never chooses the path itself.
+ */
+async exportNote(id: number) : Promise<Result<boolean, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("export_note", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 /**
  * Checks if the Mac is a laptop by detecting battery presence
  *
@@ -983,6 +1104,7 @@ async isLaptop() : Promise<Result<boolean, string>> {
 
 export const events = __makeEvents__<{
 historyUpdatePayload: HistoryUpdatePayload,
+noteDictatedEvent: NoteDictatedEvent,
 recordingStateEvent: RecordingStateEvent,
 streamPhaseEvent: StreamPhaseEvent,
 streamTextEvent: StreamTextEvent,
@@ -990,6 +1112,7 @@ transcriptionCompleteEvent: TranscriptionCompleteEvent,
 transcriptionJob: TranscriptionJob
 }>({
 historyUpdatePayload: "history-update-payload",
+noteDictatedEvent: "note-dictated-event",
 recordingStateEvent: "recording-state-event",
 streamPhaseEvent: "stream-phase-event",
 streamTextEvent: "stream-text-event",
@@ -1150,6 +1273,51 @@ sha256: string | null } } |
  */
 "Local"
 export type ModelUnloadTimeout = "never" | "immediately" | "min_2" | "min_5" | "min_10" | "min_15" | "hour_1" | "sec_15"
+export type Note = { id: number; title: string; body: string; tags: string[]; meeting_id: number | null;
+/**
+ * Milliseconds since the Unix epoch, as are the other times.
+ */
+created_at: number; updated_at: number;
+/**
+ * Goes up by one with every change; a save names the one it was based on.
+ */
+revision: number;
+/**
+ * When the note was moved to the trash.
+ */
+deleted_at: number | null }
+/**
+ * Emitted when dictated text was added to a note.
+ */
+export type NoteDictatedEvent = { note: Note }
+/**
+ * One dictation into a note: the text as transcribed, before any cleanup, and
+ * as inserted.
+ */
+export type NoteDictation = { id: number; note_id: number; raw_text: string; inserted_text: string; created_at: number }
+/**
+ * Which notes to list, newest change first (best match first when searching).
+ */
+export type NoteFilter = {
+/**
+ * Every word must appear in the title, body or tags; the start of a word
+ * is enough.
+ */
+search: string | null; tag: string | null;
+/**
+ * List the trash instead of the inbox.
+ */
+trash: boolean }
+export type NotePage = { notes: NoteSummary[]; has_more: boolean }
+/**
+ * What a save did. A conflict changes nothing and returns the stored note.
+ */
+export type NoteSave = { outcome: "saved"; note: Note } | { outcome: "conflict"; current: Note }
+/**
+ * A note as the inbox lists it: the start of its body, or the part that
+ * matched the search.
+ */
+export type NoteSummary = { id: number; title: string; preview: string; tags: string[]; created_at: number; updated_at: number }
 export type OverlayPosition = "top" | "bottom"
 /**
  * Which recording overlay to display. `Minimal` and `Live` share one base
@@ -1323,6 +1491,10 @@ export type TranscriptionOutcome =
  */
 "typed" |
 /**
+ * The text was added to a note.
+ */
+"noted" |
+/**
  * Nothing was heard, so nothing was typed.
  */
 "empty" |
@@ -1331,7 +1503,7 @@ export type TranscriptionOutcome =
  */
 "silent" |
 /**
- * Transcribing or pasting failed.
+ * Transcribing, pasting or adding to the note failed.
  */
 "failed"
 export type TypingTool = "auto" | "wtype" | "kwtype" | "dotool" | "ydotool" | "xdotool"

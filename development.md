@@ -60,6 +60,7 @@ Voice Workspace is a cross-platform desktop speech-to-text application built wit
   - `model.rs` - Model downloading and management
   - `transcription.rs` - Speech-to-text pipeline; `transcription/` holds the live decoders (stream, long-form chunks, early phrases) and `policy.rs`, which picks between them
   - `history.rs` - Transcription history storage
+  - `notes.rs` - Notes storage (`notes.db`, search, dictations, Markdown export)
 - `audio_toolkit/` - Low-level audio processing:
   - `audio/` - Recording sink (VAD, levels, live streaming feed), output devices, WAV I/O
   - `vad/` - Voice Activity Detection (Silero VAD)

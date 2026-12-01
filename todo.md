@@ -14,6 +14,8 @@ Both laptops:
       plugged-in timing.
 - [ ] Broaden technical/punctuation fixtures (T01–T07 written, not yet spoken) and measure live
       delay; one qualitative retest is not the complete critical-word/reliability suite or a numeric p95.
+- [ ] Decide whether to add a missing final period by rule. The synthetic run lost it in 16 of 56 clips
+      and trailing silence does not fix it (lab performance.md); check live speech first.
 - [ ] Complete English E01–E12 with the chosen microphone.
 - [ ] Run 20 inserts, silence, Escape, clipboard and focus-change checks; capture aggregate results.
 - [ ] Pass English critical-word accuracy and quantitatively measure warm release-to-paste;
@@ -44,7 +46,8 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
 - [ ] Consented Windows two-source capture spike; compare OpenWhispr/Meetily and native adapters.
 - [ ] Review exact component/dependency/model/asset licenses; no Natively code copied.
 - [ ] Select capture module and define versioned audio/session/segment contracts.
-- [ ] Add note inbox, autosave, SQLite migrations/FTS and Markdown export in a small slice of the desktop app.
+- [ ] Notes (N1): pass CI on the core (store, commands, dictate-to-note; see features.md), build the
+      page from the mockup Akshat picks, then his live test with no dictation regression.
 - [ ] Manual meeting start/pause/stop, gap reporting, durable transcript and human speaker locks.
 - [ ] Test echo/duplicates/overlap/devices/sleep/crash/disk-full before confidential meetings.
 - [ ] Meeting notes MVP: live per-speaker blocks, copy-per-block, history + search, unknown

@@ -2,9 +2,9 @@
 
 What this app does now, on top of the code inherited from Handy, and how each feature was
 checked. Test results and timings belong in the lab's `../voice-workspace/performance.md` and
-`../voice-workspace/setup.md`. Only dictation is built so far; notes and meeting notes are
-planned ([product-framework.md](product-framework.md),
-[plans/meeting-notes.md](plans/meeting-notes.md)) and get sections here as they ship. No
+`../voice-workspace/setup.md`. Only dictation is built for use; the [notes core](#notes-core-no-page-yet)
+is in source without a page, and the rest of notes and meeting notes is planned
+([product-framework.md](product-framework.md), [plans/meeting-notes.md](plans/meeting-notes.md)). No
 restricted Granola/Natively code is used here.
 
 ## Active profile
@@ -54,7 +54,9 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   "option 2", "Windows 8", "a new line", "ten minus five" and "snake case for the column names" stay
   prose. Unit tests in `src-tauri/src/audio_toolkit/technical_formatter.rs` cover each conversion, a
   list of prose sentences and the lab's fixtures; the prose rules are in v0.10.2
-  and later, and the formatter has no live test. Known leftovers: "greater than or equal to" becomes ">=", and
+  and later. The formatter has a synthetic-speech run (lab `performance.md`) but no live test. That
+  run found shortcuts the recognizer joins itself ("Ctrl-Shift-P", "CtrlShift-P") left as they
+  were; the fix is in source, not in a release. Known leftovers: "greater than or equal to" becomes ">=", and
   bracket words convert even in prose ("close bracket shelving").
 - **Roman Hinglish (dormant):** local Hindi-script conversion before and after optional cleanup,
   fail-closed on unsupported symbols, never combined with translation. History shows delivery
@@ -64,6 +66,25 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   `--list-devices --json` gives stable device selectors. `src-tauri/examples/asr_latency.rs` is a
   content-free native benchmark (batch or paced streaming, optional local gold/vocabulary scoring);
   it does not cover the GUI, microphone, VAD, history or paste.
+
+## Notes core (no page yet)
+
+In source, not in a release: the storage, commands and dictation path for personal notes (N1). No
+page uses it until Akshat picks a mockup, so nothing changes for a user.
+
+- **Store** (`src-tauri/src/managers/notes.rs`): its own `notes.db` in the app data folder, opened
+  on first use. Titles, bodies, tags, word-prefix search (FTS5), trash, delete from trash only, and
+  Markdown export. A database from a newer version is refused, not changed.
+- **Autosave without overwriting:** each save names the revision it was based on; if the note
+  changed since (a dictation arrived), nothing is written and the stored note comes back.
+- **Dictate to note** (`commands/notes.rs`, `actions.rs`): explicit start and stop on one note,
+  through the same recorder and transcription path as dictation. The text goes to that note and is
+  never pasted, and the note keeps each dictation as transcribed beside what was inserted. The
+  recording also appears in History, which is the recovery if the note cannot be written.
+- **Export** opens the system's save dialog; the interface never passes a path.
+
+Evidence: 18 store unit tests pass offline. The rest has not been compiled or run: it needs CI,
+then the page and Akshat's live test.
 
 ## Verification
 

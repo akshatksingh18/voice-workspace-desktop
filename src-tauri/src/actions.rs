@@ -5,6 +5,7 @@ use crate::audio_toolkit::VadPolicy;
 use crate::managers::audio::{recording_error_type, AudioRecordingManager};
 use crate::managers::history::HistoryManager;
 use crate::managers::model::ModelManager;
+use crate::managers::notes::{Note, NotesStore};
 use crate::managers::transcription::policy::{
     early_phrases_enabled, recording_decode, LiveDecode, ModelTraits,
 };
@@ -24,7 +25,7 @@ use specta::Type;
 use std::collections::HashMap;
 use std::future::Future;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::Manager;
 use tauri::{AppHandle, Emitter};
@@ -36,11 +37,13 @@ use tauri_specta::Event;
 pub enum TranscriptionOutcome {
     /// The text was typed.
     Typed,
+    /// The text was added to a note.
+    Noted,
     /// Nothing was heard, so nothing was typed.
     Empty,
     /// The microphone sent only digital silence (e.g. muted).
     Silent,
-    /// Transcribing or pasting failed.
+    /// Transcribing, pasting or adding to the note failed.
     Failed,
 }
 
@@ -50,6 +53,66 @@ pub struct TranscriptionCompleteEvent {
     pub outcome: TranscriptionOutcome,
     pub audio_seconds: f64,
     pub wait_seconds: f64,
+}
+
+/// Emitted when dictated text was added to a note.
+#[derive(Clone, Debug, Serialize, Deserialize, Type, tauri_specta::Event)]
+pub struct NoteDictatedEvent {
+    pub note: Note,
+}
+
+/// The binding ID of a dictation into a note. It has no shortcut; the interface
+/// starts and stops it.
+pub const NOTE_BINDING: &str = "dictate_to_note";
+
+/// The note the current recording goes into. Set when a note dictation starts
+/// recording and taken when it stops, so a later one can't redirect it.
+static NOTE_TARGET: Mutex<Option<i64>> = Mutex::new(None);
+
+fn set_note_target(id: i64) {
+    *NOTE_TARGET.lock().unwrap_or_else(|e| e.into_inner()) = Some(id);
+}
+
+fn take_note_target() -> Option<i64> {
+    NOTE_TARGET.lock().unwrap_or_else(|e| e.into_inner()).take()
+}
+
+/// How a note's ID travels through the coordinator, which keeps no state about
+/// notes: in place of a shortcut.
+pub fn note_source(id: i64) -> String {
+    format!("note:{id}")
+}
+
+fn parse_note_source(source: &str) -> Option<i64> {
+    source.strip_prefix("note:")?.parse().ok()
+}
+
+/// Adds the text to the note and tells the interface. Never pastes.
+fn deliver_to_note(
+    app: &AppHandle,
+    note_id: Option<i64>,
+    raw_text: &str,
+    text: &str,
+) -> TranscriptionOutcome {
+    let added = note_id
+        .ok_or_else(|| anyhow::anyhow!("The dictation has no note to go to"))
+        .and_then(|id| {
+            app.state::<Arc<NotesStore>>()
+                .append_dictation(id, raw_text, text)
+        });
+    match added {
+        Ok(note) => {
+            if let Err(e) = (NoteDictatedEvent { note }).emit(app) {
+                warn!("Failed to emit note dictated: {e}");
+            }
+            TranscriptionOutcome::Noted
+        }
+        Err(e) => {
+            error!("Failed to add the dictation to its note: {e:#}");
+            let _ = app.emit("transcription-error", format!("{e:#}"));
+            TranscriptionOutcome::Failed
+        }
+    }
 }
 
 fn emit_transcription_complete(
@@ -115,6 +178,8 @@ pub trait ShortcutAction: Send + Sync {
 // Transcribe Action
 struct TranscribeAction {
     post_process: bool,
+    /// The text goes into a note instead of the focused app.
+    to_note: bool,
 }
 
 /// Field name for structured output JSON schema
@@ -460,9 +525,17 @@ pub(crate) async fn process_transcription_output(
 }
 
 impl ShortcutAction for TranscribeAction {
-    fn start(&self, app: &AppHandle, binding_id: &str, _shortcut_str: &str) {
+    fn start(&self, app: &AppHandle, binding_id: &str, shortcut_str: &str) {
         let start_time = Instant::now();
         debug!("TranscribeAction::start called for binding: {}", binding_id);
+
+        if self.to_note {
+            let Some(note_id) = parse_note_source(shortcut_str) else {
+                warn!("Not starting a note dictation without a note");
+                return;
+            };
+            set_note_target(note_id);
+        }
 
         // Load model in the background
         let tm = app.state::<Arc<TranscriptionManager>>();
@@ -687,6 +760,8 @@ impl ShortcutAction for TranscribeAction {
 
         let binding_id = binding_id.to_string(); // Clone binding_id for the async task
         let post_process = self.post_process;
+        let to_note = self.to_note;
+        let note_id = if to_note { take_note_target() } else { None };
         let cancel_generation = rm.cancel_generation();
 
         tauri::async_runtime::spawn(async move {
@@ -837,6 +912,9 @@ impl ShortcutAction for TranscribeAction {
                                 return;
                             }
 
+                            // The note also keeps the text as it was before any cleanup.
+                            let raw_text = to_note.then(|| transcription.clone());
+
                             // Save to history if WAV was saved
                             if wav_saved {
                                 if let Err(err) = hm.save_entry(
@@ -859,6 +937,12 @@ impl ShortcutAction for TranscribeAction {
                                     sample_count,
                                     stop_time,
                                 );
+                            } else if let Some(raw_text) = raw_text {
+                                let outcome =
+                                    deliver_to_note(&ah, note_id, &raw_text, &processed.final_text);
+                                utils::hide_recording_overlay(&ah);
+                                set_tray_state(&ah, TrayIconState::Idle);
+                                emit_transcription_complete(&ah, outcome, sample_count, stop_time);
                             } else {
                                 let ah_clone = ah.clone();
                                 let paste_time = Instant::now();
@@ -1027,11 +1111,22 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
         "transcribe".to_string(),
         Arc::new(TranscribeAction {
             post_process: false,
+            to_note: false,
         }) as Arc<dyn ShortcutAction>,
     );
     map.insert(
         "transcribe_with_post_process".to_string(),
-        Arc::new(TranscribeAction { post_process: true }) as Arc<dyn ShortcutAction>,
+        Arc::new(TranscribeAction {
+            post_process: true,
+            to_note: false,
+        }) as Arc<dyn ShortcutAction>,
+    );
+    map.insert(
+        NOTE_BINDING.to_string(),
+        Arc::new(TranscribeAction {
+            post_process: false,
+            to_note: true,
+        }) as Arc<dyn ShortcutAction>,
     );
     map.insert(
         "cancel".to_string(),
@@ -1047,8 +1142,8 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
 #[cfg(test)]
 mod tests {
     use super::{
-        complete_unless_cancelled, is_blank_transcription, should_use_streaming_overlay,
-        strip_think_block,
+        complete_unless_cancelled, is_blank_transcription, note_source, parse_note_source,
+        should_use_streaming_overlay, strip_think_block,
     };
     use crate::settings::OverlayStyle;
     use std::future;
@@ -1056,6 +1151,14 @@ mod tests {
     use std::sync::Arc;
     use std::thread;
     use std::time::Duration;
+
+    #[test]
+    fn a_note_id_survives_the_trip_through_the_coordinator() {
+        assert_eq!(parse_note_source(&note_source(42)), Some(42));
+        for other in ["", "note:", "note:x", "ctrl+space", "SIGUSR2"] {
+            assert_eq!(parse_note_source(other), None, "{other}");
+        }
+    }
 
     #[test]
     fn blank_transcription_is_detected() {

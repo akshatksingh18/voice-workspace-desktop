@@ -1,0 +1,149 @@
+use crate::actions::{note_source, NOTE_BINDING};
+use crate::managers::audio::AudioRecordingManager;
+use crate::managers::notes::{
+    export_file_name, Note, NoteDictation, NoteFilter, NotePage, NoteSave, NotesStore,
+};
+use crate::TranscriptionCoordinator;
+use std::sync::Arc;
+use tauri::{AppHandle, State};
+use tauri_plugin_dialog::DialogExt;
+
+type Notes<'a> = State<'a, Arc<NotesStore>>;
+
+fn message(e: anyhow::Error) -> String {
+    format!("{e:#}")
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn create_note(
+    notes: Notes<'_>,
+    title: String,
+    body: String,
+    tags: Vec<String>,
+) -> Result<Note, String> {
+    notes.create(&title, &body, &tags).map_err(message)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_note(notes: Notes<'_>, id: i64) -> Result<Note, String> {
+    notes.get(id).map_err(message)
+}
+
+/// Saves the note if it is still at `base_revision`; otherwise changes nothing
+/// and returns the stored note.
+#[tauri::command]
+#[specta::specta]
+pub async fn save_note(
+    notes: Notes<'_>,
+    id: i64,
+    base_revision: i64,
+    title: String,
+    body: String,
+    tags: Vec<String>,
+) -> Result<NoteSave, String> {
+    notes
+        .save(id, base_revision, &title, &body, &tags)
+        .map_err(message)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_notes(
+    notes: Notes<'_>,
+    filter: NoteFilter,
+    offset: u32,
+    limit: u32,
+) -> Result<NotePage, String> {
+    notes.list(&filter, offset, limit).map_err(message)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_note_tags(notes: Notes<'_>) -> Result<Vec<String>, String> {
+    notes.tags().map_err(message)
+}
+
+/// Starts recording a dictation into the note, until `stop_note_dictation` or
+/// a cancel. Its text goes into the note and is never pasted anywhere.
+#[tauri::command]
+#[specta::specta]
+pub async fn start_note_dictation(
+    notes: Notes<'_>,
+    recorder: State<'_, Arc<AudioRecordingManager>>,
+    coordinator: State<'_, TranscriptionCoordinator>,
+    id: i64,
+) -> Result<(), String> {
+    if notes.get(id).map_err(message)?.deleted_at.is_some() {
+        return Err("The note is in the trash".to_string());
+    }
+    // The coordinator's press toggles, so one sent now could stop a recording.
+    if recorder.is_recording() {
+        return Err("A recording is already running".to_string());
+    }
+    coordinator.send_external_input(NOTE_BINDING, &note_source(id));
+    Ok(())
+}
+
+/// Stops a running note dictation and transcribes it. Does nothing while any
+/// other recording, or none, is running.
+#[tauri::command]
+#[specta::specta]
+pub async fn stop_note_dictation(
+    recorder: State<'_, Arc<AudioRecordingManager>>,
+    coordinator: State<'_, TranscriptionCoordinator>,
+) -> Result<(), String> {
+    // With another binding recording, the coordinator ignores this press.
+    if recorder.is_recording() {
+        coordinator.send_external_input(NOTE_BINDING, "");
+    }
+    Ok(())
+}
+
+/// What was dictated into the note, as transcribed and as inserted.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_note_dictations(notes: Notes<'_>, id: i64) -> Result<Vec<NoteDictation>, String> {
+    notes.dictations(id).map_err(message)
+}
+
+/// Moves the note to the trash.
+#[tauri::command]
+#[specta::specta]
+pub async fn trash_note(notes: Notes<'_>, id: i64) -> Result<(), String> {
+    notes.trash(id).map_err(message)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn restore_note(notes: Notes<'_>, id: i64) -> Result<(), String> {
+    notes.restore(id).map_err(message)
+}
+
+/// Deletes a note in the trash for good.
+#[tauri::command]
+#[specta::specta]
+pub async fn delete_note_forever(notes: Notes<'_>, id: i64) -> Result<(), String> {
+    notes.delete_forever(id).map_err(message)
+}
+
+/// Asks where to save the note and writes it there as Markdown. Returns whether
+/// it was saved; the interface never chooses the path itself.
+#[tauri::command]
+#[specta::specta]
+pub async fn export_note(app: AppHandle, notes: Notes<'_>, id: i64) -> Result<bool, String> {
+    let note = notes.get(id).map_err(message)?;
+    let Some(path) = app
+        .dialog()
+        .file()
+        .add_filter("Markdown", &["md"])
+        .set_file_name(export_file_name(&note.title))
+        .blocking_save_file()
+    else {
+        return Ok(false);
+    };
+    let path = path.into_path().map_err(|e| e.to_string())?;
+    notes.export_markdown(id, &path).map_err(message)?;
+    Ok(true)
+}

@@ -38,6 +38,7 @@ use env_filter::Builder as EnvFilterBuilder;
 use managers::audio::AudioRecordingManager;
 use managers::history::HistoryManager;
 use managers::model::ModelManager;
+use managers::notes::NotesStore;
 use managers::transcription::TranscriptionManager;
 use managers::transcription_jobs::TranscriptionJobManager;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
@@ -208,12 +209,18 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     );
     let history_manager =
         Arc::new(HistoryManager::new(app_handle).expect("Failed to initialize history manager"));
+    let notes_store = Arc::new(NotesStore::new(
+        portable::app_data_dir(app_handle)
+            .expect("Failed to find the app data directory")
+            .join("notes.db"),
+    ));
 
     // Add managers to Tauri's managed state
     app_handle.manage(recording_manager.clone());
     app_handle.manage(model_manager.clone());
     app_handle.manage(transcription_manager.clone());
     app_handle.manage(history_manager.clone());
+    app_handle.manage(notes_store);
     app_handle.manage(tray::TrayState::new());
     app_handle.manage(TranscriptionJobManager::new(app_handle));
 
@@ -780,6 +787,18 @@ pub fn run(cli_args: CliArgs) {
             commands::history::transcribe_file,
             commands::history::update_history_limit,
             commands::history::update_recording_retention_period,
+            commands::notes::create_note,
+            commands::notes::get_note,
+            commands::notes::save_note,
+            commands::notes::list_notes,
+            commands::notes::list_note_tags,
+            commands::notes::start_note_dictation,
+            commands::notes::stop_note_dictation,
+            commands::notes::get_note_dictations,
+            commands::notes::trash_note,
+            commands::notes::restore_note,
+            commands::notes::delete_note_forever,
+            commands::notes::export_note,
             helpers::clamshell::is_laptop,
         ])
         .events(collect_events![
@@ -789,6 +808,7 @@ pub fn run(cli_args: CliArgs) {
             managers::transcription::StreamPhaseEvent,
             transcription_coordinator::RecordingStateEvent,
             actions::TranscriptionCompleteEvent,
+            actions::NoteDictatedEvent,
         ]);
 
     #[cfg(debug_assertions)] // <- Only export on non-release builds

@@ -1,0 +1,889 @@
+//! Personal notes: the local store behind the notes inbox.
+//!
+//! Notes live in their own `notes.db`, not `history.db`: released builds refuse
+//! a history database whose `user_version` is higher than they know, and notes
+//! will need migrations. Nothing here runs until a note is first read or
+//! written, so a damaged notes database cannot stop the app or dictation.
+//!
+//! A note's body holds only what the user typed or explicitly dictated into it.
+//! Each dictation is also kept on its own, as transcribed and as inserted, so an
+//! edit or a bad cleanup never loses what was said. Meeting transcripts and
+//! derived text will have their own tables and never land in the body.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+use anyhow::{anyhow, bail, Context, Result};
+use chrono::{DateTime, SecondsFormat, Utc};
+use rusqlite::{params, Connection, OptionalExtension, Row, TransactionBehavior};
+use rusqlite_migration::{Migrations, M};
+use serde::{Deserialize, Serialize};
+use specta::Type;
+
+/// Tags are stored one per line. `AUTOINCREMENT` keeps a late autosave of a
+/// deleted note from landing in a newer note that reused its id.
+static MIGRATIONS: &[M] = &[M::up(
+    "CREATE TABLE notes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL DEFAULT '',
+        body TEXT NOT NULL DEFAULT '',
+        tags TEXT NOT NULL DEFAULT '',
+        meeting_id INTEGER,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        revision INTEGER NOT NULL DEFAULT 1,
+        deleted_at INTEGER
+    );
+    CREATE TABLE note_dictations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        note_id INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+        raw_text TEXT NOT NULL,
+        inserted_text TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+    );
+    CREATE INDEX note_dictations_note ON note_dictations(note_id);
+    CREATE VIRTUAL TABLE notes_fts USING fts5(
+        title, body, tags,
+        content='notes', content_rowid='id',
+        tokenize='unicode61 remove_diacritics 2'
+    );
+    CREATE TRIGGER notes_fts_insert AFTER INSERT ON notes BEGIN
+        INSERT INTO notes_fts(rowid, title, body, tags)
+        VALUES (new.id, new.title, new.body, new.tags);
+    END;
+    CREATE TRIGGER notes_fts_delete AFTER DELETE ON notes BEGIN
+        INSERT INTO notes_fts(notes_fts, rowid, title, body, tags)
+        VALUES ('delete', old.id, old.title, old.body, old.tags);
+    END;
+    CREATE TRIGGER notes_fts_update AFTER UPDATE OF title, body, tags ON notes BEGIN
+        INSERT INTO notes_fts(notes_fts, rowid, title, body, tags)
+        VALUES ('delete', old.id, old.title, old.body, old.tags);
+        INSERT INTO notes_fts(rowid, title, body, tags)
+        VALUES (new.id, new.title, new.body, new.tags);
+    END;",
+)];
+
+const PREVIEW_CHARS: usize = 160;
+const MAX_LIST: u32 = 200;
+const MAX_FILE_STEM_CHARS: usize = 80;
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+pub struct Note {
+    pub id: i64,
+    pub title: String,
+    pub body: String,
+    pub tags: Vec<String>,
+    pub meeting_id: Option<i64>,
+    /// Milliseconds since the Unix epoch, as are the other times.
+    pub created_at: i64,
+    pub updated_at: i64,
+    /// Goes up by one with every change; a save names the one it was based on.
+    pub revision: i64,
+    /// When the note was moved to the trash.
+    pub deleted_at: Option<i64>,
+}
+
+/// A note as the inbox lists it: the start of its body, or the part that
+/// matched the search.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+pub struct NoteSummary {
+    pub id: i64,
+    pub title: String,
+    pub preview: String,
+    pub tags: Vec<String>,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Type)]
+pub struct NotePage {
+    pub notes: Vec<NoteSummary>,
+    pub has_more: bool,
+}
+
+/// Which notes to list, newest change first (best match first when searching).
+#[derive(Clone, Debug, Default, Serialize, Deserialize, Type)]
+pub struct NoteFilter {
+    /// Every word must appear in the title, body or tags; the start of a word
+    /// is enough.
+    pub search: Option<String>,
+    pub tag: Option<String>,
+    /// List the trash instead of the inbox.
+    pub trash: bool,
+}
+
+/// What a save did. A conflict changes nothing and returns the stored note.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+#[serde(tag = "outcome", rename_all = "snake_case")]
+pub enum NoteSave {
+    Saved { note: Note },
+    Conflict { current: Note },
+}
+
+/// One dictation into a note: the text as transcribed, before any cleanup, and
+/// as inserted.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+pub struct NoteDictation {
+    pub id: i64,
+    pub note_id: i64,
+    pub raw_text: String,
+    pub inserted_text: String,
+    pub created_at: i64,
+}
+
+/// The only writer to `notes.db`.
+pub struct NotesStore {
+    db_path: PathBuf,
+    conn: Mutex<Option<Connection>>,
+}
+
+impl NotesStore {
+    pub fn new(db_path: PathBuf) -> Self {
+        Self {
+            db_path,
+            conn: Mutex::new(None),
+        }
+    }
+
+    /// Runs `work` on the one connection, opening and migrating the database
+    /// on first use. A failed open is retried by the next call.
+    fn with<T>(&self, work: impl FnOnce(&mut Connection) -> Result<T>) -> Result<T> {
+        let mut slot = self.conn.lock().unwrap_or_else(|e| e.into_inner());
+        if slot.is_none() {
+            *slot = Some(Self::open(&self.db_path).context("Could not open the notes database")?);
+        }
+        work(slot.as_mut().expect("opened above"))
+    }
+
+    fn open(path: &Path) -> Result<Connection> {
+        let mut conn = Connection::open(path)?;
+        conn.pragma_update(None, "foreign_keys", true)?;
+        Migrations::new(MIGRATIONS.to_vec()).to_latest(&mut conn)?;
+        Ok(conn)
+    }
+
+    pub fn create(&self, title: &str, body: &str, tags: &[String]) -> Result<Note> {
+        self.with(|conn| {
+            let now = now_ms();
+            conn.execute(
+                "INSERT INTO notes (title, body, tags, created_at, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?4)",
+                params![clean_title(title), body, join_tags(tags), now],
+            )?;
+            get(conn, conn.last_insert_rowid())
+        })
+    }
+
+    pub fn get(&self, id: i64) -> Result<Note> {
+        self.with(|conn| get(conn, id))
+    }
+
+    /// Autosave. Saves only over the revision the editor started from, so a
+    /// late save can never undo a dictation or another window's edit.
+    pub fn save(
+        &self,
+        id: i64,
+        base_revision: i64,
+        title: &str,
+        body: &str,
+        tags: &[String],
+    ) -> Result<NoteSave> {
+        self.with(|conn| {
+            let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            let current = get_editable(&tx, id)?;
+            let title = clean_title(title);
+            let tags = join_tags(tags);
+            let unchanged =
+                current.title == title && current.body == body && join_tags(&current.tags) == tags;
+            if unchanged {
+                return Ok(NoteSave::Saved { note: current });
+            }
+            if current.revision != base_revision {
+                return Ok(NoteSave::Conflict { current });
+            }
+            tx.execute(
+                "UPDATE notes SET title = ?2, body = ?3, tags = ?4, updated_at = ?5,
+                     revision = revision + 1
+                 WHERE id = ?1",
+                params![id, title, body, tags, now_ms()],
+            )?;
+            let note = get(&tx, id)?;
+            tx.commit()?;
+            Ok(NoteSave::Saved { note })
+        })
+    }
+
+    /// Adds dictated text at the end of the note, on a line of its own, and
+    /// keeps it as transcribed too. Both happen or neither does.
+    pub fn append_dictation(&self, id: i64, raw_text: &str, text: &str) -> Result<Note> {
+        let text = text.trim();
+        if text.is_empty() {
+            bail!("The dictation is empty");
+        }
+        self.with(|conn| {
+            let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            let mut body = get_editable(&tx, id)?.body;
+            if !body.is_empty() && !body.ends_with('\n') {
+                body.push('\n');
+            }
+            body.push_str(text);
+            let now = now_ms();
+            tx.execute(
+                "INSERT INTO note_dictations (note_id, raw_text, inserted_text, created_at)
+                 VALUES (?1, ?2, ?3, ?4)",
+                params![id, raw_text, text, now],
+            )?;
+            tx.execute(
+                "UPDATE notes SET body = ?2, updated_at = ?3, revision = revision + 1
+                 WHERE id = ?1",
+                params![id, body, now],
+            )?;
+            let note = get(&tx, id)?;
+            tx.commit()?;
+            Ok(note)
+        })
+    }
+
+    /// Every dictation into the note, newest first.
+    pub fn dictations(&self, note_id: i64) -> Result<Vec<NoteDictation>> {
+        self.with(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT id, note_id, raw_text, inserted_text, created_at FROM note_dictations
+                 WHERE note_id = ?1 ORDER BY id DESC",
+            )?;
+            let rows = stmt.query_map([note_id], |row| {
+                Ok(NoteDictation {
+                    id: row.get("id")?,
+                    note_id: row.get("note_id")?,
+                    raw_text: row.get("raw_text")?,
+                    inserted_text: row.get("inserted_text")?,
+                    created_at: row.get("created_at")?,
+                })
+            })?;
+            Ok(rows.collect::<rusqlite::Result<_>>()?)
+        })
+    }
+
+    pub fn list(&self, filter: &NoteFilter, offset: u32, limit: u32) -> Result<NotePage> {
+        let limit = limit.clamp(1, MAX_LIST);
+        let query = filter.search.as_deref().unwrap_or("").trim();
+        let tag = filter.tag.as_deref().map(clean_tag).unwrap_or_default();
+        let condition = "(n.deleted_at IS NOT NULL) = ?1
+             AND (?2 = '' OR instr(char(10) || n.tags || char(10), char(10) || ?2 || char(10)) > 0)";
+        self.with(|conn| {
+            let mut notes: Vec<NoteSummary> = if query.is_empty() {
+                let mut stmt = conn.prepare(&format!(
+                    "SELECT n.id, n.title, substr(n.body, 1, 1000) AS preview, n.tags,
+                         n.created_at, n.updated_at
+                     FROM notes n WHERE {condition}
+                     ORDER BY n.updated_at DESC, n.id DESC LIMIT ?3 OFFSET ?4"
+                ))?;
+                let rows =
+                    stmt.query_map(params![filter.trash, tag, limit + 1, offset], map_summary)?;
+                rows.collect::<rusqlite::Result<_>>()?
+            } else {
+                let Some(query) = fts_query(query) else {
+                    return Ok(NotePage {
+                        notes: Vec::new(),
+                        has_more: false,
+                    });
+                };
+                let mut stmt = conn.prepare(&format!(
+                    "SELECT n.id, n.title, snippet(notes_fts, 1, '', '', '…', 24) AS preview,
+                         n.tags, n.created_at, n.updated_at
+                     FROM notes_fts JOIN notes n ON n.id = notes_fts.rowid
+                     WHERE notes_fts MATCH ?5 AND {condition}
+                     ORDER BY bm25(notes_fts, 4.0, 1.0, 2.0), n.updated_at DESC, n.id DESC
+                     LIMIT ?3 OFFSET ?4"
+                ))?;
+                let rows = stmt.query_map(
+                    params![filter.trash, tag, limit + 1, offset, query],
+                    map_summary,
+                )?;
+                rows.collect::<rusqlite::Result<_>>()?
+            };
+            let has_more = notes.len() > limit as usize;
+            notes.truncate(limit as usize);
+            Ok(NotePage { notes, has_more })
+        })
+    }
+
+    /// Every tag in the inbox, alphabetically.
+    pub fn tags(&self) -> Result<Vec<String>> {
+        self.with(|conn| {
+            let mut stmt =
+                conn.prepare("SELECT tags FROM notes WHERE deleted_at IS NULL AND tags <> ''")?;
+            let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
+            let mut tags = Vec::new();
+            for row in rows {
+                tags.extend(split_tags(&row?));
+            }
+            tags.sort_by_cached_key(|tag| (tag.to_lowercase(), tag.clone()));
+            tags.dedup();
+            Ok(tags)
+        })
+    }
+
+    /// Moves the note to the trash, from which `restore` brings it back.
+    pub fn trash(&self, id: i64) -> Result<()> {
+        self.set_deleted(id, Some(now_ms()))
+    }
+
+    pub fn restore(&self, id: i64) -> Result<()> {
+        self.set_deleted(id, None)
+    }
+
+    fn set_deleted(&self, id: i64, deleted_at: Option<i64>) -> Result<()> {
+        self.with(|conn| {
+            let changed = conn.execute(
+                "UPDATE notes SET deleted_at = ?2, revision = revision + 1 WHERE id = ?1",
+                params![id, deleted_at],
+            )?;
+            if changed == 0 {
+                return Err(not_found(id));
+            }
+            Ok(())
+        })
+    }
+
+    /// Deletes a note in the trash for good, with its dictations.
+    pub fn delete_forever(&self, id: i64) -> Result<()> {
+        self.with(|conn| {
+            let deleted = conn.execute(
+                "DELETE FROM notes WHERE id = ?1 AND deleted_at IS NOT NULL",
+                [id],
+            )?;
+            if deleted == 0 {
+                bail!("Note {id} is not in the trash");
+            }
+            Ok(())
+        })
+    }
+
+    /// Writes the note as Markdown. The file is complete or untouched.
+    pub fn export_markdown(&self, id: i64, path: &Path) -> Result<()> {
+        let note = self.get(id)?;
+        let file_name = path
+            .file_name()
+            .ok_or_else(|| anyhow!("The export path has no file name"))?;
+        let mut temp_name = file_name.to_os_string();
+        temp_name.push(format!(".{}.tmp", std::process::id()));
+        let temp = path.with_file_name(temp_name);
+        let written = fs::write(&temp, to_markdown(&note)).and_then(|()| fs::rename(&temp, path));
+        if written.is_err() {
+            let _ = fs::remove_file(&temp);
+        }
+        written.context("Could not write the note")
+    }
+}
+
+fn now_ms() -> i64 {
+    Utc::now().timestamp_millis()
+}
+
+fn not_found(id: i64) -> anyhow::Error {
+    anyhow!("Note {id} not found")
+}
+
+fn get(conn: &Connection, id: i64) -> Result<Note> {
+    conn.query_row(
+        "SELECT id, title, body, tags, meeting_id, created_at, updated_at, revision, deleted_at
+         FROM notes WHERE id = ?1",
+        [id],
+        |row| {
+            Ok(Note {
+                id: row.get("id")?,
+                title: row.get("title")?,
+                body: row.get("body")?,
+                tags: split_tags(&row.get::<_, String>("tags")?),
+                meeting_id: row.get("meeting_id")?,
+                created_at: row.get("created_at")?,
+                updated_at: row.get("updated_at")?,
+                revision: row.get("revision")?,
+                deleted_at: row.get("deleted_at")?,
+            })
+        },
+    )
+    .optional()?
+    .ok_or_else(|| not_found(id))
+}
+
+fn get_editable(conn: &Connection, id: i64) -> Result<Note> {
+    let note = get(conn, id)?;
+    if note.deleted_at.is_some() {
+        bail!("Note {id} is in the trash");
+    }
+    Ok(note)
+}
+
+fn map_summary(row: &Row<'_>) -> rusqlite::Result<NoteSummary> {
+    let text: String = row.get("preview")?;
+    let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let mut preview: String = line.chars().take(PREVIEW_CHARS).collect();
+    if preview.len() < line.len() {
+        preview.push('…');
+    }
+    Ok(NoteSummary {
+        id: row.get("id")?,
+        title: row.get("title")?,
+        preview,
+        tags: split_tags(&row.get::<_, String>("tags")?),
+        created_at: row.get("created_at")?,
+        updated_at: row.get("updated_at")?,
+    })
+}
+
+/// A title is one line.
+fn clean_title(title: &str) -> String {
+    title.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn clean_tag(tag: &str) -> String {
+    clean_title(tag.trim().trim_start_matches('#'))
+}
+
+/// The stored form: cleaned, one per line, the first spelling of each kept.
+fn join_tags(tags: &[String]) -> String {
+    let mut kept: Vec<String> = Vec::new();
+    for tag in tags.iter().map(|tag| clean_tag(tag)) {
+        let known = kept.iter().any(|k| k.to_lowercase() == tag.to_lowercase());
+        if !tag.is_empty() && !known {
+            kept.push(tag);
+        }
+    }
+    kept.join("\n")
+}
+
+fn split_tags(tags: &str) -> Vec<String> {
+    tags.lines().map(str::to_string).collect()
+}
+
+/// The search as an FTS5 query: each word quoted, so nothing the user types is
+/// query syntax, and matched as a prefix. `None` when there is no word in it.
+fn fts_query(search: &str) -> Option<String> {
+    let words: Vec<String> = search
+        .split_whitespace()
+        .filter(|word| word.chars().any(char::is_alphanumeric))
+        .map(|word| format!("\"{}\"*", word.replace('"', "\"\"").replace('\0', "")))
+        .collect();
+    (!words.is_empty()).then(|| words.join(" "))
+}
+
+/// The note as Markdown: its details as front matter, then the title and the
+/// body exactly as written.
+fn to_markdown(note: &Note) -> String {
+    let mut out = String::from("---\n");
+    for (key, time) in [("created", note.created_at), ("updated", note.updated_at)] {
+        if let Some(time) = DateTime::from_timestamp_millis(time) {
+            let time = time.to_rfc3339_opts(SecondsFormat::Secs, true);
+            out.push_str(&format!("{key}: {time}\n"));
+        }
+    }
+    if !note.tags.is_empty() {
+        // A JSON string is also a valid YAML string.
+        let tags: Vec<String> = note
+            .tags
+            .iter()
+            .map(|tag| serde_json::Value::from(tag.as_str()).to_string())
+            .collect();
+        out.push_str(&format!("tags: [{}]\n", tags.join(", ")));
+    }
+    out.push_str("---\n\n");
+    if !note.title.is_empty() {
+        out.push_str(&format!("# {}\n\n", note.title));
+    }
+    out.push_str(&note.body);
+    if !out.ends_with('\n') {
+        out.push('\n');
+    }
+    out
+}
+
+/// A file name for the exported note that every platform accepts.
+pub fn export_file_name(title: &str) -> String {
+    let cleaned: String = title
+        .chars()
+        .map(|c| {
+            if c.is_control() || r#"<>:"/\|?*"#.contains(c) {
+                ' '
+            } else {
+                c
+            }
+        })
+        .collect();
+    let mut stem: String = clean_title(&cleaned)
+        .chars()
+        .take(MAX_FILE_STEM_CHARS)
+        .collect();
+    stem = stem.trim_matches(['.', ' ']).to_string();
+    let device = stem.split('.').next().unwrap_or("").to_ascii_uppercase();
+    let reserved = matches!(device.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || (device.len() == 4
+            && (device.starts_with("COM") || device.starts_with("LPT"))
+            && device.ends_with(|c: char| c.is_ascii_digit()));
+    if stem.is_empty() {
+        stem = "Note".to_string();
+    } else if reserved {
+        stem.insert_str(0, "Note ");
+    }
+    format!("{stem}.md")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn store() -> NotesStore {
+        NotesStore::new(PathBuf::from(":memory:"))
+    }
+
+    fn tags(list: &[&str]) -> Vec<String> {
+        list.iter().map(|tag| tag.to_string()).collect()
+    }
+
+    fn search(store: &NotesStore, text: &str) -> Vec<String> {
+        let filter = NoteFilter {
+            search: Some(text.to_string()),
+            ..Default::default()
+        };
+        let page = store.list(&filter, 0, 50).unwrap();
+        page.notes.into_iter().map(|n| n.title).collect()
+    }
+
+    /// A fresh folder for a test that needs real files.
+    fn temp_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("vw-notes-{}-{name}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn migrations_are_valid() {
+        Migrations::new(MIGRATIONS.to_vec()).validate().unwrap();
+    }
+
+    #[test]
+    fn notes_survive_reopening() {
+        let dir = temp_dir("reopen");
+        let path = dir.join("notes.db");
+        let id = NotesStore::new(path.clone())
+            .create("Plan", "First line", &tags(&["work"]))
+            .unwrap()
+            .id;
+        let note = NotesStore::new(path).get(id).unwrap();
+        assert_eq!(
+            (note.title.as_str(), note.body.as_str()),
+            ("Plan", "First line")
+        );
+        assert_eq!(note.tags, ["work"]);
+        assert_eq!(note.revision, 1);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_newer_database_is_refused_and_left_unchanged() {
+        let dir = temp_dir("newer");
+        let path = dir.join("notes.db");
+        NotesStore::new(path.clone())
+            .create("Keep", "", &[])
+            .unwrap();
+        let conn = Connection::open(&path).unwrap();
+        conn.pragma_update(None, "user_version", 99).unwrap();
+
+        assert!(NotesStore::new(path).create("New", "", &[]).is_err());
+        let count: i64 = conn
+            .query_row("SELECT COUNT(*) FROM notes", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(count, 1);
+        drop(conn);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn an_open_failure_is_retried() {
+        let dir = temp_dir("retry");
+        let missing = dir.join("later");
+        let store = NotesStore::new(missing.join("notes.db"));
+        assert!(store.create("A", "", &[]).is_err());
+        fs::create_dir(&missing).unwrap();
+        assert!(store.create("A", "", &[]).is_ok());
+        drop(store);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn autosave_bumps_the_revision_only_for_a_change() {
+        let store = store();
+        let note = store.create("", "", &[]).unwrap();
+        let NoteSave::Saved { note: saved } = store
+            .save(note.id, 1, "Title", "Body", &tags(&["a"]))
+            .unwrap()
+        else {
+            panic!("conflict");
+        };
+        assert_eq!(saved.revision, 2);
+        let again = store
+            .save(note.id, 2, "Title", "Body", &tags(&["a"]))
+            .unwrap();
+        assert_eq!(again, NoteSave::Saved { note: saved });
+    }
+
+    #[test]
+    fn a_stale_autosave_changes_nothing() {
+        let store = store();
+        let note = store.create("Title", "Typed", &[]).unwrap();
+        store
+            .append_dictation(note.id, "dictated", "Dictated.")
+            .unwrap();
+        let outcome = store
+            .save(note.id, note.revision, "Title", "Typed more", &[])
+            .unwrap();
+        let NoteSave::Conflict { current } = outcome else {
+            panic!("saved over the dictation");
+        };
+        assert_eq!(current.body, "Typed\nDictated.");
+        assert_eq!(store.get(note.id).unwrap(), current);
+    }
+
+    #[test]
+    fn dictation_is_appended_and_its_raw_text_kept() {
+        let store = store();
+        let id = store.create("", "", &[]).unwrap().id;
+        store.append_dictation(id, "first raw", " First. ").unwrap();
+        store.append_dictation(id, "second raw", "Second.").unwrap();
+        assert_eq!(store.get(id).unwrap().body, "First.\nSecond.");
+
+        // The raw text outlives an edit that removes the inserted text.
+        let revision = store.get(id).unwrap().revision;
+        store.save(id, revision, "", "", &[]).unwrap();
+        let kept = store.dictations(id).unwrap();
+        assert_eq!(
+            kept.iter()
+                .map(|d| (d.raw_text.as_str(), d.inserted_text.as_str()))
+                .collect::<Vec<_>>(),
+            [("second raw", "Second."), ("first raw", "First.")]
+        );
+    }
+
+    #[test]
+    fn an_empty_dictation_or_one_into_the_trash_is_refused() {
+        let store = store();
+        let id = store.create("", "Body", &[]).unwrap().id;
+        assert!(store.append_dictation(id, "", "  ").is_err());
+        store.trash(id).unwrap();
+        assert!(store.append_dictation(id, "text", "Text.").is_err());
+        assert!(store.append_dictation(999, "text", "Text.").is_err());
+        assert_eq!(store.get(id).unwrap().body, "Body");
+        assert!(store.dictations(id).unwrap().is_empty());
+    }
+
+    #[test]
+    fn search_follows_every_change() {
+        let store = store();
+        let id = store
+            .create("Roadmap", "Ship the recorder", &tags(&["planning"]))
+            .unwrap()
+            .id;
+        store.create("Groceries", "Café, milk", &[]).unwrap();
+        assert_eq!(search(&store, "recorder"), ["Roadmap"]);
+        assert_eq!(search(&store, "rec ship"), ["Roadmap"]);
+        assert_eq!(search(&store, "planning"), ["Roadmap"]);
+        assert_eq!(search(&store, "cafe"), ["Groceries"]);
+
+        store
+            .save(id, 1, "Roadmap", "Ship the editor", &[])
+            .unwrap();
+        assert!(search(&store, "recorder").is_empty());
+        assert!(search(&store, "planning").is_empty());
+        store.append_dictation(id, "kestrel", "Kestrel.").unwrap();
+        assert_eq!(search(&store, "kestrel"), ["Roadmap"]);
+
+        store.trash(id).unwrap();
+        assert!(search(&store, "kestrel").is_empty());
+        store.restore(id).unwrap();
+        assert_eq!(search(&store, "kestrel"), ["Roadmap"]);
+        store.trash(id).unwrap();
+        store.delete_forever(id).unwrap();
+        assert!(search(&store, "kestrel").is_empty());
+        let check = store.with(|conn| {
+            conn.execute(
+                "INSERT INTO notes_fts(notes_fts, rank) VALUES ('integrity-check', 1)",
+                [],
+            )?;
+            Ok(())
+        });
+        check.unwrap();
+    }
+
+    #[test]
+    fn search_text_is_never_query_syntax() {
+        let store = store();
+        store
+            .create("C++ notes", "Use NOT, \"quotes\" and a-b", &[])
+            .unwrap();
+        for text in [
+            "c++",
+            "NOT",
+            "\"quotes",
+            "a-b",
+            "title:notes",
+            "notes*",
+            "(notes",
+            "AND",
+            "^use",
+            "'",
+            "++",
+            "\"",
+            "*",
+            "\0",
+        ] {
+            search(&store, text);
+        }
+        assert_eq!(search(&store, "c++"), ["C++ notes"]);
+        assert_eq!(search(&store, "\"quotes"), ["C++ notes"]);
+        assert!(search(&store, "++").is_empty());
+    }
+
+    #[test]
+    fn a_title_match_ranks_above_a_body_match() {
+        let store = store();
+        store.create("Other", "about latency", &[]).unwrap();
+        store.create("Latency", "numbers", &[]).unwrap();
+        store.create("Third", "more latency", &[]).unwrap();
+        assert_eq!(search(&store, "latency")[0], "Latency");
+    }
+
+    #[test]
+    fn listing_pages_filters_by_tag_and_previews() {
+        let store = store();
+        for n in 0..5 {
+            let tag = if n % 2 == 0 { "even" } else { "odd" };
+            store
+                .create(
+                    &format!("Note {n}"),
+                    "line one\n\n  line two",
+                    &tags(&[tag]),
+                )
+                .unwrap();
+        }
+        let page = store.list(&NoteFilter::default(), 0, 2).unwrap();
+        assert!(page.has_more);
+        assert_eq!(page.notes[0].preview, "line one line two");
+        let titles = |page: NotePage| page.notes.into_iter().map(|n| n.title).collect::<Vec<_>>();
+        assert_eq!(titles(page), ["Note 4", "Note 3"]);
+        let last = store.list(&NoteFilter::default(), 4, 2).unwrap();
+        assert!(!last.has_more);
+        assert_eq!(titles(last), ["Note 0"]);
+        let odd = NoteFilter {
+            tag: Some("#odd".to_string()),
+            ..Default::default()
+        };
+        assert_eq!(
+            titles(store.list(&odd, 0, 9).unwrap()),
+            ["Note 3", "Note 1"]
+        );
+        assert_eq!(store.tags().unwrap(), ["even", "odd"]);
+    }
+
+    #[test]
+    fn a_long_body_preview_is_cut() {
+        let store = store();
+        store.create("", &"é".repeat(2000), &[]).unwrap();
+        let page = store.list(&NoteFilter::default(), 0, 1).unwrap();
+        assert_eq!(page.notes[0].preview.chars().count(), PREVIEW_CHARS + 1);
+    }
+
+    #[test]
+    fn tags_are_cleaned() {
+        let store = store();
+        let note = store
+            .create(
+                "",
+                "",
+                &tags(&["#Work", " work ", "two\nwords", "", "#", "b"]),
+            )
+            .unwrap();
+        assert_eq!(note.tags, ["Work", "two words", "b"]);
+    }
+
+    #[test]
+    fn only_a_trashed_note_can_be_deleted_forever() {
+        let store = store();
+        let id = store.create("", "Body", &[]).unwrap().id;
+        store.append_dictation(id, "raw", "Text.").unwrap();
+        assert!(store.delete_forever(id).is_err());
+        store.trash(id).unwrap();
+        assert!(store.save(id, 3, "", "Edit", &[]).is_err());
+        let trash = NoteFilter {
+            trash: true,
+            ..Default::default()
+        };
+        assert_eq!(store.list(&trash, 0, 9).unwrap().notes.len(), 1);
+        store.delete_forever(id).unwrap();
+        assert!(store.get(id).is_err());
+        assert!(store.dictations(id).unwrap().is_empty());
+        assert!(store.trash(id).is_err());
+        // A new note never takes over the deleted one's id.
+        assert!(store.create("", "", &[]).unwrap().id > id);
+    }
+
+    #[test]
+    fn markdown_keeps_the_body_verbatim() {
+        let note = Note {
+            id: 1,
+            title: "Plan: Q1".to_string(),
+            body: "- item\n\n```rust\nlet x = 1;\n```".to_string(),
+            tags: tags(&["a", "has \"quote\""]),
+            meeting_id: None,
+            created_at: 1_700_000_000_000,
+            updated_at: 1_700_000_060_000,
+            revision: 1,
+            deleted_at: None,
+        };
+        assert_eq!(
+            to_markdown(&note),
+            "---\ncreated: 2023-11-14T22:13:20Z\nupdated: 2023-11-14T22:14:20Z\n\
+             tags: [\"a\", \"has \\\"quote\\\"\"]\n---\n\n# Plan: Q1\n\n\
+             - item\n\n```rust\nlet x = 1;\n```\n"
+        );
+    }
+
+    #[test]
+    fn export_replaces_the_file_and_leaves_no_temporary_one() {
+        let dir = temp_dir("export");
+        let store = store();
+        let id = store.create("Plan", "Body", &[]).unwrap().id;
+        let path = dir.join("Plan.md");
+        fs::write(&path, "old").unwrap();
+        store.export_markdown(id, &path).unwrap();
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(text.ends_with("# Plan\n\nBody\n"), "{text}");
+        assert!(store
+            .export_markdown(id, &dir.join("missing").join("x.md"))
+            .is_err());
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn export_names_are_safe() {
+        for (title, expected) in [
+            ("Weekly plan", "Weekly plan.md"),
+            ("a/b\\c: \"d\"?", "a b c d.md"),
+            ("", "Note.md"),
+            ("...", "Note.md"),
+            ("../../x", "x.md"),
+            ("CON", "Note CON.md"),
+            ("com1.txt", "Note com1.txt.md"),
+            ("Console", "Console.md"),
+        ] {
+            assert_eq!(export_file_name(title), expected, "{title}");
+        }
+        assert_eq!(
+            export_file_name(&"x".repeat(300)).len(),
+            MAX_FILE_STEM_CHARS + 3
+        );
+    }
+}

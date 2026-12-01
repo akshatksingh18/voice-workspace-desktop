@@ -19,6 +19,17 @@ static SHORTCUT_REGEX: Lazy<Regex> = Lazy::new(|| {
     .unwrap()
 });
 
+/// A shortcut the recognizer wrote as one word: "Ctrl-Shift-P", "CtrlShift-P".
+static JOINED_SHORTCUT_REGEX: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(
+        r"(?i)\b((?:(?:ctrl|control|alt|shift|cmd|command|option|windows|win)-?)+)-(space|enter|tab|backspace|delete|del|escape|esc|insert|home|end|f(?:1[0-2]|[1-9])|[a-z0-9])\b",
+    )
+    .unwrap()
+});
+
+static JOINED_MODIFIER_REGEX: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"(?i)ctrl|control|alt|shift|cmd|command|option|windows|win").unwrap());
+
 static CASING_CMD_REGEX: Lazy<Regex> = Lazy::new(|| {
     Regex::new(
         r"(?i)\b(camel\s*case|snake\s*case|kebab\s*case|dash\s*case|constant\s*case|upper\s*snake\s*case|screaming\s*snake\s*case|pascal\s*case|dot\s*case)\b",
@@ -374,7 +385,52 @@ fn canonical_key(key: &str) -> String {
     }
 }
 
+/// Spaces out shortcuts written as one hyphenated word, so `format_shortcuts` sees them.
+/// A single modifier counts only where the hyphenated form is not ordinary prose.
+fn split_joined_shortcuts(text: &str) -> String {
+    let mut result = String::with_capacity(text.len());
+    let mut last_end = 0;
+
+    for caps in JOINED_SHORTCUT_REGEX.captures_iter(text) {
+        let entire = caps.get(0).unwrap();
+        let key = &caps[2];
+        let modifiers: Vec<&str> = JOINED_MODIFIER_REGEX
+            .find_iter(&caps[1])
+            .map(|m| m.as_str())
+            .collect();
+        let before = text[..entire.start()].chars().next_back();
+        let mut after = text[entire.end()..].chars();
+        let inside_a_word = matches!(before, Some('-' | '_' | '.' | '/' | '\\'))
+            || match after.next() {
+                Some('-' | '_' | '/' | '\\' | '\'' | '’') => true,
+                Some('.') => after.next().is_some_and(char::is_alphanumeric),
+                _ => false,
+            };
+        let is_shortcut = match modifiers.as_slice() {
+            [single] => match single.to_ascii_lowercase().as_str() {
+                "ctrl" | "cmd" => true,
+                "alt" => key.len() > 1,
+                _ => false,
+            },
+            _ => true,
+        };
+        if inside_a_word || !is_shortcut {
+            continue;
+        }
+
+        result.push_str(&text[last_end..entire.start()]);
+        result.push_str(&modifiers.join(" + "));
+        result.push_str(" + ");
+        result.push_str(key);
+        last_end = entire.end();
+    }
+
+    result.push_str(&text[last_end..]);
+    result
+}
+
 pub fn format_shortcuts(text: &str) -> String {
+    let text = &split_joined_shortcuts(text);
     let mut result = String::with_capacity(text.len());
     let mut last_end = 0;
 
@@ -798,6 +854,38 @@ mod tests {
         let expected =
             "Yes I guess, continue with Left Alt + Space using this voice workspace only.";
         assert_eq!(apply_technical_formatting(input), expected);
+    }
+
+    #[test]
+    fn joined_shortcuts_are_spaced_out() {
+        for (input, expected) in [
+            ("Press Ctrl-Shift-P.", "Press Ctrl + Shift + P."),
+            ("Press CtrlShift-P.", "Press Ctrl + Shift + P."),
+            ("use ctrl-c, then ctrl-v", "use Ctrl + C, then Ctrl + V"),
+            (
+                "Alt-Tab and left alt-space",
+                "Alt + Tab and Left Alt + Space",
+            ),
+            ("Alt-F4 closes it", "Alt + F4 closes it"),
+            ("Control-Alt-Delete", "Ctrl + Alt + Delete"),
+        ] {
+            assert_eq!(apply_technical_formatting(input), expected);
+        }
+    }
+
+    #[test]
+    fn joined_prose_is_left_alone() {
+        for prose in [
+            "an alt-right group and a win-win deal",
+            "pick option-2 over option-b",
+            "a shift-1 schedule and control-f plan",
+            "the command-line tool and a windows-8 laptop",
+            "the ctrl-c-handler module",
+            "a non-alt-tab design",
+            "an alt-a entry",
+        ] {
+            assert_eq!(apply_technical_formatting(prose), prose);
+        }
     }
 
     #[test]

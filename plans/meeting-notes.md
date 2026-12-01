@@ -1,7 +1,8 @@
 # Plan: personal notes and bot-free meeting notes
 
-**Status:** Accepted plan, not implemented. Nothing below is built. The plan starts after G1
-dictation acceptance ([todo.md](../todo.md)). As each phase lands, move what is built into
+**Status:** Accepted plan. Phase 1's core is in source ([features.md](../features.md)); its page waits
+for Akshat's mockup choice, and nothing else is built. Akshat asked for phase 1 before G1
+dictation acceptance; phase 2 still starts after it ([todo.md](../todo.md)). As each phase lands, move what is built into
 [features.md](../features.md) and the design into [architecture.md](../architecture.md); retire
 this file when phase 4 is done.
 
@@ -76,15 +77,15 @@ the UI and Copy both read the live block. The backend sends versioned events (st
 final, retracted, failed, stopped) keyed by stable block IDs; the React view applies them
 idempotently, by ID rather than arrival order.
 
-**Storage.** New `rusqlite_migration` steps beside the existing history store. Blocks are written
-as they finalize, so a crash keeps the transcript. Confirm FTS5 is compiled into the bundled
-SQLite before relying on it.
+**Storage.** Notes have their own `notes.db` with `rusqlite_migration` steps, apart from
+`history.db`, whose retention limits delete rows; meetings join it. Blocks are written as they
+finalize, so a crash keeps the transcript. FTS5 is in the bundled SQLite (unit-tested).
 
 | Table      | Fields                                                                                                                                                       |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `meetings` | id, title, started_at, ended_at, capture sources, model revision, recorded gaps                                                                              |
 | `blocks`   | id, meeting_id, source (mic/system), speaker_key, speaker_name, raw text, revised text, start/end on the session timebase, is_final, human lock, order_index |
-| `notes`    | id, title, body, tags, optional meeting_id, created/updated, revision                                                                                        |
+| `notes`    | id, title, body, tags, optional meeting_id, created/updated, revision, deleted (built, with `note_dictations` for what was dictated)                         |
 | search     | FTS5 over meeting titles, block text and notes                                                                                                               |
 
 A `speakers` table with stored embeddings is added only if cross-meeting recognition is approved.
