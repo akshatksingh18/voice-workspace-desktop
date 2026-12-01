@@ -8,8 +8,12 @@ Open items only, highest priority first; finished items are in Git history. Proj
 
 Both laptops:
 
-- [ ] Broaden technical/punctuation fixtures and measure live delay; one qualitative retest is not
-      the complete critical-word/reliability suite or a numeric p95.
+- [ ] Accept one build: install v0.10.2 (the formatter's prose fixes, and Escape cancelling while a
+      push-to-talk shortcut with a modifier is held) and accept on that build.
+- [ ] Run the hands-on sitting in the lab's testing-guide.md; it covers the next four items and the
+      plugged-in timing.
+- [ ] Broaden technical/punctuation fixtures (T01–T07 written, not yet spoken) and measure live
+      delay; one qualitative retest is not the complete critical-word/reliability suite or a numeric p95.
 - [ ] Complete English E01–E12 with the chosen microphone.
 - [ ] Run 20 inserts, silence, Escape, clipboard and focus-change checks; capture aggregate results.
 - [ ] Pass English critical-word accuracy and quantitatively measure warm release-to-paste;
@@ -24,7 +28,7 @@ Both laptops:
 Snapdragon X laptop (ARM64, CPU only):
 
 - [ ] Plugged-in timing.
-- [ ] Optional: step 5 of the combined retest in the lab's testing-guide.md (repeat long holds with early chunks off).
+- [ ] Optional: repeat the sitting's two long holds with early phrases off.
 
 First laptop (x64, NVIDIA):
 

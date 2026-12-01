@@ -46,15 +46,13 @@ Local recovery copies of the pre-import history are kept under `.git/local-recov
 
 ## Snapdragon X laptop (ARM64)
 
-No Rust, Bun or Visual Studio toolchain is installed; it installs the ARM64 zip from a GitHub
-Release with Voice Workspace's `scripts/install-desktop.ps1`. Windows runs the unsigned exe without an application-control block
+It does not build the app: it installs the ARM64 zip from a GitHub Release with the lab's
+`scripts/install-desktop.ps1`. Rust (`aarch64-pc-windows-msvc`) and Bun are installed and can run
+small checks, such as one module's unit tests; full builds stay in CI. Windows runs the unsigned exe without an application-control block
 (Smart App Control off; nothing bypassed). The deployed copy and its rollback copies are recorded
 in `../voice-workspace/setup.md`.
 
-Earlier ARM64 builds, kept as rollback copies there: run 40252857590 (`12ee212`, first tested
-build), run 40412889343 (`arm64-rewarm` `ff21566`, idle re-warm on the old engine) and run
-40419914181 (`9cb3884`, adds early chunks on the old engine). The `arm64-rewarm` branch stays on
-GitHub as their source.
+The `arm64-rewarm` branch stays on GitHub as the source of the older rollback exes.
 
 ## x64 laptop (NVIDIA)
 

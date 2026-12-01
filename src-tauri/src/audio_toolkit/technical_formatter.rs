@@ -4,13 +4,13 @@
 //! - Keyboard shortcuts (e.g. "left alt space" -> "Left Alt + Space", "ctrl c" -> "Ctrl + C")
 //! - Casing commands (e.g. "camel case user id" -> "userId", "snake case api key" -> "api_key")
 //! - CLI flags and arguments (e.g. "double dash rebase" -> "--rebase", "minus m" -> "-m")
-//! - Technical symbols and operators (e.g. "arrow function" -> "=>", "double equals" -> "==")
+//! - Technical symbols and operators (e.g. "fat arrow" -> "=>", "double equals" -> "==")
 //! - Web domains & file extensions (e.g. "google dot com" -> "google.com", "schema dot json" -> "schema.json")
 //! - Technical terminology capitalization (e.g. "github" -> "GitHub", "oauth" -> "OAuth")
 //! - Spoken punctuation & layout (e.g. "new line" -> "\n", "open paren" -> "(")
 
 use once_cell::sync::Lazy;
-use regex::Regex;
+use regex::{Captures, Match, Regex};
 
 static SHORTCUT_REGEX: Lazy<Regex> = Lazy::new(|| {
     Regex::new(
@@ -48,10 +48,7 @@ static PAREN_ATTACH: Lazy<Regex> = Lazy::new(|| Regex::new(r"(\b[a-zA-Z0-9_]+)\s
 
 static CODE_SYMBOLS: Lazy<Vec<(Regex, &'static str)>> = Lazy::new(|| {
     vec![
-        (
-            Regex::new(r"(?i)\b(?:arrow\s+function|fat\s+arrow)\b").unwrap(),
-            "=>",
-        ),
+        (Regex::new(r"(?i)\bfat\s+arrow\b").unwrap(), "=>"),
         (
             Regex::new(r"(?i)\b(?:skinny\s+arrow|thin\s+arrow)\b").unwrap(),
             "->",
@@ -96,13 +93,10 @@ static CODE_SYMBOLS: Lazy<Vec<(Regex, &'static str)>> = Lazy::new(|| {
             "||",
         ),
         (
-            Regex::new(r"(?i)\b(?:double\s+question\s+mark|nullish\s+coalescing)\b").unwrap(),
+            Regex::new(r"(?i)\bdouble\s+question\s+mark\b").unwrap(),
             "??",
         ),
-        (
-            Regex::new(r"(?i)\b(?:question\s+dot|optional\s+chaining)\b").unwrap(),
-            "?.",
-        ),
+        (Regex::new(r"(?i)\bquestion\s+dot\b").unwrap(), "?."),
     ]
 });
 
@@ -182,7 +176,7 @@ static TECHNICAL_TERMS: Lazy<Vec<(Regex, &'static str)>> = Lazy::new(|| {
         (r"(?i)\burls\b", "URLs"),
         (r"(?i)\burl\b", "URL"),
         (r"(?i)\buris\b", "URIs"),
-        (r"(?i)\buri\b", "URI"),
+        (r"\buri\b", "URI"),
         (r"(?i)\barm64\b", "ARM64"),
         (r"(?i)\bx86_64\b", "x86_64"),
         (r"(?i)\bx64\b", "x64"),
@@ -192,7 +186,7 @@ static TECHNICAL_TERMS: Lazy<Vec<(Regex, &'static str)>> = Lazy::new(|| {
         (r"(?i)\bgpu\b", "GPU"),
         (r"(?i)\bnpus\b", "NPUs"),
         (r"(?i)\bnpu\b", "NPU"),
-        (r"(?i)\bram\b", "RAM"),
+        (r"\bram\b", "RAM"),
         (r"(?i)\bdockerfiles\b", "Dockerfiles"),
         (r"(?i)\bdockerfile\b", "Dockerfile"),
         (r"(?i)\bdevops\b", "DevOps"),
@@ -207,6 +201,122 @@ static TECHNICAL_TERMS: Lazy<Vec<(Regex, &'static str)>> = Lazy::new(|| {
         .map(|(pat, rep)| (Regex::new(pat).unwrap(), *rep))
         .collect()
 });
+
+/// Words that make what follows a noun phrase ("the new line", "a minus sign").
+const DETERMINERS: &[&str] = &[
+    "a", "an", "the", "this", "that", "these", "those", "each", "every", "another", "any", "some",
+    "no", "one", "our", "my", "your", "their", "its", "his", "her",
+];
+
+/// Words that make a following "logical" an adjective ("it is logical and simple").
+const DESCRIPTIVE_CUES: &[&str] = &[
+    "is",
+    "are",
+    "was",
+    "were",
+    "be",
+    "being",
+    "been",
+    "it's",
+    "that's",
+    "seems",
+    "seem",
+    "sounds",
+    "sound",
+    "looks",
+    "look",
+    "more",
+    "most",
+    "very",
+    "so",
+    "quite",
+    "both",
+    "perfectly",
+];
+
+/// The word before byte `at`, lowercased without surrounding punctuation. Empty after punctuation
+/// that ends a phrase, so the previous phrase never counts as context.
+fn previous_word(text: &str, at: usize) -> String {
+    match text[..at].split_whitespace().next_back() {
+        Some(word) if !word.ends_with(['.', '!', '?', ';', ':', ',']) => word
+            .trim_matches(|c: char| c.is_ascii_punctuation())
+            .to_ascii_lowercase(),
+        _ => String::new(),
+    }
+}
+
+/// The word after byte `at`, lowercased without trailing punctuation.
+fn next_word(text: &str, at: usize) -> String {
+    text[at..]
+        .split_whitespace()
+        .next()
+        .map(|word| {
+            word.trim_end_matches(|c: char| c.is_ascii_punctuation())
+                .to_ascii_lowercase()
+        })
+        .unwrap_or_default()
+}
+
+/// Replaces every match except those `keep` says are ordinary prose.
+fn replace_unless(
+    text: &str,
+    pattern: &Regex,
+    replacement: &str,
+    keep: impl Fn(&str, &Match) -> bool,
+) -> String {
+    let mut result = String::with_capacity(text.len());
+    let mut last_end = 0;
+    for m in pattern.find_iter(text) {
+        if keep(text, &m) {
+            continue;
+        }
+        result.push_str(&text[last_end..m.start()]);
+        result.push_str(replacement);
+        last_end = m.end();
+    }
+    result.push_str(&text[last_end..]);
+    result
+}
+
+/// Modifier names that are also everyday words ("option B", "Windows 8", "the shift I worked").
+const PROSE_MODIFIERS: &[&str] = &[
+    "option", "shift", "control", "command", "super", "win", "windows", "meta",
+];
+
+/// Words before a shortcut that show it really is one.
+const SHORTCUT_CUES: &[&str] = &[
+    "press", "pressing", "pressed", "hit", "hitting", "tap", "tapping", "hold", "holding",
+    "shortcut", "hotkey", "key", "keys",
+];
+
+/// Whether a single everyday-word modifier plus `key` reads as prose rather than a shortcut.
+fn is_prose_shortcut(modifier: &str, key: &str, spoken: &str, prev: &str) -> bool {
+    let modifier = modifier.to_ascii_lowercase();
+    let spoken = spoken.to_ascii_lowercase();
+    if !PROSE_MODIFIERS.contains(&modifier.as_str())
+        || SHORTCUT_CUES.contains(&prev)
+        || spoken.contains('+')
+        || spoken.contains("plus")
+    {
+        return false;
+    }
+    let key = key.to_ascii_lowercase();
+    if key.len() == 1 {
+        return modifier == "option"
+            || key == "a"
+            || key == "i"
+            || key.bytes().all(|b| b.is_ascii_digit());
+    }
+    if matches!(
+        key.as_str(),
+        "home" | "end" | "insert" | "delete" | "return"
+    ) {
+        return true;
+    }
+    // "the meta tab", "Windows space": these four need a letter or function key to be a shortcut.
+    let function_key = key.starts_with('f') && key[1..].trim().parse::<u8>().is_ok();
+    matches!(modifier.as_str(), "option" | "windows" | "meta" | "super") && !function_key
+}
 
 fn canonical_mod(side: Option<&str>, mod_key: &str) -> String {
     let lower = mod_key.to_ascii_lowercase();
@@ -281,37 +391,11 @@ pub fn format_shortcuts(text: &str) -> String {
         let mod3 = caps.get(6).map(|m| m.as_str());
         let key = caps.get(7).map(|m| m.as_str()).unwrap();
 
-        // Edge case protection for verb "control/command/shift" + "a" / "i" followed by words
         if mod2.is_none()
             && mod3.is_none()
-            && (key.eq_ignore_ascii_case("a") || key.eq_ignore_ascii_case("i"))
+            && is_prose_shortcut(mod1, key, entire.as_str(), &previous_word(text, start))
         {
-            if (mod1.eq_ignore_ascii_case("control")
-                || mod1.eq_ignore_ascii_case("command")
-                || mod1.eq_ignore_ascii_case("shift"))
-                && side1.is_none()
-            {
-                let pre = text[..start].trim_end();
-                if let Some(last_word) = pre.split_whitespace().last() {
-                    let lw = last_word.to_ascii_lowercase();
-                    if matches!(
-                        lw.as_str(),
-                        "to" | "can"
-                            | "could"
-                            | "will"
-                            | "would"
-                            | "must"
-                            | "might"
-                            | "shall"
-                            | "should"
-                    ) {
-                        // Keep prose
-                        result.push_str(&text[last_end..end]);
-                        last_end = end;
-                        continue;
-                    }
-                }
-            }
+            continue;
         }
 
         result.push_str(&text[last_end..start]);
@@ -339,6 +423,53 @@ const CASING_STOP_WORDS: &[&str] = &[
     "for", "in", "on", "at", "by", "as", "is", "was", "are", "were", "null", "true", "false",
     "and", "or", "then",
 ];
+
+/// A first word that shows the casing name is being talked about, not used as a command.
+const CASING_PROSE_STARTS: &[&str] = &[
+    "the",
+    "a",
+    "an",
+    "this",
+    "these",
+    "that",
+    "and",
+    "or",
+    "here",
+    "there",
+    "was",
+    "are",
+    "were",
+    "instead",
+    "because",
+    "naming",
+    "convention",
+    "conventions",
+    "variables",
+    "identifiers",
+];
+
+/// The same for a preposition when one of these follows ("snake case for the column names"),
+/// while "on click" and "for each" stay identifiers.
+const CASING_PROSE_OBJECTS: &[&str] = &[
+    "the", "a", "an", "this", "these", "that", "our", "my", "your", "all", "most",
+];
+
+fn is_casing_prose(text: &str, cmd_start: usize, tokens: &[&str]) -> bool {
+    let word = |i: usize| {
+        tokens
+            .get(i)
+            .map(|t| t.trim_end_matches(|c: char| c.is_ascii_punctuation()))
+            .unwrap_or_default()
+            .to_ascii_lowercase()
+    };
+    let first = word(0);
+    CASING_PROSE_STARTS.contains(&first.as_str())
+        || (first == "is" && previous_word(text, cmd_start).is_empty())
+        || (matches!(
+            first.as_str(),
+            "for" | "in" | "on" | "at" | "by" | "as" | "with" | "from" | "to"
+        ) && CASING_PROSE_OBJECTS.contains(&word(1).as_str()))
+}
 
 const PREPOSITION_ID_PARTS: &[&str] = &[
     "id", "string", "file", "json", "user", "client", "event", "data", "token", "name",
@@ -368,6 +499,12 @@ pub fn format_casing_commands(text: &str) -> String {
         let rem = &text[cmd_end..];
         let tokens: Vec<&str> = rem.split_whitespace().collect();
         let mut words: Vec<&str> = Vec::new();
+
+        if is_casing_prose(text, cmd_start, &tokens) {
+            result.push_str(entire.as_str());
+            last_end = cmd_end;
+            continue;
+        }
 
         for (i, &t) in tokens.iter().enumerate() {
             let clean_t = t.trim_end_matches(|c: char| c.is_ascii_punctuation());
@@ -440,12 +577,10 @@ pub fn format_casing_commands(text: &str) -> String {
         };
 
         result.push_str(&transformed);
+        // The words are slices of `rem`, so this end is exact even when a word repeats.
         let last_word = words.last().unwrap();
-        if let Some(pos) = rem.find(last_word) {
-            last_end = cmd_end + pos + last_word.len();
-        } else {
-            last_end = cmd_end;
-        }
+        last_end =
+            cmd_end + (last_word.as_ptr() as usize - rem.as_ptr() as usize) + last_word.len();
     }
 
     result.push_str(&text[last_end..]);
@@ -463,9 +598,57 @@ fn capitalize(s: &str) -> String {
 }
 
 const ENGLISH_STOP_WORDS: &[&str] = &[
-    "of", "in", "to", "at", "on", "by", "for", "the", "a", "an", "is", "it", "as", "and", "or",
-    "salt", "code",
+    "a", "i", "am", "an", "as", "at", "be", "by", "do", "go", "he", "hi", "if", "in", "is", "it",
+    "me", "my", "no", "of", "oh", "ok", "on", "or", "so", "to", "up", "us", "we",
 ];
+
+/// "ten minus x" is arithmetic, not a flag.
+const NUMBER_WORDS: &[&str] = &[
+    "zero",
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "ten",
+    "eleven",
+    "twelve",
+    "thirteen",
+    "fourteen",
+    "fifteen",
+    "sixteen",
+    "seventeen",
+    "eighteen",
+    "nineteen",
+    "twenty",
+    "thirty",
+    "forty",
+    "fifty",
+    "sixty",
+    "seventy",
+    "eighty",
+    "ninety",
+    "hundred",
+    "thousand",
+    "million",
+    "billion",
+    "equals",
+    "equal",
+];
+
+/// Whether `flag` can be a short option: one or two letters that are not a word, or a longer
+/// cluster no English word could be ("xvf").
+fn is_short_flag(flag: &str) -> bool {
+    let lower = flag.to_ascii_lowercase();
+    if lower.len() <= 2 {
+        return !ENGLISH_STOP_WORDS.contains(&lower.as_str());
+    }
+    !lower.contains(['a', 'e', 'i', 'o', 'u', 'y'])
+}
 
 pub fn format_cli_flags(text: &str) -> String {
     let text = CLI_DOUBLE_DASH_REGEX.replace_all(text, "--$1");
@@ -479,7 +662,15 @@ pub fn format_cli_flags(text: &str) -> String {
         let end = entire.end();
         let flag = caps.get(1).unwrap().as_str();
 
-        if ENGLISH_STOP_WORDS.contains(&flag.to_ascii_lowercase().as_str()) {
+        if !is_short_flag(flag) {
+            continue;
+        }
+
+        let prev = previous_word(&text, start);
+        if prev.len() == 1
+            || NUMBER_WORDS.contains(&prev.as_str())
+            || DETERMINERS.contains(&prev.as_str())
+        {
             continue;
         }
 
@@ -511,13 +702,26 @@ pub fn format_cli_flags(text: &str) -> String {
 pub fn format_symbols(text: &str) -> String {
     let mut formatted = text.to_string();
     for (pattern, replacement) in CODE_SYMBOLS.iter() {
-        formatted = pattern.replace_all(&formatted, *replacement).to_string();
+        formatted = replace_unless(&formatted, pattern, replacement, |text, m| {
+            let prev = previous_word(text, m.start());
+            m.as_str().to_ascii_lowercase().starts_with("logical")
+                && (DETERMINERS.contains(&prev.as_str())
+                    || DESCRIPTIVE_CUES.contains(&prev.as_str()))
+        });
     }
     formatted
 }
 
 pub fn format_web_and_ext(text: &str) -> String {
-    WEB_AND_EXT_REGEX.replace_all(text, "$1.$2").to_string()
+    WEB_AND_EXT_REGEX
+        .replace_all(text, |caps: &Captures| {
+            if DETERMINERS.contains(&caps[1].to_ascii_lowercase().as_str()) {
+                caps[0].to_string()
+            } else {
+                format!("{}.{}", &caps[1], &caps[2])
+            }
+        })
+        .to_string()
 }
 
 pub fn format_spoken_parens(text: &str) -> String {
@@ -533,27 +737,13 @@ pub fn format_spoken_parens(text: &str) -> String {
 }
 
 pub fn format_layout(text: &str) -> String {
-    let mut result = String::with_capacity(text.len());
-    let mut last_end = 0;
-
-    for caps in SPOKEN_NEWLINE.captures_iter(text) {
-        let entire = caps.get(0).unwrap();
-        let start = entire.start();
-        let end = entire.end();
-
-        let post = text[end..].trim_start();
-        if let Some(next_word) = post.split_whitespace().next() {
-            if next_word.eq_ignore_ascii_case("of") {
-                continue;
-            }
-        }
-
-        result.push_str(&text[last_end..start]);
-        result.push('\n');
-        last_end = end;
-    }
-
-    result.push_str(&text[last_end..]);
+    let result = replace_unless(text, &SPOKEN_NEWLINE, "\n", |text, m| {
+        DETERMINERS.contains(&previous_word(text, m.start()).as_str())
+            || matches!(
+                next_word(text, m.end()).as_str(),
+                "of" | "item" | "items" | "character" | "characters"
+            )
+    });
     MULTI_NEWLINE_SPACE.replace_all(&result, "\n").to_string()
 }
 
@@ -804,5 +994,104 @@ mod tests {
             apply_technical_formatting("10 minus 5 is 5."),
             "10 minus 5 is 5."
         );
+    }
+
+    /// Ordinary sentences must come out exactly as recognized.
+    #[test]
+    fn test_prose_is_left_alone() {
+        for prose in [
+            "The option I prefer is the second one.",
+            "We have an option a lot of people like.",
+            "I have no control I can use here.",
+            "Let's go with option 2, not option 1.",
+            "Choose option B.",
+            "The night shift I worked was long.",
+            "He works the shift 9 to 5.",
+            "Windows 11 is installed but Windows 8 is not.",
+            "I use Windows a lot.",
+            "On Windows I use Edge.",
+            "We win a lot.",
+            "The command I ran failed.",
+            "The meta tab is open.",
+            "Who is in control home or away?",
+            "Ten minus five is five.",
+            "The temperature is minus five degrees.",
+            "Add a minus sign before the number.",
+            "x minus y is ten.",
+            "The dash cam recorded it.",
+            "He made a mad dash home.",
+            "Use snake case for the column names.",
+            "We prefer camel case in this file.",
+            "Snake case is better.",
+            "We should add a new line to the file.",
+            "We need a new line item in the budget.",
+            "Use an arrow function here.",
+            "The logical and operator short circuits.",
+            "It is logical and simple.",
+            "Optional chaining is useful.",
+            "My friend Ram called.",
+            "She will not use the dot app.",
+        ] {
+            assert_eq!(apply_technical_formatting(prose), prose);
+        }
+    }
+
+    #[test]
+    fn test_cued_commands_still_format() {
+        assert_eq!(
+            apply_technical_formatting("Press control a, then control c."),
+            "Press Ctrl + A, then Ctrl + C."
+        );
+        assert_eq!(
+            apply_technical_formatting("Hit option 2 or press shift delete."),
+            "Hit Option + 2 or press Shift + Delete."
+        );
+        assert_eq!(
+            apply_technical_formatting("Use command plus a here."),
+            "Use Cmd + A here."
+        );
+        assert_eq!(
+            apply_technical_formatting("Run tar minus xvf now."),
+            "Run tar -xvf now."
+        );
+        assert_eq!(
+            apply_technical_formatting("If a double equals b logical or c"),
+            "If a == b || c"
+        );
+        assert_eq!(
+            apply_technical_formatting("Use camel case on click and camel case is valid."),
+            "Use onClick and isValid."
+        );
+    }
+
+    #[test]
+    fn test_casing_with_repeated_words_does_not_duplicate_text() {
+        assert_eq!(
+            apply_technical_formatting("snake case user id use here"),
+            "user_id_use here"
+        );
+        assert_eq!(
+            apply_technical_formatting("camel case get data a data"),
+            "getDataAData"
+        );
+    }
+
+    /// Every English acceptance fixture in the lab's test-cases.md, as the model writes it.
+    #[test]
+    fn test_acceptance_fixtures_are_left_alone() {
+        for fixture in [
+            "Please move the planning call to Thursday at 3:30, not Friday.",
+            "The estimate is 12.5%, and the budget is 2000 rupees.",
+            "We should review PostgreSQL, Kubernetes, and the REST API before release.",
+            "Please move the meeting to tomorrow, and do not deploy today. First test the API on staging.",
+            "Use version 2.1, not 2.10. The timeout is 15 milliseconds.",
+            "Akshat will review the pull request after the integration tests pass.",
+            "Use OAuth with a JWT, and store session data in Redis.",
+            "Use Python, PyTorch, and NumPy, and run the FastAPI service in Docker.",
+            "Open a pull request on GitHub and check the CI/CD pipeline.",
+            "The API returned HTTP 429. Set the retry timeout to 500 milliseconds.",
+        ] {
+            assert_eq!(apply_technical_formatting(fixture), fixture);
+        }
     }
 }

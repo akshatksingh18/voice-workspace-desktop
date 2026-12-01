@@ -42,6 +42,33 @@ use crate::settings::{self, get_settings, ShortcutBinding};
 
 use super::handler::handle_shortcut_event;
 
+/// Transcribe bindings whose modifiers can be held while recording, with the ID
+/// of the extra cancel shortcut registered for each.
+const HELD_CANCEL_IDS: [(&str, &str); 2] = [
+    ("transcribe", "cancel_held_transcribe"),
+    (
+        "transcribe_with_post_process",
+        "cancel_held_transcribe_with_post_process",
+    ),
+];
+
+/// The cancel shortcut as it looks while a push-to-talk shortcut is held.
+///
+/// handy-keys only matches a hotkey when no other modifier is down, so plain
+/// Escape never fires while e.g. Left Alt+Space is held. Returns `None` when
+/// the transcribe shortcut adds no modifier, or either string does not parse.
+fn held_cancel_hotkey(cancel: &str, transcribe: &str) -> Option<String> {
+    let cancel: Hotkey = cancel.parse().ok()?;
+    let transcribe: Hotkey = transcribe.parse().ok()?;
+    let modifiers = cancel.modifiers | transcribe.modifiers;
+    if modifiers == cancel.modifiers {
+        return None;
+    }
+    let held = Hotkey::new(modifiers, cancel.key).ok()?;
+    // Never take over the transcribe shortcut itself.
+    (held != transcribe).then(|| held.to_handy_string())
+}
+
 /// Commands that can be sent to the hotkey manager thread
 enum ManagerCommand {
     Register {
@@ -132,7 +159,12 @@ impl HandyKeysState {
                         binding_id, hotkey_string, event.state
                     );
                     let is_pressed = event.state == HotkeyState::Pressed;
-                    handle_shortcut_event(&app, binding_id, hotkey_string, is_pressed);
+                    let action_id = if HELD_CANCEL_IDS.iter().any(|(_, id)| id == binding_id) {
+                        "cancel"
+                    } else {
+                        binding_id.as_str()
+                    };
+                    handle_shortcut_event(&app, action_id, hotkey_string, is_pressed);
                 }
             }
 
@@ -462,7 +494,40 @@ pub fn register_shortcut(app: &AppHandle, binding: ShortcutBinding) -> Result<()
     let state = app
         .try_state::<HandyKeysState>()
         .ok_or("HandyKeysState not initialized")?;
-    state.register(&binding)
+    state.register(&binding)?;
+
+    if binding.id == "cancel" {
+        register_held_cancel(app, &state, &binding);
+    }
+    Ok(())
+}
+
+/// Register cancel again with each transcribe shortcut's modifiers, so it also
+/// works while a push-to-talk shortcut is held down.
+fn register_held_cancel(app: &AppHandle, state: &HandyKeysState, cancel: &ShortcutBinding) {
+    let settings = get_settings(app);
+    for (transcribe_id, held_id) in HELD_CANCEL_IDS {
+        if transcribe_id == "transcribe_with_post_process" && !settings.post_process_enabled {
+            continue;
+        }
+        let Some(hotkey) = settings
+            .bindings
+            .get(transcribe_id)
+            .and_then(|t| held_cancel_hotkey(&cancel.current_binding, &t.current_binding))
+        else {
+            continue;
+        };
+        let held = ShortcutBinding {
+            id: held_id.to_string(),
+            current_binding: hotkey,
+            ..cancel.clone()
+        };
+        // Both transcribe shortcuts may use the same modifiers; the second
+        // registration then fails and the first already covers it.
+        if let Err(e) = state.register(&held) {
+            debug!("Could not register held cancel shortcut {}: {}", held_id, e);
+        }
+    }
 }
 
 /// Unregister a shortcut
@@ -470,6 +535,20 @@ pub fn unregister_shortcut(app: &AppHandle, binding: ShortcutBinding) -> Result<
     let state = app
         .try_state::<HandyKeysState>()
         .ok_or("HandyKeysState not initialized")?;
+    if binding.id == "cancel" {
+        for (_, held_id) in HELD_CANCEL_IDS {
+            let held = ShortcutBinding {
+                id: held_id.to_string(),
+                ..binding.clone()
+            };
+            if let Err(e) = state.unregister(&held) {
+                debug!(
+                    "Could not unregister held cancel shortcut {}: {}",
+                    held_id, e
+                );
+            }
+        }
+    }
     state.unregister(&binding)
 }
 
@@ -526,4 +605,48 @@ pub fn stop_handy_keys_recording(app: AppHandle) -> Result<(), String> {
     let result = state.stop_recording();
     super::resume_all_shortcuts(&app);
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn matches_while_holding(cancel: &str, transcribe: &str) -> bool {
+        let held: Hotkey = transcribe.parse().unwrap();
+        let cancel: Hotkey = cancel.parse().unwrap();
+        cancel.modifiers.matches(held.modifiers)
+    }
+
+    #[test]
+    fn plain_escape_does_not_match_while_a_modifier_is_held() {
+        assert!(!matches_while_holding("escape", "alt_left+space"));
+        assert!(!matches_while_holding("escape", "ctrl_left+s"));
+    }
+
+    #[test]
+    fn held_cancel_matches_while_the_transcribe_shortcut_is_held() {
+        for transcribe in [
+            "alt_left+space",
+            "ctrl_left+s",
+            "ctrl+shift+space",
+            "ctrl_left+super_left",
+        ] {
+            let held = held_cancel_hotkey("escape", transcribe).unwrap();
+            let parsed: Hotkey = held.parse().unwrap();
+            assert_eq!(parsed.key, "escape".parse::<Hotkey>().unwrap().key);
+            assert!(matches_while_holding(&held, transcribe), "{held}");
+        }
+    }
+
+    #[test]
+    fn held_cancel_is_skipped_when_it_adds_nothing() {
+        // No modifier to hold, already included, or the transcribe key itself.
+        assert_eq!(held_cancel_hotkey("escape", "f8"), None);
+        assert_eq!(
+            held_cancel_hotkey("alt_left+escape", "alt_left+space"),
+            None
+        );
+        assert_eq!(held_cancel_hotkey("escape", "alt_left+escape"), None);
+        assert_eq!(held_cancel_hotkey("", "alt_left+space"), None);
+    }
 }

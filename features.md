@@ -50,8 +50,12 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   → `--flag`, `minus m` → `-m`), code operators (`fat arrow` → `=>`, `double equals` → `==`,
   `logical and` → `&&`, `std::fs`), web/file extensions (`.com`, `.json`, `.ts`), and canonical
   developer casing for pervasive terms (`GitHub`, `PostgreSQL`, `REST API`, `OAuth`, `JWT`, `ARM64`).
-  Protected against prose false positives (e.g. "a dash of salt", "10 minus 5", "control a few variables").
-  Verified with 41 unit tests in `src-tauri/src/audio_toolkit/technical_formatter.rs`.
+  Everyday words need a cue before they become a shortcut ("press option 2", "command plus a"), so
+  "option 2", "Windows 8", "a new line", "ten minus five" and "snake case for the column names" stay
+  prose. Unit tests in `src-tauri/src/audio_toolkit/technical_formatter.rs` cover each conversion, a
+  list of prose sentences and the lab's fixtures; the prose rules are in v0.10.2
+  and later, and the formatter has no live test. Known leftovers: "greater than or equal to" becomes ">=", and
+  bracket words convert even in prose ("close bracket shelving").
 - **Roman Hinglish (dormant):** local Hindi-script conversion before and after optional cleanup,
   fail-closed on unsupported symbols, never combined with translation. History shows delivery
   text; _Show raw recognition (recovery only)_ reveals the preserved ASR.
@@ -63,14 +67,18 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
 
 ## Verification
 
-At commit `a61d1b18` (the feature port) the full Rust suite passed
-([run 40485230453](https://github.com/akshatksingh18/voice-workspace-desktop/actions/runs/40485230453))
-and the Windows ARM64 release build with its CPU-only device check passed
-([run 40485233651](https://github.com/akshatksingh18/voice-workspace-desktop/actions/runs/40485233651)).
+At the feature port (`a61d1b18`) the full Rust suite and the Windows ARM64 release build with its
+CPU-only device check passed in CI.
 The standalone makeover then passed Rust tests, code quality (lint, format, model-language
 coverage, keyboard and history-delivery tests, production build) and Playwright; the deployed exe
 is recorded in `../voice-workspace/setup.md`. Re-warm and early phrases are covered by the
-policy unit tests and compile checks only; their behavior on this engine is not yet live-tested.
+policy unit tests and compile checks, and by the live runs in `../voice-workspace/performance.md`;
+Escape during an early phrase is not yet live-tested.
+
+While recording, the cancel shortcut is also registered with each transcribe shortcut's modifiers
+(`held_cancel_hotkey` in `src-tauri/src/shortcut/handy_keys.rs`), because handy-keys ignores plain
+Escape while Left Alt or another modifier is held. Unit-tested against the library's matching rule,
+not live-tested. In v0.10.2 and later; earlier releases cannot cancel during such a hold.
 
 Earlier evidence still applies to unchanged behavior: eight converter tests, six history-delivery
 checks and 48 diagnostic/text-filter regressions pass. Akshat accepted the Parakeet profile's live
