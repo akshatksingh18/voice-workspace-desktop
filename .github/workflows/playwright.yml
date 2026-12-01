@@ -35,8 +35,8 @@ jobs:
       - name: Run Playwright tests
         run: bun run test:playwright
 
-      - name: Upload test results
-        if: failure()
+      - name: Upload the report, with its screenshots
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: playwright-report
