@@ -3,7 +3,7 @@ import React, { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { commands, type Note, type NoteFilter } from "@/bindings";
-import { errorText, ok, openDraft, takeUnsavedDraft } from "./noteBackend";
+import { errorText, ok, openDraft, unsavedDraft } from "./noteBackend";
 import type { NoteDraft } from "./noteDraft";
 import { NoteEditor } from "./NoteEditor";
 import { NoteList } from "./NoteList";
@@ -20,7 +20,7 @@ export const NotesPage: React.FC = () => {
   const { t } = useTranslation();
   const [filter, setFilter] = useState(ALL_NOTES);
   const [view, setView] = useState<View>(() => {
-    const draft = takeUnsavedDraft();
+    const draft = unsavedDraft();
     return draft ? { name: "note", draft } : { name: "list" };
   });
   const showList = useCallback(() => setView({ name: "list" }), []);

@@ -32,8 +32,5 @@ export const closeDraft = async (draft: NoteDraft) => {
   if (saved && unsaved === draft) unsaved = null;
 };
 
-export const takeUnsavedDraft = (): NoteDraft | null => {
-  const draft = unsaved;
-  unsaved = null;
-  return draft;
-};
+/** Read while rendering, which React may repeat, so it changes nothing. */
+export const unsavedDraft = () => unsaved;
