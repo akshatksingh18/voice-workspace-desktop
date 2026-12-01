@@ -162,7 +162,7 @@ const Tags: React.FC<{ draft: NoteDraft }> = ({ draft }) => {
         onBlur={add}
         placeholder={t("notes.tagPlaceholder")}
         aria-label={t("notes.addTag")}
-        className="w-20 rounded-md border border-transparent bg-transparent px-2 text-xs hover:border-line-strong focus:border-logo-primary focus:outline-none"
+        className="w-20 rounded-md border border-transparent bg-transparent px-2 text-xs placeholder:text-ink-3 hover:border-line-strong focus:border-logo-primary focus:outline-none"
       />
     </div>
   );

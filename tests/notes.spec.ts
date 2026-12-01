@@ -202,7 +202,7 @@ const openNotes = async (page: Page) => {
 
 const shot = async (page: Page, name: string) => {
   await test.info().attach(name, {
-    body: await page.screenshot(),
+    body: await page.screenshot({ animations: "disabled" }),
     contentType: "image/png",
   });
 };
@@ -286,6 +286,9 @@ test.describe("Notes page", () => {
     await body(page).pressSequentially("Hello. ");
     await page.evaluate(() => (window as any).dictate(1, "Spoken."));
     await expect(page.getByText(/Nothing was overwritten/)).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Dictations" }),
+    ).toContainText("1");
     await shot(page, "conflict");
     await page.getByRole("button", { name: "Keep both" }).click();
     await expect(page.getByText(/^Saved /)).toBeVisible();
@@ -343,6 +346,7 @@ test.describe("Notes page", () => {
     );
     await shot(page, "dark list");
     await row(page, "Trip list").click();
+    await expect(body(page)).toBeVisible();
     await shot(page, "dark editor");
   });
 });
