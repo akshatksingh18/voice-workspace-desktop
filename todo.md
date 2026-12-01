@@ -46,8 +46,8 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
 - [ ] Consented Windows two-source capture spike; compare OpenWhispr/Meetily and native adapters.
 - [ ] Review exact component/dependency/model/asset licenses; no Natively code copied.
 - [ ] Select capture module and define versioned audio/session/segment contracts.
-- [ ] Notes (N1): pass CI on the page (see features.md), look at it in the app, then Akshat's live
-      test with no dictation regression.
+- [ ] Notes (N1): look at the page in the Windows app, then Akshat's live test with no dictation
+      regression.
 - [ ] Manual meeting start/pause/stop, gap reporting, durable transcript and human speaker locks.
 - [ ] Test echo/duplicates/overlap/devices/sleep/crash/disk-full before confidential meetings.
 - [ ] Meeting notes MVP: live per-speaker blocks, copy-per-block, history + search, unknown

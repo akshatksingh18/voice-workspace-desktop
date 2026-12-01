@@ -88,10 +88,12 @@ In source, not in a release: personal notes (N1) and their page.
   recording also appears in History, which is the recovery if the note cannot be written.
 - **Export** opens the system's save dialog; the interface never passes a path.
 
-Evidence: at `9b0bb614` the store, commands and dictation path compile and pass in CI (Rust tests,
-code quality, Windows ARM64 build). The page's autosave and merge checks (`noteDraft.test.ts`, 15) pass
-locally; the page itself and the note ID in the recording event have not been compiled, run or
-looked at. Nothing has been dictated into a note yet; that is Akshat's live test.
+Evidence: at `d10908f6` CI passes the Windows ARM64 build, code quality (with `noteDraft.test.ts`, 15
+autosave and merge checks)
+and Playwright (`tests/notes.spec.ts`: 8 tests of the page in Chromium against a stand-in backend, with
+screenshots reviewed in both themes), and the Rust tests pass at `c5da122f`, whose Rust code is the
+same. The page has not run against the real backend or in the Windows app, and nothing has been
+dictated into a note; that is Akshat's live test.
 
 ## Verification
 
