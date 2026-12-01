@@ -77,14 +77,14 @@ Voice Workspace is a cross-platform desktop speech-to-text application built wit
 - `App.tsx` - Main component with onboarding flow
 - `components/` - React UI components:
   - `settings/` - Settings UI
+  - `notes/` - Notes page; `noteDraft.ts` is the autosave and merge logic, with `noteDraft.test.ts`
   - `model-selector/` - Model management interface
   - `onboarding/` - First-run experience
   - `overlay/` - Recording overlay UI
-  - `shared/`, `ui/`, `icons/`, `footer/` - Shared components (`ui/Badge.tsx` is unused: no import, not
-    exported from `ui/index.ts`, left from Handy's models page; remove it in the next frontend code
-    change, with the CI frontend checks)
+  - `shared/`, `ui/`, `icons/`, `footer/` - Shared components
 - `hooks/useSettings.ts` - Settings state management hook
 - `stores/settingsStore.ts` - Zustand store for settings
+- `stores/noteDictationStore.ts` - The dictation into a note, followed while the Notes page is closed
 - `bindings.ts` - Auto-generated Tauri type bindings (via tauri-specta)
 - `overlay/` - Recording overlay window entry point
 - `lib/types.ts` - Shared TypeScript type definitions

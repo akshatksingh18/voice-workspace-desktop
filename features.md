@@ -2,8 +2,8 @@
 
 What this app does now, on top of the code inherited from Handy, and how each feature was
 checked. Test results and timings belong in the lab's `../voice-workspace/performance.md` and
-`../voice-workspace/setup.md`. Only dictation is built for use; the [notes core](#notes-core-no-page-yet)
-is in source without a page, and the rest of notes and meeting notes is planned
+`../voice-workspace/setup.md`. Only dictation is released; [notes](#notes)
+are in source, not in a release, and meeting notes are planned
 ([product-framework.md](product-framework.md), [plans/meeting-notes.md](plans/meeting-notes.md)). No
 restricted Granola/Natively code is used here.
 
@@ -56,7 +56,8 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   list of prose sentences and the lab's fixtures; the prose rules are in v0.10.2
   and later. The formatter has a synthetic-speech run (lab `performance.md`) but no live test. That
   run found shortcuts the recognizer joins itself ("Ctrl-Shift-P", "CtrlShift-P") left as they
-  were; the fix is in source, not in a release. Known leftovers: "greater than or equal to" becomes ">=", and
+  were; the fix is in source, not in a release, and passed a rerun on the CI build of `9b0bb614`.
+  Known leftovers: "greater than or equal to" becomes ">=", and
   bracket words convert even in prose ("close bracket shelving").
 - **Roman Hinglish (dormant):** local Hindi-script conversion before and after optional cleanup,
   fail-closed on unsupported symbols, never combined with translation. History shows delivery
@@ -67,24 +68,30 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   content-free native benchmark (batch or paced streaming, optional local gold/vocabulary scoring);
   it does not cover the GUI, microphone, VAD, history or paste.
 
-## Notes core (no page yet)
+## Notes
 
-In source, not in a release: the storage, commands and dictation path for personal notes (N1). No
-page uses it until Akshat picks a mockup, so nothing changes for a user.
+In source, not in a release: personal notes (N1) and their page.
 
+- **Page** (`src/components/notes/`), in the sidebar after History: a list with search, tags and
+  Trash, and one note at a time with Dictate, its dictations as transcribed, export, title, tags and
+  Trash. A new note is stored once it has text. Restore and Delete forever (asks first) are in Trash.
 - **Store** (`src-tauri/src/managers/notes.rs`): its own `notes.db` in the app data folder, opened
   on first use. Titles, bodies, tags, word-prefix search (FTS5), trash, delete from trash only, and
   Markdown export. A database from a newer version is refused, not changed.
 - **Autosave without overwriting:** each save names the revision it was based on; if the note
-  changed since (a dictation arrived), nothing is written and the stored note comes back.
+  changed since (a dictation arrived), nothing is written and the stored note comes back. The page
+  then offers to keep both texts, and keeps both by itself when the note is left. A note that cannot
+  be saved keeps its text, offers another try and reopens with the page.
 - **Dictate to note** (`commands/notes.rs`, `actions.rs`): explicit start and stop on one note,
   through the same recorder and transcription path as dictation. The text goes to that note and is
   never pasted, and the note keeps each dictation as transcribed beside what was inserted. The
   recording also appears in History, which is the recovery if the note cannot be written.
 - **Export** opens the system's save dialog; the interface never passes a path.
 
-Evidence: 18 store unit tests pass offline. The rest has not been compiled or run: it needs CI,
-then the page and Akshat's live test.
+Evidence: at `9b0bb614` the store, commands and dictation path compile and pass in CI (Rust tests,
+code quality, Windows ARM64 build). The page's autosave and merge checks (`noteDraft.test.ts`, 15) pass
+locally; the page itself and the note ID in the recording event have not been compiled, run or
+looked at. Nothing has been dictated into a note yet; that is Akshat's live test.
 
 ## Verification
 

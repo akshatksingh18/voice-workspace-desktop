@@ -10,7 +10,7 @@ decisions D1–D6 are recorded in `architecture.md`.
 
 **Status:** English dictation in acceptance (G1), Windows-first; the Snapdragon X laptop runs
 the release recorded in the lab's `setup.md`; next is the hands-on sitting in its
-`testing-guide.md`. At Akshat's request notes are being built alongside G1 (core in source, no page);
+`testing-guide.md`. At Akshat's request notes are being built alongside G1 (core and page in source);
 meeting notes follow once G1 passes ([todo.md](todo.md)).
 
 ## Files
@@ -33,7 +33,7 @@ meeting notes follow once G1 passes ([todo.md](todo.md)).
 - `windows-local-setup.md` — CI workflows, Windows build recipes, verified runs and limits; read
   before rebuilding.
 - `features.md` — what the app does now (English profile, full-recording mode, idle re-warm,
-  early phrases, diagnostics) and its evidence; read before feature changes.
+  early phrases, diagnostics, unreleased notes) and its evidence; read before feature changes.
 - `docs/troubleshooting.md` — platform notes and troubleshooting carried over from Handy's README;
   the in-app Linux and Secure Input help links point here.
 - `src-tauri/` — Rust/Tauri backend, transcription pipeline, packaging config and icons.

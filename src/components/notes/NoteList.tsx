@@ -1,0 +1,263 @@
+/** The notes, newest change first: search, tags and the trash. */
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Plus } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import {
+  commands,
+  events,
+  type NoteFilter,
+  type NoteSummary,
+} from "@/bindings";
+import { formatDateTime } from "@/utils/dateFormat";
+import { Alert } from "../ui/Alert";
+import { Button } from "../ui/Button";
+import { ok } from "./noteBackend";
+
+const PAGE_SIZE = 30;
+const SEARCH_DELAY_MS = 200;
+
+const Chip: React.FC<{
+  on: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}> = ({ on, onClick, children }) => (
+  <button
+    type="button"
+    aria-pressed={on}
+    onClick={onClick}
+    className={`cursor-pointer rounded-md border px-2 py-0.5 text-xs transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-logo-primary ${
+      on
+        ? "border-logo-primary bg-logo-primary/80 text-text"
+        : "border-line-strong text-ink-2 hover:bg-wash"
+    }`}
+  >
+    {children}
+  </button>
+);
+
+const NoteRow: React.FC<{
+  note: NoteSummary;
+  onOpen: () => void;
+}> = ({ note, onOpen }) => {
+  const { t, i18n } = useTranslation();
+  const date = formatDateTime(
+    String(Math.floor(note.updated_at / 1000)),
+    i18n.language,
+  );
+  // An untitled note is known by how its text starts.
+  const heading = note.title || note.preview || t("notes.untitled");
+  const preview = note.title ? note.preview : "";
+
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="block w-full cursor-pointer px-4 py-2.5 text-start transition-colors hover:bg-wash focus:outline-none focus-visible:bg-wash"
+    >
+      <span className="flex items-baseline justify-between gap-3">
+        <span className="truncate text-sm font-semibold">{heading}</span>
+        <span className="shrink-0 text-xs text-ink-3">{date}</span>
+      </span>
+      {preview && (
+        <span className="mt-0.5 block truncate text-sm text-ink-2">
+          {preview}
+        </span>
+      )}
+      {note.tags.length > 0 && (
+        <span className="mt-1.5 flex flex-wrap gap-1.5">
+          {note.tags.map((tag) => (
+            <span
+              key={tag}
+              className="rounded-md border border-line-strong px-2 text-xs text-ink-2"
+            >
+              {tag}
+            </span>
+          ))}
+        </span>
+      )}
+    </button>
+  );
+};
+
+interface NoteListProps {
+  filter: NoteFilter;
+  onFilter: (filter: NoteFilter) => void;
+  onOpen: (id: number) => void;
+  onNew: () => void;
+}
+
+export const NoteList: React.FC<NoteListProps> = ({
+  filter,
+  onFilter,
+  onOpen,
+  onNew,
+}) => {
+  const { t } = useTranslation();
+  const [search, setSearch] = useState(filter.search ?? "");
+  const [notes, setNotes] = useState<NoteSummary[]>([]);
+  const [tags, setTags] = useState<string[]>([]);
+  const [hasMore, setHasMore] = useState(false);
+  const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  /** The newest request; an older one's answer is dropped. */
+  const request = useRef(0);
+
+  const load = useCallback(
+    async (offset: number) => {
+      const current = ++request.current;
+      try {
+        const [page, known] = await Promise.all([
+          commands.listNotes(filter, offset, PAGE_SIZE).then(ok),
+          offset === 0 ? commands.listNoteTags().then(ok) : null,
+        ]);
+        if (current !== request.current) return;
+        setNotes((shown) => {
+          if (offset === 0) return page.notes;
+          const ids = new Set(shown.map((note) => note.id));
+          return [...shown, ...page.notes.filter((note) => !ids.has(note.id))];
+        });
+        if (known) setTags(known);
+        setHasMore(page.has_more);
+        setState("ready");
+      } catch (error) {
+        if (current !== request.current) return;
+        console.error("Failed to load notes:", error);
+        setState("failed");
+      }
+    },
+    [filter],
+  );
+
+  useEffect(() => {
+    load(0);
+    return () => {
+      request.current++;
+    };
+  }, [load]);
+
+  // A dictation can land in a note while the list is open.
+  useEffect(() => {
+    const unlisten = events.noteDictatedEvent.listen(() => load(0));
+    return () => {
+      unlisten.then((stop) => stop());
+    };
+  }, [load]);
+
+  useEffect(() => {
+    const wanted = search.trim() || null;
+    if (wanted === filter.search) return;
+    const timer = setTimeout(
+      () => onFilter({ ...filter, search: wanted }),
+      SEARCH_DELAY_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [search, filter, onFilter]);
+
+  // The last note with the chosen tag may have just lost it.
+  useEffect(() => {
+    if (state === "ready" && filter.tag && !tags.includes(filter.tag)) {
+      onFilter({ ...filter, tag: null });
+    }
+  }, [state, tags, filter, onFilter]);
+
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+    if (!sentinel || !hasMore) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) load(notes.length);
+      },
+      { root: scrollRef.current, rootMargin: "200px" },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMore, load, notes.length]);
+
+  const emptyText =
+    filter.search || filter.tag
+      ? t("notes.noMatch")
+      : filter.trash
+        ? t("notes.trashEmpty")
+        : t("notes.empty");
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <div className="flex items-center justify-between px-4">
+        <h2 className="text-xs font-medium uppercase tracking-wide text-ink-3">
+          {t("notes.title")}
+        </h2>
+        <Button
+          onClick={onNew}
+          variant="secondary"
+          size="sm"
+          className="flex items-center gap-2"
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          <span>{t("notes.new")}</span>
+        </Button>
+      </div>
+      <input
+        type="search"
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
+        placeholder={t("notes.search")}
+        aria-label={t("notes.search")}
+        className="w-full rounded-lg border border-line-strong bg-background px-3 py-1.5 text-sm focus:border-logo-primary focus:outline-none"
+      />
+      <div className="flex flex-wrap gap-1.5">
+        {tags.map((tag) => (
+          <Chip
+            key={tag}
+            on={filter.tag === tag}
+            onClick={() =>
+              onFilter({ ...filter, tag: filter.tag === tag ? null : tag })
+            }
+          >
+            {tag}
+          </Chip>
+        ))}
+        <Chip
+          on={filter.trash}
+          onClick={() =>
+            onFilter({ ...filter, tag: null, trash: !filter.trash })
+          }
+        >
+          {t("notes.trash")}
+        </Chip>
+      </div>
+      {state === "failed" ? (
+        <>
+          <Alert variant="error">{t("notes.loadFailed")}</Alert>
+          <div>
+            <Button variant="secondary" size="sm" onClick={() => load(0)}>
+              {t("notes.tryAgain")}
+            </Button>
+          </div>
+        </>
+      ) : (
+        state === "ready" && (
+          <div
+            ref={scrollRef}
+            className="min-h-0 overflow-y-auto rounded-lg border border-line bg-background"
+          >
+            {notes.length === 0 ? (
+              <p className="p-6 text-center text-sm text-ink-2">{emptyText}</p>
+            ) : (
+              <div className="divide-y divide-line">
+                {notes.map((note) => (
+                  <NoteRow
+                    key={note.id}
+                    note={note}
+                    onOpen={() => onOpen(note.id)}
+                  />
+                ))}
+              </div>
+            )}
+            <div ref={sentinelRef} className="h-px" />
+          </div>
+        )
+      )}
+    </div>
+  );
+};

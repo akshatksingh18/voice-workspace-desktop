@@ -1365,7 +1365,11 @@ export type RecordingPhase =
  */
 "cancelled"
 export type RecordingRetentionPeriod = "never" | "preserve_limit" | "days_3" | "weeks_2" | "months_3"
-export type RecordingStateEvent = { phase: RecordingPhase }
+export type RecordingStateEvent = { phase: RecordingPhase;
+/**
+ * The note a recording that just started goes into; unset otherwise.
+ */
+note_id: number | null }
 /**
  * A retired ONNX model found on disk.
  */

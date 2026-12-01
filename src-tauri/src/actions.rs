@@ -83,7 +83,7 @@ pub fn note_source(id: i64) -> String {
     format!("note:{id}")
 }
 
-fn parse_note_source(source: &str) -> Option<i64> {
+pub fn parse_note_source(source: &str) -> Option<i64> {
     source.strip_prefix("note:")?.parse().ok()
 }
 

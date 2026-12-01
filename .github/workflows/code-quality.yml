@@ -64,6 +64,9 @@ jobs:
       - name: Test retained history delivery
         run: bun src/components/settings/history/deliveryText.test.ts
 
+      - name: Test note saving and merging
+        run: bun src/components/notes/noteDraft.test.ts
+
       - name: Run ESLint
         run: bun run lint
 

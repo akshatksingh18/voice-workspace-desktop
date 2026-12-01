@@ -1,4 +1,4 @@
-use crate::actions::ACTION_MAP;
+use crate::actions::{parse_note_source, ACTION_MAP, NOTE_BINDING};
 use crate::managers::audio::AudioRecordingManager;
 use crate::settings::ShortcutActivation;
 use log::{debug, error, warn};
@@ -32,10 +32,16 @@ pub enum RecordingPhase {
 #[derive(Clone, Debug, Serialize, Deserialize, Type, tauri_specta::Event)]
 pub struct RecordingStateEvent {
     pub phase: RecordingPhase,
+    /// The note a recording that just started goes into; unset otherwise.
+    pub note_id: Option<i64>,
 }
 
 fn emit_recording_phase(app: &AppHandle, phase: RecordingPhase) {
-    if let Err(e) = (RecordingStateEvent { phase }).emit(app) {
+    emit_recording_state(app, phase, None);
+}
+
+fn emit_recording_state(app: &AppHandle, phase: RecordingPhase, note_id: Option<i64>) {
+    if let Err(e) = (RecordingStateEvent { phase, note_id }).emit(app) {
         warn!("Failed to emit recording state {phase:?}: {e}");
     }
 }
@@ -727,7 +733,10 @@ fn run_effect(app: &AppHandle, state: &mut CoordinatorState, effect: Effect) {
             let started = start(app, &binding_id, &hotkey_string);
             state.on_start_result(&binding_id, started);
             if started {
-                emit_recording_phase(app, RecordingPhase::Started);
+                let note_id = (binding_id == NOTE_BINDING)
+                    .then(|| parse_note_source(&hotkey_string))
+                    .flatten();
+                emit_recording_state(app, RecordingPhase::Started, note_id);
             }
         }
         Effect::Stop {

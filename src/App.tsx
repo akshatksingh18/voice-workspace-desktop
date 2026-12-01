@@ -72,6 +72,9 @@ const renderSettingsContent = (
   return <ActiveComponent />;
 };
 
+/** Sections that fill the window instead of scrolling the page. */
+const FILLS_WINDOW: SidebarSection[] = ["models", "notes"];
+
 function App() {
   const { t, i18n } = useTranslation();
   const [onboardingStep, setOnboardingStep] = useState<OnboardingStep | null>(
@@ -428,9 +431,9 @@ function App() {
           {/* Scrollable content area */}
           <div className="flex-1 flex flex-col overflow-hidden">
             <div ref={settingsScrollRef} className="flex-1 overflow-y-auto">
-              {/* Models fills the window: its table scrolls, not the page. */}
+              {/* Models and Notes fill the window: they scroll, not the page. */}
               <div
-                className={`flex flex-col items-center p-4 gap-4 ${currentSection === "models" ? "h-full" : ""}`}
+                className={`flex flex-col items-center p-4 gap-4 ${FILLS_WINDOW.includes(currentSection) ? "h-full" : ""}`}
               >
                 <SecureInputWarning />
                 {renderSettingsContent(

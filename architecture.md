@@ -4,7 +4,7 @@
 This app implements preload/warm-up, diagnostics, an opt-in full-recording mode and a
 dictionary prefix-preservation fix; English-only dictation is active,
 with the experimental Hindi converter dormant.
-The notes core is in source without a page; no meeting module exists.
+Notes are in source, not released; no meeting module exists.
 [features.md](features.md) owns what is built.
 
 ## Ownership and consolidation

@@ -6,6 +6,7 @@ import {
   History,
   Info,
   Mic,
+  NotebookPen,
   Sparkles,
   Cpu,
 } from "lucide-react";
@@ -19,6 +20,7 @@ import {
   PostProcessingSettings,
   ModelsSettings,
 } from "./settings";
+import { NotesPage } from "./notes/NotesPage";
 
 export type SidebarSection = keyof typeof SECTIONS_CONFIG;
 
@@ -49,6 +51,12 @@ export const SECTIONS_CONFIG = {
     labelKey: "sidebar.history",
     icon: History,
     component: HistorySettings,
+    enabled: () => true,
+  },
+  notes: {
+    labelKey: "sidebar.notes",
+    icon: NotebookPen,
+    component: NotesPage,
     enabled: () => true,
   },
   models: {
