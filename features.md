@@ -92,8 +92,12 @@ Evidence: at `d10908f6` CI passes the Windows ARM64 build, code quality (with `n
 autosave and merge checks)
 and Playwright (`tests/notes.spec.ts`: 8 tests of the page in Chromium against a stand-in backend, with
 screenshots reviewed in both themes), and the Rust tests pass at `c5da122f`, whose Rust code is the
-same. The page has not run against the real backend or in the Windows app, and nothing has been
-dictated into a note; that is Akshat's live test.
+same. That ARM64 build also ran as a hidden portable copy with made-up notes, driven through
+WebView2's local debugging port: create, title and tags, autosave, leaving mid-edit, search, tag
+filters, a stale save refused and both texts kept, trash, restore, delete forever (Cancel keeps the
+note), paging past 30 notes, and notes surviving a restart; the log held no note text. Dictate and
+export were not pressed (no recording, no save dialog), so nothing has been dictated into a note;
+that is Akshat's live test.
 
 ## Verification
 
