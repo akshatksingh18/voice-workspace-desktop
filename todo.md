@@ -8,8 +8,9 @@ Open items only, highest priority first; finished items are in Git history. Proj
 
 Both laptops:
 
-- [ ] Accept one build: install v0.11.0 (the formatter's prose fixes, Escape cancelling while a
-      push-to-talk shortcut with a modifier is held, and Notes) and accept on that build.
+- [ ] Accept one build: v0.11.0 (the formatter's prose fixes, Escape cancelling while a
+      push-to-talk shortcut with a modifier is held, and Notes) is installed on the Snapdragon
+      laptop; install it on the x64 laptop and accept on that build.
 - [ ] Run the hands-on sitting in the lab's testing-guide.md; it covers the next four items and the
       plugged-in timing.
 - [ ] Broaden technical/punctuation fixtures (T01–T07 written, not yet spoken) and measure live
