@@ -53,6 +53,9 @@ small checks, such as one module's unit tests; full builds stay in CI. Windows r
 (Smart App Control off; nothing bypassed). The deployed copy and its rollback copies are recorded
 in `../voice-workspace/setup.md`.
 
+Keep any portable copy in a short folder: once the model's path under `Data/` passes Windows'
+260-character limit, the speech library cannot load it (seen with a test copy in a deep temp folder).
+
 The `arm64-rewarm` branch stays on GitHub as the source of the older rollback exes.
 
 ## x64 laptop (NVIDIA)

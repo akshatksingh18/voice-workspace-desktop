@@ -29,6 +29,10 @@ pub fn apply_autostart(app: &AppHandle, enabled: bool) {
     let manager = app.autolaunch();
     let result = if enabled {
         manager.enable()
+    } else if matches!(manager.is_enabled(), Ok(false)) {
+        // Nothing to remove; disabling a missing entry fails on Windows
+        // ("cannot find the file") and would log a warning on every launch.
+        Ok(())
     } else {
         manager.disable()
     };
