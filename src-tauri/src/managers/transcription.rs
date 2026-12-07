@@ -2147,9 +2147,10 @@ mod tests {
             &languages(&["en", "pt", "es", "de"]),
         );
 
+        // Detected as English, so the open sentence also gets its period.
         assert_eq!(
             result,
-            "so the weather forecast said it would probably rain throughout the whole weekend"
+            "so the weather forecast said it would probably rain throughout the whole weekend."
         );
     }
 
