@@ -65,7 +65,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   `06402781`; on the ARM64 CI build of `a792e976` the synthetic clips that lacked one (14 of 16)
   now end with a period, the two ending in `--release` stay as spoken and the other 43 clips are
   unchanged. Not live-tested.
-- **Everyday-use additions (on `main`, not yet released or live-tested):**
+- **Everyday-use additions (v0.12.0 and later; not live-tested):**
   - _Word Replacements_ (Settings → Advanced → Transcription; `apply_word_replacements` in
     `audio_toolkit/text.rs`): exact phrase fixes run before Custom Words, ignoring case and the
     spaces or hyphens between words ("Cuba Ernets" → "Kubernetes"); longer phrases first, an

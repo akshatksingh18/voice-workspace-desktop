@@ -1,6 +1,6 @@
 [package]
 name = "voice-workspace"
-version = "0.11.1"
+version = "0.12.0"
 description = "Voice Workspace: local desktop dictation"
 authors = ["Akshat Kumar Singh"]
 edition = "2021"
