@@ -409,6 +409,10 @@
           "transcribe_with_post_process": {
             "name": "Post-Processing Hotkey",
             "description": "Optional: A dedicated hotkey that always applies AI post-processing to your transcription."
+          },
+          "paste_last": {
+            "name": "Paste Last Dictation",
+            "description": "Pastes your most recent dictation again, wherever your cursor is."
           }
         },
         "errors": {
@@ -639,6 +643,19 @@
         "remove": "Remove {{word}}",
         "duplicate": "\"{{word}}\" already exists"
       },
+      "wordReplacements": {
+        "title": "Word Replacements",
+        "description": "Fix words the app keeps mishearing: when it hears the first phrase, it writes the second instead (for example, “Cuba Ernets” → “Kubernetes”). Case and the spaces or hyphens between words are ignored. Leave the second box empty to drop the phrase.",
+        "fromPlaceholder": "When it hears",
+        "toPlaceholder": "Write instead",
+        "fromLabel": "Phrase the app hears",
+        "toLabel": "Text to write instead",
+        "add": "Add",
+        "removeShort": "Remove",
+        "remove": "Remove the rule for {{phrase}}",
+        "removed": "(removed)",
+        "duplicate": "There is already a rule for “{{phrase}}”"
+      },
       "voiceActivityDetection": {
         "title": "Voice Activity Detection",
         "description": "Filter silence from recordings. Streaming-capable models use a longer VAD tail; disabling VAD records raw audio."
@@ -763,7 +780,10 @@
       "showMore": "Show more",
       "showLess": "Show less",
       "dropTitle": "Drop to transcribe",
-      "dropDescription": "It'll show up in History."
+      "dropDescription": "It'll show up in History.",
+      "searchLabel": "Search history",
+      "searchPlaceholder": "Search dictations",
+      "noMatches": "No dictations match “{{query}}”"
     },
     "debug": {
       "title": "Debug",
@@ -928,6 +948,21 @@
           "details": "Voice Workspace started from Handy by CJ Pais and contributors, used under the MIT License."
         }
       }
+    },
+    "status": {
+      "title": "Status",
+      "dictation": "Dictation",
+      "ready": "Ready",
+      "pressToDictate": "press {{shortcut}} to dictate",
+      "noModel": "No speech model yet. Choose one on the Models page.",
+      "microphone": "Microphone",
+      "systemDefault": "System default",
+      "defaultMicrophone": "Default ({{name}})",
+      "lastDictation": "Last dictation",
+      "nothingYet": "Nothing yet. Your last dictation will show here.",
+      "copy": "Copy",
+      "copied": "Copied",
+      "pasteAgainHint": "{{shortcut}} pastes it again"
     }
   },
   "common": {
@@ -954,7 +989,7 @@
     "modelLoadFailed": "Failed to load model: {{model}}",
     "modelLoadFailedUnknown": "unknown model",
     "pasteFailedTitle": "Failed to Paste Text",
-    "pasteFailed": "Text could not be pasted into the active application.",
+    "pasteFailed": "Text could not be pasted into the active application. It is on your clipboard instead.",
     "transcriptionFailedTitle": "Transcription Failed"
   },
   "theme": {
@@ -969,7 +1004,8 @@
   "overlay": {
     "transcribing": "Transcribing...",
     "processing": "Processing...",
-    "loadingModel": "Loading model..."
+    "loadingModel": "Loading model...",
+    "pasteFailed": "Not pasted — press {{keys}}"
   },
   "secureInput": {
     "blockedWithCulprit_one": "{{name}} may be blocking 1 shortcut",

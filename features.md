@@ -65,6 +65,20 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   `06402781`; on the ARM64 CI build of `a792e976` the synthetic clips that lacked one (14 of 16)
   now end with a period, the two ending in `--release` stay as spoken and the other 43 clips are
   unchanged. Not live-tested.
+- **Everyday-use additions (on `main`, not yet released or live-tested):**
+  - _Word Replacements_ (Settings → Advanced → Transcription; `apply_word_replacements` in
+    `audio_toolkit/text.rs`): exact phrase fixes run before Custom Words, ignoring case and the
+    spaces or hyphens between words ("Cuba Ernets" → "Kubernetes"); longer phrases first, an
+    empty replacement drops the phrase.
+  - _Paste failures are visible_: the text goes to the clipboard and the overlay shows "Not
+    pasted — press Ctrl+V" for 3 s (skipped when the overlay is off); the main window still toasts.
+  - _Paste Last Dictation_ shortcut (default Alt+Shift+Z, General): pastes the newest dictation
+    again once the shortcut's modifier keys are up.
+  - _History search_ (title, transcript and delivered text; `%` and `_` match literally); new
+    installs keep 100 history entries instead of 5 (existing settings keep their limit).
+  - _Status_ panel at the top of General: ready state with the dictation shortcut, the
+    microphone in use (Default shows the system device's name, also in the microphone list) and
+    the last dictation with Copy.
 - **Roman Hinglish (dormant):** local Hindi-script conversion before and after optional cleanup,
   fail-closed on unsupported symbols, never combined with translation. History shows delivery
   text; _Show raw recognition (recovery only)_ reveals the preserved ASR.

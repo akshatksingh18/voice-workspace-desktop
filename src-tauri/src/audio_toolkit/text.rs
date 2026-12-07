@@ -520,9 +520,86 @@ pub fn ensure_final_period(text: &str) -> String {
     format!("{trimmed}.")
 }
 
+/// Applies exact phrase fixes such as "Cuba Ernets" → "Kubernetes".
+///
+/// Matching ignores case, needs whole words, and lets the spoken words be
+/// split by any spaces or hyphens ("cuba-ernets" matches too). Longer phrases
+/// run first so a short rule cannot break a longer one. The replacement is
+/// written exactly as given.
+pub fn apply_word_replacements<S: AsRef<str>>(text: &str, rules: &[(S, S)]) -> String {
+    let mut ordered: Vec<(&str, &str)> = rules
+        .iter()
+        .map(|(from, to)| {
+            (
+                AsRef::<str>::as_ref(from).trim(),
+                AsRef::<str>::as_ref(to).trim(),
+            )
+        })
+        .filter(|(from, _)| !from.is_empty())
+        .collect();
+    ordered.sort_by_key(|(from, _)| std::cmp::Reverse(from.chars().count()));
+
+    let mut result = text.to_string();
+    for (from, to) in ordered {
+        let words: Vec<String> = from
+            .split(|c: char| c.is_whitespace() || c == '-')
+            .filter(|word| !word.is_empty())
+            .map(regex::escape)
+            .collect();
+        if words.is_empty() {
+            continue;
+        }
+        let starts_word = from.chars().next().is_some_and(char::is_alphanumeric);
+        let ends_word = from.chars().last().is_some_and(char::is_alphanumeric);
+        let pattern = format!(
+            r"(?i){}{}{}",
+            if starts_word { r"\b" } else { "" },
+            words.join(r"[\s\-]+"),
+            if ends_word { r"\b" } else { "" },
+        );
+        if let Ok(matcher) = Regex::new(&pattern) {
+            result = matcher
+                .replace_all(&result, regex::NoExpand(to))
+                .into_owned();
+        }
+    }
+    result
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn word_replacements_fix_split_mishearings() {
+        let rules = [("Cuba Ernets", "Kubernetes"), ("readies", "Redis")];
+        assert_eq!(
+            apply_word_replacements("Deploy it on cuba ernets with readies.", &rules),
+            "Deploy it on Kubernetes with Redis."
+        );
+        assert_eq!(
+            apply_word_replacements("Cuba-Ernets  cluster", &rules),
+            "Kubernetes  cluster"
+        );
+    }
+
+    #[test]
+    fn word_replacements_need_whole_words_and_skip_empty_rules() {
+        let rules = [("cat", "dog"), ("", "x"), ("  ", "y")];
+        assert_eq!(
+            apply_word_replacements("The cat sat on a category.", &rules),
+            "The dog sat on a category."
+        );
+    }
+
+    #[test]
+    fn word_replacements_run_longer_phrases_first_and_write_text_literally() {
+        let rules = [("Jon", "John"), ("Jon Smyth", "John Smith $1")];
+        assert_eq!(
+            apply_word_replacements("Jon Smyth and Jon", &rules),
+            "John Smith $1 and John"
+        );
+    }
 
     /// Exercise the complete cleanup sequence with an explicitly selected
     /// language. Individual tests below predate the split between filler

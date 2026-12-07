@@ -86,6 +86,13 @@ pub struct ShortcutBinding {
     pub current_binding: String,
 }
 
+/// A spoken phrase the recognizer gets wrong, and the text to write instead.
+#[derive(Serialize, Deserialize, Debug, Clone, Type, PartialEq)]
+pub struct WordReplacement {
+    pub from: String,
+    pub to: String,
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, Type)]
 pub struct LLMPrompt {
     pub id: String,
@@ -451,6 +458,10 @@ pub struct AppSettings {
     pub log_level: LogLevel,
     #[serde(default)]
     pub custom_words: Vec<String>,
+    /// Exact phrase fixes applied after Custom Words ("Cuba Ernets" →
+    /// "Kubernetes"), for mishearings fuzzy matching cannot reach.
+    #[serde(default)]
+    pub word_replacements: Vec<WordReplacement>,
     #[serde(default)]
     pub model_unload_timeout: ModelUnloadTimeout,
     #[serde(default = "default_word_correction_threshold")]
@@ -648,7 +659,7 @@ fn default_auto_submit() -> bool {
 }
 
 fn default_history_limit() -> usize {
-    5
+    100
 }
 
 fn default_recording_retention_period() -> RecordingRetentionPeriod {
@@ -955,6 +966,16 @@ pub fn get_default_settings() -> AppSettings {
         },
     );
     bindings.insert(
+        "paste_last".to_string(),
+        ShortcutBinding {
+            id: "paste_last".to_string(),
+            name: "Paste Last Dictation".to_string(),
+            description: "Pastes your most recent dictation again.".to_string(),
+            default_binding: "alt+shift+z".to_string(),
+            current_binding: "alt+shift+z".to_string(),
+        },
+    );
+    bindings.insert(
         "cancel".to_string(),
         ShortcutBinding {
             id: "cancel".to_string(),
@@ -993,6 +1014,7 @@ pub fn get_default_settings() -> AppSettings {
         debug_mode: false,
         log_level: default_log_level(),
         custom_words: Vec::new(),
+        word_replacements: Vec::new(),
         model_unload_timeout: ModelUnloadTimeout::default(),
         word_correction_threshold: default_word_correction_threshold(),
         history_limit: default_history_limit(),

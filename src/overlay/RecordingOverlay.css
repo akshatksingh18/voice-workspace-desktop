@@ -407,3 +407,17 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* "Not pasted" notice: a small mark where the spinner sits. */
+.snotice {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--s-muted);
+  border: 1.5px solid currentColor;
+}

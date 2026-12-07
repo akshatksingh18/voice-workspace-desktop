@@ -214,6 +214,8 @@ pub async fn get_available_microphones() -> Result<Vec<AudioDevice>, String> {
         }];
 
         // PulseAudio monitor sources record a speaker's output, not a microphone.
+        // `is_default` marks the system's current default, so "Default" can be
+        // shown with the microphone it actually uses.
         result.extend(
             devices
                 .into_iter()
@@ -221,7 +223,7 @@ pub async fn get_available_microphones() -> Result<Vec<AudioDevice>, String> {
                 .map(|d| AudioDevice {
                     index: d.id,
                     name: d.name,
-                    is_default: false, // The explicit default is handled separately
+                    is_default: d.is_default,
                 }),
         );
 

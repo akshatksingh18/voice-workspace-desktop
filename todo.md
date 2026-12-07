@@ -60,10 +60,12 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
       and exact undo; never blind backspaces or global typing surveillance.
 - [ ] Add Raw/Light/Structured cleanup with validation, local failure fallback and undo.
 - [ ] Add explicit selected-text edit preview and stale-target revalidation.
-- [ ] Add approved vocabulary/replacement rules, then bounded opt-in correction learning.
+- [ ] Bounded opt-in correction learning; manual Word Replacements exist (features.md).
 - [ ] Benchmark local/self-hosted text inference for longer notes/summaries on this hardware;
       passing short dictation cleanup does not establish long-document capacity.
 - [ ] Grounded summaries/action items/questions with citations and unknown owner/date handling.
+- [ ] Back up `Data/notes.db` and `Data/settings_store.json`: add both to the workspace
+      local-only vault list beside the history entry (a workspace `.claude` change, outside this repo).
 - [ ] Retention/deletion/backup scope, content-redacted logs, egress tests and security review.
 - [ ] Sustained meeting soak tests, signed packaging/update provenance and recovery exercise.
 

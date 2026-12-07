@@ -1645,6 +1645,19 @@ fn post_process_transcription_text(
             _ => raw,
         };
 
+        // Exact phrase fixes run first, so their output is already the
+        // spelling Custom Words would aim for.
+        let raw = if settings.word_replacements.is_empty() {
+            raw
+        } else {
+            let rules: Vec<(&str, &str)> = settings
+                .word_replacements
+                .iter()
+                .map(|rule| (rule.from.as_str(), rule.to.as_str()))
+                .collect();
+            crate::audio_toolkit::apply_word_replacements(&raw, &rules)
+        };
+
         let corrected = if !settings.custom_words.is_empty() && !custom_words_already_prompted {
             apply_custom_words(
                 &raw,

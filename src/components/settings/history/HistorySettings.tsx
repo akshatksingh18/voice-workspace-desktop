@@ -14,6 +14,7 @@ import {
   FilePlus,
   FolderOpen,
   RotateCcw,
+  Search,
   Star,
   Trash2,
   X,
@@ -34,6 +35,7 @@ import {
 import { formatDateTime } from "@/utils/dateFormat";
 import { AudioPlayer, AudioPlayerGroup } from "../../ui/AudioPlayer";
 import { Button } from "../../ui/Button";
+import { Input } from "../../ui/Input";
 import { copyToClipboard } from "./clipboard";
 import { historyDeliveryText } from "./deliveryText";
 import { useSettings } from "@/hooks/useSettings";
@@ -61,6 +63,18 @@ const IconButton: React.FC<{
 );
 
 const PAGE_SIZE = 30;
+
+// Wait this long after typing before searching.
+const SEARCH_DELAY_MS = 250;
+
+/** Mirrors the backend search, for entries that arrive while searching. */
+const matchesSearch = (entry: HistoryEntry, term: string) => {
+  if (!term) return true;
+  const needle = term.toLowerCase();
+  return [entry.title, entry.transcription_text, entry.post_processed_text]
+    .filter((text): text is string => !!text)
+    .some((text) => text.toLowerCase().includes(needle));
+};
 
 // Long text folds to this many lines until "Show more".
 const FOLDED_LINES = 4;
@@ -100,6 +114,16 @@ export const HistorySettings: React.FC = () => {
   const sentinelRef = useRef<HTMLDivElement>(null);
   const entriesRef = useRef<HistoryEntry[]>([]);
   const loadingRef = useRef(false);
+  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState("");
+  const searchRef = useRef("");
+  // Bumped per first-page load, so a slow answer to an older search is dropped.
+  const generationRef = useRef(0);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(query.trim()), SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [query]);
 
   // Keep ref in sync for use in IntersectionObserver callback
   useEffect(() => {
@@ -110,6 +134,9 @@ export const HistorySettings: React.FC = () => {
     const isFirstPage = cursor === undefined;
     if (!isFirstPage && loadingRef.current) return;
     loadingRef.current = true;
+    const generation = isFirstPage
+      ? ++generationRef.current
+      : generationRef.current;
 
     if (isFirstPage) setLoading(true);
 
@@ -117,7 +144,9 @@ export const HistorySettings: React.FC = () => {
       const result = await commands.getHistoryEntries(
         cursor ?? null,
         PAGE_SIZE,
+        searchRef.current || null,
       );
+      if (generation !== generationRef.current) return;
       if (result.status === "ok") {
         const { entries: newEntries, has_more } = result.data;
         setEntries((prev) => {
@@ -133,15 +162,18 @@ export const HistorySettings: React.FC = () => {
     } catch (error) {
       console.error("Failed to load history entries:", error);
     } finally {
-      setLoading(false);
-      loadingRef.current = false;
+      if (generation === generationRef.current) {
+        setLoading(false);
+        loadingRef.current = false;
+      }
     }
   }, []);
 
-  // Initial load
+  // Initial load, and again whenever the search changes
   useEffect(() => {
+    searchRef.current = search;
     loadPage();
-  }, [loadPage]);
+  }, [loadPage, search]);
 
   // Infinite scroll via IntersectionObserver
   useEffect(() => {
@@ -172,6 +204,7 @@ export const HistorySettings: React.FC = () => {
     const unlisten = events.historyUpdatePayload.listen((event) => {
       const payload: HistoryUpdatePayload = event.payload;
       if (payload.action === "added") {
+        if (!matchesSearch(payload.entry, searchRef.current)) return;
         setEntries((prev) => [
           payload.entry,
           ...prev.filter((entry) => entry.id !== payload.entry.id),
@@ -279,7 +312,9 @@ export const HistorySettings: React.FC = () => {
   } else if (entries.length === 0) {
     content = (
       <div className="px-4 py-3 text-center text-ink-2">
-        {t("settings.history.empty")}
+        {search
+          ? t("settings.history.noMatches", { query: search })
+          : t("settings.history.empty")}
       </div>
     );
   } else {
@@ -334,6 +369,23 @@ export const HistorySettings: React.FC = () => {
               icon={FolderOpen}
             />
           </div>
+        </div>
+        <div className="px-4">
+          <label className="relative block">
+            <span className="sr-only">{t("settings.history.searchLabel")}</span>
+            <Search
+              aria-hidden="true"
+              className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-3"
+            />
+            <Input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t("settings.history.searchPlaceholder")}
+              className="w-full pl-8"
+              variant="compact"
+            />
+          </label>
         </div>
         <div className="bg-background border border-line rounded-lg overflow-visible">
           {content}

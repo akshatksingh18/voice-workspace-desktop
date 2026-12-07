@@ -13,7 +13,15 @@ import i18n, { syncLanguageFromSettings } from "@/i18n";
 import type { ModelStateEvent } from "@/lib/types/events";
 import { getLanguageDirection } from "@/lib/utils/rtl";
 
-type OverlayState = "recording" | "streaming" | "transcribing" | "processing";
+type OverlayState =
+  | "recording"
+  | "streaming"
+  | "transcribing"
+  | "processing"
+  | "paste-failed";
+
+// The paste shortcut named in the "not pasted" notice.
+const PASTE_KEYS = /mac/i.test(navigator.userAgent) ? "⌘V" : "Ctrl+V";
 
 // Number of reactive bars in the waveform (the simple, smoothed style shared by
 // every overlay form). Mic levels arrive as 16 FFT buckets; we take the first N.
@@ -351,6 +359,31 @@ const RecordingOverlay: React.FC = () => {
   const working = state === "transcribing" || state === "processing";
   const workLabel =
     state === "processing" ? t("overlay.processing") : transcribingLabel;
+
+  // Pasting failed: the text is on the clipboard instead. No cancel button;
+  // the notice hides itself.
+  if (state === "paste-failed") {
+    return (
+      <div
+        dir={direction}
+        className={`ov-stage ${position} ov-fade ${isVisible ? "show" : ""}`}
+      >
+        <div className="scard compact cworking" role="alert">
+          <div className="sbase">
+            <div className="sbase-l">
+              <span className="snotice" aria-hidden="true">
+                !
+              </span>
+            </div>
+            <span className="swork-label">
+              {t("overlay.pasteFailed", { keys: PASTE_KEYS })}
+            </span>
+            <div className="sbase-r" />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div

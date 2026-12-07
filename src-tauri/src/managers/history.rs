@@ -514,50 +514,65 @@ impl HistoryManager {
         &self,
         cursor: Option<i64>,
         limit: Option<usize>,
+        search: Option<String>,
     ) -> Result<PaginatedHistory> {
         let conn = self.get_connection()?;
-        let limit = limit.map(|l| l.min(100));
+        Self::query_history_page(&conn, cursor, limit, search.as_deref())
+    }
 
-        let mut entries: Vec<HistoryEntry> = match (cursor, limit) {
-            (Some(cursor_id), Some(lim)) => {
-                let fetch_count = (lim + 1) as i64;
-                let mut stmt = conn.prepare(
-                    "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, post_process_requested, source_name
-                     FROM transcription_history
-                     WHERE id < ?1
-                     ORDER BY id DESC
-                     LIMIT ?2",
-                )?;
-                let result = stmt
-                    .query_map(params![cursor_id, fetch_count], Self::map_history_entry)?
-                    .collect::<std::result::Result<Vec<_>, _>>()?;
-                result
+    /// One page of history, newest first. `search` keeps entries whose title,
+    /// transcript or processed text contains it (case-insensitive for ASCII).
+    fn query_history_page(
+        conn: &Connection,
+        cursor: Option<i64>,
+        limit: Option<usize>,
+        search: Option<&str>,
+    ) -> Result<PaginatedHistory> {
+        let limit = limit.map(|l| l.min(100));
+        let mut conditions: Vec<&str> = Vec::new();
+        let mut values: Vec<rusqlite::types::Value> = Vec::new();
+
+        if let Some(cursor_id) = cursor {
+            conditions.push("id < ?");
+            values.push(cursor_id.into());
+        }
+        if let Some(term) = search.map(str::trim).filter(|term| !term.is_empty()) {
+            let escaped = term
+                .replace('\\', r"\\")
+                .replace('%', r"\%")
+                .replace('_', r"\_");
+            conditions.push(
+                r"(transcription_text LIKE ? ESCAPE '\'
+                 OR COALESCE(post_processed_text, '') LIKE ? ESCAPE '\'
+                 OR title LIKE ? ESCAPE '\')",
+            );
+            let pattern = format!("%{escaped}%");
+            for _ in 0..3 {
+                values.push(pattern.clone().into());
             }
-            (None, Some(lim)) => {
-                let fetch_count = (lim + 1) as i64;
-                let mut stmt = conn.prepare(
-                    "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, post_process_requested, source_name
-                     FROM transcription_history
-                     ORDER BY id DESC
-                     LIMIT ?1",
-                )?;
-                let result = stmt
-                    .query_map(params![fetch_count], Self::map_history_entry)?
-                    .collect::<std::result::Result<Vec<_>, _>>()?;
-                result
-            }
-            (_, None) => {
-                let mut stmt = conn.prepare(
-                    "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, post_process_requested, source_name
-                     FROM transcription_history
-                     ORDER BY id DESC",
-                )?;
-                let result = stmt
-                    .query_map([], Self::map_history_entry)?
-                    .collect::<std::result::Result<Vec<_>, _>>()?;
-                result
-            }
-        };
+        }
+
+        let mut sql = String::from(
+            "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, post_process_requested, source_name
+             FROM transcription_history",
+        );
+        if !conditions.is_empty() {
+            sql.push_str(" WHERE ");
+            sql.push_str(&conditions.join(" AND "));
+        }
+        sql.push_str(" ORDER BY id DESC");
+        if let Some(lim) = limit {
+            sql.push_str(" LIMIT ?");
+            values.push(((lim + 1) as i64).into());
+        }
+
+        let mut stmt = conn.prepare(&sql)?;
+        let mut entries = stmt
+            .query_map(
+                rusqlite::params_from_iter(values.iter()),
+                Self::map_history_entry,
+            )?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
 
         let has_more = limit.is_some_and(|lim| entries.len() > lim);
         if has_more {
@@ -765,6 +780,45 @@ mod tests {
             ],
         )
         .expect("insert history entry");
+    }
+
+    #[test]
+    fn history_search_filters_and_pages() {
+        let conn = setup_conn();
+        insert_entry(&conn, 1, "deploy to kubernetes", None);
+        insert_entry(&conn, 2, "lunch at noon", None);
+        insert_entry(&conn, 3, "cuba ernets cluster", Some("Kubernetes cluster"));
+        insert_entry(&conn, 4, "100% done_now", None);
+
+        let page = HistoryManager::query_history_page(&conn, None, Some(1), Some(" KUBERNETES "))
+            .expect("search page");
+        assert_eq!(page.entries.len(), 1);
+        assert_eq!(page.entries[0].timestamp, 3);
+        assert!(page.has_more);
+
+        let next = HistoryManager::query_history_page(
+            &conn,
+            Some(page.entries[0].id),
+            Some(1),
+            Some("kubernetes"),
+        )
+        .expect("next page");
+        assert_eq!(next.entries.len(), 1);
+        assert_eq!(next.entries[0].timestamp, 1);
+        assert!(!next.has_more);
+
+        // LIKE wildcards in the search are matched literally.
+        let literal = HistoryManager::query_history_page(&conn, None, Some(10), Some("0% d"))
+            .expect("literal search");
+        assert_eq!(literal.entries.len(), 1);
+        let underscore = HistoryManager::query_history_page(&conn, None, Some(10), Some("e_n"))
+            .expect("underscore search");
+        assert_eq!(underscore.entries.len(), 1);
+        assert_eq!(underscore.entries[0].timestamp, 4);
+
+        let everything =
+            HistoryManager::query_history_page(&conn, None, Some(10), Some("   ")).expect("all");
+        assert_eq!(everything.entries.len(), 4);
     }
 
     fn user_version(conn: &Connection) -> i32 {

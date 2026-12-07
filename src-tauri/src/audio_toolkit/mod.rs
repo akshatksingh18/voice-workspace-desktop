@@ -15,7 +15,7 @@ pub use audio::{
 pub use lang_id::detect_output_language;
 pub use technical_formatter::apply_technical_formatting;
 pub use text::{
-    apply_custom_words, ensure_final_period, normalize_transcription_output, remove_filler_words,
+    apply_custom_words, apply_word_replacements, ensure_final_period, normalize_transcription_output, remove_filler_words,
     OutputLanguageEvidence,
 };
 pub use utils::get_cpal_host;

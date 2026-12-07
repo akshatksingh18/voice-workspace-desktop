@@ -965,6 +965,8 @@ impl ShortcutAction for TranscribeAction {
                                             return;
                                         }
 
+                                        // Kept to copy if the paste fails.
+                                        let paste_text = final_text.clone();
                                         let outcome =
                                             match utils::paste(final_text, ah_clone.clone()) {
                                                 Ok(()) => {
@@ -981,15 +983,20 @@ impl ShortcutAction for TranscribeAction {
                                                 }
                                                 Err(e) => {
                                                     error!("Failed to paste transcription: {}", e);
-                                                    let _ = ah_clone.emit("paste-error", ());
                                                     TranscriptionOutcome::Failed
                                                 }
                                             };
                                         // A new session may have started while
                                         // this paste ran; the UI is now its.
                                         if RECORDING_SESSION.load(Ordering::SeqCst) == session {
-                                            utils::hide_recording_overlay(&ah_clone);
+                                            if outcome == TranscriptionOutcome::Failed {
+                                                report_paste_failure(&ah_clone, &paste_text);
+                                            } else {
+                                                utils::hide_recording_overlay(&ah_clone);
+                                            }
                                             set_tray_state(&ah_clone, TrayIconState::Idle);
+                                        } else if outcome == TranscriptionOutcome::Failed {
+                                            copy_after_failed_paste(&ah_clone, &paste_text);
                                         }
                                         emit_transcription_complete(
                                             &ah_clone,
@@ -1082,6 +1089,85 @@ impl ShortcutAction for CancelAction {
 }
 
 // Test Action
+/// Puts text the app could not paste on the clipboard, so Ctrl+V still works.
+fn copy_after_failed_paste(app: &AppHandle, text: &str) -> bool {
+    use tauri_plugin_clipboard_manager::ClipboardExt;
+    match app.clipboard().write_text(text) {
+        Ok(()) => true,
+        Err(e) => {
+            error!("Failed to copy the unpasted text to the clipboard: {}", e);
+            false
+        }
+    }
+}
+
+/// Tells the user a paste failed where they are looking: the overlay shows a
+/// short notice and the text goes to the clipboard. The main window, usually
+/// hidden, still gets the event for its toast.
+fn report_paste_failure(app: &AppHandle, text: &str) {
+    if copy_after_failed_paste(app, text) {
+        utils::show_paste_failed_overlay(app);
+    } else {
+        utils::hide_recording_overlay(app);
+    }
+    let _ = app.emit("paste-error", ());
+}
+
+/// Waits (briefly) until the shortcut's modifier keys are up, so the paste
+/// keystroke is not read as Ctrl+Alt+Shift+V by the focused app.
+#[cfg(target_os = "windows")]
+fn wait_for_modifier_release() {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        GetAsyncKeyState, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
+    };
+    let deadline = Instant::now() + Duration::from_millis(1500);
+    while Instant::now() < deadline {
+        let held = [VK_CONTROL, VK_MENU, VK_SHIFT, VK_LWIN, VK_RWIN]
+            .iter()
+            // The high bit (a negative value) means the key is down now.
+            .any(|key| unsafe { GetAsyncKeyState(i32::from(key.0)) } < 0);
+        if !held {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    warn!("Modifier keys still held; pasting anyway");
+}
+
+#[cfg(not(target_os = "windows"))]
+fn wait_for_modifier_release() {
+    std::thread::sleep(Duration::from_millis(150));
+}
+
+/// Pastes the most recent dictation again. Runs on a worker thread.
+pub fn paste_last_dictation(app: &AppHandle) {
+    let Some(text) = utils::last_dictation_text(app) else {
+        return;
+    };
+    wait_for_modifier_release();
+    if let Err(e) = utils::paste(text.clone(), app.clone()) {
+        error!("Failed to paste the last dictation: {}", e);
+        report_paste_failure(app, &text);
+    }
+}
+
+/// "Paste Last Dictation" shortcut: pastes on release, once the keys are up.
+struct PasteLastAction;
+
+impl ShortcutAction for PasteLastAction {
+    fn start(&self, _app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {}
+
+    fn stop(&self, app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {
+        let app = app.clone();
+        if let Err(e) = std::thread::Builder::new()
+            .name("paste-last".into())
+            .spawn(move || paste_last_dictation(&app))
+        {
+            error!("Failed to start the paste-last thread: {:?}", e);
+        }
+    }
+}
+
 struct TestAction;
 
 impl ShortcutAction for TestAction {
@@ -1131,6 +1217,10 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
     map.insert(
         "cancel".to_string(),
         Arc::new(CancelAction) as Arc<dyn ShortcutAction>,
+    );
+    map.insert(
+        "paste_last".to_string(),
+        Arc::new(PasteLastAction) as Arc<dyn ShortcutAction>,
     );
     map.insert(
         "test".to_string(),

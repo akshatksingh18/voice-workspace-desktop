@@ -37,9 +37,16 @@ export const MicrophoneDropdown: React.FC<{
     onPicked?.();
   };
 
+  // Show which microphone "Default" currently means.
+  const systemDefault = audioDevices.find(
+    (device) => device.is_default && device.name !== "Default",
+  )?.name;
   const microphoneOptions = audioDevices.map((device) => ({
     value: device.name,
-    label: device.name,
+    label:
+      device.name === "Default" && systemDefault
+        ? t("settings.status.defaultMicrophone", { name: systemDefault })
+        : device.name,
   }));
 
   return (
