@@ -59,7 +59,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   were; the fix is in v0.11.0.
   Known leftovers: "greater than or equal to" becomes ">=", and
   bracket words convert even in prose ("close bracket shelving").
-- **Final period** (`ensure_final_period` in `audio_toolkit/text.rs`; in source, not in a release):
+- **Final period** (`ensure_final_period` in `audio_toolkit/text.rs`; v0.11.1 and later):
   English text of at least three words that ends in a letter or digit gets a period, unless its
   last word looks like code, a file, a link, a flag or a shortcut. Unit tests pass in CI at
   `06402781`; on the ARM64 CI build of `a792e976` the synthetic clips that lacked one (14 of 16)

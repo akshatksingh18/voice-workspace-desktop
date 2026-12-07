@@ -8,15 +8,15 @@ Open items only, highest priority first; finished items are in Git history. Proj
 
 Both laptops:
 
-- [ ] Accept one build: v0.11.0 (the formatter's prose fixes, Escape cancelling while a
-      push-to-talk shortcut with a modifier is held, and Notes) is installed on the Snapdragon
-      laptop; install it on the x64 laptop and accept on that build.
+- [ ] Accept one build: v0.11.1 (the formatter's prose fixes, Escape cancelling while a
+      push-to-talk shortcut with a modifier is held, Notes and the final-period rule); install it
+      on both laptops (lab setup.md records what each runs) and accept on that build.
 - [ ] Run the hands-on sitting in the lab's testing-guide.md; it covers the next four items and the
       plugged-in timing.
 - [ ] Broaden technical/punctuation fixtures (T01–T07 written, not yet spoken) and measure live
       delay; one qualitative retest is not the complete critical-word/reliability suite or a numeric p95.
-- [ ] Live-check the final-period rule once it is in a release (features.md); Akshat's Notes test
-      showed the period missing live.
+- [ ] Live-check the final-period rule (v0.11.1, features.md); Akshat's Notes test showed the
+      period missing live on v0.11.0.
 - [ ] Complete English E01–E12 with the chosen microphone.
 - [ ] Run 20 inserts, silence, Escape, clipboard and focus-change checks; capture aggregate results.
 - [ ] Pass English critical-word accuracy and quantitatively measure warm release-to-paste;
