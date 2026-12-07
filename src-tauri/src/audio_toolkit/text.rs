@@ -494,6 +494,32 @@ pub fn normalize_transcription_output(text: &str) -> String {
     normalized.trim().to_string()
 }
 
+/// Ends an English sentence the recognizer left open with a period.
+///
+/// The recognizer drops the final period on some clips. A period is added only
+/// when the text is at least three words and ends in a letter or digit, so short
+/// entries (a name, a search, "Thanks") and endings that look like code, a file,
+/// a link or a shortcut stay as spoken.
+pub fn ensure_final_period(text: &str) -> String {
+    let trimmed = text.trim_end();
+    let Some(last) = trimmed.chars().last() else {
+        return text.to_string();
+    };
+    if !last.is_alphanumeric() || trimmed.split_whitespace().count() < 3 {
+        return text.to_string();
+    }
+    let last_word = trimmed.split_whitespace().last().unwrap_or_default();
+    let looks_technical = last_word.starts_with('-')
+        || last_word.contains(['/', '\\', '_', '@', '`', '=', '#', '+', '<', '>', '*'])
+        || last_word
+            .rsplit_once('.')
+            .is_some_and(|(_, ext)| ext.chars().all(|c| c.is_ascii_alphabetic()));
+    if looks_technical {
+        return text.to_string();
+    }
+    format!("{trimmed}.")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -509,6 +535,41 @@ mod tests {
         let language = OutputLanguageEvidence::UserSelected(language.to_string());
         let filtered = remove_filler_words(text, &language, custom_filler_words, true);
         normalize_transcription_output(&filtered)
+    }
+
+    #[test]
+    fn final_period_closes_an_open_sentence() {
+        assert_eq!(
+            ensure_final_period("Water the beans on Saturday morning"),
+            "Water the beans on Saturday morning."
+        );
+        assert_eq!(
+            ensure_final_period("Move the call to Thursday at 3.30"),
+            "Move the call to Thursday at 3.30."
+        );
+        assert_eq!(ensure_final_period("Pick option 2 "), "Pick option 2.");
+    }
+
+    #[test]
+    fn final_period_leaves_finished_short_and_technical_endings() {
+        for text in [
+            "Water the beans.",
+            "Is it ready?",
+            "That works!",
+            "Send it to (Ravi)",
+            "Thanks",
+            "Kubernetes cluster",
+            "Please open readme.md",
+            "Check github.com",
+            "Run it with --verbose",
+            "Press Ctrl+Shift+P",
+            "Set the user_id",
+            "Email me at a@b",
+            "Look in src/components",
+            "",
+        ] {
+            assert_eq!(ensure_final_period(text), text, "{text:?}");
+        }
     }
 
     #[test]

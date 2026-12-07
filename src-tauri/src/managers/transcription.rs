@@ -1664,10 +1664,19 @@ fn post_process_transcription_text(
 
         let normalized = normalize_transcription_output(&without_fillers);
 
-        if settings.technical_formatting_enabled {
+        let formatted = if settings.technical_formatting_enabled {
             crate::audio_toolkit::apply_technical_formatting(&normalized)
         } else {
             normalized
+        };
+
+        if output_language
+            .language()
+            .is_some_and(|language| language.starts_with("en"))
+        {
+            crate::audio_toolkit::ensure_final_period(&formatted)
+        } else {
+            formatted
         }
     })
 }
@@ -2330,7 +2339,7 @@ mod tests {
             &evidence,
             &supported,
         );
-        assert_eq!(prompted, "i use handy every day");
+        assert_eq!(prompted, "i use handy every day.");
 
         // No vocabulary sent: the fuzzy post-correction fixes the casing.
         let corrected = post_process_transcription_text(
@@ -2340,7 +2349,7 @@ mod tests {
             &evidence,
             &supported,
         );
-        assert_eq!(corrected, "i use Handy every day");
+        assert_eq!(corrected, "i use Handy every day.");
 
         let shortcut_input =
             "Yes I guess, continue with left alt space using this voice workspace only."
