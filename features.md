@@ -79,13 +79,13 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   - _Status_ panel at the top of General: ready state with the dictation shortcut, the
     microphone in use (Default shows the system device's name, also in the microphone list) and
     the last dictation with Copy.
-  Rust tests (with new replacement and search tests), Playwright and code quality pass in CI
-  (`679d24f5`, `01c264a4`). The ARM64 CI build of `f0cb39cb` ran as a hidden copy with synthetic
-  clips: the existing settings gained the new shortcut, a rule added on the Advanced page turned
-  "planning call" into "sync", a clip that came out "Cuba Ernets" despite Custom Words came out
-  "Kubernetes" with a rule, search found it (any case; `%` literal), and the Status panel named
-  the Qualcomm microphone. The notice was checked by sending its event to the overlay page, and
-  then widened so its text fits. The paste-last key and a real paste failure are not yet tested.
+    Rust tests (with new replacement and search tests), Playwright and code quality pass in CI
+    (`679d24f5`, `01c264a4`). The ARM64 CI build of `f0cb39cb` ran as a hidden copy with synthetic
+    clips: the existing settings gained the new shortcut, a rule added on the Advanced page turned
+    "planning call" into "sync", a clip that came out "Cuba Ernets" despite Custom Words came out
+    "Kubernetes" with a rule, search found it (any case; `%` literal), and the Status panel named
+    the Qualcomm microphone. The notice was checked by sending its event to the overlay page, and
+    then widened so its text fits. The paste-last key and a real paste failure are not yet tested.
 - **Roman Hinglish (dormant):** local Hindi-script conversion before and after optional cleanup,
   fail-closed on unsupported symbols, never combined with translation. History shows delivery
   text; _Show raw recognition (recovery only)_ reveals the preserved ASR.
