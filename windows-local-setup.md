@@ -9,7 +9,7 @@ and `../voice-workspace/performance.md`.
 Full builds and test suites run here, not on the laptops. All workflows use a read-only token and
 no secrets.
 
-- `code-quality.yml` (push/PR on frontend paths, or manual): Bun 1.4.2, frozen lockfile, model
+- `code-quality.yml` (push/PR on frontend paths or Rust files, or manual): Bun 1.4.2, frozen lockfile, model
   language coverage, keyboard and history-delivery tests, ESLint, Prettier plus `cargo fmt`, and
   the production frontend build.
 - `test.yml` (push/PR on `src-tauri/**`, or manual): `cargo test` on Ubuntu 24.04.

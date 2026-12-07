@@ -28,6 +28,7 @@
   --ov-pill-w: 184px; /* base width / Live pill before it opens or collapses */
   --ov-work-w: 216px; /* working pill (transcribing / polishing) -- wide enough to
                          center longer labels; shared by Live (collapsed) + minimal */
+  --ov-notice-w: 248px; /* "not pasted" notice; just inside the 256px compact window */
   --ov-open-w: 392px; /* Live panel, expanded */
   --ov-base-h: 40px; /* control-row height (.sbase) */
   --ov-cap-max-h: 64px; /* max height of the scrolling live-text region */
@@ -156,6 +157,9 @@
 }
 .scard.compact.cworking {
   width: var(--ov-work-w);
+}
+.scard.compact.cnotice {
+  width: var(--ov-notice-w);
 }
 
 /* text region — auto-height open via grid-rows trick; region fades as a whole */

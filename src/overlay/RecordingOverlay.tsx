@@ -368,7 +368,7 @@ const RecordingOverlay: React.FC = () => {
         dir={direction}
         className={`ov-stage ${position} ov-fade ${isVisible ? "show" : ""}`}
       >
-        <div className="scard compact cworking" role="alert">
+        <div className="scard compact cnotice" role="alert">
           <div className="sbase">
             <div className="sbase-l">
               <span className="snotice" aria-hidden="true">
