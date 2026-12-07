@@ -24,8 +24,9 @@ longer tracks Handy's code or downloads anything from Handy's servers.
 - **Early phrase recognition** (opt-in, `early_chunk_recognition`): in a long
   dictation, each finished phrase is recognized at a pause while you are still
   holding the key, so release only has the last phrase left to process.
-- **Custom words** for names and technical terms, and a local history with
-  copy and re-transcribe.
+- **Custom words** and **word replacements** for names and technical terms, a
+  local history with search, copy and re-transcribe, and a shortcut that
+  pastes the last dictation again.
 - Optional AI cleanup through a provider you configure; off by default.
 
 The interface is English only. There is no self-updater: new versions are
