@@ -56,9 +56,15 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   list of prose sentences and the lab's fixtures; the prose rules are in v0.10.2
   and later. The formatter has a synthetic-speech run (lab `performance.md`) but no live test. That
   run found shortcuts the recognizer joins itself ("Ctrl-Shift-P", "CtrlShift-P") left as they
-  were; the fix is in source, not in a release, and passed a rerun on the CI build of `9b0bb614`.
+  were; the fix is in v0.11.0.
   Known leftovers: "greater than or equal to" becomes ">=", and
   bracket words convert even in prose ("close bracket shelving").
+- **Final period** (`ensure_final_period` in `audio_toolkit/text.rs`; in source, not in a release):
+  English text of at least three words that ends in a letter or digit gets a period, unless its
+  last word looks like code, a file, a link, a flag or a shortcut. Unit tests pass in CI at
+  `06402781`; on the ARM64 CI build of `a792e976` the synthetic clips that lacked one (14 of 16)
+  now end with a period, the two ending in `--release` stay as spoken and the other 43 clips are
+  unchanged. Not live-tested.
 - **Roman Hinglish (dormant):** local Hindi-script conversion before and after optional cleanup,
   fail-closed on unsupported symbols, never combined with translation. History shows delivery
   text; _Show raw recognition (recovery only)_ reveals the preserved ASR.
@@ -70,7 +76,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
 
 ## Notes
 
-In v0.11.0 and later: personal notes (N1) and their page.
+In v0.11.0 and later, live-tested: personal notes (N1) and their page.
 
 - **Page** (`src/components/notes/`), in the sidebar after History: a list with search, tags and
   Trash, and one note at a time with Dictate, its dictations as transcribed, export, title, tags and
@@ -99,8 +105,9 @@ note), paging past 30 notes, and notes surviving a restart; the log held no note
 microphone (v0.11.0 test copy, paste off): Dictate opens it and Stop transcribes; audio with no
 recognizable speech adds nothing and says so; the shortcut path records, transcribes and skips the
 paste; cancel returns to idle. Synthetic speech from the laptop's speakers never reached its
-microphone, and export was not pressed (save dialog), so nothing has been dictated into a note or
-exported; that is Akshat's live test.
+microphone. Akshat's live test then passed on the installed v0.11.0 (2026-12-06): a sentence
+dictated into a note, Markdown export, and ordinary dictation still pasting; the dictated sentence
+lacked its final period, which the final-period rule below addresses.
 
 ## Verification
 

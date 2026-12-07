@@ -1,7 +1,7 @@
 # Plan: personal notes and bot-free meeting notes
 
-**Status:** Accepted plan. Phase 1 is in source ([features.md](../features.md)); its gate is open, and
-nothing else is built. Akshat asked for phase 1 before G1
+**Status:** Accepted plan. Phase 1 (notes) is released and passed its gate
+([features.md](../features.md)); nothing else is built. Akshat asked for phase 1 before G1
 dictation acceptance; phase 2 still starts after it ([todo.md](../todo.md)). As each phase lands, move what is built into
 [features.md](../features.md) and the design into [architecture.md](../architecture.md); retire
 this file when phase 4 is done.
