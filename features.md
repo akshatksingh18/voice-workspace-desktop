@@ -95,9 +95,12 @@ screenshots reviewed in both themes), and the Rust tests pass at `c5da122f`, who
 same. That ARM64 build also ran as a hidden portable copy with made-up notes, driven through
 WebView2's local debugging port: create, title and tags, autosave, leaving mid-edit, search, tag
 filters, a stale save refused and both texts kept, trash, restore, delete forever (Cancel keeps the
-note), paging past 30 notes, and notes surviving a restart; the log held no note text. Dictate and
-export were not pressed (no recording, no save dialog), so nothing has been dictated into a note;
-that is Akshat's live test.
+note), paging past 30 notes, and notes surviving a restart; the log held no note text. With the
+microphone (v0.11.0 test copy, paste off): Dictate opens it and Stop transcribes; audio with no
+recognizable speech adds nothing and says so; the shortcut path records, transcribes and skips the
+paste; cancel returns to idle. Synthetic speech from the laptop's speakers never reached its
+microphone, and export was not pressed (save dialog), so nothing has been dictated into a note or
+exported; that is Akshat's live test.
 
 ## Verification
 
