@@ -107,7 +107,7 @@ recognizable speech adds nothing and says so; the shortcut path records, transcr
 paste; cancel returns to idle. Synthetic speech from the laptop's speakers never reached its
 microphone. Akshat's live test then passed on the installed v0.11.0 (2026-12-06): a sentence
 dictated into a note, Markdown export, and ordinary dictation still pasting; the dictated sentence
-lacked its final period, which the final-period rule below addresses.
+lacked its final period, which the final-period rule above addresses.
 
 ## Verification
 
