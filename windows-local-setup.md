@@ -13,7 +13,7 @@ no secrets.
   language coverage, keyboard and history-delivery tests, ESLint, Prettier plus `cargo fmt`, and
   the production frontend build.
 - `test.yml` (push/PR on `src-tauri/**`, or manual): `cargo test` on Ubuntu 24.04.
-- `playwright.yml` (PR or manual): Playwright tests against the dev server; the report artifact has
+- `playwright.yml` (push/PR on frontend or test paths, or manual): Playwright tests against the dev server; the report artifact has
   the Notes page screenshots.
 - `windows-arm64-build.yml` (manual only): the unsigned, CPU-only `aarch64-pc-windows-msvc` exe on
   the `windows-11-arm` runner, Rust 1.98.0, clang-cl + Ninja, `tauri build --no-bundle`. It checks
