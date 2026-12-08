@@ -20,8 +20,9 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   full-recording mode and warm-up, not Roman conversion.
 - **Full-recording mode** (`prefer_batch_transcription`) recognizes the whole recording after
   release, with offline VAD and no live preview. It suppresses live streaming and upstream's
-  long-form live chunking (`policy.rs`, unit-tested over every model/setting combination). Restart
-  after changing it so warm-up primes the chosen path.
+  long-form live chunking (`policy.rs`, unit-tested over every model/setting combination). Up to
+  v0.12.0 a restart is needed after changing it; on `main`, changing it re-runs the warm-up for
+  the chosen path in the background (with warm-up on).
 - **Startup warm-up** (`preload_model`) loads the selected model and runs one second of discarded
   silence through the batch or stream path before reporting loading complete. It never opens the
   microphone or stores the result. INFO logs `dictation_warmup_ms`.
@@ -86,6 +87,15 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     "Kubernetes" with a rule, search found it (any case; `%` literal), and the Status panel named
     the Qualcomm microphone. The notice was checked by sending its event to the overlay page, and
     then widened so its text fits. The paste-last key and a real paste failure are not yet tested.
+- **Smaller review fixes (on `main`, not yet released or live-tested):**
+  - _Overlay notices for other failures_ (`OverlayNotice` in `overlay.rs`): microphone access
+    off, no microphone, a recording that cannot start, failed transcription and a dictation that
+    cannot reach its note each show a 3 s overlay notice, as a failed paste does.
+  - _Test microphone_ (Status panel): records 3 s with voice detection off and nothing saved,
+    then says whether it heard you, too quietly, too loudly or not at all, with the peak level.
+  - _History_ shows each recording's length (from its WAV header) before it is played.
+  - _Hindi in Roman Hinglish_ shows on General only when Hindi is a preferred language or the
+    option is on. The Models page already groups models by your languages.
 - **Roman Hinglish (dormant):** local Hindi-script conversion before and after optional cleanup,
   fail-closed on unsupported symbols, never combined with translation. History shows delivery
   text; _Show raw recognition (recovery only)_ reveals the preserved ASR.

@@ -725,6 +725,9 @@ pub fn change_prefer_batch_transcription_setting(
     let mut settings = settings::get_settings(&app);
     settings.prefer_batch_transcription = enabled;
     settings::write_settings(&app, settings);
+    // Prime the newly chosen path now instead of at the next start.
+    app.state::<std::sync::Arc<crate::managers::transcription::TranscriptionManager>>()
+        .rewarm_for_settings_change();
     Ok(())
 }
 

@@ -11,6 +11,7 @@ use crate::managers::transcription::policy::{
 };
 use crate::managers::transcription::StreamWorkKind;
 use crate::managers::transcription::TranscriptionManager;
+use crate::overlay::OverlayNotice;
 use crate::settings::{get_settings, AppSettings, OverlayStyle, APPLE_INTELLIGENCE_PROVIDER_ID};
 use crate::shortcut;
 use crate::tray::{set_tray_state, TrayIconState};
@@ -701,9 +702,14 @@ impl ShortcutAction for TranscribeAction {
             // Starting failed (for example due to blocked microphone permissions).
             // Revert UI state so we don't stay stuck in the recording overlay.
             tm.cancel_stream();
-            utils::hide_recording_overlay(app);
             set_tray_state(app, TrayIconState::Idle);
             if let Some(err) = recording_error {
+                let notice = match recording_error_type(&err) {
+                    "microphone_permission_denied" => OverlayNotice::MicBlocked,
+                    "no_input_device" => OverlayNotice::MicMissing,
+                    _ => OverlayNotice::RecordingFailed,
+                };
+                utils::show_notice_overlay(app, notice);
                 let _ = app.emit(
                     "recording-error",
                     RecordingErrorEvent {
@@ -892,7 +898,10 @@ impl ShortcutAction for TranscribeAction {
                                     }
                                     error!("Output conversion failed: {}", err);
                                     let _ = ah.emit("transcription-error", err);
-                                    utils::hide_recording_overlay(&ah);
+                                    utils::show_notice_overlay(
+                                        &ah,
+                                        OverlayNotice::TranscriptionFailed,
+                                    );
                                     set_tray_state(&ah, TrayIconState::Idle);
                                     emit_transcription_complete(
                                         &ah,
@@ -940,7 +949,11 @@ impl ShortcutAction for TranscribeAction {
                             } else if let Some(raw_text) = raw_text {
                                 let outcome =
                                     deliver_to_note(&ah, note_id, &raw_text, &processed.final_text);
-                                utils::hide_recording_overlay(&ah);
+                                if outcome == TranscriptionOutcome::Failed {
+                                    utils::show_notice_overlay(&ah, OverlayNotice::NoteFailed);
+                                } else {
+                                    utils::hide_recording_overlay(&ah);
+                                }
                                 set_tray_state(&ah, TrayIconState::Idle);
                                 emit_transcription_complete(&ah, outcome, sample_count, stop_time);
                             } else {
@@ -1045,7 +1058,7 @@ impl ShortcutAction for TranscribeAction {
                                     error!("Failed to save failed history entry: {}", save_err);
                                 }
                             }
-                            utils::hide_recording_overlay(&ah);
+                            utils::show_notice_overlay(&ah, OverlayNotice::TranscriptionFailed);
                             set_tray_state(&ah, TrayIconState::Idle);
                             emit_transcription_complete(
                                 &ah,
@@ -1106,7 +1119,7 @@ fn copy_after_failed_paste(app: &AppHandle, text: &str) -> bool {
 /// hidden, still gets the event for its toast.
 fn report_paste_failure(app: &AppHandle, text: &str) {
     if copy_after_failed_paste(app, text) {
-        utils::show_paste_failed_overlay(app);
+        utils::show_notice_overlay(app, OverlayNotice::PasteFailed);
     } else {
         utils::hide_recording_overlay(app);
     }

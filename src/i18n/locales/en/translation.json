@@ -371,7 +371,7 @@
       "title": "Voice Workspace (experimental)",
       "preferBatch": {
         "label": "Use full-recording recognition",
-        "description": "Recognize the complete recording on release instead of using streaming text. Can improve technical words and sentence punctuation in short dictation; longer recordings can take more time after release. No live word preview. Restart Voice Workspace after changing this so startup warm-up primes the chosen path."
+        "description": "Recognize the complete recording on release instead of using streaming text. Can improve technical words and sentence punctuation in short dictation; longer recordings can take more time after release. No live word preview. Takes effect right away."
       },
       "retryRomanHistory": "Retry this recording to create Roman-Hinglish output. Raw recognition is hidden by default.",
       "showRaw": "Show raw recognition (recovery only)",
@@ -962,7 +962,16 @@
       "nothingYet": "Nothing yet. Your last dictation will show here.",
       "copy": "Copy",
       "copied": "Copied",
-      "pasteAgainHint": "{{shortcut}} pastes it again"
+      "pasteAgainHint": "{{shortcut}} pastes it again",
+      "micTest": {
+        "button": "Test microphone",
+        "listening": "Listening… say a few words",
+        "good": "Heard you clearly (loudest {{peak}} dB).",
+        "quiet": "Very quiet (loudest {{peak}} dB). Move closer or raise the input level in Windows sound settings.",
+        "loud": "Very loud (loudest {{peak}} dB); speech may distort. Lower the input level.",
+        "silent": "No sound at all. The microphone may be muted or blocked.",
+        "failed": "The test could not run: {{error}}"
+      }
     }
   },
   "common": {
@@ -1005,7 +1014,12 @@
     "transcribing": "Transcribing...",
     "processing": "Processing...",
     "loadingModel": "Loading model...",
-    "pasteFailed": "Not pasted — press {{keys}}"
+    "pasteFailed": "Not pasted — press {{keys}}",
+    "micBlocked": "Microphone access is off",
+    "micMissing": "No microphone found",
+    "recordingFailed": "Couldn't start recording",
+    "transcriptionFailed": "Transcription failed",
+    "noteFailed": "Not added to the note"
   },
   "secureInput": {
     "blockedWithCulprit_one": "{{name}} may be blocking 1 shortcut",

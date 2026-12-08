@@ -868,6 +868,18 @@ async getMicrophoneChannels(deviceName: string) : Promise<Result<number, string>
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Records the selected microphone for a few seconds, with voice detection
+ * off and nothing saved, and reports how loud it was.
+ */
+async testMicrophone() : Promise<Result<MicrophoneTest, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("test_microphone") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async setSelectedChannel(channel: number | null) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("set_selected_channel", { channel }) };
@@ -914,6 +926,18 @@ async toggleHistoryEntrySaved(id: number) : Promise<Result<null, string>> {
 async getAudioFilePath(fileName: string) : Promise<Result<string, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("get_audio_file_path", { fileName }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Length of a saved recording in seconds, read from its WAV header, so
+ * History can show it before the audio is loaded. `None` if unreadable.
+ */
+async getRecordingDuration(fileName: string) : Promise<Result<number | null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_recording_duration", { fileName }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1259,6 +1283,22 @@ key_down: number; key_up: number; flags_changed: number; mouse: number; duration
 export type KeyboardImplementation = "tauri" | "handy_keys"
 export type LLMPrompt = { id: string; name: string; prompt: string }
 export type LogLevel = "trace" | "debug" | "info" | "warn" | "error"
+/**
+ * What a short microphone test heard.
+ */
+export type MicrophoneTest = { 
+/**
+ * Loudest sample, in dB below full scale (0 is the maximum).
+ */
+peak_db: number; 
+/**
+ * Average loudness, in dB below full scale.
+ */
+average_db: number; 
+/**
+ * The device sent only digital silence (muted or blocked).
+ */
+silent: boolean }
 export type ModelInfo = { id: string; name: string; description: string; filename: string; source: ModelSource; size_mb: number; is_downloaded: boolean; is_downloading: boolean; partial_size: number; accuracy_score: number; speed_score: number; supports_translation: boolean; is_recommended: boolean; supported_languages: string[]; supports_language_selection: boolean; is_custom: boolean; supports_streaming: boolean; supports_language_detection: boolean }
 export type ModelLoadStatus = { is_loaded: boolean; current_model: string | null }
 /**

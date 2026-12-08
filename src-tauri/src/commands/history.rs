@@ -47,6 +47,29 @@ pub async fn get_audio_file_path(
         .map(|s| s.to_string())
 }
 
+/// Length of a saved recording in seconds, read from its WAV header, so
+/// History can show it before the audio is loaded. `None` if unreadable.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_recording_duration(
+    history_manager: State<'_, Arc<HistoryManager>>,
+    file_name: String,
+) -> Result<Option<f64>, String> {
+    if file_name.contains(['/', '\\']) || file_name.contains("..") {
+        return Err("Invalid file name".to_string());
+    }
+    let path = history_manager.get_audio_file_path(&file_name);
+    tokio::task::spawn_blocking(move || wav_duration_seconds(&path))
+        .await
+        .map_err(|e| format!("duration task join failed: {e}"))
+}
+
+fn wav_duration_seconds(path: &std::path::Path) -> Option<f64> {
+    let reader = hound::WavReader::open(path).ok()?;
+    let rate = reader.spec().sample_rate;
+    (rate > 0).then(|| f64::from(reader.duration()) / f64::from(rate))
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn delete_history_entry(

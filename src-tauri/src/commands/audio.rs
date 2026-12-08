@@ -392,3 +392,93 @@ pub async fn set_selected_channel(app: AppHandle, channel: Option<u16>) -> Resul
     write_settings(&app, settings);
     Ok(())
 }
+
+/// What a short microphone test heard.
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Type)]
+pub struct MicrophoneTest {
+    /// Loudest sample, in dB below full scale (0 is the maximum).
+    pub peak_db: f32,
+    /// Average loudness, in dB below full scale.
+    pub average_db: f32,
+    /// The device sent only digital silence (muted or blocked).
+    pub silent: bool,
+}
+
+/// Binding id the test records under, so it never matches a real shortcut.
+const MIC_TEST_BINDING: &str = "microphone_test";
+/// How long the test listens.
+const MIC_TEST_SECONDS: u64 = 3;
+/// Floor for the dB values, so silence reads as a number rather than -inf.
+const MIC_TEST_FLOOR_DB: f32 = -100.0;
+
+fn to_db(level: f32) -> f32 {
+    if level > 0.0 {
+        (20.0 * level.log10()).max(MIC_TEST_FLOOR_DB)
+    } else {
+        MIC_TEST_FLOOR_DB
+    }
+}
+
+/// Peak and RMS loudness of `samples`, in dBFS.
+fn measure_levels(samples: &[f32]) -> (f32, f32) {
+    if samples.is_empty() {
+        return (MIC_TEST_FLOOR_DB, MIC_TEST_FLOOR_DB);
+    }
+    let peak = samples.iter().fold(0.0f32, |max, s| max.max(s.abs()));
+    let mean_square = samples
+        .iter()
+        .map(|s| f64::from(*s) * f64::from(*s))
+        .sum::<f64>()
+        / samples.len() as f64;
+    (to_db(peak), to_db(mean_square.sqrt() as f32))
+}
+
+/// Records the selected microphone for a few seconds, with voice detection
+/// off and nothing saved, and reports how loud it was.
+#[tauri::command]
+#[specta::specta]
+pub async fn test_microphone(app: AppHandle) -> Result<MicrophoneTest, String> {
+    let rm = app.state::<Arc<AudioRecordingManager>>().inner().clone();
+    tokio::task::spawn_blocking(move || {
+        if rm.is_recording() {
+            return Err("A recording is already running".to_string());
+        }
+        let generation = rm.cancel_generation();
+        rm.try_start_recording(MIC_TEST_BINDING, crate::audio_toolkit::VadPolicy::Disabled)
+            .map_err(|e| format!("{e:#}"))?;
+        std::thread::sleep(std::time::Duration::from_secs(MIC_TEST_SECONDS));
+        let samples = rm
+            .stop_recording(MIC_TEST_BINDING, generation)
+            .ok_or_else(|| "The test was cancelled".to_string())?;
+        let (peak_db, average_db) = measure_levels(&samples);
+        Ok(MicrophoneTest {
+            peak_db,
+            average_db,
+            silent: rm.last_input_silent(),
+        })
+    })
+    .await
+    .map_err(|e| format!("audio task join failed: {e}"))?
+}
+
+#[cfg(test)]
+mod mic_test_tests {
+    use super::*;
+
+    #[test]
+    fn levels_of_silence_and_a_tone() {
+        assert_eq!(measure_levels(&[]), (MIC_TEST_FLOOR_DB, MIC_TEST_FLOOR_DB));
+        assert_eq!(
+            measure_levels(&[0.0; 160]),
+            (MIC_TEST_FLOOR_DB, MIC_TEST_FLOOR_DB)
+        );
+
+        let (peak, average) = measure_levels(&[0.5, -0.5, 0.5, -0.5]);
+        assert!((peak - -6.02).abs() < 0.01, "{peak}");
+        assert!((average - -6.02).abs() < 0.01, "{average}");
+
+        let (peak, average) = measure_levels(&[1.0, 0.0, 0.0, 0.0]);
+        assert!(peak.abs() < 0.001, "{peak}");
+        assert!((average - -6.02).abs() < 0.01, "{average}");
+    }
+}

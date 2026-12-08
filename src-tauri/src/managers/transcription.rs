@@ -747,6 +747,21 @@ impl TranscriptionManager {
         if idle_ms < REWARM_AFTER_IDLE_MS || self.rewarm_running.swap(true, Ordering::AcqRel) {
             return;
         }
+        self.spawn_rewarm(settings, idle_ms);
+    }
+
+    /// Re-primes the loaded model for the path the current settings select
+    /// (stream or full recording), so switching modes needs no restart.
+    pub fn rewarm_for_settings_change(&self) {
+        let settings = get_settings(&self.app_handle);
+        if !settings.preload_model || self.rewarm_running.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        self.spawn_rewarm(settings, 0);
+    }
+
+    /// Warms in the background; `rewarm_running` must already be set.
+    fn spawn_rewarm(&self, settings: AppSettings, idle_ms: u64) {
         let manager = self.clone();
         thread::spawn(move || {
             let loading = manager.is_loading.lock().map(|l| *l).unwrap_or(true);
@@ -758,7 +773,7 @@ impl TranscriptionManager {
                         started.elapsed().as_millis(),
                         idle_ms / 1000
                     ),
-                    Err(err) => warn!("Idle re-warm failed: {}", err),
+                    Err(err) => warn!("Re-warm failed: {}", err),
                 }
             }
             manager.rewarm_running.store(false, Ordering::Release);

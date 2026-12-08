@@ -13,12 +13,24 @@ import i18n, { syncLanguageFromSettings } from "@/i18n";
 import type { ModelStateEvent } from "@/lib/types/events";
 import { getLanguageDirection } from "@/lib/utils/rtl";
 
+/** Short notices shown when something fails; they hide themselves. */
+const NOTICE_KEYS = {
+  "paste-failed": "overlay.pasteFailed",
+  "mic-blocked": "overlay.micBlocked",
+  "mic-missing": "overlay.micMissing",
+  "recording-failed": "overlay.recordingFailed",
+  "transcription-failed": "overlay.transcriptionFailed",
+  "note-failed": "overlay.noteFailed",
+} as const;
+type NoticeState = keyof typeof NOTICE_KEYS;
+const isNotice = (state: string): state is NoticeState => state in NOTICE_KEYS;
+
 type OverlayState =
   | "recording"
   | "streaming"
   | "transcribing"
   | "processing"
-  | "paste-failed";
+  | NoticeState;
 
 // The paste shortcut named in the "not pasted" notice.
 const PASTE_KEYS = /mac/i.test(navigator.userAgent) ? "⌘V" : "Ctrl+V";
@@ -360,9 +372,9 @@ const RecordingOverlay: React.FC = () => {
   const workLabel =
     state === "processing" ? t("overlay.processing") : transcribingLabel;
 
-  // Pasting failed: the text is on the clipboard instead. No cancel button;
-  // the notice hides itself.
-  if (state === "paste-failed") {
+  // Something failed (a paste: the text is on the clipboard instead). No
+  // cancel button; the notice hides itself.
+  if (isNotice(state)) {
     return (
       <div
         dir={direction}
@@ -376,7 +388,7 @@ const RecordingOverlay: React.FC = () => {
               </span>
             </div>
             <span className="swork-label">
-              {t("overlay.pasteFailed", { keys: PASTE_KEYS })}
+              {t(NOTICE_KEYS[state], { keys: PASTE_KEYS })}
             </span>
             <div className="sbase-r" />
           </div>

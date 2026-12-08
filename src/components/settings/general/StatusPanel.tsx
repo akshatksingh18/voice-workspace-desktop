@@ -1,7 +1,12 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Check, Copy } from "lucide-react";
-import { commands, events, type HistoryEntry } from "@/bindings";
+import {
+  commands,
+  events,
+  type HistoryEntry,
+  type MicrophoneTest,
+} from "@/bindings";
 import { SettingsGroup } from "../../ui/SettingsGroup";
 import { Button } from "../../ui/Button";
 import { useSettings } from "../../../hooks/useSettings";
@@ -14,6 +19,24 @@ import { formatDateTime } from "@/utils/dateFormat";
 
 // History rows to scan for the newest one that has text.
 const RECENT_ENTRIES = 5;
+
+// Microphone test thresholds, in dB below full scale (peak).
+const QUIET_PEAK_DB = -45;
+const CLIPPING_PEAK_DB = -1;
+
+type MicCheck =
+  | { status: "idle" }
+  | { status: "listening" }
+  | { status: "done"; result: MicrophoneTest }
+  | { status: "failed"; error: string };
+
+/** Which message a finished test shows. */
+const micVerdict = (result: MicrophoneTest) => {
+  if (result.silent) return "silent";
+  if (result.peak_db < QUIET_PEAK_DB) return "quiet";
+  if (result.peak_db > CLIPPING_PEAK_DB) return "loud";
+  return "good";
+};
 
 const Row: React.FC<{ label: string; children: React.ReactNode }> = ({
   label,
@@ -34,6 +57,21 @@ export const StatusPanel: React.FC = () => {
   const romanHinglish = getSetting("roman_hinglish_enabled") ?? false;
   const [last, setLast] = useState<HistoryEntry | null>(null);
   const [copied, setCopied] = useState(false);
+  const [micCheck, setMicCheck] = useState<MicCheck>({ status: "idle" });
+
+  const testMicrophone = async () => {
+    setMicCheck({ status: "listening" });
+    try {
+      const result = await commands.testMicrophone();
+      setMicCheck(
+        result.status === "ok"
+          ? { status: "done", result: result.data }
+          : { status: "failed", error: result.error },
+      );
+    } catch (error) {
+      setMicCheck({ status: "failed", error: String(error) });
+    }
+  };
 
   const loadLast = useCallback(async () => {
     try {
@@ -113,7 +151,35 @@ export const StatusPanel: React.FC = () => {
         {model && <div className="text-xs text-ink-3">{model.name}</div>}
       </Row>
       <Row label={t("settings.status.microphone")}>
-        <span className="break-words">{microphone}</span>
+        <div className="space-y-2">
+          <span className="break-words">{microphone}</span>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              onClick={testMicrophone}
+              disabled={micCheck.status === "listening"}
+              variant="secondary"
+              size="sm"
+            >
+              {micCheck.status === "listening"
+                ? t("settings.status.micTest.listening")
+                : t("settings.status.micTest.button")}
+            </Button>
+            {micCheck.status === "done" && (
+              <span className="text-xs text-ink-2" role="status">
+                {t(`settings.status.micTest.${micVerdict(micCheck.result)}`, {
+                  peak: Math.round(micCheck.result.peak_db),
+                })}
+              </span>
+            )}
+            {micCheck.status === "failed" && (
+              <span className="text-xs text-ink-2" role="status">
+                {t("settings.status.micTest.failed", {
+                  error: micCheck.error,
+                })}
+              </span>
+            )}
+          </div>
+        </div>
       </Row>
       <Row label={t("settings.status.lastDictation")}>
         {last && lastText ? (

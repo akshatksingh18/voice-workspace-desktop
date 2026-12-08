@@ -630,21 +630,55 @@ pub fn show_processing_overlay(app_handle: &AppHandle) {
     show_overlay_state(app_handle, "processing");
 }
 
-/// How long the "couldn't paste" notice stays up.
-const PASTE_FAILED_NOTICE: std::time::Duration = std::time::Duration::from_millis(3000);
+/// How long an overlay notice (a failed paste, recording or transcription)
+/// stays up.
+const NOTICE_DURATION: std::time::Duration = std::time::Duration::from_millis(3000);
 
-/// Shows a short notice that pasting failed and the text is on the clipboard
-/// instead, then hides it unless a new session has taken the overlay over.
-pub fn show_paste_failed_overlay(app_handle: &AppHandle) {
+/// Something went wrong where the user is looking: the overlay, not the
+/// (usually hidden) main window, which still shows its toast.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OverlayNotice {
+    /// The text is on the clipboard instead.
+    PasteFailed,
+    /// Microphone access is turned off.
+    MicBlocked,
+    /// No microphone was found.
+    MicMissing,
+    /// The recording could not start for another reason.
+    RecordingFailed,
+    /// Recognition failed; the recording is kept in History to retry.
+    TranscriptionFailed,
+    /// The dictation could not be added to its note.
+    NoteFailed,
+}
+
+impl OverlayNotice {
+    /// The overlay state name the frontend renders.
+    pub fn state(self) -> &'static str {
+        match self {
+            Self::PasteFailed => "paste-failed",
+            Self::MicBlocked => "mic-blocked",
+            Self::MicMissing => "mic-missing",
+            Self::RecordingFailed => "recording-failed",
+            Self::TranscriptionFailed => "transcription-failed",
+            Self::NoteFailed => "note-failed",
+        }
+    }
+}
+
+/// Shows a short notice, then hides it unless a new session has taken the
+/// overlay over. With the overlay turned off it just hides the overlay.
+pub fn show_notice_overlay(app_handle: &AppHandle, notice: OverlayNotice) {
     if settings::get_settings(app_handle).overlay_style == OverlayStyle::None {
+        hide_recording_overlay(app_handle);
         return;
     }
     let handle = app_handle.clone();
     let _ = app_handle.run_on_main_thread(move || {
-        show_overlay_state_on_main(&handle, "paste-failed");
+        show_overlay_state_on_main(&handle, notice.state());
         let shown = OVERLAY_SHOW_GENERATION.load(Ordering::SeqCst);
         std::thread::spawn(move || {
-            std::thread::sleep(PASTE_FAILED_NOTICE);
+            std::thread::sleep(NOTICE_DURATION);
             if OVERLAY_SHOW_GENERATION.load(Ordering::SeqCst) == shown {
                 hide_recording_overlay(&handle);
             }

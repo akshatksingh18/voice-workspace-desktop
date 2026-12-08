@@ -27,6 +27,12 @@ export const GeneralSettings: React.FC = () => {
   const speaksChinese =
     (getSetting("spoken_languages") ?? []).some(isChinese) ||
     (getSetting("chinese_script") ?? "as_transcribed") !== "as_transcribed";
+  // Only for Hindi speakers, or anyone who already turned it on.
+  const romanHinglish = getSetting("roman_hinglish_enabled") ?? false;
+  const speaksHindi =
+    (getSetting("spoken_languages") ?? []).some(
+      (code) => code === "hi" || code.startsWith("hi-"),
+    ) || romanHinglish;
   return (
     <div className="max-w-3xl w-full mx-auto space-y-6">
       <StatusPanel />
@@ -56,17 +62,19 @@ export const GeneralSettings: React.FC = () => {
           descriptionMode="inline"
           grouped={true}
         />
-        <ToggleSwitch
-          checked={getSetting("roman_hinglish_enabled") ?? false}
-          onChange={(enabled) =>
-            updateSetting("roman_hinglish_enabled", enabled)
-          }
-          isUpdating={isUpdating("roman_hinglish_enabled")}
-          label={t("settings.voiceWorkspace.romanHinglish.label")}
-          description={t("settings.voiceWorkspace.romanHinglish.description")}
-          descriptionMode="inline"
-          grouped={true}
-        />
+        {speaksHindi && (
+          <ToggleSwitch
+            checked={romanHinglish}
+            onChange={(enabled) =>
+              updateSetting("roman_hinglish_enabled", enabled)
+            }
+            isUpdating={isUpdating("roman_hinglish_enabled")}
+            label={t("settings.voiceWorkspace.romanHinglish.label")}
+            description={t("settings.voiceWorkspace.romanHinglish.description")}
+            descriptionMode="inline"
+            grouped={true}
+          />
+        )}
         <ToggleSwitch
           checked={getSetting("preload_model") ?? false}
           onChange={(enabled) => updateSetting("preload_model", enabled)}
