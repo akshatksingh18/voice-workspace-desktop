@@ -8,9 +8,9 @@ Open items only, highest priority first; finished items are in Git history. Proj
 
 Both laptops:
 
-- [ ] Accept one build: v0.12.0 (the formatter's prose fixes, Escape cancelling while a
-      push-to-talk shortcut with a modifier is held, Notes, the final-period rule, and the
-      everyday-use additions in features.md); install it on both laptops (lab setup.md records
+- [ ] Accept one build: v0.12.1 (the formatter's prose fixes, Escape cancelling while a
+      push-to-talk shortcut with a modifier is held, Notes, the final-period rule, the
+      everyday-use additions and the smaller review fixes in features.md); install it on both laptops (lab setup.md records
       what each runs) and accept on that build.
 - [ ] Run the hands-on sitting in the lab's testing-guide.md; it covers the next four items and the
       plugged-in timing.

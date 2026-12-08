@@ -21,7 +21,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
 - **Full-recording mode** (`prefer_batch_transcription`) recognizes the whole recording after
   release, with offline VAD and no live preview. It suppresses live streaming and upstream's
   long-form live chunking (`policy.rs`, unit-tested over every model/setting combination). Up to
-  v0.12.0 a restart is needed after changing it; on `main`, changing it re-runs the warm-up for
+  v0.12.0 a restart is needed after changing it; from v0.12.1, changing it re-runs the warm-up for
   the chosen path in the background (with warm-up on).
 - **Startup warm-up** (`preload_model`) loads the selected model and runs one second of discarded
   silence through the batch or stream path before reporting loading complete. It never opens the
@@ -87,7 +87,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     "Kubernetes" with a rule, search found it (any case; `%` literal), and the Status panel named
     the Qualcomm microphone. The notice was checked by sending its event to the overlay page, and
     then widened so its text fits. The paste-last key and a real paste failure are not yet tested.
-- **Smaller review fixes (on `main`, not yet released or live-tested):**
+- **Smaller review fixes (v0.12.1 and later; not live-tested):**
   - _Overlay notices for other failures_ (`OverlayNotice` in `overlay.rs`): microphone access
     off, no microphone, a recording that cannot start, failed transcription and a dictation that
     cannot reach its note each show a 3 s overlay notice, as a failed paste does.
