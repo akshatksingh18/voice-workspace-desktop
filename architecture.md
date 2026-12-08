@@ -16,7 +16,7 @@ benchmark scripts, per-laptop setup, measurements and test procedures. Accepted 
 
 - **D1:** this app is the only product codebase. Renaming its GitHub repository is deferred.
 - **D2:** product documents live here; the lab keeps how the app is tested and measured.
-- **D3:** `granola-alt` is a private, archived requirements reference. Its own spec carried over
+- **D3:** `granola-alt` is a private, archived requirements reference, on GitHub only. Its own spec carried over
   as [plans/meeting-notes.md](plans/meeting-notes.md); none of its Natively/Electron code does.
 - **D4:** `elevenlabs-alt` (VoiceStudio text-to-speech) is archived and outside this app.
 - **D5:** meeting transcription and diarization are local only. Deepgram or any other cloud

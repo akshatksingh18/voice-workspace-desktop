@@ -96,6 +96,15 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   - _History_ shows each recording's length (from its WAV header) before it is played.
   - _Hindi in Roman Hinglish_ shows on General only when Hindi is a preferred language or the
     option is on. The Models page already groups models by your languages.
+
+    Rust tests (with level-measurement tests), code quality and Playwright pass in CI; the
+    Playwright suite (`tests/everyday.spec.ts`, 16 tests at `9ce06084`) also covers the v0.12.0
+    screens against a stand-in backend. The ARM64 CI build of `328361dd` ran as a hidden copy:
+    General hides the Hindi option and shows Test microphone, a transcribed clip's length (4.9 s)
+    shows in History before playing, a path outside the recordings folder is refused, switching
+    full-recording mode re-warmed in 380 and 317 ms, and all five notices fit the overlay. The
+    microphone test was not run there (it records room audio), and no real failure was forced.
+
 - **Roman Hinglish (dormant):** local Hindi-script conversion before and after optional cleanup,
   fail-closed on unsupported symbols, never combined with translation. History shows delivery
   text; _Show raw recognition (recovery only)_ reveals the preserved ASR.

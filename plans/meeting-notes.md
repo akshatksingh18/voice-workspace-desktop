@@ -7,7 +7,7 @@ dictation acceptance; phase 2 still starts after it ([todo.md](../todo.md)). As 
 this file when phase 4 is done.
 
 Requirements come from [product-framework.md](../product-framework.md) (N1, M1, M2, N3) and from
-Akshat's own Granola-alternative spec (`../../granola-alt/spec.md`, `tasks.md`), carried over here
+Akshat's own Granola-alternative spec (`spec.md`, `tasks.md` in the private, archived `akshatksingh18/granola-alt` repository), carried over here
 and rewritten for this Tauri app with local-only speech (decision D5 in architecture.md).
 
 ## Ground rules
