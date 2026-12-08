@@ -7,7 +7,8 @@
 //! - Technical symbols and operators (e.g. "fat arrow" -> "=>", "double equals" -> "==")
 //! - Web domains & file extensions (e.g. "google dot com" -> "google.com", "schema dot json" -> "schema.json")
 //! - Technical terminology capitalization (e.g. "github" -> "GitHub", "oauth" -> "OAuth")
-//! - Spoken punctuation & layout (e.g. "new line" -> "\n", "open paren" -> "(")
+//! - Spoken punctuation & layout (e.g. "new line" -> "\n", "new paragraph", "bullet point" -> "- ",
+//!   "open paren" -> "(")
 
 use once_cell::sync::Lazy;
 use regex::{Captures, Match, Regex};
@@ -50,10 +51,20 @@ static WEB_AND_EXT_REGEX: Lazy<Regex> = Lazy::new(|| {
     .unwrap()
 });
 
-static SPOKEN_NEWLINE: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"(?i)\b(?:new\s*line|newline)\b").unwrap());
+/// A spoken layout command with the punctuation the recognizer puts around it
+/// ("milk, new line, call" or "Milk. New line. Call"). A comma or semicolon
+/// before it goes with it; a period before it stays with the sentence.
+static SPOKEN_LAYOUT: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(
+        r"(?i)[ \t]*[,;]?[ \t]*\b(new\s*paragraph|new\s*line|newline|bullet\s+point|new\s+bullet)\b[.,;:!?]*",
+    )
+    .unwrap()
+});
 
-static MULTI_NEWLINE_SPACE: Lazy<Regex> = Lazy::new(|| Regex::new(r"[ \t]*\n[ \t]*").unwrap());
+/// Words before a layout command that make it a noun ("the first bullet point").
+const LAYOUT_NOUN_CUES: &[&str] = &[
+    "first", "second", "third", "fourth", "fifth", "last", "next", "final", "previous", "new",
+];
 
 static PAREN_ATTACH: Lazy<Regex> = Lazy::new(|| Regex::new(r"(\b[a-zA-Z0-9_]+)\s+\(").unwrap());
 
@@ -792,15 +803,131 @@ pub fn format_spoken_parens(text: &str) -> String {
     formatted
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Layout {
+    Line,
+    Paragraph,
+    Bullet,
+}
+
+impl Layout {
+    fn from_spoken(command: &str) -> Self {
+        let command = command.to_ascii_lowercase();
+        if command.contains("paragraph") {
+            Self::Paragraph
+        } else if command.contains("bullet") {
+            Self::Bullet
+        } else {
+            Self::Line
+        }
+    }
+
+    /// Whether the words are ordinary prose ("a new line of products", "the
+    /// second bullet point says") rather than a command.
+    fn is_prose(self, previous: &str, next: &str) -> bool {
+        if DETERMINERS.contains(&previous) || LAYOUT_NOUN_CUES.contains(&previous) {
+            return true;
+        }
+        match self {
+            Self::Line => matches!(next, "of" | "item" | "items" | "character" | "characters"),
+            Self::Paragraph => next == "of",
+            Self::Bullet => matches!(
+                next,
+                "of" | "is" | "was" | "says" | "said" | "list" | "lists"
+            ),
+        }
+    }
+
+    fn push_to(self, out: &mut String) {
+        out.truncate(out.trim_end_matches([' ', '\t']).len());
+        let breaks = out.len() - out.trim_end_matches('\n').len();
+        match self {
+            Self::Line if !out.is_empty() && breaks < 2 => out.push('\n'),
+            Self::Paragraph if !out.is_empty() => {
+                for _ in breaks..2 {
+                    out.push('\n');
+                }
+            }
+            Self::Bullet => {
+                // Two bullets with nothing between them make one.
+                if out == "-" || out.ends_with("\n-") {
+                    out.push(' ');
+                    return;
+                }
+                drop_list_item_period(out);
+                if !out.is_empty() && breaks == 0 {
+                    out.push('\n');
+                }
+                out.push_str("- ");
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Removes the period the recognizer ends a list item with ("- Milk." → "- Milk").
+fn drop_list_item_period(out: &mut String) {
+    let last_line = out.rsplit('\n').next().unwrap_or_default();
+    if last_line.starts_with("- ") && out.ends_with('.') && !out.ends_with("..") {
+        out.pop();
+    }
+}
+
+/// Adds text that follows the command; the first word after a line break gets
+/// a capital unless it already has one somewhere ("iPhone" stays).
+fn push_after_layout(out: &mut String, segment: &str, capital_owed: &mut bool) {
+    if !*capital_owed {
+        out.push_str(segment);
+        return;
+    }
+    let segment = segment.trim_start();
+    if segment.is_empty() {
+        return;
+    }
+    *capital_owed = false;
+    let word_end = segment
+        .find(|c: char| c.is_whitespace())
+        .unwrap_or(segment.len());
+    let word = &segment[..word_end];
+    let mut chars = word.chars();
+    match chars.next() {
+        Some(first) if first.is_lowercase() && !word.chars().any(char::is_uppercase) => {
+            out.extend(first.to_uppercase());
+            out.push_str(chars.as_str());
+            out.push_str(&segment[word_end..]);
+        }
+        _ => out.push_str(segment),
+    }
+}
+
+/// Turns the spoken commands "new line", "new paragraph" and "bullet point" (or
+/// "new bullet") into a line break, a blank line and a "- " list item. Never
+/// leaves a break or an empty item at the start or end.
 pub fn format_layout(text: &str) -> String {
-    let result = replace_unless(text, &SPOKEN_NEWLINE, "\n", |text, m| {
-        DETERMINERS.contains(&previous_word(text, m.start()).as_str())
-            || matches!(
-                next_word(text, m.end()).as_str(),
-                "of" | "item" | "items" | "character" | "characters"
-            )
-    });
-    MULTI_NEWLINE_SPACE.replace_all(&result, "\n").to_string()
+    let mut out = String::with_capacity(text.len());
+    let mut last_end = 0;
+    let mut capital_owed = false;
+    for caps in SPOKEN_LAYOUT.captures_iter(text) {
+        let (whole, command) = (caps.get(0).unwrap(), caps.get(1).unwrap());
+        let layout = Layout::from_spoken(command.as_str());
+        let previous = previous_word(text, command.start());
+        if layout.is_prose(&previous, &next_word(text, whole.end())) {
+            continue;
+        }
+        push_after_layout(&mut out, &text[last_end..whole.start()], &mut capital_owed);
+        layout.push_to(&mut out);
+        capital_owed = true;
+        last_end = whole.end();
+    }
+    push_after_layout(&mut out, &text[last_end..], &mut capital_owed);
+
+    out.truncate(out.trim_end().len());
+    if out == "-" || out.ends_with("\n-") {
+        out.pop();
+        out.truncate(out.trim_end().len());
+    }
+    drop_list_item_period(&mut out);
+    out
 }
 
 pub fn format_technical_terms(text: &str) -> String {
@@ -1056,8 +1183,71 @@ mod tests {
     fn test_layout() {
         assert_eq!(
             apply_technical_formatting("First line period new line second line"),
-            "First line period\nsecond line"
+            "First line period\nSecond line"
         );
+    }
+
+    #[test]
+    fn layout_commands_lose_the_recognizers_punctuation() {
+        for (spoken, written) in [
+            ("Buy milk. New line. Call mom.", "Buy milk.\nCall mom."),
+            ("Buy milk, new line, call mom.", "Buy milk\nCall mom."),
+            (
+                "Dear Sam, new paragraph. Thanks for the notes.",
+                "Dear Sam\n\nThanks for the notes.",
+            ),
+            (
+                "Done. New line, new line. Next part.",
+                "Done.\n\nNext part.",
+            ),
+            ("Hello new line iPhone works.", "Hello\niPhone works."),
+            ("New line. Hello there.", "Hello there."),
+            ("Hello there. New paragraph.", "Hello there."),
+        ] {
+            assert_eq!(format_layout(spoken), written, "{spoken}");
+        }
+    }
+
+    #[test]
+    fn bullet_points_make_a_list() {
+        for (spoken, written) in [
+            (
+                "Shopping list. Bullet point milk. Bullet point eggs.",
+                "Shopping list.\n- Milk\n- Eggs",
+            ),
+            ("Bullet point milk bullet point eggs", "- Milk\n- Eggs"),
+            (
+                "To do: new bullet. Call the bank. New bullet, book the flight.",
+                "To do:\n- Call the bank\n- Book the flight",
+            ),
+            ("Bullet point. Bullet point milk.", "- Milk"),
+            ("Milk. Bullet point.", "Milk."),
+        ] {
+            assert_eq!(format_layout(spoken), written, "{spoken}");
+        }
+        // The rest of the formatter leaves the list alone.
+        assert_eq!(
+            apply_technical_formatting(
+                "Steps. Bullet point run npm install. Bullet point minus m flag."
+            ),
+            "Steps.
+- Run npm install
+- -m flag"
+        );
+    }
+
+    #[test]
+    fn layout_words_in_prose_stay() {
+        for prose in [
+            "The first bullet point says it all.",
+            "Read the bullet point list again.",
+            "Each bullet point is short.",
+            "Start a new paragraph of text.",
+            "Insert a newline character here.",
+            "Bullet points are fine.",
+        ] {
+            assert_eq!(format_layout(prose), prose);
+        }
     }
 
     #[test]

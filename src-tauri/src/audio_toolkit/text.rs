@@ -508,6 +508,14 @@ pub fn ensure_final_period(text: &str) -> String {
     if !last.is_alphanumeric() || trimmed.split_whitespace().count() < 3 {
         return text.to_string();
     }
+    // A spoken list ends with an item, which has no period.
+    if trimmed
+        .rsplit('\n')
+        .next()
+        .is_some_and(|line| line.starts_with("- "))
+    {
+        return text.to_string();
+    }
     let last_word = trimmed.split_whitespace().last().unwrap_or_default();
     let looks_technical = last_word.starts_with('-')
         || last_word.contains(['/', '\\', '_', '@', '`', '=', '#', '+', '<', '>', '*'])
@@ -625,6 +633,14 @@ mod tests {
             "Move the call to Thursday at 3.30."
         );
         assert_eq!(ensure_final_period("Pick option 2 "), "Pick option 2.");
+        assert_eq!(
+            ensure_final_period("Shopping list.
+- Milk
+- Eggs"),
+            "Shopping list.
+- Milk
+- Eggs"
+        );
     }
 
     #[test]

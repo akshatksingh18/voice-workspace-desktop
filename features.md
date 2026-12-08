@@ -105,6 +105,13 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     full-recording mode re-warmed in 380 and 317 ms, and all five notices fit the overlay. The
     microphone test was not run there (it records room audio), and no real failure was forced.
 
+- **Spoken layout (on `main`, not yet released or live-tested; part of the technical formatter):**
+  "new line", "new paragraph" and "bullet point" (or "new bullet") become a line break, a blank
+  line and a "- " list item. The recognizer's commas and periods around the command are dropped,
+  the next word gets a capital, list items lose their final period, and a command at the start or
+  end adds nothing. "The first bullet point", "a new line of" and similar prose stay as spoken.
+  With the Direct typing paste method a line break is typed as Enter. Covered by formatter tests.
+
 - **Quick note shortcut (on `main`, not yet released or tested in a build):** a separate key
   (default Alt+Shift+N, General; same hold or toggle behavior as dictation, with Escape to cancel)
   dictates into the note titled "Quick notes" instead of pasting. It uses the newest such note
