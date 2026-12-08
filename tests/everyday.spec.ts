@@ -172,7 +172,10 @@ test.describe("Everyday screens", () => {
   }) => {
     await openApp(page);
     await expect(page.getByText("Ready", { exact: true })).toBeVisible();
-    await expect(page.getByText("Default (Desk Microphone)")).toBeVisible();
+    // Named in the panel and in the microphone list below it.
+    await expect(
+      page.getByText("Default (Desk Microphone)").first(),
+    ).toBeVisible();
     await expect(
       page.getByText("Deploy the Kubernetes cluster tonight."),
     ).toBeVisible();
