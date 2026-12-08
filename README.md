@@ -25,8 +25,8 @@ longer tracks Handy's code or downloads anything from Handy's servers.
   dictation, each finished phrase is recognized at a pause while you are still
   holding the key, so release only has the last phrase left to process.
 - **Custom words** and **word replacements** for names and technical terms, a
-  local history with search, copy and re-transcribe, and a shortcut that
-  pastes the last dictation again.
+  local history with search, copy and re-transcribe, a shortcut that pastes
+  the last dictation again, and one that dictates into a "Quick notes" note.
 - Optional AI cleanup through a provider you configure; off by default.
 
 The interface is English only. There is no self-updater: new versions are

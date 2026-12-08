@@ -105,6 +105,13 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     full-recording mode re-warmed in 380 and 317 ms, and all five notices fit the overlay. The
     microphone test was not run there (it records room audio), and no real failure was forced.
 
+- **Quick note shortcut (on `main`, not yet released or tested in a build):** a separate key
+  (default Alt+Shift+N, General; same hold or toggle behavior as dictation, with Escape to cancel)
+  dictates into the note titled "Quick notes" instead of pasting. It uses the newest such note
+  outside the trash and makes one if there is none (`NotesStore::find_or_create`); each dictation
+  goes on its own line and is kept as transcribed, like any note dictation. The overlay then shows
+  "Added to Quick notes" for 3 s. Covered by a Rust store test and the Playwright settings check.
+
 - **Roman Hinglish (dormant):** local Hindi-script conversion before and after optional cleanup,
   fail-closed on unsupported symbols, never combined with translation. History shows delivery
   text; _Show raw recognition (recovery only)_ reveals the preserved ASR.

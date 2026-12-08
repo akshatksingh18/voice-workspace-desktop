@@ -65,6 +65,7 @@ const installBackend = (options: { spoken: string[] }) => {
       transcribe: binding("transcribe", "ctrl+space"),
       cancel: binding("cancel", "escape"),
       paste_last: binding("paste_last", "alt+shift+z"),
+      quick_note: binding("quick_note", "alt+shift+n"),
     },
   };
   const backend = {
@@ -180,6 +181,8 @@ test.describe("Everyday screens", () => {
       page.getByText("Deploy the Kubernetes cluster tonight."),
     ).toBeVisible();
     await expect(page.getByText(/pastes it again/)).toBeVisible();
+    await expect(page.getByText("Quick Note", { exact: true })).toBeVisible();
+    await expect(page.getByText("Alt + Shift + N")).toBeVisible();
     await shot(page, "status");
   });
 

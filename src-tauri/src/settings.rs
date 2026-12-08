@@ -976,6 +976,16 @@ pub fn get_default_settings() -> AppSettings {
         },
     );
     bindings.insert(
+        "quick_note".to_string(),
+        ShortcutBinding {
+            id: "quick_note".to_string(),
+            name: "Quick Note".to_string(),
+            description: "Dictates into your Quick notes note instead of pasting.".to_string(),
+            default_binding: "alt+shift+n".to_string(),
+            current_binding: "alt+shift+n".to_string(),
+        },
+    );
+    bindings.insert(
         "cancel".to_string(),
         ShortcutBinding {
             id: "cancel".to_string(),

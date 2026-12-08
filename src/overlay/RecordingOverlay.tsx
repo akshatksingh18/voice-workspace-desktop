@@ -13,7 +13,7 @@ import i18n, { syncLanguageFromSettings } from "@/i18n";
 import type { ModelStateEvent } from "@/lib/types/events";
 import { getLanguageDirection } from "@/lib/utils/rtl";
 
-/** Short notices shown when something fails; they hide themselves. */
+/** Short notices, mostly failures; they hide themselves. */
 const NOTICE_KEYS = {
   "paste-failed": "overlay.pasteFailed",
   "mic-blocked": "overlay.micBlocked",
@@ -21,6 +21,7 @@ const NOTICE_KEYS = {
   "recording-failed": "overlay.recordingFailed",
   "transcription-failed": "overlay.transcriptionFailed",
   "note-failed": "overlay.noteFailed",
+  "note-added": "overlay.noteAdded",
 } as const;
 type NoticeState = keyof typeof NOTICE_KEYS;
 const isNotice = (state: string): state is NoticeState => state in NOTICE_KEYS;
@@ -372,19 +373,23 @@ const RecordingOverlay: React.FC = () => {
   const workLabel =
     state === "processing" ? t("overlay.processing") : transcribingLabel;
 
-  // Something failed (a paste: the text is on the clipboard instead). No
-  // cancel button; the notice hides itself.
+  // Something failed (a paste: the text is on the clipboard instead), or a
+  // quick note was added. No cancel button; the notice hides itself.
   if (isNotice(state)) {
+    const added = state === "note-added";
     return (
       <div
         dir={direction}
         className={`ov-stage ${position} ov-fade ${isVisible ? "show" : ""}`}
       >
-        <div className="scard compact cnotice" role="alert">
+        <div
+          className="scard compact cnotice"
+          role={added ? "status" : "alert"}
+        >
           <div className="sbase">
             <div className="sbase-l">
               <span className="snotice" aria-hidden="true">
-                !
+                {added ? "✓" : "!"}
               </span>
             </div>
             <span className="swork-label">

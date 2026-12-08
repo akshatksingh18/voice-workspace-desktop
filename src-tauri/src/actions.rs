@@ -66,6 +66,26 @@ pub struct NoteDictatedEvent {
 /// starts and stops it.
 pub const NOTE_BINDING: &str = "dictate_to_note";
 
+/// The binding ID of the quick-note shortcut: a dictation that goes into the
+/// note titled [`QUICK_NOTE_TITLE`] instead of the focused app.
+pub const QUICK_NOTE_BINDING: &str = "quick_note";
+pub const QUICK_NOTE_TITLE: &str = "Quick notes";
+
+/// The quick-notes note, made on first use.
+fn quick_note_id(app: &AppHandle) -> Option<i64> {
+    match app
+        .state::<Arc<NotesStore>>()
+        .find_or_create(QUICK_NOTE_TITLE)
+    {
+        Ok(note) => Some(note.id),
+        Err(e) => {
+            error!("Could not open the quick-notes note: {e:#}");
+            utils::show_notice_overlay(app, OverlayNotice::NoteFailed);
+            None
+        }
+    }
+}
+
 /// The note the current recording goes into. Set when a note dictation starts
 /// recording and taken when it stops, so a later one can't redirect it.
 static NOTE_TARGET: Mutex<Option<i64>> = Mutex::new(None);
@@ -531,7 +551,12 @@ impl ShortcutAction for TranscribeAction {
         debug!("TranscribeAction::start called for binding: {}", binding_id);
 
         if self.to_note {
-            let Some(note_id) = parse_note_source(shortcut_str) else {
+            let target = if binding_id == QUICK_NOTE_BINDING {
+                quick_note_id(app)
+            } else {
+                parse_note_source(shortcut_str)
+            };
+            let Some(note_id) = target else {
                 warn!("Not starting a note dictation without a note");
                 return;
             };
@@ -951,6 +976,9 @@ impl ShortcutAction for TranscribeAction {
                                     deliver_to_note(&ah, note_id, &raw_text, &processed.final_text);
                                 if outcome == TranscriptionOutcome::Failed {
                                     utils::show_notice_overlay(&ah, OverlayNotice::NoteFailed);
+                                } else if binding_id == QUICK_NOTE_BINDING {
+                                    // Nothing was pasted, so say where it went.
+                                    utils::show_notice_overlay(&ah, OverlayNotice::NoteAdded);
                                 } else {
                                     utils::hide_recording_overlay(&ah);
                                 }
@@ -1222,6 +1250,13 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
     );
     map.insert(
         NOTE_BINDING.to_string(),
+        Arc::new(TranscribeAction {
+            post_process: false,
+            to_note: true,
+        }) as Arc<dyn ShortcutAction>,
+    );
+    map.insert(
+        QUICK_NOTE_BINDING.to_string(),
         Arc::new(TranscribeAction {
             post_process: false,
             to_note: true,

@@ -179,6 +179,38 @@ impl NotesStore {
         self.with(|conn| get(conn, id))
     }
 
+    /// The most recently changed note with this title outside the trash; a new
+    /// empty one if there is none. Quick notes collect here.
+    pub fn find_or_create(&self, title: &str) -> Result<Note> {
+        let title = clean_title(title);
+        self.with(|conn| {
+            let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            let found: Option<i64> = tx
+                .query_row(
+                    "SELECT id FROM notes WHERE title = ?1 AND deleted_at IS NULL
+                     ORDER BY updated_at DESC, id DESC LIMIT 1",
+                    params![title],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            let id = match found {
+                Some(id) => id,
+                None => {
+                    let now = now_ms();
+                    tx.execute(
+                        "INSERT INTO notes (title, body, tags, created_at, updated_at)
+                         VALUES (?1, '', '', ?2, ?2)",
+                        params![title, now],
+                    )?;
+                    tx.last_insert_rowid()
+                }
+            };
+            let note = get(&tx, id)?;
+            tx.commit()?;
+            Ok(note)
+        })
+    }
+
     /// Autosave. Saves only over the revision the editor started from, so a
     /// late save can never undo a dictation or another window's edit.
     pub fn save(
@@ -562,6 +594,24 @@ mod tests {
     #[test]
     fn migrations_are_valid() {
         Migrations::new(MIGRATIONS.to_vec()).validate().unwrap();
+    }
+
+    #[test]
+    fn quick_notes_go_to_one_note() {
+        let store = store();
+        let first = store.find_or_create("Quick notes").unwrap();
+        assert_eq!(
+            (first.title.as_str(), first.body.as_str()),
+            ("Quick notes", "")
+        );
+        store.append_dictation(first.id, "milk", "Milk.").unwrap();
+        assert_eq!(store.find_or_create("Quick notes").unwrap().id, first.id);
+        // A note with another title, or one in the trash, is not reused.
+        store.create("Quick notes old", "", &[]).unwrap();
+        store.trash(first.id).unwrap();
+        let second = store.find_or_create("Quick notes").unwrap();
+        assert_ne!(second.id, first.id);
+        assert_eq!(second.body, "");
     }
 
     #[test]

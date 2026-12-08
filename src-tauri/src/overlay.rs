@@ -634,8 +634,8 @@ pub fn show_processing_overlay(app_handle: &AppHandle) {
 /// stays up.
 const NOTICE_DURATION: std::time::Duration = std::time::Duration::from_millis(3000);
 
-/// Something went wrong where the user is looking: the overlay, not the
-/// (usually hidden) main window, which still shows its toast.
+/// A short message where the user is looking: the overlay, not the (usually
+/// hidden) main window. Failures still also show the window's toast.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OverlayNotice {
     /// The text is on the clipboard instead.
@@ -650,6 +650,8 @@ pub enum OverlayNotice {
     TranscriptionFailed,
     /// The dictation could not be added to its note.
     NoteFailed,
+    /// A quick note was added (nothing was pasted).
+    NoteAdded,
 }
 
 impl OverlayNotice {
@@ -662,6 +664,7 @@ impl OverlayNotice {
             Self::RecordingFailed => "recording-failed",
             Self::TranscriptionFailed => "transcription-failed",
             Self::NoteFailed => "note-failed",
+            Self::NoteAdded => "note-added",
         }
     }
 }

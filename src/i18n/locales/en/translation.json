@@ -413,6 +413,10 @@
           "paste_last": {
             "name": "Paste Last Dictation",
             "description": "Pastes your most recent dictation again, wherever your cursor is."
+          },
+          "quick_note": {
+            "name": "Quick Note",
+            "description": "Dictates into your Quick notes note instead of pasting, for thoughts you want to keep. The note is made the first time."
           }
         },
         "errors": {
@@ -1019,7 +1023,8 @@
     "micMissing": "No microphone found",
     "recordingFailed": "Couldn't start recording",
     "transcriptionFailed": "Transcription failed",
-    "noteFailed": "Not added to the note"
+    "noteFailed": "Not added to the note",
+    "noteAdded": "Added to Quick notes"
   },
   "secureInput": {
     "blockedWithCulprit_one": "{{name}} may be blocking 1 shortcut",
