@@ -110,14 +110,18 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   line and a "- " list item. The recognizer's commas and periods around the command are dropped,
   the next word gets a capital, list items lose their final period, and a command at the start or
   end adds nothing. "The first bullet point", "a new line of" and similar prose stay as spoken.
-  With the Direct typing paste method a line break is typed as Enter. Covered by formatter tests.
+  With the Direct typing paste method a line break is typed as Enter. Formatter tests pass in CI
+  (`07b014ca`), and in a hidden copy of that ARM64 build two synthetic text-to-speech clips came
+  out as "Shopping list." with three "- " items, and as two paragraphs with a line break.
 
 - **Quick note shortcut (on `main`, not yet released or tested in a build):** a separate key
   (default Alt+Shift+N, General; same hold or toggle behavior as dictation, with Escape to cancel)
   dictates into the note titled "Quick notes" instead of pasting. It uses the newest such note
   outside the trash and makes one if there is none (`NotesStore::find_or_create`); each dictation
   goes on its own line and is kept as transcribed, like any note dictation. The overlay then shows
-  "Added to Quick notes" for 3 s. Covered by a Rust store test and the Playwright settings check.
+  "Added to Quick notes" for 3 s. A Rust store test and the Playwright settings check pass in CI;
+  in the hidden ARM64 copy of `07b014ca` existing settings gained the shortcut, General lists it
+  and the message fits the overlay. The shortcut itself was not pressed (that needs the keyboard).
 
 - **Roman Hinglish (dormant):** local Hindi-script conversion before and after optional cleanup,
   fail-closed on unsupported symbols, never combined with translation. History shows delivery
