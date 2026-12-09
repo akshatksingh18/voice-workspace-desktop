@@ -1,7 +1,8 @@
 /** The notes, newest change first: search, tags and the trash. */
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Plus } from "lucide-react";
+import { Download, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import {
   commands,
   events,
@@ -11,7 +12,7 @@ import {
 import { formatDateTime } from "@/utils/dateFormat";
 import { Alert } from "../ui/Alert";
 import { Button } from "../ui/Button";
-import { ok } from "./noteBackend";
+import { errorText, ok } from "./noteBackend";
 
 const PAGE_SIZE = 30;
 const SEARCH_DELAY_MS = 200;
@@ -174,6 +175,15 @@ export const NoteList: React.FC<NoteListProps> = ({
     return () => observer.disconnect();
   }, [hasMore, load, notes.length]);
 
+  const exportAll = async () => {
+    try {
+      const count = ok(await commands.exportAllNotes());
+      if (count !== null) toast.success(t("notes.exportedAll", { count }));
+    } catch (error) {
+      toast.error(t("notes.exportAllFailed", { error: errorText(error) }));
+    }
+  };
+
   const emptyText =
     filter.search || filter.tag
       ? t("notes.noMatch")
@@ -187,15 +197,27 @@ export const NoteList: React.FC<NoteListProps> = ({
         <h2 className="text-xs font-medium uppercase tracking-wide text-ink-3">
           {t("notes.title")}
         </h2>
-        <Button
-          onClick={onNew}
-          variant="secondary"
-          size="sm"
-          className="flex items-center gap-2"
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>{t("notes.new")}</span>
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            onClick={exportAll}
+            variant="secondary"
+            size="sm"
+            title={t("notes.exportAllHint")}
+            className="flex items-center gap-2"
+          >
+            <Download className="h-4 w-4" aria-hidden="true" />
+            <span>{t("notes.exportAll")}</span>
+          </Button>
+          <Button
+            onClick={onNew}
+            variant="secondary"
+            size="sm"
+            className="flex items-center gap-2"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>{t("notes.new")}</span>
+          </Button>
+        </div>
       </div>
       <input
         type="search"

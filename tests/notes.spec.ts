@@ -34,7 +34,12 @@ const installBackend = () => {
     make(3, "Trip list", "Charger, map, rain jacket.", ["travel", "home"]),
   ];
   const dictations: Record<number, any[]> = {};
-  const backend = { notes, failSaves: false, calls: [] as string[] };
+  const backend = {
+    notes,
+    failSaves: false,
+    cancelExport: false,
+    calls: [] as string[],
+  };
   w.backend = backend;
 
   const callbacks = new Map<number, (event: any) => void>();
@@ -133,6 +138,10 @@ const installBackend = () => {
       return null;
     },
     export_note: () => true,
+    export_all_notes: () => {
+      if (backend.cancelExport) return null;
+      return notes.filter((n) => n.deleted_at === null).length;
+    },
     start_note_dictation: ({ id }) => {
       setTimeout(
         () =>
@@ -338,6 +347,18 @@ test.describe("Notes page", () => {
     await dialog.getByRole("button", { name: "Delete forever" }).click();
     await expect(page.getByText("Trash is empty.")).toBeVisible();
     expect(await stored(page, 1)).toBeUndefined();
+  });
+
+  test("export all says how many notes it saved", async ({ page }) => {
+    await page.evaluate(() => ((window as any).backend.cancelExport = true));
+    await page.getByRole("button", { name: "Export all" }).click();
+    await expect(page.getByText(/^Exported/)).toHaveCount(0);
+    await page.evaluate(() => ((window as any).backend.cancelExport = false));
+    await page.getByRole("button", { name: "Export all" }).click();
+    await expect(
+      page.getByText("Exported 3 notes to the “Voice Workspace notes” folder."),
+    ).toBeVisible();
+    await shot(page, "exported");
   });
 
   test("dark theme", async ({ page }) => {

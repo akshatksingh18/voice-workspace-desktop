@@ -802,6 +802,7 @@ pub fn run(cli_args: CliArgs) {
             commands::notes::restore_note,
             commands::notes::delete_note_forever,
             commands::notes::export_note,
+            commands::notes::export_all_notes,
             helpers::clamshell::is_laptop,
         ])
         .events(collect_events![

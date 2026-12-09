@@ -10,6 +10,7 @@
 //! edit or a bad cleanup never loses what was said. Meeting transcripts and
 //! derived text will have their own tables and never land in the body.
 
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -67,6 +68,10 @@ static MIGRATIONS: &[M] = &[M::up(
 const PREVIEW_CHARS: usize = 160;
 const MAX_LIST: u32 = 200;
 const MAX_FILE_STEM_CHARS: usize = 80;
+
+/// The folder "Export all" writes into, inside the folder the user picks, so
+/// it never replaces anyone else's files.
+pub const EXPORT_FOLDER: &str = "Voice Workspace notes";
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
 pub struct Note {
@@ -396,18 +401,67 @@ impl NotesStore {
     /// Writes the note as Markdown. The file is complete or untouched.
     pub fn export_markdown(&self, id: i64, path: &Path) -> Result<()> {
         let note = self.get(id)?;
-        let file_name = path
-            .file_name()
-            .ok_or_else(|| anyhow!("The export path has no file name"))?;
-        let mut temp_name = file_name.to_os_string();
-        temp_name.push(format!(".{}.tmp", std::process::id()));
-        let temp = path.with_file_name(temp_name);
-        let written = fs::write(&temp, to_markdown(&note)).and_then(|()| fs::rename(&temp, path));
-        if written.is_err() {
-            let _ = fs::remove_file(&temp);
-        }
-        written.context("Could not write the note")
+        write_atomically(path, &to_markdown(&note))
     }
+
+    /// Writes every note outside the trash into `folder` as Markdown, one file
+    /// per note named after its title (or its first words). A file with the
+    /// same name is replaced, so exporting again updates the copies; nothing
+    /// else in the folder is touched. Returns how many notes were written.
+    pub fn export_all(&self, folder: &Path) -> Result<usize> {
+        let notes = self.with(|conn| {
+            let mut stmt = conn
+                .prepare("SELECT id FROM notes WHERE deleted_at IS NULL ORDER BY created_at, id")?;
+            let ids = stmt
+                .query_map([], |row| row.get::<_, i64>(0))?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            ids.into_iter()
+                .map(|id| get(conn, id))
+                .collect::<Result<Vec<_>>>()
+        })?;
+        fs::create_dir_all(folder).context("Could not create the export folder")?;
+        let mut used = HashSet::new();
+        for note in &notes {
+            let name = if note.title.is_empty() {
+                note.body
+                    .lines()
+                    .find(|line| !line.trim().is_empty())
+                    .unwrap_or("")
+            } else {
+                note.title.as_str()
+            };
+            let file_name = unique_file_name(&export_file_name(name), &mut used);
+            write_atomically(&folder.join(file_name), &to_markdown(note))?;
+        }
+        Ok(notes.len())
+    }
+}
+
+/// Writes through a temporary file, so a failed write never leaves half a note.
+fn write_atomically(path: &Path, contents: &str) -> Result<()> {
+    let file_name = path
+        .file_name()
+        .ok_or_else(|| anyhow!("The export path has no file name"))?;
+    let mut temp_name = file_name.to_os_string();
+    temp_name.push(format!(".{}.tmp", std::process::id()));
+    let temp = path.with_file_name(temp_name);
+    let written = fs::write(&temp, contents).and_then(|()| fs::rename(&temp, path));
+    if written.is_err() {
+        let _ = fs::remove_file(&temp);
+    }
+    written.context("Could not write the note")
+}
+
+/// "Plan.md", then "Plan (2).md", … ignoring case, as Windows does.
+fn unique_file_name(name: &str, used: &mut HashSet<String>) -> String {
+    let stem = name.strip_suffix(".md").unwrap_or(name);
+    let mut candidate = name.to_string();
+    let mut n = 2;
+    while !used.insert(candidate.to_lowercase()) {
+        candidate = format!("{stem} ({n}).md");
+        n += 1;
+    }
+    candidate
 }
 
 fn now_ms() -> i64 {
@@ -612,6 +666,38 @@ mod tests {
         let second = store.find_or_create("Quick notes").unwrap();
         assert_ne!(second.id, first.id);
         assert_eq!(second.body, "");
+    }
+
+    #[test]
+    fn export_all_writes_one_file_per_note() {
+        let store = store();
+        let dir = temp_dir("export-all");
+        fs::write(dir.join("Keep me.txt"), "not a note").unwrap();
+        store.create("Plan", "First", &tags(&["work"])).unwrap();
+        store.create("plan", "Second", &[]).unwrap();
+        store
+            .create("", "\nCall the bank\nabout fees", &[])
+            .unwrap();
+        let gone = store.create("Old", "x", &[]).unwrap();
+        store.trash(gone.id).unwrap();
+
+        assert_eq!(store.export_all(&dir).unwrap(), 3);
+        let mut names: Vec<String> = fs::read_dir(&dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        assert_eq!(
+            names,
+            ["Call the bank.md", "Keep me.txt", "Plan.md", "plan (2).md"]
+        );
+        let plan = fs::read_to_string(dir.join("Plan.md")).unwrap();
+        assert!(plan.contains("tags: [\"work\"]") && plan.ends_with("# Plan\n\nFirst\n"));
+
+        // Exporting again replaces the copies instead of adding more.
+        assert_eq!(store.export_all(&dir).unwrap(), 3);
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 4);
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

@@ -1116,6 +1116,19 @@ async exportNote(id: number) : Promise<Result<boolean, string>> {
 }
 },
 /**
+ * Asks for a folder and writes every note outside the trash, as Markdown,
+ * into its "Voice Workspace notes" folder. Returns how many were written, or
+ * nothing when the user cancels.
+ */
+async exportAllNotes() : Promise<Result<number | null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("export_all_notes") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Checks if the Mac is a laptop by detecting battery presence
  *
  * This uses pmset to check for battery information.

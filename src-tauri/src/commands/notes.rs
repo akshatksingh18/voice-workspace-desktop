@@ -2,6 +2,7 @@ use crate::actions::{note_source, NOTE_BINDING};
 use crate::managers::audio::AudioRecordingManager;
 use crate::managers::notes::{
     export_file_name, Note, NoteDictation, NoteFilter, NotePage, NoteSave, NotesStore,
+    EXPORT_FOLDER,
 };
 use crate::TranscriptionCoordinator;
 use std::sync::Arc;
@@ -146,4 +147,20 @@ pub async fn export_note(app: AppHandle, notes: Notes<'_>, id: i64) -> Result<bo
     let path = path.into_path().map_err(|e| e.to_string())?;
     notes.export_markdown(id, &path).map_err(message)?;
     Ok(true)
+}
+
+/// Asks for a folder and writes every note outside the trash, as Markdown,
+/// into its "Voice Workspace notes" folder. Returns how many were written, or
+/// nothing when the user cancels.
+#[tauri::command]
+#[specta::specta]
+pub async fn export_all_notes(app: AppHandle, notes: Notes<'_>) -> Result<Option<u32>, String> {
+    let Some(folder) = app.dialog().file().blocking_pick_folder() else {
+        return Ok(None);
+    };
+    let folder = folder.into_path().map_err(|e| e.to_string())?;
+    let count = notes
+        .export_all(&folder.join(EXPORT_FOLDER))
+        .map_err(message)?;
+    Ok(Some(u32::try_from(count).unwrap_or(u32::MAX)))
 }
