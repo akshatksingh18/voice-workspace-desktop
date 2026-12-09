@@ -151,7 +151,7 @@ In v0.11.0 and later, live-tested: personal notes (N1) and their page.
   never pasted, and the note keeps each dictation as transcribed beside what was inserted. The
   recording also appears in History, which is the recovery if the note cannot be written.
 - **Export** opens the system's save dialog; the interface never passes a path.
-- **Export all** (list header; on `main`, not yet released or live-tested): asks for a folder and
+- **Export all** (list header; v0.12.3 and later, not live-tested): asks for a folder and
   writes every note outside the trash as Markdown into its `Voice Workspace notes` subfolder, one
   file per note named after its title or first line (`Plan.md`, `Plan (2).md`). Exporting again
   replaces those files; nothing else is touched, and a renamed or deleted note's old file stays.
