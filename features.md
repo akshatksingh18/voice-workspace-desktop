@@ -114,7 +114,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   (`07b014ca`), and in a hidden copy of that ARM64 build two synthetic text-to-speech clips came
   out as "Shopping list." with three "- " items, and as two paragraphs with a line break.
 
-- **Quick note shortcut (on `main`, not yet released or tested in a build):** a separate key
+- **Quick note shortcut (on `main`, not yet released or live-tested):** a separate key
   (default Alt+Shift+N, General; same hold or toggle behavior as dictation, with Escape to cancel)
   dictates into the note titled "Quick notes" instead of pasting. It uses the newest such note
   outside the trash and makes one if there is none (`NotesStore::find_or_create`); each dictation
