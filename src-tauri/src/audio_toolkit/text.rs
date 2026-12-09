@@ -634,9 +634,11 @@ mod tests {
         );
         assert_eq!(ensure_final_period("Pick option 2 "), "Pick option 2.");
         assert_eq!(
-            ensure_final_period("Shopping list.
+            ensure_final_period(
+                "Shopping list.
 - Milk
-- Eggs"),
+- Eggs"
+            ),
             "Shopping list.
 - Milk
 - Eggs"
