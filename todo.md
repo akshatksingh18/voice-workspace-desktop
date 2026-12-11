@@ -25,7 +25,8 @@ Both laptops:
       keep subjective speed acceptance distinct from the proposed numeric/p95 gate and cold/first run.
 - [ ] Test other missed vocabulary one variable at a time; no automatic learning implemented.
 - [ ] Prove a safe spoken-repair implementation: the deterministic Spoken Corrections rule is
-      built (opt-in, features.md); live-test C01–C08 with it on and off, with added latency.
+      built (opt-in, features.md); keep the uncorrected words for recovery (not built), then
+      live-test C01–C08 with it on and off, with added latency.
 - [ ] Prepare OpenWhispr offline comparison profile only after reviewing released onboarding/egress.
 - [ ] Compare same model/settings; retain the desktop app unless Akshat explicitly accepts a change.
 - [ ] Exercise fresh-machine source/runtime restoration before calling recovery fully verified.
