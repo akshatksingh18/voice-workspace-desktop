@@ -115,8 +115,8 @@ One desktop shell; distinct Dictate, Edit, Note and Meeting modes. Share service
 4. Language/correction service: explicit transformations, vocabulary hints, scoped replacement
    rules and opt-in correction candidates. Active English dictation bypasses the dormant Hindi
    converter. Keep raw ASR, deterministic corrections and LLM output separate; preserve provenance.
-   Proposed spoken-repair stage resolves only explicit current-recording backtracking before the
-   final delivery. It does not watch external typing or edit a prior paste; see the boundary below.
+   The opt-in spoken-repair stage (`spoken_repair.rs`) resolves only explicit current-recording
+   backtracking before the final delivery. It does not watch external typing or edit a prior paste; see the boundary below.
 5. Note/meeting service: user notes, segment stream, recording state, transcript versions, speaker
    labels and explicit export. Human text and locked labels survive AI reruns.
 6. Intelligence service: independent local/self-hosted text adapter, constrained schemas, grounded

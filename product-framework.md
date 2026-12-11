@@ -90,7 +90,8 @@ off; downloads/testing are not an activation decision. The Qwen3-0.6B Q8 experim
 kept superseded times and dropped clauses, so that prompt/configuration was not adopted (the lab's performance.md).
 Do not hardcode the test sentence or equate normal completion with semantic safety.
 
-Spoken self-correction is a requested behavior, not currently implemented. Proposed first slice:
+Spoken self-correction is a requested behavior, now built as opt-in Spoken Corrections
+(features.md) and not yet live-tested. First slice:
 while the user holds the recording shortcut, keep ASR text provisional, recognize explicit
 backtracking and replace only the clearly superseded clause before the one final paste. Full
 restatements ("7 pm. Sorry, let's meet at 6 pm") are the first narrow case; elliptical repairs
@@ -249,8 +250,8 @@ secure text fields and keyboard-extension microphone limits must be respected.
 Retain Parakeet/full-recording/vocabulary after the user-reported technical/punctuation pass.
 Broaden fixtures; the separately approved local cleanup experiment was measured and not adopted
 (the lab's performance.md);
-same-recording spoken self-correction remains proposed, preserving speed and raw recovery,
-not an implemented or enabled feature. Then build notes + manual meeting
+same-recording spoken self-correction is built as an opt-in deterministic rule (features.md),
+preserving speed and raw recovery, and is not yet live-tested. Then build notes + manual meeting
 capture. Add explicit editing/cleanup, correction learning and grounded summaries in small tested
 slices. Defer mobile, calendar automation, biometric identity, connectors and cloud sync.
 

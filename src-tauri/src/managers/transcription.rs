@@ -1683,6 +1683,18 @@ fn post_process_transcription_text(
             raw
         };
 
+        // Explicit spoken repairs ("7 pm. Sorry, 6 pm.") before filler
+        // removal, so their cues are still there. English only, opt-in.
+        let corrected = if settings.spoken_corrections_enabled
+            && output_language
+                .language()
+                .is_some_and(|language| language.starts_with("en"))
+        {
+            crate::audio_toolkit::apply_spoken_repairs(&corrected)
+        } else {
+            corrected
+        };
+
         let without_fillers = remove_filler_words(
             &corrected,
             &output_language,

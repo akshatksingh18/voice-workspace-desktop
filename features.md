@@ -105,6 +105,18 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     full-recording mode re-warmed in 380 and 317 ms, and all five notices fit the overlay. The
     microphone test was not run there (it records room audio), and no real failure was forced.
 
+- **Spoken corrections (on `main`, opt-in, not yet released or live-tested;
+  `audio_toolkit/spoken_repair.rs`, Settings → Advanced → Transcription):** within one recording, a
+  sentence that opens with "Sorry,", "I mean,", "No wait,", "Correction:" or "Actually," replaces
+  the sentence before it when it restates it (two or more words shared at its start and end, at
+  most four changed; "Actually" only for a number or a negation), "Scratch that." drops the
+  sentence before it, and "7 pm, sorry, 6 pm" swaps the number in place. A cue with no comma after
+  it, inside a sentence, or before a sentence about something else changes nothing. It runs before
+  filler removal on English output; History keeps the recognized words. Rust tests cover the lab's
+  C01–C08 (both forms of C02), other repairs and nine ordinary sentences that must stay; Playwright
+  checks the switch is saved. The Technical & Shortcut Formatting switch is now saved too (it had
+  no save command, so a change lasted only until restart).
+
 - **Spoken layout (v0.12.2 and later; not live-tested; part of the technical formatter):**
   "new line", "new paragraph" and "bullet point" (or "new bullet") become a line break, a blank
   line and a "- " list item. The recognizer's commas and periods around the command are dropped,

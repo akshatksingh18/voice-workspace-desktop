@@ -439,6 +439,22 @@ async changeFillerWordRemovalEnabledSetting(enabled: boolean) : Promise<Result<n
     else return { status: "error", error: e  as any };
 }
 },
+async changeTechnicalFormattingSetting(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_technical_formatting_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeSpokenCorrectionsSetting(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_spoken_corrections_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async changeChineseScriptSetting(script: ChineseScript) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("change_chinese_script_setting", { script }) };
@@ -1179,7 +1195,12 @@ transcriptionJob: "transcription-job"
  * Field-level defaults below take precedence where present.
  */
 export type AppSettings = {
-technical_formatting_enabled?: boolean; roman_hinglish_enabled?: boolean; preload_model?: boolean; prefer_batch_transcription?: boolean; early_chunk_recognition?: boolean;
+technical_formatting_enabled?: boolean; 
+/**
+ * Explicit spoken repairs within one recording ("7 pm. Sorry, 6 pm.");
+ * off unless turned on.
+ */
+spoken_corrections_enabled?: boolean; roman_hinglish_enabled?: boolean; preload_model?: boolean; prefer_batch_transcription?: boolean; early_chunk_recognition?: boolean;
 /**
  * Internal settings schema marker for one-time migrations. Fresh installs
  * start at the current version; existing stores missing this key are

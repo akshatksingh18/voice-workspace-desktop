@@ -3,6 +3,7 @@ pub mod chunking;
 pub mod constants;
 pub mod hinglish;
 pub mod lang_id;
+pub mod spoken_repair;
 pub mod technical_formatter;
 pub mod text;
 pub mod utils;
@@ -13,6 +14,7 @@ pub use audio::{
     CaptureSink, CaptureVad, VadPolicy,
 };
 pub use lang_id::detect_output_language;
+pub use spoken_repair::apply_spoken_repairs;
 pub use technical_formatter::apply_technical_formatting;
 pub use text::{
     apply_custom_words, apply_word_replacements, ensure_final_period,

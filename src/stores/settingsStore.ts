@@ -203,6 +203,10 @@ const settingUpdaters: {
   },
   filler_word_removal_enabled: (value) =>
     commands.changeFillerWordRemovalEnabledSetting(value as boolean),
+  technical_formatting_enabled: (value) =>
+    commands.changeTechnicalFormattingSetting(value as boolean),
+  spoken_corrections_enabled: (value) =>
+    commands.changeSpokenCorrectionsSetting(value as boolean),
   chinese_script: (value) =>
     commands.changeChineseScriptSetting(value as ChineseScript),
   show_tray_icon: (value) =>

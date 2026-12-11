@@ -104,6 +104,14 @@ const installBackend = (options: { spoken: string[] }) => {
       fileName === "handy-3.wav" ? 4.6 : 61,
     test_microphone: () =>
       new Promise((resolve) => setTimeout(() => resolve(backend.micTest), 50)),
+    change_spoken_corrections_setting: ({ enabled }) => {
+      settings.spoken_corrections_enabled = enabled;
+      return null;
+    },
+    change_technical_formatting_setting: ({ enabled }) => {
+      settings.technical_formatting_enabled = enabled;
+      return null;
+    },
     update_word_replacements: ({ replacements }) => {
       settings.word_replacements = replacements;
       return null;
@@ -226,6 +234,28 @@ test.describe("Everyday screens", () => {
         () => (window as any).backend.settings.word_replacements,
       ),
     ).toEqual([]);
+  });
+
+  test("spoken corrections and technical formatting are saved", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await goTo(page, "Advanced");
+    const stored = (key: string) =>
+      page.evaluate((k) => (window as any).backend.settings[k], key);
+    const corrections = page.getByRole("checkbox", {
+      name: "Spoken Corrections",
+    });
+    await expect(corrections).not.toBeChecked();
+    // The checkbox is visually hidden behind the drawn switch.
+    await corrections.dispatchEvent("click");
+    await expect(corrections).toBeChecked();
+    await expect.poll(() => stored("spoken_corrections_enabled")).toBe(true);
+    await page
+      .getByRole("checkbox", { name: "Technical & Shortcut Formatting" })
+      .dispatchEvent("click");
+    await expect.poll(() => stored("technical_formatting_enabled")).toBe(false);
+    await shot(page, "spoken corrections");
   });
 
   test("history search and recording lengths", async ({ page }) => {
