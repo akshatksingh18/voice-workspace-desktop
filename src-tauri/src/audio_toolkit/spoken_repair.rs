@@ -80,9 +80,9 @@ const MAX_CHANGED_WORDS: usize = 4;
 /// "7 pm, sorry, 6 pm," or "7 pm—sorry, 6 pm—".
 static INLINE_REPAIR: Lazy<Regex> = Lazy::new(|| {
     let number = r"(?:\d[\d:.,]*\d|\d|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)";
-    let unit = r"(?:\s+(?:am|pm|a\.m\.|p\.m\.|o'clock|percent|minutes?|hours?|days?|weeks?|months?|years?|dollars?|items?|people))?%?";
+    let unit = r"(?:\s*(?:a\.m\.|p\.m\.|am|pm)|\s+(?:o'clock|percent|minutes?|hours?|days?|weeks?|months?|years?|dollars?|items?|people))?%?";
     Regex::new(&format!(
-        r"(?i)\b{number}{unit}\s*(?:,|—|–|\s-)\s*(?:sorry|i mean|no|or rather|rather)\s*,?\s+(?P<new>{number}{unit})\b(?P<end>\s*(?:,|—|–|\s-\s?)\s*)?"
+        r"(?i)\b{number}{unit}\s*(?:,|—|–|\s-)\s*(?:sorry|i mean|no|or rather|rather)\s*,?\s+(?P<new>{number}{unit})(?P<end>\s*(?:,|—|–|\s-\s?)\s*)?"
     ))
     .unwrap()
 });
@@ -91,7 +91,7 @@ static INLINE_REPAIR: Lazy<Regex> = Lazy::new(|| {
 pub fn apply_spoken_repairs(text: &str) -> String {
     let mut kept: Vec<String> = Vec::new();
     for sentence in split_sentences(text) {
-        let sentence = repair_inline(&sentence);
+        let sentence = repair_mid_sentence(&repair_inline(&sentence));
         let previous = kept.last().map(String::as_str);
         match (previous, match_cue(&sentence)) {
             (Some(_), Some((Cue::Drop, rest))) if rest.trim().is_empty() => {
@@ -218,10 +218,48 @@ fn restates(previous: &str, repair: &str, cue: Cue) -> bool {
     cue == Cue::Strong || negated || old_span.iter().chain(new_span).any(|w| is_number(w))
 }
 
+/// A cue inside a sentence, with no full stop before it: "7pm sorry, let's …".
+static MID_SENTENCE_CUE: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"(?i)[,;]?\s+(sorry|i mean|no wait|or rather|actually)\s*,\s+").unwrap()
+});
+
+/// "Let's meet at 7pm sorry, let's meet at 6 pm." → "Let's meet at 6 pm." The
+/// part after the cue must restate the part before it, and change a number or
+/// a negation.
+fn repair_mid_sentence(sentence: &str) -> String {
+    let mut current = sentence.to_string();
+    loop {
+        let found = MID_SENTENCE_CUE.captures_iter(&current).find_map(|caps| {
+            let whole = caps.get(0).unwrap();
+            // Without a full stop before the cue, only a number or a negation
+            // changes, as for "actually".
+            let cue = Cue::Weak;
+            let (before, after) = (&current[..whole.start()], &current[whole.end()..]);
+            restates(before, clause(after), cue).then(|| capitalize_first(after))
+        });
+        match found {
+            Some(repaired) => current = repaired,
+            None => return current,
+        }
+    }
+}
+
+/// The restated clause: up to the next comma, so "6 pm, but …" compares "6 pm".
+fn clause(text: &str) -> &str {
+    text.split(',').next().unwrap_or(text)
+}
+
 /// "7 pm, sorry, 6 pm, and …" → "6 pm and …".
 fn repair_inline(sentence: &str) -> String {
     INLINE_REPAIR
         .replace_all(sentence, |caps: &Captures| {
+            let whole = caps.get(0).unwrap();
+            // "six" must not be the start of "sixteen".
+            let ends_word = whole.as_str().ends_with(|c: char| !c.is_alphanumeric())
+                || !sentence[whole.end()..].starts_with(char::is_alphanumeric);
+            if !ends_word {
+                return whole.as_str().to_string();
+            }
             let new = &caps["new"];
             match caps.name("end") {
                 Some(_) => format!("{new} "),
@@ -288,6 +326,35 @@ mod tests {
         }
     }
 
+    /// C01–C08 as the recognizer actually wrote them from synthetic speech.
+    #[test]
+    fn recognizer_output() {
+        for (spoken, written) in [
+            (
+                "Let's meet at 7 p.m. Sorry, let's meet at 6 p.m.",
+                "Let's meet at 6 p.m.",
+            ),
+            (
+                "Let's meet at 7 p.m., sorry, 6 p.m., and bring the report.",
+                "Let's meet at 6 p.m. and bring the report.",
+            ),
+            (
+                "Let's meet at 7pm sorry, let's meet at 6 p.m. Actually, let's meet at 5 p.m.",
+                "Let's meet at 5 p.m.",
+            ),
+            (
+                "Sorry, I missed the meeting. Let's meet at 7 p.m.",
+                "Sorry, I missed the meeting. Let's meet at 7 p.m.",
+            ),
+            (
+                "She said sorry, let's meet at 6 p.m., but our meeting is still at 7 p.m.",
+                "She said sorry, let's meet at 6 p.m., but our meeting is still at 7 p.m.",
+            ),
+        ] {
+            assert_eq!(apply_spoken_repairs(spoken), written, "{spoken}");
+        }
+    }
+
     #[test]
     fn other_repairs() {
         for (spoken, written) in [
@@ -324,6 +391,9 @@ mod tests {
             "No, that is wrong.",
             "I need 2, no more.",
             "Version 3.30 shipped. Sorry for the delay.",
+            "I was busy sorry, I was out all day.",
+            "It is actually, quite good.",
+            "We need 6, sorry, sixteen chairs.",
         ] {
             assert_eq!(apply_spoken_repairs(prose), prose, "{prose}");
         }
