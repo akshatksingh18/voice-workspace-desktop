@@ -437,6 +437,9 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
     if (!retrying) setCancelling(false);
   }, [retrying]);
   const hasTranscription = !!deliveryText?.trim();
+  // What was said before Spoken Corrections, or else the recognition before
+  // AI cleanup.
+  const rawText = entry.uncorrected_text ?? entry.transcription_text;
   const folded = hasTranscription && !retrying && !expanded;
 
   // Offer "Show more" only when the folded text is actually cut off.
@@ -630,26 +633,27 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
         )}
       </div>
 
-      {entry.transcription_text &&
-        entry.transcription_text !== deliveryText && (
-          <div className="pb-2">
-            <button
-              className="text-xs underline"
-              onClick={() => setShowRaw(!showRaw)}
-            >
-              {t(
-                showRaw
+      {rawText && rawText !== deliveryText && (
+        <div className="pb-2">
+          <button
+            className="text-xs underline"
+            onClick={() => setShowRaw(!showRaw)}
+          >
+            {t(
+              entry.uncorrected_text
+                ? showRaw
+                  ? "settings.history.hideUncorrected"
+                  : "settings.history.showUncorrected"
+                : showRaw
                   ? "settings.voiceWorkspace.hideRaw"
                   : "settings.voiceWorkspace.showRaw",
-              )}
-            </button>
-            {showRaw && (
-              <p className="text-sm whitespace-pre-wrap select-text">
-                {entry.transcription_text}
-              </p>
             )}
-          </div>
-        )}
+          </button>
+          {showRaw && (
+            <p className="text-sm whitespace-pre-wrap select-text">{rawText}</p>
+          )}
+        </div>
+      )}
 
       <AudioPlayer
         onLoadRequest={handleLoadAudio}

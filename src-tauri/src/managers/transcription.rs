@@ -1043,11 +1043,12 @@ impl TranscriptionManager {
     /// a file from the CLI.
     pub fn transcribe(&self, audio: Vec<f32>) -> Result<String> {
         self.complete(Instant::now(), audio, None)
+            .map(|final_text| final_text.text)
     }
 
     /// Transcribe a finished recording: what its live decode produced, or a
     /// batch run of the whole recording when there is no live result.
-    pub fn transcribe_recording(&self, samples: Vec<f32>) -> Result<String> {
+    pub fn transcribe_recording(&self, samples: Vec<f32>) -> Result<FinalText> {
         let started = Instant::now();
         let live = self.finalize_live(samples.len())?;
         self.complete(started, samples, live)
@@ -1060,7 +1061,7 @@ impl TranscriptionManager {
         started: Instant,
         audio: Vec<f32>,
         live: Option<RunOutcome>,
-    ) -> Result<String> {
+    ) -> Result<FinalText> {
         #[cfg(debug_assertions)]
         if std::env::var("HANDY_FORCE_TRANSCRIPTION_FAILURE").is_ok() {
             return Err(anyhow::anyhow!(
@@ -1073,7 +1074,7 @@ impl TranscriptionManager {
         if audio.is_empty() {
             debug!("Empty audio vector");
             self.maybe_unload_immediately("empty audio");
-            return Ok(String::new());
+            return Ok(FinalText::default());
         }
 
         let outcome = match live {
@@ -1099,12 +1100,12 @@ impl TranscriptionManager {
             elapsed_secs, audio_secs, speedup, translation_note
         );
 
-        if final_result.is_empty() {
+        if final_result.text.is_empty() {
             info!("Transcription result is empty");
         } else {
             info!(
                 "Transcription result: {}",
-                crate::utils::redact_text(&final_result)
+                crate::utils::redact_text(&final_result.text)
             );
         }
 
@@ -1246,9 +1247,17 @@ struct RunOutcome {
     model_detected_language: Option<String>,
 }
 
+/// A transcription's final text and, when Spoken Corrections changed it, the
+/// text it would have been without them, so what was said can be recovered.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct FinalText {
+    pub text: String,
+    pub uncorrected: Option<String>,
+}
+
 /// One transcription's final text: its output language resolved, then
 /// post-processed.
-fn finish_text(outcome: RunOutcome, settings: &AppSettings) -> String {
+fn finish_text(outcome: RunOutcome, settings: &AppSettings) -> FinalText {
     let RunOutcome {
         setup,
         text,
@@ -1257,13 +1266,46 @@ fn finish_text(outcome: RunOutcome, settings: &AppSettings) -> String {
     let output_language = setup.output_language(settings, model_detected_language);
     debug!("Output language evidence: {:?}", output_language);
     // Skip fuzzy correction if the model already got the custom words.
-    post_process_transcription_text(
+    post_process_keeping_uncorrected(
         text,
         settings,
         setup.custom_words_prompted(),
         &output_language,
         &setup.languages,
     )
+}
+
+/// The post-processed text and, when Spoken Corrections are on and changed
+/// it, the same text post-processed without them.
+fn post_process_keeping_uncorrected(
+    raw: String,
+    settings: &AppSettings,
+    custom_words_already_prompted: bool,
+    output_language: &OutputLanguageEvidence,
+    supported_languages: &[String],
+) -> FinalText {
+    let text = post_process_transcription_text(
+        raw.clone(),
+        settings,
+        custom_words_already_prompted,
+        output_language,
+        supported_languages,
+    );
+    let uncorrected = if settings.spoken_corrections_enabled {
+        let mut without = settings.clone();
+        without.spoken_corrections_enabled = false;
+        Some(post_process_transcription_text(
+            raw,
+            &without,
+            custom_words_already_prompted,
+            output_language,
+            supported_languages,
+        ))
+        .filter(|uncorrected| *uncorrected != text)
+    } else {
+        None
+    };
+    FinalText { text, uncorrected }
 }
 
 /// How every run of one transcription (each chunk, or a whole clip) is
@@ -2105,6 +2147,42 @@ mod tests {
         );
 
         assert_eq!(result, "我们今天下午一起去学校图书馆看书，然后再去吃晚饭。");
+    }
+
+    #[test]
+    fn spoken_corrections_keep_the_uncorrected_text() {
+        let english = OutputLanguageEvidence::UserSelected("en".to_string());
+        let run = |enabled: bool, raw: &str| {
+            let settings = AppSettings {
+                spoken_corrections_enabled: enabled,
+                technical_formatting_enabled: false,
+                ..Default::default()
+            };
+            post_process_keeping_uncorrected(
+                raw.to_string(),
+                &settings,
+                false,
+                &english,
+                &languages(&["en"]),
+            )
+        };
+        let repair = "Um, let's meet at 7 pm. Sorry, let's meet at 6 pm.";
+
+        let corrected = run(true, repair);
+        assert_eq!(corrected.text, "Let's meet at 6 pm.");
+        // The other cleanup (here the filler) still applies to what is kept.
+        assert_eq!(
+            corrected.uncorrected.as_deref(),
+            Some("Let's meet at 7 pm. Sorry, let's meet at 6 pm.")
+        );
+
+        // Nothing to keep when the switch is off or nothing was corrected.
+        assert_eq!(run(false, repair).uncorrected, None);
+        let plain = run(true, "Let's meet at 6 pm.");
+        assert_eq!(
+            (plain.text.as_str(), plain.uncorrected),
+            ("Let's meet at 6 pm.", None)
+        );
     }
 
     #[test]

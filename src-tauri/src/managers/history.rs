@@ -66,6 +66,8 @@ pub struct HistoryEntry {
     /// The name of the file this entry was transcribed from; `None` for a
     /// dictation.
     pub source_name: Option<String>,
+    /// The text without Spoken Corrections, when they changed it.
+    pub uncorrected_text: Option<String>,
 }
 
 pub struct HistoryManager {
@@ -157,6 +159,13 @@ impl HistoryManager {
             )?;
             info!("Added the source_name column to transcription history");
         }
+        if !Self::has_column(conn, "uncorrected_text")? {
+            conn.execute(
+                "ALTER TABLE transcription_history ADD COLUMN uncorrected_text TEXT",
+                [],
+            )?;
+            info!("Added the uncorrected_text column to transcription history");
+        }
 
         Ok(())
     }
@@ -242,6 +251,7 @@ impl HistoryManager {
             post_process_prompt: row.get("post_process_prompt")?,
             post_process_requested: row.get("post_process_requested")?,
             source_name: row.get("source_name")?,
+            uncorrected_text: row.get("uncorrected_text")?,
         })
     }
 
@@ -255,6 +265,7 @@ impl HistoryManager {
         &self,
         file_name: String,
         transcription_text: String,
+        uncorrected_text: Option<String>,
         post_process_requested: bool,
         post_processed_text: Option<String>,
         post_process_prompt: Option<String>,
@@ -270,6 +281,7 @@ impl HistoryManager {
             post_process_prompt,
             post_process_requested,
             source_name: None,
+            uncorrected_text,
         })?;
 
         self.cleanup_old_entries()?;
@@ -292,6 +304,7 @@ impl HistoryManager {
             post_process_prompt: None,
             post_process_requested: false,
             source_name: Some(source_name),
+            uncorrected_text: None,
         })
     }
 
@@ -310,8 +323,9 @@ impl HistoryManager {
                 post_processed_text,
                 post_process_prompt,
                 post_process_requested,
-                source_name
-            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                source_name,
+                uncorrected_text
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
             params![
                 &entry.file_name,
                 entry.timestamp,
@@ -322,6 +336,7 @@ impl HistoryManager {
                 &entry.post_process_prompt,
                 entry.post_process_requested,
                 &entry.source_name,
+                &entry.uncorrected_text,
             ],
         )?;
         entry.id = conn.last_insert_rowid();
@@ -345,6 +360,7 @@ impl HistoryManager {
         &self,
         id: i64,
         transcription_text: String,
+        uncorrected_text: Option<String>,
         post_processed_text: Option<String>,
         post_process_prompt: Option<String>,
     ) -> Result<HistoryEntry> {
@@ -353,12 +369,14 @@ impl HistoryManager {
             "UPDATE transcription_history
              SET transcription_text = ?1,
                  post_processed_text = ?2,
-                 post_process_prompt = ?3
-             WHERE id = ?4",
+                 post_process_prompt = ?3,
+                 uncorrected_text = ?4
+             WHERE id = ?5",
             params![
                 transcription_text,
                 post_processed_text,
                 post_process_prompt,
+                uncorrected_text,
                 id
             ],
         )?;
@@ -369,7 +387,7 @@ impl HistoryManager {
 
         let entry = conn
             .query_row(
-                "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, post_process_requested, source_name
+                "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, post_process_requested, source_name, uncorrected_text
                  FROM transcription_history WHERE id = ?1",
                 params![id],
                 Self::map_history_entry,
@@ -553,7 +571,7 @@ impl HistoryManager {
         }
 
         let mut sql = String::from(
-            "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, post_process_requested, source_name
+            "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, post_process_requested, source_name, uncorrected_text
              FROM transcription_history",
         );
         if !conditions.is_empty() {
@@ -595,7 +613,8 @@ impl HistoryManager {
                 post_processed_text,
                 post_process_prompt,
                 post_process_requested,
-                source_name
+                source_name,
+                uncorrected_text
              FROM transcription_history
              ORDER BY timestamp DESC
              LIMIT 1",
@@ -624,7 +643,8 @@ impl HistoryManager {
                 post_processed_text,
                 post_process_prompt,
                 post_process_requested,
-                source_name
+                source_name,
+                uncorrected_text
              FROM transcription_history
              WHERE transcription_text != '' AND source_name IS NULL
              ORDER BY timestamp DESC
@@ -679,7 +699,8 @@ impl HistoryManager {
                 post_processed_text,
                 post_process_prompt,
                 post_process_requested,
-                source_name
+                source_name,
+                uncorrected_text
              FROM transcription_history
              WHERE id = ?1",
         )?;
@@ -749,7 +770,8 @@ mod tests {
                 post_processed_text TEXT,
                 post_process_prompt TEXT,
                 post_process_requested BOOLEAN NOT NULL DEFAULT 0,
-                source_name TEXT
+                source_name TEXT,
+                uncorrected_text TEXT
             );",
         )
         .expect("create transcription_history table");
@@ -831,6 +853,7 @@ mod tests {
         let mut conn = Connection::open_in_memory().expect("open in-memory db");
         HistoryManager::apply_migrations(&mut conn).expect("migrate");
         assert!(HistoryManager::has_column(&conn, "source_name").expect("read table info"));
+        assert!(HistoryManager::has_column(&conn, "uncorrected_text").expect("read table info"));
         assert_eq!(user_version(&conn), MIGRATIONS.len() as i32);
 
         // Opening it again changes nothing.

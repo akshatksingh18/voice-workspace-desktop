@@ -1,7 +1,8 @@
 /**
  * The everyday screens in the whole app, with a stand-in for the Rust side:
  * the Status panel and microphone test, Word Replacements, History search and
- * recording lengths, and the Hindi option's visibility. Made-up data only.
+ * recording lengths, what was said before Spoken Corrections, and the Hindi
+ * option's visibility. Made-up data only.
  */
 import { test, expect, type Page } from "@playwright/test";
 
@@ -9,7 +10,7 @@ import { test, expect, type Page } from "@playwright/test";
 const installBackend = (options: { spoken: string[] }) => {
   const w = window as any;
   const at = new Date(2026, 0, 5, 9, 30).getTime() / 1000;
-  const entry = (id: number, text: string) => ({
+  const entry = (id: number, text: string, uncorrected?: string) => ({
     id,
     file_name: `handy-${id}.wav`,
     timestamp: at + id * 60,
@@ -20,10 +21,15 @@ const installBackend = (options: { spoken: string[] }) => {
     post_process_prompt: null,
     post_process_requested: false,
     source_name: null,
+    uncorrected_text: uncorrected ?? null,
   });
   const history = [
     entry(3, "Deploy the Kubernetes cluster tonight."),
-    entry(2, "Lunch moved to noon."),
+    entry(
+      2,
+      "Lunch moved to noon.",
+      "Lunch moved to one. Sorry, lunch moved to noon.",
+    ),
     entry(1, "Water the beans."),
   ];
   const model = {
@@ -275,6 +281,17 @@ test.describe("Everyday screens", () => {
       await page.evaluate(() => (window as any).backend.searches),
     ).toContain("kubernetes");
     await shot(page, "history search");
+
+    // A Spoken Corrections entry keeps what was said.
+    await page.getByPlaceholder("Search dictations").fill("");
+    const said = "Lunch moved to one. Sorry, lunch moved to noon.";
+    await expect(page.getByText(said)).toHaveCount(0);
+    await page
+      .getByRole("button", {
+        name: "Show what you said before Spoken Corrections",
+      })
+      .click();
+    await expect(page.getByText(said)).toBeVisible();
 
     await page.getByPlaceholder("Search dictations").fill("zebra");
     await expect(page.getByText("No dictations match “zebra”")).toBeVisible();

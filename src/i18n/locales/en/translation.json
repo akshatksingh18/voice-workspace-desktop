@@ -687,7 +687,7 @@
       },
       "spokenCorrections": {
         "title": "Spoken Corrections",
-        "description": "When you correct yourself in one recording, only the correction is kept: \"Let's meet at 7 pm. Sorry, let's meet at 6 pm.\" becomes \"Let's meet at 6 pm.\" Works on clear repairs that start with sorry, I mean, actually, no wait or scratch that. History shows the corrected text."
+        "description": "When you correct yourself in one recording, only the correction is kept: \"Let's meet at 7 pm. Sorry, let's meet at 6 pm.\" becomes \"Let's meet at 6 pm.\" Works on clear repairs that start with sorry, I mean, actually, no wait or scratch that. History keeps what you said too."
       },
       "technicalFormatting": {
         "title": "Technical & Shortcut Formatting",
@@ -770,6 +770,8 @@
     "history": {
       "title": "History",
       "openFolder": "Open Recordings Folder",
+      "showUncorrected": "Show what you said before Spoken Corrections",
+      "hideUncorrected": "Hide what you said",
       "loading": "Loading history...",
       "empty": "No transcriptions yet. Start recording to build your history!",
       "copyToClipboard": "Copy transcription to clipboard",

@@ -10,7 +10,7 @@ use crate::managers::transcription::policy::{
     early_phrases_enabled, recording_decode, LiveDecode, ModelTraits,
 };
 use crate::managers::transcription::StreamWorkKind;
-use crate::managers::transcription::TranscriptionManager;
+use crate::managers::transcription::{FinalText, TranscriptionManager};
 use crate::overlay::OverlayNotice;
 use crate::settings::{get_settings, AppSettings, OverlayStyle, APPLE_INTELLIGENCE_PROVIDER_ID};
 use crate::shortcut;
@@ -881,7 +881,10 @@ impl ShortcutAction for TranscribeAction {
                     }
 
                     match transcription_result {
-                        Ok(transcription) => {
+                        Ok(FinalText {
+                            text: transcription,
+                            uncorrected,
+                        }) => {
                             debug!(
                                 "Transcription completed in {:?}: '{}'",
                                 transcription_time.elapsed(),
@@ -916,6 +919,7 @@ impl ShortcutAction for TranscribeAction {
                                         let _ = hm.save_entry(
                                             file_name,
                                             transcription,
+                                            uncorrected,
                                             post_process,
                                             None,
                                             None,
@@ -946,14 +950,18 @@ impl ShortcutAction for TranscribeAction {
                                 return;
                             }
 
-                            // The note also keeps the text as it was before any cleanup.
-                            let raw_text = to_note.then(|| transcription.clone());
+                            // The note also keeps the text as it was before any cleanup,
+                            // including Spoken Corrections.
+                            let raw_text = to_note.then(|| {
+                                uncorrected.clone().unwrap_or_else(|| transcription.clone())
+                            });
 
                             // Save to history if WAV was saved
                             if wav_saved {
                                 if let Err(err) = hm.save_entry(
                                     file_name,
                                     transcription,
+                                    uncorrected,
                                     post_process,
                                     processed.post_processed_text.clone(),
                                     processed.post_process_prompt.clone(),
@@ -1079,6 +1087,7 @@ impl ShortcutAction for TranscribeAction {
                                 if let Err(save_err) = hm.save_entry(
                                     file_name,
                                     String::new(),
+                                    None,
                                     post_process,
                                     None,
                                     None,

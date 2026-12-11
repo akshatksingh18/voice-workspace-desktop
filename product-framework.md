@@ -91,7 +91,7 @@ kept superseded times and dropped clauses, so that prompt/configuration was not 
 Do not hardcode the test sentence or equate normal completion with semantic safety.
 
 Spoken self-correction is a requested behavior, now built as opt-in Spoken Corrections
-(features.md), not yet live-tested and not yet keeping the original ASR. First slice:
+(features.md), keeping the uncorrected words in History, and not yet live-tested. First slice:
 while the user holds the recording shortcut, keep ASR text provisional, recognize explicit
 backtracking and replace only the clearly superseded clause before the one final paste. Full
 restatements ("7 pm. Sorry, let's meet at 6 pm") are the first narrow case; elliptical repairs

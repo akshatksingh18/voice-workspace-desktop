@@ -113,8 +113,12 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   sentence before it, and "7 pm, sorry, 6 pm" swaps the number in place. A cue inside a sentence
   ("7pm sorry, let's meet at 6 pm", as the recognizer often writes it) works only for a number or a
   negation. A cue with no comma after it, or before something else, changes nothing. It runs before
-  filler removal on English output. History stores the corrected text and the recording; the
-  uncorrected words are not kept yet, though the plan asks for that (todo.md). Rust tests cover
+  filler removal on English output. History stores the corrected text, the recording and, when a
+  correction changed something, the words as they were without it (same cleanup otherwise),
+  shown by "Show what you said before Spoken Corrections"; a note keeps them as the dictation's
+  raw text. File transcriptions and retries keep them too. They are stored in a new nullable
+  `uncorrected_text` History column, added without raising the schema version so older builds
+  still open the database. Rust tests cover
   the lab's C01–C08 (both forms of C02), the recognizer's actual wording of them, other repairs
   and twelve ordinary sentences that must stay; Playwright checks the switch is saved. A hidden
   copy of the `6b5cefca` ARM64 build, given synthetic C01–C08 speech, returned all eight as
@@ -215,7 +219,7 @@ signed packaging.
 ## Spoken correction boundary
 
 Opt-in Spoken Corrections (above) turns "Let's meet at 7 pm. Sorry, let's meet at 6 pm." into
-one corrected sentence before the single paste; raw recovery and latency are still open. Editing
+one corrected sentence before the single paste; the words said are kept for recovery; latency is still unmeasured. Editing
 a previous insertion is a separate target-validated mode. Optional LLM cleanup exists but is not
 configured; the separate local Qwen3-0.6B experiment failed time-repair and clause checks, so no
 local processor is enabled. Design and fixtures live in the Voice Workspace documents.

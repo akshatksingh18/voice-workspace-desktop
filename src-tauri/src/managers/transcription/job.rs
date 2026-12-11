@@ -7,7 +7,7 @@ use std::time::Instant;
 use transcribe_cpp::Transcript;
 
 use super::{
-    engine_error, post_process_transcription_text, real_time_factor, BatchContext,
+    engine_error, post_process_keeping_uncorrected, real_time_factor, BatchContext, FinalText,
     TranscriptionManager,
 };
 use crate::audio_toolkit::chunking::Chunker;
@@ -39,11 +39,11 @@ impl TranscriptionManager {
         &self,
         audio: Vec<f32>,
         control: &dyn ChunkControl,
-    ) -> Result<Option<String>> {
+    ) -> Result<Option<FinalText>> {
         let started = Instant::now();
         let total = audio.len();
         if total == 0 {
-            return Ok(Some(String::new()));
+            return Ok(Some(FinalText::default()));
         }
 
         self.touch_activity();
@@ -102,11 +102,11 @@ impl TranscriptionManager {
         }
 
         debug!("Transcribed {} chunks in the background", transcripts.len());
-        let paragraphs: Vec<String> = transcripts
+        let paragraphs: Vec<FinalText> = transcripts
             .into_iter()
             .map(|t| {
                 let output_language = setup.output_language(&settings, t.language);
-                post_process_transcription_text(
+                post_process_keeping_uncorrected(
                     t.text,
                     &settings,
                     setup.custom_words_prompted(),
@@ -114,7 +114,7 @@ impl TranscriptionManager {
                     &setup.languages,
                 )
             })
-            .filter(|p| !p.trim().is_empty())
+            .filter(|p| !p.text.trim().is_empty())
             .collect();
 
         let elapsed_secs = started.elapsed().as_secs_f64();
@@ -126,6 +126,18 @@ impl TranscriptionManager {
             elapsed_secs,
             real_time_factor(audio_secs, elapsed_secs)
         );
-        Ok(Some(paragraphs.join("\n\n")))
+        let text = paragraphs
+            .iter()
+            .map(|p| p.text.as_str())
+            .collect::<Vec<_>>()
+            .join("\n\n");
+        let uncorrected = paragraphs.iter().any(|p| p.uncorrected.is_some()).then(|| {
+            paragraphs
+                .iter()
+                .map(|p| p.uncorrected.as_deref().unwrap_or(&p.text))
+                .collect::<Vec<_>>()
+                .join("\n\n")
+        });
+        Ok(Some(FinalText { text, uncorrected }))
     }
 }
