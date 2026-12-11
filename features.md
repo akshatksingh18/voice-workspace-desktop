@@ -108,22 +108,25 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
 - **Spoken corrections (on `main`, opt-in, not yet released or live-tested;
   `audio_toolkit/spoken_repair.rs`, Settings → Advanced → Transcription):** within one recording, a
   sentence that opens with "Sorry,", "I mean,", "No wait,", "Correction:" or "Actually," replaces
-  the sentence before it when it restates it (two or more words shared at its start and end, at
-  most four changed, ignoring "um" and "uh"; "Actually" only for a number or a negation), "Scratch that." drops the
-  sentence before it, and "7 pm, sorry, 6 pm" swaps the number in place. A cue inside a sentence
-  ("7pm sorry, let's meet at 6 pm", as the recognizer often writes it) works only for a number or a
-  negation. A cue with no comma after it, or before something else, changes nothing. It runs before
-  filler removal on English output. History stores the corrected text, the recording and, when a
-  correction changed something, the words as they were without it (same cleanup otherwise),
-  shown by "Show what you said before Spoken Corrections"; a note keeps them as the dictation's
-  raw text. File transcriptions and retries keep them too. They are stored in a new nullable
-  `uncorrected_text` History column, added without raising the schema version so older builds
-  still open the database. Rust tests cover
-  the lab's C01–C08 (both forms of C02), the recognizer's actual wording of them, other repairs
-  and twelve ordinary sentences that must stay; Playwright checks the switch is saved. A hidden
-  copy of the `6b5cefca` ARM64 build, given synthetic C01–C08 speech, returned all eight as
-  expected with the switch on and all eight unchanged with it off. The Technical & Shortcut Formatting switch is now saved too (it had
-  no save command, so a change lasted only until restart).
+  the sentence before it when it restates it (two or more words shared at its start and end, at most
+  four changed, ignoring "um" and "uh"; "Actually" only for a number or a negation), "Scratch that."
+  drops the sentence before it, and "7 pm, sorry, 6 pm" swaps the number in place. A cue inside a
+  sentence ("7pm sorry, let's meet at 6 pm", as the recognizer often writes it) works only for a
+  number or a negation. A cue with no comma after it, or before something else, changes nothing. It
+  runs before filler removal on English output. History stores the corrected text, the recording
+  and, when a correction changed something, the words as they were without it (same cleanup
+  otherwise), shown by "Show what you said before Spoken Corrections"; a note keeps them as the
+  dictation's raw text. File transcriptions and retries keep them too. They are stored in a new
+  nullable `uncorrected_text` History column, added without raising the schema version so older
+  builds still open the database. Rust tests cover the lab's C01–C08 (both forms of C02), the
+  recognizer's actual wording of them, other repairs and twelve ordinary sentences that must stay. A
+  hidden copy of the `6b5cefca` ARM64 build, given synthetic C01–C08 speech, returned all eight as
+  expected with the switch on and all eight unchanged with it off. A hidden copy of the `1d89b613`
+  build stored the words said for C01, C03 and an "Um, …" variant (none for C06) and History showed
+  them; the dictation path that saves them is covered only by CI, not a live recording. Playwright
+  checks the switch is saved and History's "Show what you said" button. The Technical & Shortcut
+  Formatting switch is now saved too (it had no save command, so a change lasted only until
+  restart).
 
 - **Spoken layout (v0.12.2 and later; not live-tested; part of the technical formatter):**
   "new line", "new paragraph" and "bullet point" (or "new bullet") become a line break, a blank
