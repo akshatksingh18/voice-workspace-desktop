@@ -109,7 +109,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   `audio_toolkit/spoken_repair.rs`, Settings → Advanced → Transcription):** within one recording, a
   sentence that opens with "Sorry,", "I mean,", "No wait,", "Correction:" or "Actually," replaces
   the sentence before it when it restates it (two or more words shared at its start and end, at
-  most four changed; "Actually" only for a number or a negation), "Scratch that." drops the
+  most four changed, ignoring "um" and "uh"; "Actually" only for a number or a negation), "Scratch that." drops the
   sentence before it, and "7 pm, sorry, 6 pm" swaps the number in place. A cue inside a sentence
   ("7pm sorry, let's meet at 6 pm", as the recognizer often writes it) works only for a number or a
   negation. A cue with no comma after it, or before something else, changes nothing. It runs before

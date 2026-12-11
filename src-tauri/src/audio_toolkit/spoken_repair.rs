@@ -171,13 +171,17 @@ fn match_cue(sentence: &str) -> Option<(Cue, &str)> {
     None
 }
 
+/// Hesitation sounds, left out when comparing: repairs run before filler
+/// removal, so "Um, let's meet at 7" must still match "let's meet at 6".
+const HESITATIONS: &[&str] = &["um", "uh", "uhm", "umm", "er", "erm", "ah", "hmm", "mm"];
+
 fn words(text: &str) -> Vec<String> {
     text.split_whitespace()
         .map(|word| {
             word.trim_matches(|c: char| !c.is_alphanumeric() && c != '\'')
                 .to_lowercase()
         })
-        .filter(|word| !word.is_empty())
+        .filter(|word| !word.is_empty() && !HESITATIONS.contains(&word.as_str()))
         .collect()
 }
 
@@ -358,6 +362,14 @@ mod tests {
     #[test]
     fn other_repairs() {
         for (spoken, written) in [
+            (
+                "Um, let's meet at 7 pm. Sorry, let's meet at 6 pm.",
+                "Let's meet at 6 pm.",
+            ),
+            (
+                "Let's meet at, uh, 7 pm. I mean, let's meet at 6 pm.",
+                "Let's meet at 6 pm.",
+            ),
             (
                 "Send it to Priya. No wait, send it to Omar.",
                 "Send it to Omar.",
