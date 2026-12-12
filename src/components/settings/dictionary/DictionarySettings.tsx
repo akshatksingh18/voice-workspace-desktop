@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { SettingsGroup } from "../../ui/SettingsGroup";
 import { CustomWords } from "../CustomWords";
 import { WordReplacements } from "../WordReplacements";
+import { Snippets } from "../Snippets";
 
 /** The words the app should know and the fixes it applies, on one page. */
 export const DictionarySettings: React.FC = () => {
@@ -15,6 +16,9 @@ export const DictionarySettings: React.FC = () => {
       </SettingsGroup>
       <SettingsGroup title={t("dictionary.fixesTitle")}>
         <WordReplacements descriptionMode="inline" grouped />
+      </SettingsGroup>
+      <SettingsGroup title={t("dictionary.snippetsTitle")}>
+        <Snippets descriptionMode="inline" grouped />
       </SettingsGroup>
     </div>
   );

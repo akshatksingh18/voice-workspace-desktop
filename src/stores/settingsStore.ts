@@ -10,6 +10,7 @@ import type {
   ShortcutActivation,
   VadBackend,
   WordReplacement,
+  Snippet,
 } from "@/bindings";
 import { commands } from "@/bindings";
 import { toast } from "sonner";
@@ -155,6 +156,7 @@ const settingUpdaters: {
   custom_words: (value) => commands.updateCustomWords(value as string[]),
   word_replacements: (value) =>
     commands.updateWordReplacements(value as WordReplacement[]),
+  snippets: (value) => commands.updateSnippets(value as Snippet[]),
   word_correction_threshold: (value) =>
     commands.changeWordCorrectionThresholdSetting(value as number),
   paste_delay_ms: (value) =>

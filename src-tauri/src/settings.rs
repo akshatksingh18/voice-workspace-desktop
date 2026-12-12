@@ -93,6 +93,13 @@ pub struct WordReplacement {
     pub to: String,
 }
 
+/// A spoken cue and the saved text a dictation of only that cue writes.
+#[derive(Serialize, Deserialize, Debug, Clone, Type, PartialEq)]
+pub struct Snippet {
+    pub cue: String,
+    pub text: String,
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, Type)]
 pub struct LLMPrompt {
     pub id: String,
@@ -462,6 +469,9 @@ pub struct AppSettings {
     /// "Kubernetes"), for mishearings fuzzy matching cannot reach.
     #[serde(default)]
     pub word_replacements: Vec<WordReplacement>,
+    /// Saved text blocks: saying only a cue ("my address") writes its text.
+    #[serde(default)]
+    pub snippets: Vec<Snippet>,
     #[serde(default)]
     pub model_unload_timeout: ModelUnloadTimeout,
     #[serde(default = "default_word_correction_threshold")]
@@ -1029,6 +1039,7 @@ pub fn get_default_settings() -> AppSettings {
         log_level: default_log_level(),
         custom_words: Vec::new(),
         word_replacements: Vec::new(),
+        snippets: Vec::new(),
         model_unload_timeout: ModelUnloadTimeout::default(),
         word_correction_threshold: default_word_correction_threshold(),
         history_limit: default_history_limit(),

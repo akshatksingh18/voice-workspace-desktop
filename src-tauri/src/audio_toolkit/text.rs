@@ -574,9 +574,58 @@ pub fn apply_word_replacements<S: AsRef<str>>(text: &str, rules: &[(S, S)]) -> S
     result
 }
 
+// Hesitations a cue may be wrapped in ("Um, my address.").
+const CUE_HESITATIONS: &[&str] = &["um", "uh", "uhm", "umm", "er", "erm", "ah", "hmm", "mm"];
+
+/// A snippet cue as compared: lowercase letters and digits, one space
+/// between words, hesitations left out.
+pub fn cue_key(text: &str) -> String {
+    text.split(|c: char| !c.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .map(str::to_lowercase)
+        .filter(|word| !CUE_HESITATIONS.contains(&word.as_str()))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// The saved text when a whole dictation is only a snippet's cue ("My
+/// address." → the address), ignoring case, punctuation and hesitations.
+/// The first snippet with that cue wins.
+pub fn match_snippet<'a>(
+    text: &str,
+    snippets: impl IntoIterator<Item = (&'a str, &'a str)>,
+) -> Option<&'a str> {
+    let said = cue_key(text);
+    if said.is_empty() {
+        return None;
+    }
+    snippets
+        .into_iter()
+        .find(|(cue, saved)| !saved.trim().is_empty() && cue_key(cue) == said)
+        .map(|(_, saved)| saved)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn snippets_match_only_a_whole_dictation_of_the_cue() {
+        let snippets = [
+            ("my address", "1 Main Street\nSpringfield"),
+            ("sign off", "Thanks,\nSam"),
+            ("empty", "  "),
+        ];
+        let find = |text: &str| match_snippet(text, snippets.iter().copied());
+        assert_eq!(find("My address."), Some("1 Main Street\nSpringfield"));
+        assert_eq!(find("Um, my  address!"), Some("1 Main Street\nSpringfield"));
+        assert_eq!(find("Sign-off"), Some("Thanks,\nSam"));
+        assert_eq!(find("Send it to my address."), None);
+        assert_eq!(find("My address is new."), None);
+        assert_eq!(find("Empty."), None);
+        assert_eq!(find(""), None);
+        assert_eq!(find("Um."), None);
+    }
 
     #[test]
     fn word_replacements_fix_split_mishearings() {

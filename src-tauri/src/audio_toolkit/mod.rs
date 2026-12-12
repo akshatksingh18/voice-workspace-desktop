@@ -17,7 +17,7 @@ pub use lang_id::detect_output_language;
 pub use spoken_repair::apply_spoken_repairs;
 pub use technical_formatter::apply_technical_formatting;
 pub use text::{
-    apply_custom_words, apply_word_replacements, ensure_final_period,
+    apply_custom_words, apply_word_replacements, cue_key, ensure_final_period, match_snippet,
     normalize_transcription_output, remove_filler_words, OutputLanguageEvidence,
 };
 pub use utils::get_cpal_host;

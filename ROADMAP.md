@@ -11,32 +11,36 @@ without Akshat; local speech only, English only, no Natively code.
 
 ## Current iteration
 
-**Iteration 1 (features).** Benchmarks: Wispr Flow (opt-in auto-learned dictionary, editable
-entries, a Dictionary page of its own), VoiceInk (per-app Power Modes with a default mode),
-Superwhisper and MacWhisper (history and file focus; an intrusive overlay is a common complaint).
+**Iteration 2 (features).** Benchmarks: Wispr Flow Snippets (a spoken cue inserts a saved block)
+and Styles (Formal, Casual, Very casual by app category: email, work and personal messaging),
+VoiceInk Power Mode (per-app settings with a default), Wispr's bulk dictionary import.
 
-1. A **Dictionary** page in the sidebar for Custom Words and Word Replacements (out of Advanced),
-   with editing a rule in place and a filter once the list grows.
-2. **Learn from fixes:** edit a History entry's text; each changed word or short phrase is offered
-   as a one-click Word Replacement. Nothing is learned without the click.
-3. **This week** on the Status panel: dictations, words and minutes saved against typing.
-4. A **Saved** filter in History.
-5. **Spoken Corrections timing** in the log, for its latency check.
+1. **Snippets** on the Dictionary page: a dictation that is only a cue ("my address") writes the
+   saved text as is.
+2. **Bulk add** Word Replacements by pasting lines such as `cuba ernets -> Kubernetes`.
+3. **Restore the original** in History after an edit or a Spoken Correction.
+4. **Ctrl+F** focuses History search.
 
-Status: all five built with tests; pushed to `main`, CI pending. On the next release the lab's
-`testing-guide.md` and `test-cases.md` must say Dictionary instead of Advanced → Custom Words.
+Status: all four built (Rust and bun tests); pushed to `main`, CI pending. Playwright coverage for
+Snippets, bulk add and Restore is still to write.
 
 ## Completed iterations
 
-None yet.
+1. **Iteration 1** (`73231575`, CI green: code quality, Rust tests, Playwright): Dictionary page
+   with rule editing and a filter; editing History text with Word Replacement suggestions added
+   only by a click; Last 7 days usage on Status; a Saved filter in History; Spoken Corrections
+   timing in the log. Playwright screenshots checked. Unreleased. On the next release the lab's
+   `testing-guide.md` and `test-cases.md` must say Dictionary instead of Advanced → Custom Words.
 
 ## Backlog
 
-- Per-app style: formatting profile by foreground app (technical formatting and no final period
-  in editors and terminals), opt-in, with a default profile.
 - Light cleanup preset grouping filler removal, the final period and spoken layout.
 - Selected-text voice edit (needs a local text model: download approval).
-- Snippets: a spoken trigger that pastes a saved block of text.
+- Snippets that expand inside a longer dictation (Wispr does this); whole-dictation cues come
+  first because a cue phrase inside ordinary speech would fire by accident.
+
+- Per-app style (Windows, opt-in): the app in front when dictation stops picks Formal, Casual (no
+  final period) or Very casual (also a lowercase start) by category, with Other as the default.
 
 ## Rejected ideas
 

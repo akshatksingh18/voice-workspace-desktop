@@ -1668,6 +1668,18 @@ fn post_process_transcription_text(
 ) -> String {
     let converts_script = settings.chinese_script != ChineseScript::AsTranscribed;
     fail_open_text_transform(raw, |raw| {
+        // A dictation of only a snippet's cue writes its saved text as is.
+        if let Some(saved) = crate::audio_toolkit::match_snippet(
+            &raw,
+            settings
+                .snippets
+                .iter()
+                .map(|snippet| (snippet.cue.as_str(), snippet.text.as_str())),
+        ) {
+            info!("Snippet: wrote a saved text for its cue");
+            return saved.to_string();
+        }
+
         // Last-resort language evidence: confidence-gated detection from the
         // transcribed text itself, constrained to the model's languages. Only
         // consulted when it can change the outcome (built-in gated fillers or
@@ -2159,6 +2171,30 @@ mod tests {
         );
 
         assert_eq!(result, "我们今天下午一起去学校图书馆看书，然后再去吃晚饭。");
+    }
+
+    #[test]
+    fn a_snippet_cue_writes_the_saved_text_untouched() {
+        let english = OutputLanguageEvidence::UserSelected("en".to_string());
+        let settings = AppSettings {
+            snippets: vec![crate::settings::Snippet {
+                cue: "my address".to_string(),
+                text: "1 Main Street\nSpringfield".to_string(),
+            }],
+            ..Default::default()
+        };
+        let run = |raw: &str| {
+            post_process_transcription_text(
+                raw.to_string(),
+                &settings,
+                false,
+                &english,
+                &languages(&["en"]),
+            )
+        };
+        // No final period, formatting or replacements on the saved text.
+        assert_eq!(run("Um, my address."), "1 Main Street\nSpringfield");
+        assert_eq!(run("Send it to my address"), "Send it to my address.");
     }
 
     #[test]

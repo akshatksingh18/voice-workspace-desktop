@@ -72,9 +72,26 @@
     "failed": "That did not work: {{error}}"
   },
   "dictionary": {
-    "intro": "Teach the app your words. Custom Words help it recognize names and terms; Word Replacements fix what it keeps mishearing. Editing an entry in History can suggest a replacement for you.",
+    "intro": "Teach the app your words. Custom Words help it recognize names and terms, Word Replacements fix what it keeps mishearing, and Snippets write saved text when you say a cue. Editing an entry in History can suggest a replacement for you.",
     "wordsTitle": "Words to recognize",
-    "fixesTitle": "Fixes"
+    "fixesTitle": "Fixes",
+    "snippetsTitle": "Snippets",
+    "snippets": {
+      "title": "Snippets",
+      "description": "Say only the cue (for example “my address”) and the app writes the saved text exactly as you typed it, line breaks included. Case, punctuation and an “um” are ignored; a cue inside a longer sentence does nothing.",
+      "cuePlaceholder": "Cue, e.g. my address",
+      "cueLabel": "Snippet cue",
+      "textPlaceholder": "Text to write",
+      "textLabel": "Snippet text",
+      "add": "Add snippet",
+      "save": "Save",
+      "cancel": "Cancel",
+      "edit": "Edit the snippet “{{cue}}”",
+      "editShort": "Edit",
+      "remove": "Remove the snippet “{{cue}}”",
+      "removeShort": "Remove",
+      "duplicate": "There is already a snippet for “{{cue}}”"
+    }
   },
   "onboarding": {
     "customModelDescription": "Not officially supported",
@@ -675,7 +692,13 @@
         "edit": "Edit the rule for {{phrase}}",
         "editShort": "Edit",
         "filter": "Filter rules",
-        "noMatch": "No rules match."
+        "noMatch": "No rules match.",
+        "bulkOpen": "Paste several",
+        "bulkLabel": "Rules to add, one per line",
+        "bulkHint": "One rule per line: what it hears, then -> (or →, => or a tab), then what to write. Phrases that already have a rule are skipped.",
+        "bulkAdd": "Add these",
+        "bulkResult_one": "Added {{count}} rule; skipped {{skipped}}.",
+        "bulkResult_other": "Added {{count}} rules; skipped {{skipped}}."
       },
       "voiceActivityDetection": {
         "title": "Voice Activity Detection",
@@ -822,7 +845,9 @@
       "learnPrompt": "Teach the app this fix? It will write it this way from now on.",
       "learnRule": "Always write “{{to}}” for “{{from}}”",
       "learned": "Added “{{from}}” → “{{to}}” to the Dictionary.",
-      "notNow": "Not now"
+      "notNow": "Not now",
+      "restoreOriginal": "Use the original text instead",
+      "searchShortcut": "Search history (Ctrl+F)"
     },
     "debug": {
       "title": "Debug",

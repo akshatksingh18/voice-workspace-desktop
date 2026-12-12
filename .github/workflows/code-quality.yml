@@ -69,6 +69,9 @@ jobs:
       - name: Test learning Word Replacements from History edits
         run: bun src/components/settings/history/learnFromEdit.test.ts
 
+      - name: Test pasting several Word Replacements
+        run: bun src/components/settings/dictionary/bulkRules.test.ts
+
       - name: Test note saving and merging
         run: bun src/components/notes/noteDraft.test.ts
 

@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { useSettings } from "../../hooks/useSettings";
 import { Input } from "../ui/Input";
+import { Textarea } from "../ui/Textarea";
+import { parseBulkRules } from "./dictionary/bulkRules";
 import { Button } from "../ui/Button";
 import { SettingContainer } from "../ui/SettingContainer";
 import type { WordReplacement } from "@/bindings";
@@ -27,6 +29,8 @@ export const WordReplacements: React.FC<WordReplacementsProps> = React.memo(
     // The rule being edited, by index; null while adding.
     const [editing, setEditing] = useState<number | null>(null);
     const [filter, setFilter] = useState("");
+    // Pasted lines for adding several rules at once; null while closed.
+    const [bulk, setBulk] = useState<string | null>(null);
     const rules: WordReplacement[] = getSetting("word_replacements") || [];
     const busy = isUpdating("word_replacements");
     const heard = tidy(from);
@@ -63,6 +67,21 @@ export const WordReplacements: React.FC<WordReplacementsProps> = React.memo(
           : rules.map((old, index) => (index === editing ? rule : old)),
       );
       resetForm();
+    };
+
+    const handleBulkAdd = () => {
+      if (bulk === null) return;
+      const { rules: added, skipped } = parseBulkRules(bulk, rules);
+      if (added.length > 0) {
+        updateSetting("word_replacements", [...rules, ...added]);
+        setBulk(null);
+      }
+      toast(
+        t("settings.advanced.wordReplacements.bulkResult", {
+          count: added.length,
+          skipped,
+        }),
+      );
     };
 
     const handleEdit = (index: number) => {
@@ -153,7 +172,52 @@ export const WordReplacements: React.FC<WordReplacementsProps> = React.memo(
                 {t("settings.advanced.wordReplacements.cancel")}
               </Button>
             )}
+            {bulk === null && editing === null && (
+              <Button
+                onClick={() => setBulk("")}
+                disabled={busy}
+                variant="secondary"
+                size="md"
+              >
+                {t("settings.advanced.wordReplacements.bulkOpen")}
+              </Button>
+            )}
           </div>
+          {bulk !== null && (
+            <div className="mt-2 flex flex-col gap-2">
+              <Textarea
+                value={bulk}
+                onChange={(e) => setBulk(e.target.value)}
+                placeholder={
+                  "cuba ernets -> Kubernetes\npost gress -> PostgreSQL"
+                }
+                aria-label={t("settings.advanced.wordReplacements.bulkLabel")}
+                variant="compact"
+                className="w-full font-normal"
+                autoFocus
+              />
+              <p className="text-xs text-ink-3">
+                {t("settings.advanced.wordReplacements.bulkHint")}
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  onClick={handleBulkAdd}
+                  disabled={busy || !bulk.trim()}
+                  variant="primary"
+                  size="sm"
+                >
+                  {t("settings.advanced.wordReplacements.bulkAdd")}
+                </Button>
+                <Button
+                  onClick={() => setBulk(null)}
+                  variant="secondary"
+                  size="sm"
+                >
+                  {t("settings.advanced.wordReplacements.cancel")}
+                </Button>
+              </div>
+            </div>
+          )}
         </SettingContainer>
         {rules.length > 0 && (
           <div

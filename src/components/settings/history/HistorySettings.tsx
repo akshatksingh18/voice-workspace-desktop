@@ -70,6 +70,7 @@ const PAGE_SIZE = 30;
 
 // Wait this long after typing before searching.
 const SEARCH_DELAY_MS = 250;
+const SEARCH_BOX_ID = "history-search";
 
 /** Mirrors the backend search, for entries that arrive while searching. */
 const matchesSearch = (entry: HistoryEntry, term: string) => {
@@ -130,6 +131,26 @@ export const HistorySettings: React.FC = () => {
     const timer = setTimeout(() => setSearch(query.trim()), SEARCH_DELAY_MS);
     return () => clearTimeout(timer);
   }, [query]);
+
+  // Ctrl+F (Cmd+F on macOS) jumps to the search box.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        !e.altKey &&
+        e.key.toLowerCase() === "f"
+      ) {
+        const box = document.getElementById(SEARCH_BOX_ID);
+        if (box instanceof HTMLInputElement) {
+          e.preventDefault();
+          box.focus();
+          box.select();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   // Keep ref in sync for use in IntersectionObserver callback
   useEffect(() => {
@@ -390,10 +411,12 @@ export const HistorySettings: React.FC = () => {
               className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-3"
             />
             <Input
+              id={SEARCH_BOX_ID}
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t("settings.history.searchPlaceholder")}
+              title={t("settings.history.searchShortcut")}
               className="w-full pl-8"
               variant="compact"
             />
@@ -544,6 +567,26 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
       );
     } catch (error) {
       console.error("Failed to edit entry:", error);
+      toast.error(t("settings.history.editError"));
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  // Put back what the app first wrote (undoing edits and Spoken Corrections).
+  const restoreOriginal = async () => {
+    if (!entry.uncorrected_text) return;
+    setSavingEdit(true);
+    try {
+      const result = await commands.editHistoryEntryText(
+        entry.id,
+        entry.uncorrected_text,
+      );
+      if (result.status !== "ok") throw new Error(String(result.error));
+      setShowRaw(false);
+      setSuggestions([]);
+    } catch (error) {
+      console.error("Failed to restore entry:", error);
       toast.error(t("settings.history.editError"));
     } finally {
       setSavingEdit(false);
@@ -798,7 +841,21 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
             )}
           </button>
           {showRaw && (
-            <p className="text-sm whitespace-pre-wrap select-text">{rawText}</p>
+            <>
+              <p className="text-sm whitespace-pre-wrap select-text">
+                {rawText}
+              </p>
+              {entry.uncorrected_text && (
+                <button
+                  type="button"
+                  onClick={restoreOriginal}
+                  disabled={savingEdit}
+                  className="mt-1 text-xs font-medium text-ink-3 hover:text-logo-primary cursor-pointer disabled:cursor-not-allowed"
+                >
+                  {t("settings.history.restoreOriginal")}
+                </button>
+              )}
+            </>
           )}
         </div>
       )}

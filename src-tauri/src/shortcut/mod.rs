@@ -876,6 +876,28 @@ pub fn update_custom_words(app: AppHandle, words: Vec<String>) -> Result<(), Str
     Ok(())
 }
 
+/// Saves the snippets, trimmed; a snippet needs a cue and some text, and a
+/// later cue that reads the same as an earlier one is dropped.
+#[tauri::command]
+#[specta::specta]
+pub fn update_snippets(app: AppHandle, snippets: Vec<settings::Snippet>) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    let mut seen = std::collections::HashSet::new();
+    settings.snippets = snippets
+        .into_iter()
+        .map(|snippet| settings::Snippet {
+            cue: snippet.cue.trim().to_string(),
+            text: snippet.text.trim_end().to_string(),
+        })
+        .filter(|snippet| {
+            let key = crate::audio_toolkit::cue_key(&snippet.cue);
+            !key.is_empty() && !snippet.text.trim().is_empty() && seen.insert(key)
+        })
+        .collect();
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
 #[tauri::command]
 #[specta::specta]
 pub fn update_word_replacements(

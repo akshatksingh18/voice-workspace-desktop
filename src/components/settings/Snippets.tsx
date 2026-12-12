@@ -1,0 +1,187 @@
+import React, { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
+import { useSettings } from "../../hooks/useSettings";
+import { Input } from "../ui/Input";
+import { Textarea } from "../ui/Textarea";
+import { Button } from "../ui/Button";
+import { SettingContainer } from "../ui/SettingContainer";
+import type { Snippet } from "@/bindings";
+
+interface SnippetsProps {
+  descriptionMode?: "inline" | "tooltip";
+  grouped?: boolean;
+}
+
+const MAX_CUE = 60;
+const MAX_TEXT = 4000;
+
+/** A cue as the app compares it: lowercase words, punctuation ignored. */
+export const cueKey = (cue: string) =>
+  cue
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+    .join(" ");
+
+export const Snippets: React.FC<SnippetsProps> = React.memo(
+  ({ descriptionMode = "tooltip", grouped = false }) => {
+    const { t } = useTranslation();
+    const { getSetting, updateSetting, isUpdating } = useSettings();
+    const [cue, setCue] = useState("");
+    const [text, setText] = useState("");
+    const [editing, setEditing] = useState<number | null>(null);
+    const snippets: Snippet[] = getSetting("snippets") || [];
+    const busy = isUpdating("snippets");
+    const key = cueKey(cue);
+    const canSave =
+      !busy &&
+      key.length > 0 &&
+      cue.trim().length <= MAX_CUE &&
+      text.trim().length > 0 &&
+      text.length <= MAX_TEXT;
+
+    const reset = () => {
+      setCue("");
+      setText("");
+      setEditing(null);
+    };
+
+    const handleSave = () => {
+      if (!canSave) return;
+      const clash = snippets.findIndex(
+        (snippet, index) => index !== editing && cueKey(snippet.cue) === key,
+      );
+      if (clash >= 0) {
+        toast.error(t("dictionary.snippets.duplicate", { cue: cue.trim() }));
+        return;
+      }
+      const snippet = { cue: cue.trim(), text: text.trimEnd() };
+      updateSetting(
+        "snippets",
+        editing === null
+          ? [...snippets, snippet]
+          : snippets.map((old, index) => (index === editing ? snippet : old)),
+      );
+      reset();
+    };
+
+    const handleEdit = (index: number) => {
+      setEditing(index);
+      setCue(snippets[index].cue);
+      setText(snippets[index].text);
+    };
+
+    const handleRemove = (index: number) => {
+      if (editing !== null) reset();
+      updateSetting(
+        "snippets",
+        snippets.filter((_, i) => i !== index),
+      );
+    };
+
+    return (
+      <>
+        <SettingContainer
+          title={t("dictionary.snippets.title")}
+          description={t("dictionary.snippets.description")}
+          descriptionMode={descriptionMode}
+          grouped={grouped}
+          layout="stacked"
+        >
+          <div className="flex flex-col gap-2">
+            <Input
+              type="text"
+              className="max-w-60"
+              value={cue}
+              onChange={(e) => setCue(e.target.value)}
+              placeholder={t("dictionary.snippets.cuePlaceholder")}
+              aria-label={t("dictionary.snippets.cueLabel")}
+              variant="compact"
+              disabled={busy}
+            />
+            <Textarea
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                  e.preventDefault();
+                  handleSave();
+                } else if (e.key === "Escape" && editing !== null) {
+                  reset();
+                }
+              }}
+              placeholder={t("dictionary.snippets.textPlaceholder")}
+              aria-label={t("dictionary.snippets.textLabel")}
+              variant="compact"
+              className="w-full font-normal"
+              disabled={busy}
+            />
+            <div className="flex items-center gap-2">
+              <Button
+                onClick={handleSave}
+                disabled={!canSave}
+                variant="primary"
+                size="md"
+              >
+                {editing === null
+                  ? t("dictionary.snippets.add")
+                  : t("dictionary.snippets.save")}
+              </Button>
+              {editing !== null && (
+                <Button onClick={reset} variant="secondary" size="md">
+                  {t("dictionary.snippets.cancel")}
+                </Button>
+              )}
+            </div>
+          </div>
+        </SettingContainer>
+        {snippets.length > 0 && (
+          <ul
+            className={`px-4 py-2 ${grouped ? "" : "rounded-lg border border-line"} space-y-2`}
+          >
+            {snippets.map((snippet, index) => (
+              <li
+                key={`${snippet.cue}-${index}`}
+                className={`flex items-start justify-between gap-2 text-sm ${
+                  index === editing ? "text-logo-primary" : ""
+                }`}
+              >
+                <span className="min-w-0">
+                  <span className="font-medium">“{snippet.cue}”</span>
+                  <span className="block text-ink-3 whitespace-pre-wrap break-words line-clamp-3">
+                    {snippet.text}
+                  </span>
+                </span>
+                <span className="flex shrink-0 gap-1">
+                  <Button
+                    onClick={() => handleEdit(index)}
+                    disabled={busy}
+                    variant="secondary"
+                    size="sm"
+                    aria-label={t("dictionary.snippets.edit", {
+                      cue: snippet.cue,
+                    })}
+                  >
+                    {t("dictionary.snippets.editShort")}
+                  </Button>
+                  <Button
+                    onClick={() => handleRemove(index)}
+                    disabled={busy}
+                    variant="secondary"
+                    size="sm"
+                    aria-label={t("dictionary.snippets.remove", {
+                      cue: snippet.cue,
+                    })}
+                  >
+                    {t("dictionary.snippets.removeShort")}
+                  </Button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </>
+    );
+  },
+);
