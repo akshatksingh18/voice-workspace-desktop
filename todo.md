@@ -8,11 +8,11 @@ Open items only, highest priority first; finished items are in Git history. Proj
 
 Both laptops:
 
-- [ ] Accept one build: v0.12.3 (the formatter's prose fixes, Escape cancelling while a
+- [ ] Accept one build: v0.12.4 (the formatter's prose fixes, Escape cancelling while a
       push-to-talk shortcut with a modifier is held, Notes, the final-period rule, the
-      everyday-use additions, the smaller review fixes, spoken layout, the quick-note shortcut and Export all
-      in features.md); install it on both laptops (lab setup.md records
-      what each runs) and accept on that build.
+      everyday-use additions, the smaller review fixes, spoken layout, the quick-note shortcut,
+      Export all and opt-in Spoken Corrections in features.md); install it on both laptops (lab
+      setup.md records what each runs) and accept on that build.
 - [ ] Run the hands-on sitting in the lab's testing-guide.md; it covers the next four items and the
       plugged-in timing.
 - [ ] Broaden technical/punctuation fixtures (T01–T07 written, not yet spoken) and measure live

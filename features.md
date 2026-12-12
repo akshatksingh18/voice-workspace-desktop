@@ -105,7 +105,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     full-recording mode re-warmed in 380 and 317 ms, and all five notices fit the overlay. The
     microphone test was not run there (it records room audio), and no real failure was forced.
 
-- **Spoken corrections (on `main`, opt-in, not yet released or live-tested;
+- **Spoken corrections (v0.12.4 and later, opt-in, not live-tested;
   `audio_toolkit/spoken_repair.rs`, Settings → Advanced → Transcription):** within one recording, a
   sentence that opens with "Sorry,", "I mean,", "No wait,", "Correction:" or "Actually," replaces
   the sentence before it when it restates it (two or more words shared at its start and end, at most
