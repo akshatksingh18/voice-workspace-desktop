@@ -1732,7 +1732,19 @@ fn post_process_transcription_text(
                 .language()
                 .is_some_and(|language| language.starts_with("en"))
         {
-            crate::audio_toolkit::apply_spoken_repairs(&corrected)
+            // Timing only: the text never enters the log.
+            let started = Instant::now();
+            let repaired = crate::audio_toolkit::apply_spoken_repairs(&corrected);
+            info!(
+                "Spoken Corrections: {} in {:.2} ms",
+                if repaired == corrected {
+                    "nothing to correct"
+                } else {
+                    "corrected"
+                },
+                started.elapsed().as_secs_f64() * 1000.0
+            );
+            repaired
         } else {
             corrected
         };

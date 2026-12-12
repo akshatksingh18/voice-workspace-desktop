@@ -13,6 +13,7 @@ import {
   FileAudio,
   FilePlus,
   FolderOpen,
+  Pencil,
   RotateCcw,
   Search,
   Star,
@@ -36,10 +37,13 @@ import { formatDateTime } from "@/utils/dateFormat";
 import { AudioPlayer, AudioPlayerGroup } from "../../ui/AudioPlayer";
 import { Button } from "../../ui/Button";
 import { Input } from "../../ui/Input";
+import { Textarea } from "../../ui/Textarea";
 import { copyToClipboard } from "./clipboard";
 import { historyDeliveryText } from "./deliveryText";
 import { useSettings } from "@/hooks/useSettings";
 import { pickAndTranscribeFiles } from "./transcribeFiles";
+import { suggestReplacements } from "./learnFromEdit";
+import type { WordReplacement } from "@/bindings";
 
 const IconButton: React.FC<{
   onClick: () => void;
@@ -117,6 +121,8 @@ export const HistorySettings: React.FC = () => {
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
   const searchRef = useRef("");
+  const [savedOnly, setSavedOnly] = useState(false);
+  const savedOnlyRef = useRef(false);
   // Bumped per first-page load, so a slow answer to an older search is dropped.
   const generationRef = useRef(0);
 
@@ -145,6 +151,7 @@ export const HistorySettings: React.FC = () => {
         cursor ?? null,
         PAGE_SIZE,
         searchRef.current || null,
+        savedOnlyRef.current,
       );
       if (generation !== generationRef.current) return;
       if (result.status === "ok") {
@@ -169,11 +176,12 @@ export const HistorySettings: React.FC = () => {
     }
   }, []);
 
-  // Initial load, and again whenever the search changes
+  // Initial load, and again whenever the search or the Saved filter changes
   useEffect(() => {
     searchRef.current = search;
+    savedOnlyRef.current = savedOnly;
     loadPage();
-  }, [loadPage, search]);
+  }, [loadPage, search, savedOnly]);
 
   // Infinite scroll via IntersectionObserver
   useEffect(() => {
@@ -204,6 +212,8 @@ export const HistorySettings: React.FC = () => {
     const unlisten = events.historyUpdatePayload.listen((event) => {
       const payload: HistoryUpdatePayload = event.payload;
       if (payload.action === "added") {
+        // New entries are never saved yet.
+        if (savedOnlyRef.current) return;
         if (!matchesSearch(payload.entry, searchRef.current)) return;
         setEntries((prev) => [
           payload.entry,
@@ -314,7 +324,9 @@ export const HistorySettings: React.FC = () => {
       <div className="px-4 py-3 text-center text-ink-2">
         {search
           ? t("settings.history.noMatches", { query: search })
-          : t("settings.history.empty")}
+          : savedOnly
+            ? t("settings.history.noSaved")
+            : t("settings.history.empty")}
       </div>
     );
   } else {
@@ -370,8 +382,8 @@ export const HistorySettings: React.FC = () => {
             />
           </div>
         </div>
-        <div className="px-4">
-          <label className="relative block">
+        <div className="px-4 flex items-center gap-2">
+          <label className="relative block flex-1">
             <span className="sr-only">{t("settings.history.searchLabel")}</span>
             <Search
               aria-hidden="true"
@@ -386,6 +398,19 @@ export const HistorySettings: React.FC = () => {
               variant="compact"
             />
           </label>
+          <Button
+            onClick={() => setSavedOnly(!savedOnly)}
+            variant={savedOnly ? "primary" : "secondary"}
+            size="sm"
+            className="flex items-center gap-1.5 shrink-0"
+            aria-pressed={savedOnly}
+          >
+            <Star
+              className="w-3.5 h-3.5"
+              fill={savedOnly ? "currentColor" : "none"}
+            />
+            {t("settings.history.savedOnly")}
+          </Button>
         </div>
         <div className="bg-background border border-line rounded-lg overflow-visible">
           {content}
@@ -419,7 +444,11 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
   const { t, i18n } = useTranslation();
   const [showCopied, setShowCopied] = useState(false);
   const [showRaw, setShowRaw] = useState(false);
-  const { getSetting } = useSettings();
+  const { getSetting, updateSetting, isUpdating } = useSettings();
+  // Editing the text, and the Word Replacements a saved edit suggests.
+  const [draft, setDraft] = useState<string | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [suggestions, setSuggestions] = useState<WordReplacement[]>([]);
   const deliveryText = historyDeliveryText(
     entry,
     getSetting("roman_hinglish_enabled") ?? false,
@@ -437,8 +466,8 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
     if (!retrying) setCancelling(false);
   }, [retrying]);
   const hasTranscription = !!deliveryText?.trim();
-  // What was said before Spoken Corrections, or else the recognition before
-  // AI cleanup.
+  // What the app first wrote before Spoken Corrections or an edit, or else
+  // the recognition before AI cleanup.
   const rawText = entry.uncorrected_text ?? entry.transcription_text;
   const folded = hasTranscription && !retrying && !expanded;
 
@@ -486,6 +515,50 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
 
     setShowCopied(true);
     setTimeout(() => setShowCopied(false), 2000);
+  };
+
+  const startEdit = () => {
+    setSuggestions([]);
+    setDraft(deliveryText ?? "");
+  };
+
+  const saveEdit = async () => {
+    if (draft === null || deliveryText === undefined) return;
+    const before = deliveryText;
+    const after = draft.trim();
+    if (!after || after === before.trim()) {
+      setDraft(null);
+      return;
+    }
+    setSavingEdit(true);
+    try {
+      const result = await commands.editHistoryEntryText(entry.id, after);
+      if (result.status !== "ok") throw new Error(String(result.error));
+      setDraft(null);
+      setSuggestions(
+        suggestReplacements(
+          before,
+          after,
+          getSetting("word_replacements") ?? [],
+        ),
+      );
+    } catch (error) {
+      console.error("Failed to edit entry:", error);
+      toast.error(t("settings.history.editError"));
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const learn = (rule: WordReplacement) => {
+    const rules = getSetting("word_replacements") ?? [];
+    if (
+      !rules.some((old) => old.from.toLowerCase() === rule.from.toLowerCase())
+    ) {
+      updateSetting("word_replacements", [...rules, rule]);
+    }
+    setSuggestions((prev) => prev.filter((other) => other !== rule));
+    toast.success(t("settings.history.learned", rule));
   };
 
   const handleDeleteEntry = async () => {
@@ -536,6 +609,13 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
             )}
           </IconButton>
           <IconButton
+            onClick={startEdit}
+            disabled={!hasTranscription || retrying || draft !== null}
+            title={t("settings.history.edit")}
+          >
+            <Pencil width={16} height={16} />
+          </IconButton>
+          <IconButton
             onClick={onToggleSaved}
             active={entry.saved}
             title={
@@ -578,60 +658,128 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
         </div>
       </div>
 
-      <div className="flex flex-col items-start gap-1 pb-2">
-        <p
-          ref={textRef}
-          className={`italic text-sm w-full ${
-            retrying
-              ? ""
-              : hasTranscription
-                ? "text-text select-text cursor-text whitespace-pre-wrap break-words"
-                : "text-ink-3"
-          }`}
-          style={
-            retrying
-              ? { animation: "transcribe-pulse 3s ease-in-out infinite" }
-              : folded
-                ? {
-                    display: "-webkit-box",
-                    WebkitLineClamp: FOLDED_LINES,
-                    WebkitBoxOrient: "vertical",
-                    overflow: "hidden",
-                  }
-                : undefined
-          }
-        >
-          {retrying && (
-            <style>{`
+      {draft !== null ? (
+        <div className="flex flex-col gap-2 pb-2">
+          <Textarea
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setDraft(null);
+              if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) saveEdit();
+            }}
+            aria-label={t("settings.history.editLabel")}
+            variant="compact"
+            className="w-full font-normal"
+            autoFocus
+          />
+          <div className="flex items-center gap-2">
+            <Button
+              onClick={saveEdit}
+              disabled={savingEdit || !draft.trim()}
+              variant="primary"
+              size="sm"
+            >
+              {t("settings.history.saveEdit")}
+            </Button>
+            <Button
+              onClick={() => setDraft(null)}
+              variant="secondary"
+              size="sm"
+            >
+              {t("settings.history.cancelEdit")}
+            </Button>
+            <span className="text-xs text-ink-3">
+              {t("settings.history.editHint")}
+            </span>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-col items-start gap-1 pb-2">
+          <p
+            ref={textRef}
+            className={`italic text-sm w-full ${
+              retrying
+                ? ""
+                : hasTranscription
+                  ? "text-text select-text cursor-text whitespace-pre-wrap break-words"
+                  : "text-ink-3"
+            }`}
+            style={
+              retrying
+                ? { animation: "transcribe-pulse 3s ease-in-out infinite" }
+                : folded
+                  ? {
+                      display: "-webkit-box",
+                      WebkitLineClamp: FOLDED_LINES,
+                      WebkitBoxOrient: "vertical",
+                      overflow: "hidden",
+                    }
+                  : undefined
+            }
+          >
+            {retrying && (
+              <style>{`
             @keyframes transcribe-pulse {
               0%, 100% { color: var(--color-ink-3); }
               50% { color: var(--color-text); }
             }
           `}</style>
+            )}
+            {retrying
+              ? progressText
+              : hasTranscription
+                ? deliveryText
+                : deliveryText === undefined
+                  ? t("settings.voiceWorkspace.retryRomanHistory")
+                  : entry.source_name
+                    ? // Cancelled, interrupted by a quit, or failed.
+                      t("settings.history.notTranscribed")
+                    : t("settings.history.transcriptionFailed")}
+          </p>
+          {hasTranscription && !retrying && (expanded || overflows) && (
+            <button
+              type="button"
+              onClick={() => setExpanded(!expanded)}
+              className="text-xs font-medium text-ink-3 hover:text-logo-primary cursor-pointer"
+            >
+              {expanded
+                ? t("settings.history.showLess")
+                : t("settings.history.showMore")}
+            </button>
           )}
-          {retrying
-            ? progressText
-            : hasTranscription
-              ? deliveryText
-              : deliveryText === undefined
-                ? t("settings.voiceWorkspace.retryRomanHistory")
-                : entry.source_name
-                  ? // Cancelled, interrupted by a quit, or failed.
-                    t("settings.history.notTranscribed")
-                  : t("settings.history.transcriptionFailed")}
-        </p>
-        {hasTranscription && !retrying && (expanded || overflows) && (
-          <button
-            type="button"
-            onClick={() => setExpanded(!expanded)}
-            className="text-xs font-medium text-ink-3 hover:text-logo-primary cursor-pointer"
-          >
-            {expanded
-              ? t("settings.history.showLess")
-              : t("settings.history.showMore")}
-          </button>
-        )}
-      </div>
+        </div>
+      )}
+
+      {suggestions.length > 0 && (
+        <div
+          className="rounded-md border border-line px-3 py-2 space-y-2"
+          role="status"
+        >
+          <p className="text-xs text-ink-2">
+            {t("settings.history.learnPrompt")}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            {suggestions.map((rule) => (
+              <Button
+                key={rule.from}
+                onClick={() => learn(rule)}
+                disabled={isUpdating("word_replacements")}
+                variant="secondary"
+                size="sm"
+              >
+                {t("settings.history.learnRule", rule)}
+              </Button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setSuggestions([])}
+              className="text-xs text-ink-3 hover:text-logo-primary cursor-pointer"
+            >
+              {t("settings.history.notNow")}
+            </button>
+          </div>
+        </div>
+      )}
 
       {rawText && rawText !== deliveryText && (
         <div className="pb-2">

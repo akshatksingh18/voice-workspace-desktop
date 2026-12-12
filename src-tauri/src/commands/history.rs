@@ -1,5 +1,5 @@
 use crate::managers::{
-    history::{HistoryEntry, HistoryManager, PaginatedHistory},
+    history::{HistoryEntry, HistoryManager, PaginatedHistory, UsageStats},
     transcription_jobs::TranscriptionJobManager,
 };
 use std::path::PathBuf;
@@ -14,10 +14,37 @@ pub async fn get_history_entries(
     cursor: Option<i64>,
     limit: Option<usize>,
     search: Option<String>,
+    saved_only: Option<bool>,
 ) -> Result<PaginatedHistory, String> {
     history_manager
-        .get_history_entries(cursor, limit, search)
+        .get_history_entries(cursor, limit, search, saved_only.unwrap_or(false))
         .await
+        .map_err(|e| e.to_string())
+}
+
+/// Replace an entry's delivered text with the user's fix; History keeps the
+/// original as `uncorrected_text`.
+#[tauri::command]
+#[specta::specta]
+pub fn edit_history_entry_text(
+    history_manager: State<'_, Arc<HistoryManager>>,
+    id: i64,
+    text: String,
+) -> Result<HistoryEntry, String> {
+    history_manager
+        .edit_entry_text(id, &text)
+        .map_err(|e| e.to_string())
+}
+
+/// Dictations and words since `since` (Unix seconds), for the Status panel.
+#[tauri::command]
+#[specta::specta]
+pub fn get_usage_stats(
+    history_manager: State<'_, Arc<HistoryManager>>,
+    since: i64,
+) -> Result<UsageStats, String> {
+    history_manager
+        .usage_since(since)
         .map_err(|e| e.to_string())
 }
 

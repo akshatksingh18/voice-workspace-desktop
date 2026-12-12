@@ -923,9 +923,32 @@ async unloadModelManually() : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
-async getHistoryEntries(cursor: number | null, limit: number | null, search: string | null) : Promise<Result<PaginatedHistory, string>> {
+async getHistoryEntries(cursor: number | null, limit: number | null, search: string | null, savedOnly: boolean | null) : Promise<Result<PaginatedHistory, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("get_history_entries", { cursor, limit, search }) };
+    return { status: "ok", data: await TAURI_INVOKE("get_history_entries", { cursor, limit, search, savedOnly }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Replace an entry's delivered text with the user's fix; History keeps the
+ * original as `uncorrected_text`.
+ */
+async editHistoryEntryText(id: number, text: string) : Promise<Result<HistoryEntry, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("edit_history_entry_text", { id, text }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Dictations and words since `since` (Unix seconds), for the Status panel.
+ */
+async getUsageStats(since: number) : Promise<Result<UsageStats, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_usage_stats", { since }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1301,7 +1324,8 @@ export type HistoryEntry = { id: number; file_name: string; timestamp: number; s
  */
 source_name: string | null; 
 /**
- * The text without Spoken Corrections, when they changed it.
+ * What the app first wrote, when Spoken Corrections or an edit in
+ * History changed it.
  */
 uncorrected_text: string | null }
 export type HistoryUpdatePayload = { action: "added"; entry: HistoryEntry } | { action: "updated"; entry: HistoryEntry } | { action: "deleted"; id: number } | { action: "toggled"; id: number }
@@ -1602,6 +1626,10 @@ export type TranscriptionOutcome =
  */
 "failed"
 export type TypingTool = "auto" | "wtype" | "kwtype" | "dotool" | "ydotool" | "xdotool"
+/**
+ * Dictation counts for the Status panel.
+ */
+export type UsageStats = { dictations: number; words: number }
 export type VadBackend = "silero" | "earshot"
 export type WindowsMicrophonePermissionStatus = { supported: boolean; overall_access: PermissionAccess; device_access: PermissionAccess; app_access: PermissionAccess; desktop_app_access: PermissionAccess }
 /**

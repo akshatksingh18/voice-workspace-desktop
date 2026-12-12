@@ -66,8 +66,16 @@ pub struct HistoryEntry {
     /// The name of the file this entry was transcribed from; `None` for a
     /// dictation.
     pub source_name: Option<String>,
-    /// The text without Spoken Corrections, when they changed it.
+    /// What the app first wrote, when Spoken Corrections or an edit in
+    /// History changed it.
     pub uncorrected_text: Option<String>,
+}
+
+/// Dictation counts for the Status panel.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, Type, PartialEq)]
+pub struct UsageStats {
+    pub dictations: u32,
+    pub words: u32,
 }
 
 pub struct HistoryManager {
@@ -533,9 +541,82 @@ impl HistoryManager {
         cursor: Option<i64>,
         limit: Option<usize>,
         search: Option<String>,
+        saved_only: bool,
     ) -> Result<PaginatedHistory> {
         let conn = self.get_connection()?;
-        Self::query_history_page(&conn, cursor, limit, search.as_deref())
+        Self::query_history_page(&conn, cursor, limit, search.as_deref(), saved_only)
+    }
+
+    /// Replace the text an entry delivered with the user's fix. The text the
+    /// app first wrote is kept in `uncorrected_text` (unless it already holds
+    /// one), so History can still show what was said.
+    pub fn edit_entry_text(&self, id: i64, text: &str) -> Result<HistoryEntry> {
+        let conn = self.get_connection()?;
+        let entry = Self::edit_entry_text_with_conn(&conn, id, text)?;
+        debug!("Edited the text of history entry {}", id);
+        if let Err(e) = (HistoryUpdatePayload::Updated {
+            entry: entry.clone(),
+        })
+        .emit(&self.app_handle)
+        {
+            error!("Failed to emit history-updated event: {}", e);
+        }
+        Ok(entry)
+    }
+
+    fn edit_entry_text_with_conn(conn: &Connection, id: i64, text: &str) -> Result<HistoryEntry> {
+        let text = text.trim();
+        if text.is_empty() {
+            return Err(anyhow!("The text cannot be empty"));
+        }
+        // SQLite evaluates every SET expression against the old row.
+        let updated = conn.execute(
+            "UPDATE transcription_history
+             SET uncorrected_text = COALESCE(uncorrected_text,
+                     COALESCE(post_processed_text, transcription_text)),
+                 post_processed_text = CASE WHEN post_processed_text IS NULL
+                     THEN NULL ELSE ?1 END,
+                 transcription_text = CASE WHEN post_processed_text IS NULL
+                     THEN ?1 ELSE transcription_text END
+             WHERE id = ?2 AND transcription_text != ''
+               AND COALESCE(post_processed_text, transcription_text) != ?1",
+            params![text, id],
+        )?;
+        let entry = conn
+            .query_row(
+                "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, post_process_requested, source_name, uncorrected_text
+                 FROM transcription_history WHERE id = ?1",
+                params![id],
+                Self::map_history_entry,
+            )
+            .optional()?
+            .ok_or_else(|| anyhow!("History entry {} not found", id))?;
+        if updated == 0 && entry.transcription_text.is_empty() {
+            return Err(anyhow!("History entry {} has no text to edit", id));
+        }
+        Ok(entry)
+    }
+
+    /// Dictations (not file transcripts) since `since` (Unix seconds), and
+    /// how many words they delivered. Only what History still keeps counts.
+    pub fn usage_since(&self, since: i64) -> Result<UsageStats> {
+        let conn = self.get_connection()?;
+        Self::usage_since_with_conn(&conn, since)
+    }
+
+    fn usage_since_with_conn(conn: &Connection, since: i64) -> Result<UsageStats> {
+        let mut stmt = conn.prepare(
+            "SELECT COALESCE(post_processed_text, transcription_text)
+             FROM transcription_history
+             WHERE timestamp >= ?1 AND source_name IS NULL AND transcription_text != ''",
+        )?;
+        let texts = stmt.query_map(params![since], |row| row.get::<_, String>(0))?;
+        let mut stats = UsageStats::default();
+        for text in texts {
+            stats.dictations += 1;
+            stats.words += text?.split_whitespace().count() as u32;
+        }
+        Ok(stats)
     }
 
     /// One page of history, newest first. `search` keeps entries whose title,
@@ -545,10 +626,15 @@ impl HistoryManager {
         cursor: Option<i64>,
         limit: Option<usize>,
         search: Option<&str>,
+        saved_only: bool,
     ) -> Result<PaginatedHistory> {
         let limit = limit.map(|l| l.min(100));
         let mut conditions: Vec<&str> = Vec::new();
         let mut values: Vec<rusqlite::types::Value> = Vec::new();
+
+        if saved_only {
+            conditions.push("saved = 1");
+        }
 
         if let Some(cursor_id) = cursor {
             conditions.push("id < ?");
@@ -812,8 +898,9 @@ mod tests {
         insert_entry(&conn, 3, "cuba ernets cluster", Some("Kubernetes cluster"));
         insert_entry(&conn, 4, "100% done_now", None);
 
-        let page = HistoryManager::query_history_page(&conn, None, Some(1), Some(" KUBERNETES "))
-            .expect("search page");
+        let page =
+            HistoryManager::query_history_page(&conn, None, Some(1), Some(" KUBERNETES "), false)
+                .expect("search page");
         assert_eq!(page.entries.len(), 1);
         assert_eq!(page.entries[0].timestamp, 3);
         assert!(page.has_more);
@@ -823,6 +910,7 @@ mod tests {
             Some(page.entries[0].id),
             Some(1),
             Some("kubernetes"),
+            false,
         )
         .expect("next page");
         assert_eq!(next.entries.len(), 1);
@@ -830,17 +918,116 @@ mod tests {
         assert!(!next.has_more);
 
         // LIKE wildcards in the search are matched literally.
-        let literal = HistoryManager::query_history_page(&conn, None, Some(10), Some("0% d"))
-            .expect("literal search");
+        let literal =
+            HistoryManager::query_history_page(&conn, None, Some(10), Some("0% d"), false)
+                .expect("literal search");
         assert_eq!(literal.entries.len(), 1);
-        let underscore = HistoryManager::query_history_page(&conn, None, Some(10), Some("e_n"))
-            .expect("underscore search");
+        let underscore =
+            HistoryManager::query_history_page(&conn, None, Some(10), Some("e_n"), false)
+                .expect("underscore search");
         assert_eq!(underscore.entries.len(), 1);
         assert_eq!(underscore.entries[0].timestamp, 4);
 
         let everything =
-            HistoryManager::query_history_page(&conn, None, Some(10), Some("   ")).expect("all");
+            HistoryManager::query_history_page(&conn, None, Some(10), Some("   "), false)
+                .expect("all");
         assert_eq!(everything.entries.len(), 4);
+
+        conn.execute(
+            "UPDATE transcription_history SET saved = 1 WHERE timestamp IN (2, 3)",
+            [],
+        )
+        .expect("save two");
+        let saved = HistoryManager::query_history_page(&conn, None, Some(10), None, true)
+            .expect("saved only");
+        let stamps: Vec<i64> = saved.entries.iter().map(|e| e.timestamp).collect();
+        assert_eq!(stamps, vec![3, 2]);
+        let saved_search =
+            HistoryManager::query_history_page(&conn, None, Some(10), Some("kubernetes"), true)
+                .expect("saved search");
+        assert_eq!(saved_search.entries.len(), 1);
+        assert_eq!(saved_search.entries[0].timestamp, 3);
+    }
+
+    #[test]
+    fn editing_text_keeps_what_the_app_first_wrote() {
+        let conn = setup_conn();
+        insert_entry(&conn, 1, "deploy to cuba ernets", None);
+        insert_entry(
+            &conn,
+            2,
+            "cuba ernets cluster",
+            Some("Cuba Ernets cluster."),
+        );
+        insert_entry(&conn, 3, "", None);
+
+        let edited = HistoryManager::edit_entry_text_with_conn(&conn, 1, " deploy to Kubernetes ")
+            .expect("edit dictation");
+        assert_eq!(edited.transcription_text, "deploy to Kubernetes");
+        assert_eq!(
+            edited.uncorrected_text.as_deref(),
+            Some("deploy to cuba ernets")
+        );
+
+        // A second edit keeps the first original.
+        let again = HistoryManager::edit_entry_text_with_conn(&conn, 1, "Deploy to Kubernetes.")
+            .expect("edit again");
+        assert_eq!(again.transcription_text, "Deploy to Kubernetes.");
+        assert_eq!(
+            again.uncorrected_text.as_deref(),
+            Some("deploy to cuba ernets")
+        );
+
+        // With AI cleanup, the delivered (processed) text is edited.
+        let processed = HistoryManager::edit_entry_text_with_conn(&conn, 2, "Kubernetes cluster.")
+            .expect("edit processed");
+        assert_eq!(processed.transcription_text, "cuba ernets cluster");
+        assert_eq!(
+            processed.post_processed_text.as_deref(),
+            Some("Kubernetes cluster.")
+        );
+        assert_eq!(
+            processed.uncorrected_text.as_deref(),
+            Some("Cuba Ernets cluster.")
+        );
+
+        // Saving the same text changes nothing.
+        let same = HistoryManager::edit_entry_text_with_conn(&conn, 2, "Kubernetes cluster.")
+            .expect("same text");
+        assert_eq!(
+            same.uncorrected_text.as_deref(),
+            Some("Cuba Ernets cluster.")
+        );
+
+        assert!(HistoryManager::edit_entry_text_with_conn(&conn, 1, "   ").is_err());
+        assert!(HistoryManager::edit_entry_text_with_conn(&conn, 3, "text").is_err());
+        assert!(HistoryManager::edit_entry_text_with_conn(&conn, 99, "text").is_err());
+    }
+
+    #[test]
+    fn usage_counts_recent_dictations_only() {
+        let conn = setup_conn();
+        insert_entry(&conn, 100, "old words here", None);
+        insert_entry(&conn, 200, "two words", None);
+        insert_entry(&conn, 300, "raw text", Some("Cleaned up text here."));
+        insert_entry(&conn, 400, "", None);
+        insert_entry(&conn, 500, "a long file transcript", None);
+        conn.execute(
+            "UPDATE transcription_history SET source_name = 'talk.mp3' WHERE timestamp = 500",
+            [],
+        )
+        .expect("mark file");
+
+        let stats = HistoryManager::usage_since_with_conn(&conn, 150).expect("stats");
+        assert_eq!(
+            stats,
+            UsageStats {
+                dictations: 2,
+                words: 6
+            }
+        );
+        let none = HistoryManager::usage_since_with_conn(&conn, 1000).expect("none");
+        assert_eq!(none, UsageStats::default());
     }
 
     fn user_version(conn: &Connection) -> i32 {

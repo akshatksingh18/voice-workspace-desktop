@@ -16,6 +16,7 @@
     "postProcessing": "Post Process",
     "history": "History",
     "notes": "Notes",
+    "dictionary": "Dictionary",
     "debug": "Debug",
     "about": "About"
   },
@@ -69,6 +70,11 @@
     "deleteBody": "The note and what was dictated into it are deleted. This cannot be undone.",
     "cancel": "Cancel",
     "failed": "That did not work: {{error}}"
+  },
+  "dictionary": {
+    "intro": "Teach the app your words. Custom Words help it recognize names and terms; Word Replacements fix what it keeps mishearing. Editing an entry in History can suggest a replacement for you.",
+    "wordsTitle": "Words to recognize",
+    "fixesTitle": "Fixes"
   },
   "onboarding": {
     "customModelDescription": "Not officially supported",
@@ -663,7 +669,13 @@
         "removeShort": "Remove",
         "remove": "Remove the rule for {{phrase}}",
         "removed": "(removed)",
-        "duplicate": "There is already a rule for “{{phrase}}”"
+        "duplicate": "There is already a rule for “{{phrase}}”",
+        "save": "Save",
+        "cancel": "Cancel",
+        "edit": "Edit the rule for {{phrase}}",
+        "editShort": "Edit",
+        "filter": "Filter rules",
+        "noMatch": "No rules match."
       },
       "voiceActivityDetection": {
         "title": "Voice Activity Detection",
@@ -770,8 +782,8 @@
     "history": {
       "title": "History",
       "openFolder": "Open Recordings Folder",
-      "showUncorrected": "Show what you said before Spoken Corrections",
-      "hideUncorrected": "Hide what you said",
+      "showUncorrected": "Show the original text",
+      "hideUncorrected": "Hide the original text",
       "loading": "Loading history...",
       "empty": "No transcriptions yet. Start recording to build your history!",
       "copyToClipboard": "Copy transcription to clipboard",
@@ -798,7 +810,19 @@
       "dropDescription": "It'll show up in History.",
       "searchLabel": "Search history",
       "searchPlaceholder": "Search dictations",
-      "noMatches": "No dictations match “{{query}}”"
+      "noMatches": "No dictations match “{{query}}”",
+      "savedOnly": "Saved",
+      "noSaved": "No saved entries yet. Star an entry to keep it here.",
+      "edit": "Edit text",
+      "editLabel": "Edit the text",
+      "saveEdit": "Save",
+      "cancelEdit": "Cancel",
+      "editHint": "Ctrl+Enter saves, Esc cancels. History keeps the original.",
+      "editError": "Couldn't save the edit. Please try again.",
+      "learnPrompt": "Teach the app this fix? It will write it this way from now on.",
+      "learnRule": "Always write “{{to}}” for “{{from}}”",
+      "learned": "Added “{{from}}” → “{{to}}” to the Dictionary.",
+      "notNow": "Not now"
     },
     "debug": {
       "title": "Debug",
@@ -986,6 +1010,16 @@
         "loud": "Very loud (loudest {{peak}} dB); speech may distort. Lower the input level.",
         "silent": "No sound at all. The microphone may be muted or blocked.",
         "failed": "The test could not run: {{error}}"
+      },
+      "usage": {
+        "label": "Last 7 days",
+        "dictations_one": "{{count}} dictation",
+        "dictations_other": "{{count}} dictations",
+        "words_one": "{{count}} word",
+        "words_other": "{{count}} words",
+        "saved_one": "About {{count}} minute saved against typing at {{typing}} wpm",
+        "saved_other": "About {{count}} minutes saved against typing at {{typing}} wpm",
+        "none": "No dictations in the last 7 days."
       }
     }
   },

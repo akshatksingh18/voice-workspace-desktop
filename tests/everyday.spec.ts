@@ -1,8 +1,9 @@
 /**
  * The everyday screens in the whole app, with a stand-in for the Rust side:
- * the Status panel and microphone test, Word Replacements, History search and
- * recording lengths, what was said before Spoken Corrections, and the Hindi
- * option's visibility. Made-up data only.
+ * the Status panel (microphone test, last dictation, the week's usage), the
+ * Dictionary page, History search, the Saved filter, recording lengths, what
+ * was said before Spoken Corrections, editing an entry and learning a Word
+ * Replacement from it, and the Hindi option's visibility. Made-up data only.
  */
 import { test, expect, type Page } from "@playwright/test";
 
@@ -10,11 +11,16 @@ import { test, expect, type Page } from "@playwright/test";
 const installBackend = (options: { spoken: string[] }) => {
   const w = window as any;
   const at = new Date(2026, 0, 5, 9, 30).getTime() / 1000;
-  const entry = (id: number, text: string, uncorrected?: string) => ({
+  const entry = (
+    id: number,
+    text: string,
+    uncorrected?: string,
+    saved = false,
+  ) => ({
     id,
     file_name: `handy-${id}.wav`,
     timestamp: at + id * 60,
-    saved: false,
+    saved,
     title: `Recording ${id}`,
     transcription_text: text,
     post_processed_text: null,
@@ -30,7 +36,7 @@ const installBackend = (options: { spoken: string[] }) => {
       "Lunch moved to noon.",
       "Lunch moved to one. Sorry, lunch moved to noon.",
     ),
-    entry(1, "Water the beans."),
+    entry(1, "Water the beans.", undefined, true),
   ];
   const model = {
     id: "parakeet-en",
@@ -78,12 +84,19 @@ const installBackend = (options: { spoken: string[] }) => {
     settings,
     micTest: { peak_db: -12.4, average_db: -30, silent: false },
     searches: [] as (string | null)[],
+    usage: { dictations: 3, words: 120 },
+    history,
   };
   w.backend = backend;
 
   const callbacks = new Map<number, (event: any) => void>();
   const listeners = new Map<string, number[]>();
   let nextId = 1;
+  const emit = (event: string, payload: unknown) => {
+    for (const id of listeners.get(event) ?? []) {
+      callbacks.get(id)?.({ event, id, payload });
+    }
+  };
 
   const handlers: Record<string, (args: any) => unknown> = {
     get_app_settings: () => settings,
@@ -96,16 +109,27 @@ const installBackend = (options: { spoken: string[] }) => {
       { index: "mic-1", name: "Desk Microphone", is_default: true },
       { index: "mic-2", name: "Headset", is_default: false },
     ],
-    get_history_entries: ({ limit, search }) => {
+    get_history_entries: ({ limit, search, savedOnly }) => {
       backend.searches.push(search);
       const term = (search ?? "").toLowerCase();
       const entries = history.filter(
         (e) =>
-          !term ||
-          (e.title + " " + e.transcription_text).toLowerCase().includes(term),
+          (!savedOnly || e.saved) &&
+          (!term ||
+            (e.title + " " + e.transcription_text)
+              .toLowerCase()
+              .includes(term)),
       );
       return { entries: entries.slice(0, limit ?? undefined), has_more: false };
     },
+    edit_history_entry_text: ({ id, text }) => {
+      const target = history.find((e) => e.id === id)!;
+      target.uncorrected_text ??= target.transcription_text;
+      target.transcription_text = text;
+      emit("history-update-payload", { action: "updated", entry: target });
+      return target;
+    },
+    get_usage_stats: () => backend.usage,
     get_recording_duration: ({ fileName }) =>
       fileName === "handy-3.wav" ? 4.6 : 61,
     test_microphone: () =>
@@ -197,6 +221,11 @@ test.describe("Everyday screens", () => {
     await expect(page.getByText(/pastes it again/)).toBeVisible();
     await expect(page.getByText("Quick Note", { exact: true })).toBeVisible();
     await expect(page.getByText("Alt + Shift + N")).toBeVisible();
+    // The last 7 days: 120 words is 3 minutes typed, under 1 spoken.
+    await expect(page.getByText("3 dictations, 120 words")).toBeVisible();
+    await expect(
+      page.getByText("About 2 minutes saved against typing at 40 wpm"),
+    ).toBeVisible();
     await shot(page, "status");
   });
 
@@ -218,9 +247,10 @@ test.describe("Everyday screens", () => {
     await shot(page, "microphone test");
   });
 
-  test("word replacements are added and removed", async ({ page }) => {
+  test("word replacements are added, edited and removed", async ({ page }) => {
     await openApp(page);
-    await goTo(page, "Advanced");
+    await goTo(page, "Dictionary");
+    await expect(page.getByText("Custom Words").first()).toBeVisible();
     await page.getByLabel("Phrase the app hears").fill("Cuba  Ernets");
     await page.getByLabel("Text to write instead").fill("Kubernetes");
     await page.getByLabel("Text to write instead").press("Enter");
@@ -230,11 +260,28 @@ test.describe("Everyday screens", () => {
         () => (window as any).backend.settings.word_replacements,
       ),
     ).toEqual([{ from: "Cuba Ernets", to: "Kubernetes" }]);
-    await shot(page, "word replacements");
+    await shot(page, "dictionary");
+
+    // Editing fills the boxes and saves over the same rule.
+    await page
+      .getByRole("button", { name: "Edit the rule for Cuba Ernets" })
+      .click();
+    await expect(page.getByLabel("Text to write instead")).toHaveValue(
+      "Kubernetes",
+    );
+    await page.getByLabel("Text to write instead").fill("K8s");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByText("Cuba Ernets → K8s")).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => (window as any).backend.settings.word_replacements,
+      ),
+    ).toEqual([{ from: "Cuba Ernets", to: "K8s" }]);
+
     await page
       .getByRole("button", { name: "Remove the rule for Cuba Ernets" })
       .click();
-    await expect(page.getByText("Cuba Ernets → Kubernetes")).toHaveCount(0);
+    await expect(page.getByText("Cuba Ernets → K8s")).toHaveCount(0);
     expect(
       await page.evaluate(
         () => (window as any).backend.settings.word_replacements,
@@ -286,15 +333,66 @@ test.describe("Everyday screens", () => {
     await page.getByPlaceholder("Search dictations").fill("");
     const said = "Lunch moved to one. Sorry, lunch moved to noon.";
     await expect(page.getByText(said)).toHaveCount(0);
-    await page
-      .getByRole("button", {
-        name: "Show what you said before Spoken Corrections",
-      })
-      .click();
+    await page.getByRole("button", { name: "Show the original text" }).click();
     await expect(page.getByText(said)).toBeVisible();
 
     await page.getByPlaceholder("Search dictations").fill("zebra");
     await expect(page.getByText("No dictations match “zebra”")).toBeVisible();
+  });
+
+  test("Saved filter shows only starred entries", async ({ page }) => {
+    await openApp(page);
+    await goTo(page, "History");
+    await expect(page.getByText("Lunch moved to noon.")).toBeVisible();
+    const saved = page.getByRole("button", { name: "Saved", exact: true });
+    await saved.click();
+    await expect(saved).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByText("Water the beans.")).toBeVisible();
+    await expect(page.getByText("Lunch moved to noon.")).toHaveCount(0);
+    await shot(page, "saved filter");
+    await saved.click();
+    await expect(page.getByText("Lunch moved to noon.")).toBeVisible();
+  });
+
+  test("editing an entry offers the fix as a Word Replacement", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await goTo(page, "History");
+    await page.getByTitle("Edit text").first().click();
+    const box = page.getByLabel("Edit the text");
+    await expect(box).toHaveValue("Deploy the Kubernetes cluster tonight.");
+    await box.fill("Deploy the Kubernetes cluster at noon.");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(
+      page.getByText("Deploy the Kubernetes cluster at noon."),
+    ).toBeVisible();
+    // A one-word-for-two fix is offered; nothing is learned without a click.
+    const offer = page.getByRole("button", {
+      name: "Always write “at noon” for “tonight”",
+    });
+    await expect(offer).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => (window as any).backend.settings.word_replacements,
+      ),
+    ).toEqual([]);
+    await shot(page, "learn from edit");
+    await offer.click();
+    await expect(offer).toHaveCount(0);
+    await expect
+      .poll(() =>
+        page.evaluate(() => (window as any).backend.settings.word_replacements),
+      )
+      .toEqual([{ from: "tonight", to: "at noon" }]);
+    // The text the app first wrote is still there.
+    await page
+      .getByRole("button", { name: "Show the original text" })
+      .first()
+      .click();
+    await expect(
+      page.getByText("Deploy the Kubernetes cluster tonight."),
+    ).toBeVisible();
   });
 
   test("Hindi option shows only for Hindi speakers", async ({ page }) => {

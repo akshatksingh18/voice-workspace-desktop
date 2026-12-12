@@ -22,6 +22,8 @@ meeting notes follow once G1 passes ([todo.md](todo.md)).
   privacy constraints, implementation gates; read before integration or dependency work. Its
   research claims are not runtime verification; refresh external facts before relying on them.
 - `todo.md` — open work and transition gates only; done items live in Git history.
+- `ROADMAP.md` — the enhancement loop's working file: current batch, completed iterations,
+  backlog and rejected ideas; todo.md keeps the acceptance gates.
 - `plans/meeting-notes.md` — accepted plan for notes and local bot-free meeting notes
   (clean-room rule, design, phases, acceptance list); read before notes or meeting work.
 - `../voice-workspace/CLAUDE.md` — the lab: per-laptop setup, measurements, test procedures and
@@ -40,7 +42,8 @@ meeting notes follow once G1 passes ([todo.md](todo.md)).
 - `src/` — React/TypeScript interface; `src/lib/model-catalog/` is the vendored model catalog
   library (see its README for provenance and license).
 - `tests/` — Playwright tests against a stand-in backend: app smoke tests, the Notes page and the
-  everyday screens (Status panel, microphone test, Word Replacements, History search).
+  everyday screens (Status panel, microphone test, Dictionary, History search, editing and
+  learning).
 - `.github/workflows/` — code quality, Rust tests (on Linux), Playwright, the manual Windows
   ARM64 and x64 builds, and `release.yml`, which builds both and publishes a GitHub Release.
 - `package.json` and `bun.lock` — Bun-managed frontend dependencies.

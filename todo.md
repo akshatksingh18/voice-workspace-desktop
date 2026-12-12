@@ -63,7 +63,8 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
       and exact undo; never blind backspaces or global typing surveillance.
 - [ ] Add Raw/Light/Structured cleanup with validation, local failure fallback and undo.
 - [ ] Add explicit selected-text edit preview and stale-target revalidation.
-- [ ] Bounded opt-in correction learning; manual Word Replacements exist (features.md).
+- [ ] Bounded opt-in correction learning: a History edit offers its fixes as Word Replacements, added
+      only by a click (main, unreleased; features.md); next is a release and a live check.
 - [ ] Benchmark local/self-hosted text inference for longer notes/summaries on this hardware;
       passing short dictation cleanup does not establish long-document capacity.
 - [ ] Grounded summaries/action items/questions with citations and unknown owner/date handling.

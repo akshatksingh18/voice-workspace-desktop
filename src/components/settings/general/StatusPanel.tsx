@@ -6,6 +6,7 @@ import {
   events,
   type HistoryEntry,
   type MicrophoneTest,
+  type UsageStats,
 } from "@/bindings";
 import { SettingsGroup } from "../../ui/SettingsGroup";
 import { Button } from "../../ui/Button";
@@ -19,6 +20,16 @@ import { formatDateTime } from "@/utils/dateFormat";
 
 // History rows to scan for the newest one that has text.
 const RECENT_ENTRIES = 5;
+
+// Usage covers this many days back.
+const USAGE_DAYS = 7;
+// Time saved compares typing with speaking the same words (words per minute).
+export const TYPING_WPM = 40;
+export const SPEAKING_WPM = 150;
+
+/** Whole minutes saved by speaking `words` instead of typing them. */
+export const minutesSaved = (words: number) =>
+  Math.round(words / TYPING_WPM - words / SPEAKING_WPM);
 
 // Microphone test thresholds, in dB below full scale (peak).
 const QUIET_PEAK_DB = -45;
@@ -58,6 +69,7 @@ export const StatusPanel: React.FC = () => {
   const [last, setLast] = useState<HistoryEntry | null>(null);
   const [copied, setCopied] = useState(false);
   const [micCheck, setMicCheck] = useState<MicCheck>({ status: "idle" });
+  const [usage, setUsage] = useState<UsageStats | null>(null);
 
   const testMicrophone = async () => {
     setMicCheck({ status: "listening" });
@@ -79,6 +91,7 @@ export const StatusPanel: React.FC = () => {
         null,
         RECENT_ENTRIES,
         null,
+        null,
       );
       if (result.status === "ok") {
         setLast(
@@ -92,13 +105,27 @@ export const StatusPanel: React.FC = () => {
     }
   }, [romanHinglish]);
 
+  const loadUsage = useCallback(async () => {
+    const since = Math.floor(Date.now() / 1000) - USAGE_DAYS * 24 * 60 * 60;
+    try {
+      const result = await commands.getUsageStats(since);
+      if (result.status === "ok") setUsage(result.data);
+    } catch (error) {
+      console.error("Failed to load usage:", error);
+    }
+  }, []);
+
   useEffect(() => {
     loadLast();
-    const unlisten = events.historyUpdatePayload.listen(() => loadLast());
+    loadUsage();
+    const unlisten = events.historyUpdatePayload.listen(() => {
+      loadLast();
+      loadUsage();
+    });
     return () => {
       unlisten.then((fn) => fn());
     };
-  }, [loadLast]);
+  }, [loadLast, loadUsage]);
 
   const bindings = getSetting("bindings") ?? {};
   const shortcut = (id: string) => {
@@ -219,6 +246,33 @@ export const StatusPanel: React.FC = () => {
           <span className="text-ink-2">{t("settings.status.nothingYet")}</span>
         )}
       </Row>
+      {usage && (
+        <Row label={t("settings.status.usage.label")}>
+          {usage.dictations > 0 ? (
+            <div>
+              <span>
+                {t("settings.status.usage.dictations", {
+                  count: usage.dictations,
+                })}
+                {", "}
+                {t("settings.status.usage.words", { count: usage.words })}
+              </span>
+              {minutesSaved(usage.words) > 0 && (
+                <div className="text-xs text-ink-3">
+                  {t("settings.status.usage.saved", {
+                    count: minutesSaved(usage.words),
+                    typing: TYPING_WPM,
+                  })}
+                </div>
+              )}
+            </div>
+          ) : (
+            <span className="text-ink-2">
+              {t("settings.status.usage.none")}
+            </span>
+          )}
+        </Row>
+      )}
     </SettingsGroup>
   );
 };

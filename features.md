@@ -67,7 +67,8 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   now end with a period, the two ending in `--release` stay as spoken and the other 43 clips are
   unchanged. Not live-tested.
 - **Everyday-use additions (v0.12.0 and later; not live-tested):**
-  - _Word Replacements_ (Settings → Advanced → Transcription; `apply_word_replacements` in
+  - _Word Replacements_ (the Dictionary page since main after v0.12.4, Advanced before;
+    `apply_word_replacements` in
     `audio_toolkit/text.rs`): exact phrase fixes run before Custom Words, ignoring case and the
     spaces or hyphens between words ("Cuba Ernets" → "Kubernetes"); longer phrases first, an
     empty replacement drops the phrase.
@@ -115,7 +116,8 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   number or a negation. A cue with no comma after it, or before something else, changes nothing. It
   runs before filler removal on English output. History stores the corrected text, the recording
   and, when a correction changed something, the words as they were without it (same cleanup
-  otherwise), shown by "Show what you said before Spoken Corrections"; a note keeps them as the
+  otherwise), shown by "Show what you said before Spoken Corrections" ("Show the original text"
+  after v0.12.4); a note keeps them as the
   dictation's raw text. File transcriptions and retries keep them too. They are stored in a new
   nullable `uncorrected_text` History column, added without raising the schema version so older
   builds still open the database. Rust tests cover the lab's C01–C08 (both forms of C02), the
@@ -126,7 +128,29 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   them; the dictation path that saves them is covered only by CI, not a live recording. Playwright
   checks the switch is saved and History's "Show what you said" button. The Technical & Shortcut
   Formatting switch is now saved too (it had no save command, so a change lasted only until
-  restart).
+  restart). Each run logs "Spoken Corrections: corrected (or nothing to correct) in N ms", without
+  the text, for the latency check (main after v0.12.4).
+
+- **Dictionary, learning from edits, usage and the Saved filter (on `main` after v0.12.4,
+  unreleased; not live-tested):**
+  - _Dictionary_ page in the sidebar holds Custom Words and Word Replacements (moved out of
+    Advanced). A rule can be edited in place (Edit fills the boxes; Save writes over it, Esc
+    cancels), and a filter box appears above eight rules.
+  - _Edit in History_ (pencil): the delivered text can be corrected; History keeps what the app
+    first wrote in `uncorrected_text` (a second edit keeps the first original), shown by "Show the
+    original text". With AI cleanup the processed text is edited and the recognition kept.
+  - _Learning from a fix_ (`history/learnFromEdit.ts`): after an edit, each replaced run of up to
+    four words (not a pure addition, deletion, punctuation or sentence-start capital, and not a
+    phrase that already has a rule) is offered as "Always write “X” for “Y”", at most three. Only a
+    click adds the Word Replacement; nothing is learned silently, and nothing outside History is
+    read.
+  - _Last 7 days_ on the Status panel: dictations (not file transcripts) and delivered words that
+    History still keeps, and the minutes saved against typing at 40 wpm versus speaking at 150.
+  - _Saved_ filter in History, combined with search (`saved = 1` in the query).
+
+  Rust tests (saved filter, editing, usage), a bun test of the suggestions and Playwright (the
+  Dictionary page with rule editing, the Saved filter, an edit that offers and adds a rule, the
+  usage row) are added; their CI result is recorded in [ROADMAP.md](ROADMAP.md).
 
 - **Spoken layout (v0.12.2 and later; not live-tested; part of the technical formatter):**
   "new line", "new paragraph" and "bullet point" (or "new bullet") become a line break, a blank
