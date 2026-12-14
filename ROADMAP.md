@@ -11,16 +11,9 @@ without Akshat; local speech only, English only, no Natively code.
 
 ## Current iteration
 
-**Iteration 11 (features).** Built; local checks pass (Rust does not build on this laptop), CI
-after the push.
-
-1. Export History to Markdown (Wispr Flow keeps History in the app only; Voice Workspace's Notes
-   already export): the entries the page shows, its search and Saved filter included, with
-   local times, source file and saved mark (`history_markdown`, `export_history`).
-2. Rust tests for the Markdown and the matching; Playwright for the button, the toasts and the
-   filter passed to the backend.
-
-Iteration 12 (consolidation and polish only) follows.
+**Iteration 12 (consolidation and polish only)** is next: no new features. Candidates: a review
+of the History header now that it holds three buttons, the export toast wording, and a doc
+audit of Iterations 10–11.
 
 ## Completed iterations
 
@@ -62,6 +55,9 @@ Iteration 12 (consolidation and polish only) follows.
 10. **Iteration 10** (`7c7f35be`; CI green: code quality, Rust tests, Playwright; Wispr Flow's
     Snippets): `{date}`, `{day}`, `{time}` and `{isodate}` in snippet text are filled with the
     local date and time when written, with a hint under the text box. Unreleased.
+11. **Iteration 11** (`353cbbeb`; CI green: code quality, Rust tests, Playwright): History's
+    Export writes the entries the page shows (search and Saved filter) to a Markdown file with
+    local times. Unreleased.
 
 ## Backlog
 
