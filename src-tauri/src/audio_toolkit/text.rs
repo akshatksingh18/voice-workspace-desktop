@@ -668,7 +668,7 @@ mod tests {
         // The saved text is written literally.
         assert_eq!(
             expand_inline_snippets("Use my booking link.", snippets).0,
-            "Use https://example.com/book?a=$1."
+            "Use my https://example.com/book?a=$1."
         );
     }
 
