@@ -326,7 +326,7 @@ test.describe("Everyday screens", () => {
     await page.getByLabel("Snippet cue").fill("My address");
     await page.getByLabel("Snippet text").fill("1 Main Street\nSpringfield");
     await page.getByRole("button", { name: "Add snippet" }).click();
-    await expect(page.getByText("“My address”")).toBeVisible();
+    await expect(page.getByText("“My address”", { exact: true })).toBeVisible();
     await expect
       .poll(stored)
       .toEqual([{ cue: "My address", text: "1 Main Street\nSpringfield" }]);
@@ -443,7 +443,7 @@ test.describe("Everyday screens", () => {
     await expect(page.getByText(said)).toBeVisible();
 
     // Ctrl+F jumps to the search box.
-    await page.getByText("Lunch moved to noon.").click();
+    await page.getByText("Lunch moved to noon.", { exact: true }).click();
     await page.keyboard.press("Control+f");
     await expect(page.getByPlaceholder("Search dictations")).toBeFocused();
 
