@@ -11,8 +11,17 @@ without Akshat; local speech only, English only, no Natively code.
 
 ## Current iteration
 
-**Iteration 8 (features)** is next, then Iteration 9 (consolidation and polish only). Spec
-the batch here before any code.
+**Iteration 8 (features, benchmarked against Wispr Flow's Styles).** Specified; no code yet.
+
+1. Your own app assignments for Styles: on the Style page, add an app (executable name such as
+   `notion` or `Notion.exe`) or a site name (matched against browser tab titles like the built-in
+   sites) and pick its kind (personal, work, email, other). Stored in settings as a list of
+   `{name, kind}`; checked before the built-in lists in `app_style.rs` `app_kind`; names trimmed,
+   lowercased, `.exe` dropped, deduped, capped at 50 entries of 60 characters.
+2. Rust tests for override order and normalization; Playwright on the Style page (add, list,
+   remove, saved settings) with the stand-in backend.
+
+Then Iteration 9 (consolidation and polish only).
 
 ## Completed iterations
 
