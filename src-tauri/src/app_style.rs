@@ -3,7 +3,8 @@
 //! kind's style decides the final period and sentence-start capitals.
 //!
 //! The app name and window title are read only on this machine to choose the
-//! kind; neither is stored or logged.
+//! kind. History keeps the program's name with each dictation (never the
+//! window title); neither is logged.
 
 use crate::settings::{AppStyleApp, AppStyles, DictationStyle, StyleKind};
 
@@ -23,6 +24,17 @@ impl From<StyleKind> for AppKind {
             StyleKind::Work => AppKind::Work,
             StyleKind::Email => AppKind::Email,
             StyleKind::Other => AppKind::Other,
+        }
+    }
+}
+
+impl From<AppKind> for StyleKind {
+    fn from(kind: AppKind) -> Self {
+        match kind {
+            AppKind::Personal => StyleKind::Personal,
+            AppKind::Work => StyleKind::Work,
+            AppKind::Email => StyleKind::Email,
+            AppKind::Other => StyleKind::Other,
         }
     }
 }
@@ -135,6 +147,13 @@ const EMAIL_SITES: &[&str] = &["gmail", "outlook", "yahoo mail", "proton mail", 
 #[cfg(test)]
 pub fn app_kind(executable: &str, title: &str) -> AppKind {
     app_kind_with(executable, title, &[])
+}
+
+/// The kind a program (as History shows it) is sorted into now, and whether
+/// it is a browser, whose kind follows the site in the tab instead.
+pub fn program_kind(name: &str, own: &[AppStyleApp]) -> (AppKind, bool) {
+    let browser = BROWSERS.contains(&normalize_app_name(name).as_str());
+    (app_kind_with(name, "", own), browser)
 }
 
 /// Like `app_kind`, but the user's own assignments (`own`, already cleaned)
@@ -342,6 +361,19 @@ pub fn foreground_app() -> Option<(String, String)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_program_from_history_reports_its_kind() {
+        let own = clean_own_apps(vec![AppStyleApp {
+            name: "Notion".to_string(),
+            kind: StyleKind::Work,
+        }]);
+        assert_eq!(program_kind("Slack", &[]), (AppKind::Work, false));
+        assert_eq!(program_kind("Notion", &own), (AppKind::Work, false));
+        assert_eq!(program_kind("Notion", &[]), (AppKind::Other, false));
+        assert_eq!(program_kind("chrome", &own), (AppKind::Other, true));
+        assert_eq!(StyleKind::from(AppKind::Email), StyleKind::Email);
+    }
 
     #[test]
     fn history_shows_the_program_name() {

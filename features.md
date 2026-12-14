@@ -164,6 +164,10 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     ("Slack", "WINWORD"; the executable name only, never the window title), shows it beside the
     time, and History search and Export include it ("· in Slack"). Files and Quick Notes have
     none; older entries stay blank. The same single read feeds Styles when they are on.
+    Clicking the name opens _Style for …_: a list of the four kinds with the one it is sorted
+    into now (own apps first); saving adds or changes it under Your own apps and sites. A
+    browser gets no list (its site decides), a full list (50) cannot take a new name, and a note
+    says when Styles are off.
 
   Rust tests (saved filter, editing, usage), a bun test of the suggestions and Playwright (the
   Dictionary page with rule editing, the Saved filter, an edit that offers and adds a rule, the
@@ -206,13 +210,13 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     applied before pasting and saving to History: Formal (as written), Casual (no final period),
     Very casual (also no sentence-start capitals, keeping "I", names in capitals or mixed case,
     Custom Words and replacement targets) or Excited (the final period becomes "!"). Ellipses and
-    abbreviations such as "p.m." keep their dots. Notes and Snippets are never styled. The app
-    name and title are not stored or logged; the log says only "Style: Casual for work
-    messages". _Your own apps and sites_, under the switch, puts an app (its program name, such
+    abbreviations such as "p.m." keep their dots. Notes and Snippets are never styled. The
+    window title is never stored, and neither it nor the app name is logged (the log says only
+    "Style: Casual for work messages"); History keeps the program name (see _App name_). _Your own apps and sites_, under the switch, puts an app (its program name, such
     as `notion`) or a site (a name in the browser tab title, such as `google docs`) into a kind;
     these come before the built-in lists, and each kind's description lists them. Names are
     lowercased, a folder and `.exe` dropped, duplicates refused; at most 50 of 60 characters.
-    Only names typed there are saved.
+    Only names typed there, or set from History, are saved.
 
   Rust tests (snippet matching, inline snippets, snippet fields and the pipeline, dictionary
   merge, all-time totals and the streak, app kinds, own app assignments, the four styles), a bun

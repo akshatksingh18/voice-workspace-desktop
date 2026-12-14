@@ -220,6 +220,15 @@ const installBackend = (options: { spoken: string[] }) => {
       settings.app_styles = styles;
       return null;
     },
+    program_style_kind: ({ name }) => {
+      const own = (settings.app_style_apps ?? []).find(
+        (app: { name: string }) => app.name === name.toLowerCase(),
+      );
+      if (own) return { kind: own.kind, browser: false };
+      return name.toLowerCase() === "slack"
+        ? { kind: "work", browser: false }
+        : { kind: "other", browser: name.toLowerCase() === "chrome" };
+    },
     update_app_style_apps: ({ apps }) => {
       settings.app_style_apps = apps;
       return apps;
@@ -719,6 +728,27 @@ test.describe("Everyday screens", () => {
       page.getByText("Deploy the Kubernetes cluster tonight."),
     ).toHaveCount(0);
     await shot(page, "app name");
+
+    // The label sets the app's style kind from History.
+    await page.getByRole("button", { name: "Slack: set its style" }).click();
+    const dialog = page.getByRole("dialog", { name: "Style for Slack" });
+    const kind = dialog.getByLabel("Dictations into Slack are written as:");
+    await expect(kind).toHaveValue("work");
+    const save = dialog.getByRole("button", { name: "Save" });
+    await expect(save).toBeDisabled();
+    await expect(dialog.getByText(/Styles are off/)).toBeVisible();
+    await kind.selectOption("personal");
+    await shot(page, "app style dialog");
+    await save.click();
+    await expect(
+      page.getByText("Slack is now in Personal messages"),
+    ).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+    expect(
+      await page.evaluate(
+        () => (window as any).backend.settings.app_style_apps,
+      ),
+    ).toContainEqual({ name: "slack", kind: "personal" });
   });
 
   test("Delete shown deletes only what the search lists, after asking", async ({

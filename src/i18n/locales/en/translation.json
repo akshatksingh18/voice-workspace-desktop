@@ -886,7 +886,17 @@
       "deleteShownError": "Could not delete the entries",
       "close": "Close",
       "deleteShownChanged": "The list changed while you were deciding, so nothing was deleted. Try again.",
-      "pastedInto": "Dictated into {{app}}"
+      "pastedInto": "Dictated into {{app}}. Click to set its style.",
+      "appStyle": {
+        "open": "{{app}}: set its style",
+        "title": "Style for {{app}}",
+        "label": "Dictations into {{app}} are written as:",
+        "save": "Save",
+        "saved": "{{app}} is now in {{kind}}",
+        "browser": "{{app}} is a browser, so the site in the tab decides the style. To sort a site, add its name under Your own apps and sites on the Style page.",
+        "full": "Your own apps and sites already holds 50 names; remove one on the Style page first.",
+        "off": "Styles are off, so this applies once Match the style to the app is turned on on the Style page."
+      }
     },
     "debug": {
       "title": "Debug",
@@ -1165,7 +1175,7 @@
   "style": {
     "intro": "Write the way you would in each app. When dictation stops, the app in front decides the style: casual for chats, formal for email, or whatever you pick below. Pasting into anything else uses Other apps.",
     "toggle": "Match the style to the app",
-    "toggleDescription": "Reads which app is in front, on this computer only, to pick the style; the app's name is never saved or logged (only the names you add below are saved). Notes and Snippets are always written as is.",
+    "toggleDescription": "Reads which app is in front, on this computer only, to pick the style. History keeps the program's name with each dictation (never the window title); nothing is logged or leaves this computer. Notes and Snippets are always written as is.",
     "windowsOnly": "Works on Windows for now.",
     "kinds": {
       "personal": {

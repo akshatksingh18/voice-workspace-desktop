@@ -39,6 +39,7 @@ import { formatDateTime } from "@/utils/dateFormat";
 import { AudioPlayer, AudioPlayerGroup } from "../../ui/AudioPlayer";
 import { Button } from "../../ui/Button";
 import { Dialog } from "../../ui/Dialog";
+import { AppStyleDialog } from "./AppStyleDialog";
 import { Input } from "../../ui/Input";
 import { Textarea } from "../../ui/Textarea";
 import { copyToClipboard } from "./clipboard";
@@ -594,6 +595,8 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
   const [suggestions, setSuggestions] = useState<WordReplacement[]>([]);
   // Words selected in the text, offered for Custom Words.
   const [picked, setPicked] = useState<string | null>(null);
+  // The program whose Style kind is being set, from its label.
+  const [styleApp, setStyleApp] = useState<string | null>(null);
   const deliveryText = historyDeliveryText(
     entry,
     getSetting("roman_hinglish_enabled") ?? false,
@@ -793,9 +796,14 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
             </span>
           )}
           {entry.app_name && (
-            <span
-              className="flex items-center gap-1 min-w-0 text-sm text-ink-3"
+            <button
+              type="button"
+              className="flex items-center gap-1 min-w-0 rounded text-sm text-ink-3 hover:text-text hover:underline"
               title={t("settings.history.pastedInto", { app: entry.app_name })}
+              aria-label={t("settings.history.appStyle.open", {
+                app: entry.app_name,
+              })}
+              onClick={() => setStyleApp(entry.app_name)}
             >
               <AppWindow
                 width={14}
@@ -804,8 +812,12 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
                 aria-hidden="true"
               />
               <span className="truncate">{entry.app_name}</span>
-            </span>
+            </button>
           )}
+          <AppStyleDialog
+            appName={styleApp}
+            onClose={() => setStyleApp(null)}
+          />
         </div>
         <div className="flex items-center shrink-0">
           <IconButton

@@ -919,6 +919,25 @@ pub fn update_app_style_apps(
     Ok(saved)
 }
 
+/// The kind a program from History is sorted into now (the user's own
+/// apps first), and whether it is a browser, whose kind follows the site.
+#[derive(serde::Serialize, specta::Type, Debug, Clone)]
+pub struct ProgramStyleKind {
+    pub kind: settings::StyleKind,
+    pub browser: bool,
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn program_style_kind(app: AppHandle, name: String) -> ProgramStyleKind {
+    let settings = settings::get_settings(&app);
+    let (kind, browser) = crate::app_style::program_kind(&name, &settings.app_style_apps);
+    ProgramStyleKind {
+        kind: kind.into(),
+        browser,
+    }
+}
+
 /// Turns per-app Styles on or off and sets the style for each kind of app.
 #[tauri::command]
 #[specta::specta]

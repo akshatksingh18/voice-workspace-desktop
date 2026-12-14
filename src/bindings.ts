@@ -377,6 +377,13 @@ async updateAppStyleApps(apps: AppStyleApp[]) : Promise<Result<AppStyleApp[], st
 }
 },
 /**
+ * The kind a program from History is sorted into now (the user's own
+ * apps first), and whether it is a browser, whose kind follows the site.
+ */
+async programStyleKind(name: string) : Promise<ProgramStyleKind> {
+    return await TAURI_INVOKE("program_style_kind", { name });
+},
+/**
  * Turns per-app Styles on or off and sets the style for each kind of app.
  */
 async updateAppStyles(enabled: boolean, styles: AppStyles) : Promise<Result<null, string>> {
@@ -1461,6 +1468,11 @@ uncorrected_text: string | null;
  * read when it stopped (Windows only; `None` for files and notes).
  */
 app_name: string | null }
+/**
+ * The kind a program from History is sorted into now (the user's own
+ * apps first), and whether it is a browser, whose kind follows the site.
+ */
+export type ProgramStyleKind = { kind: StyleKind; browser: boolean }
 export type HistoryUpdatePayload = { action: "added"; entry: HistoryEntry } | { action: "updated"; entry: HistoryEntry } | { action: "deleted"; id: number } | { action: "toggled"; id: number }
 /**
  * Result of changing keyboard implementation

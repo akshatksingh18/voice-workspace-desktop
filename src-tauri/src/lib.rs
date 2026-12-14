@@ -715,6 +715,7 @@ pub fn run(cli_args: CliArgs) {
             shortcut::update_snippets,
             shortcut::update_app_styles,
             shortcut::update_app_style_apps,
+            shortcut::program_style_kind,
             shortcut::suspend_all_bindings,
             shortcut::resume_all_bindings,
             shortcut::change_mute_while_recording_setting,
