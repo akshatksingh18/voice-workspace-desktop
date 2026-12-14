@@ -12,9 +12,9 @@ without Akshat; local speech only, English only, no Natively code.
 ## Current iteration
 
 **Iteration 19 (features)** is next, then 20 and 21 (21 is consolidation and polish only).
-Spec the batch here before any code. The backlog below is mostly blocked on Akshat (download, macOS,
-phone, live browser checks); a release and the G4/G5 live check in todo.md would validate
-Iterations 4–18 before more features pile up.
+Spec the batch here before any code. The backlog below is mostly blocked on Akshat (download,
+macOS, phone, live browser checks); a release and the G4/G5 live check in todo.md would
+validate Iterations 4–18 before more features pile up.
 
 ## Completed iterations
 
