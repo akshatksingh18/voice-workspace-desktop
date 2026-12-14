@@ -833,8 +833,9 @@ impl ShortcutAction for TranscribeAction {
         let to_note = self.to_note;
         let note_id = if to_note { take_note_target() } else { None };
         // The app in front now is the one the text will be pasted into.
-        let app_kind = (!to_note && get_settings(app).app_styles_enabled)
-            .then(crate::app_style::foreground_kind);
+        let style_settings = get_settings(app);
+        let app_kind = (!to_note && style_settings.app_styles_enabled)
+            .then(|| crate::app_style::foreground_kind(&style_settings.app_style_apps));
         let cancel_generation = rm.cancel_generation();
 
         tauri::async_runtime::spawn(async move {

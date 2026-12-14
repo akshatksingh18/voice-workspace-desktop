@@ -365,6 +365,18 @@ async updateSnippets(snippets: Snippet[]) : Promise<Result<null, string>> {
 }
 },
 /**
+ * Saves the apps and sites the user assigned to a kind, cleaned, and
+ * returns the saved list.
+ */
+async updateAppStyleApps(apps: AppStyleApp[]) : Promise<Result<AppStyleApp[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_app_style_apps", { apps }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Turns per-app Styles on or off and sets the style for each kind of app.
  */
 async updateAppStyles(enabled: boolean, styles: AppStyles) : Promise<Result<null, string>> {
@@ -1329,7 +1341,11 @@ snippets?: Snippet[];
 /**
  * Opt-in: style pasted text by the kind of app in front (Windows only).
  */
-app_styles_enabled?: boolean; app_styles?: AppStyles; model_unload_timeout?: ModelUnloadTimeout; word_correction_threshold?: number; history_limit?: number; recording_retention_period?: RecordingRetentionPeriod; paste_method?: PasteMethod; clipboard_handling?: ClipboardHandling; auto_submit?: boolean; auto_submit_key?: AutoSubmitKey; post_process_enabled?: boolean; post_process_provider_id?: string; post_process_providers?: PostProcessProvider[]; post_process_api_keys?: SecretMap; post_process_models?: Partial<{ [key in string]: string }>; post_process_prompts?: LLMPrompt[]; post_process_selected_prompt_id?: string | null; mute_while_recording?: boolean; append_trailing_space?: boolean; app_language?: string; theme?: Theme; experimental_enabled?: boolean; lazy_stream_close?: boolean; keyboard_implementation?: KeyboardImplementation; show_tray_icon?: boolean; paste_delay_ms?: number; paste_delay_after_ms?: number;
+app_styles_enabled?: boolean; app_styles?: AppStyles; 
+/**
+ * Apps and sites the user assigned to a kind; checked before the built-in lists.
+ */
+app_style_apps?: AppStyleApp[]; model_unload_timeout?: ModelUnloadTimeout; word_correction_threshold?: number; history_limit?: number; recording_retention_period?: RecordingRetentionPeriod; paste_method?: PasteMethod; clipboard_handling?: ClipboardHandling; auto_submit?: boolean; auto_submit_key?: AutoSubmitKey; post_process_enabled?: boolean; post_process_provider_id?: string; post_process_providers?: PostProcessProvider[]; post_process_api_keys?: SecretMap; post_process_models?: Partial<{ [key in string]: string }>; post_process_prompts?: LLMPrompt[]; post_process_selected_prompt_id?: string | null; mute_while_recording?: boolean; append_trailing_space?: boolean; app_language?: string; theme?: Theme; experimental_enabled?: boolean; lazy_stream_close?: boolean; keyboard_implementation?: KeyboardImplementation; show_tray_icon?: boolean; paste_delay_ms?: number; paste_delay_after_ms?: number;
 /**
  * Debug-gated ("beta") receipt-sequenced paste: restore the clipboard only
  * after the target app actually reads the transcript, instead of after a
@@ -1623,6 +1639,11 @@ inline?: boolean }
 /**
  * The style for each kind of app, chosen by the app in front when dictation stops.
  */
+/**
+ * An app (executable name, such as `notion`) or a site (a name in browser
+ * tab titles, such as `google docs`) the user put into a kind themselves.
+ */
+export type AppStyleApp = { name: string; kind: StyleKind }
 export type AppStyles = { personal?: DictationStyle; work?: DictationStyle; email?: DictationStyle; other?: DictationStyle }
 /**
  * How dictated text is punctuated and capitalized (Wispr Flow-style Styles).
@@ -1738,6 +1759,10 @@ streak_days: number }
  * unusable.
  */
 export type DictionaryImport = { words: number; rules: number; snippets: number; skipped: number }
+/**
+ * The kinds of app a style can be set for, as stored in settings.
+ */
+export type StyleKind = "personal" | "work" | "email" | "other"
 export type UsageStats = { dictations: number; words: number; 
 /**
  * Words on each of the last seven local days, oldest first, today last.

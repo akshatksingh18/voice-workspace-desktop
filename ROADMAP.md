@@ -11,7 +11,8 @@ without Akshat; local speech only, English only, no Natively code.
 
 ## Current iteration
 
-**Iteration 8 (features, benchmarked against Wispr Flow's Styles).** Specified; no code yet.
+**Iteration 8 (features, benchmarked against Wispr Flow's Styles).** Built; local checks pass
+(tsc, eslint, prettier, cargo fmt; Rust does not build on this laptop), CI after the push.
 
 1. Your own app assignments for Styles: on the Style page, add an app (executable name such as
    `notion` or `Notion.exe`) or a site name (matched against browser tab titles like the built-in

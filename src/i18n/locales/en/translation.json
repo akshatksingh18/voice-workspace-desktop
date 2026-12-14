@@ -1144,7 +1144,7 @@
   "style": {
     "intro": "Write the way you would in each app. When dictation stops, the app in front decides the style: casual for chats, formal for email, or whatever you pick below. Pasting into anything else uses Other apps.",
     "toggle": "Match the style to the app",
-    "toggleDescription": "Reads which app is in front, on this computer only, to pick the style; the app's name is never saved or logged. Notes and Snippets are always written as is.",
+    "toggleDescription": "Reads which app is in front, on this computer only, to pick the style; the app's name is never saved or logged (only the names you add below are saved). Notes and Snippets are always written as is.",
     "windowsOnly": "Works on Windows for now.",
     "kinds": {
       "personal": {
@@ -1185,6 +1185,17 @@
         "rule": "Ends with “!”",
         "sample": "Hey, are you free for lunch tomorrow? Let's do noon!"
       }
+    },
+    "own": {
+      "title": "Your own apps and sites",
+      "description": "Put an app or website into a kind yourself; it comes before the lists above. Type the app's program name (Notion, Obsidian) or a site's name as it shows in the browser tab (Google Docs, Linear).",
+      "placeholder": "App or site name",
+      "nameLabel": "App or site name",
+      "kindLabel": "Kind of app",
+      "add": "Add",
+      "duplicate": "{{name}} is already on the list.",
+      "remove": "Remove {{name}}",
+      "removeShort": "Remove"
     }
   }
 }

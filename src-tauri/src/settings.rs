@@ -104,6 +104,25 @@ pub struct Snippet {
     pub inline: bool,
 }
 
+/// The kinds of app a style can be set for, as stored in settings.
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Type, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum StyleKind {
+    Personal,
+    Work,
+    Email,
+    #[default]
+    Other,
+}
+
+/// An app (executable name, such as `notion`) or a site (a name in browser
+/// tab titles, such as `google docs`) the user put into a kind themselves.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Type)]
+pub struct AppStyleApp {
+    pub name: String,
+    pub kind: StyleKind,
+}
+
 /// How dictated text is punctuated and capitalized (Wispr Flow-style Styles).
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Type, Default)]
 #[serde(rename_all = "snake_case")]
@@ -509,6 +528,9 @@ pub struct AppSettings {
     pub app_styles_enabled: bool,
     #[serde(default)]
     pub app_styles: AppStyles,
+    /// Apps and sites the user assigned to a kind; checked before the built-in lists.
+    #[serde(default)]
+    pub app_style_apps: Vec<AppStyleApp>,
     #[serde(default)]
     pub model_unload_timeout: ModelUnloadTimeout,
     #[serde(default = "default_word_correction_threshold")]
@@ -1079,6 +1101,7 @@ pub fn get_default_settings() -> AppSettings {
         snippets: Vec::new(),
         app_styles_enabled: false,
         app_styles: AppStyles::default(),
+        app_style_apps: Vec::new(),
         model_unload_timeout: ModelUnloadTimeout::default(),
         word_correction_threshold: default_word_correction_threshold(),
         history_limit: default_history_limit(),

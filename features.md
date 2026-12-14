@@ -190,11 +190,14 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     Custom Words and replacement targets) or Excited (the final period becomes "!"). Ellipses and
     abbreviations such as "p.m." keep their dots. Notes and Snippets are never styled. The app
     name and title are not stored or logged; the log says only "Style: Casual for work
-    messages".
+    messages". _Your own apps and sites_ on the same page puts an app (its program name, such as
+    `notion`) or a site (a name in the browser tab title, such as `google docs`) into a kind;
+    these come before the built-in lists. Names are lowercased, a folder and `.exe` dropped,
+    duplicates refused; at most 50 of 60 characters. Only names typed there are saved.
 
   Rust tests (snippet matching, inline snippets and the pipeline, dictionary merge, all-time
-  totals and the streak, app kinds, the four styles), a bun test of pasted rules and Playwright
-  (Snippets, pasted rules, restoring, Ctrl+F, the Style page, import and export, adding a
+  totals and the streak, app kinds, own app assignments, the four styles), a bun test of pasted rules and Playwright
+  (Snippets, pasted rules, restoring, Ctrl+F, the Style page and own apps, import and export, adding a
   selected word, several Custom Words, the All time row) and bun tests of adding several words
   and the no-sound check are added; their CI result is recorded in [ROADMAP.md](ROADMAP.md). The foreground-app reading
   is Windows-only code, compiled by the Windows ARM64 build (`99c5c6b7`); it has not run against

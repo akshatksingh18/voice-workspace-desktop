@@ -12,6 +12,7 @@ import type {
   WordReplacement,
   Snippet,
   AppStyles,
+  AppStyleApp,
 } from "@/bindings";
 import { commands } from "@/bindings";
 import { toast } from "sonner";
@@ -164,6 +165,8 @@ const settingUpdaters: {
       value as boolean,
       useSettingsStore.getState().settings?.app_styles ?? {},
     ),
+  app_style_apps: (value) =>
+    commands.updateAppStyleApps(value as AppStyleApp[]),
   app_styles: (value) =>
     commands.updateAppStyles(
       useSettingsStore.getState().settings?.app_styles_enabled ?? false,

@@ -904,6 +904,21 @@ pub fn update_snippets(app: AppHandle, snippets: Vec<settings::Snippet>) -> Resu
     Ok(())
 }
 
+/// Saves the apps and sites the user assigned to a kind, cleaned, and
+/// returns the saved list.
+#[tauri::command]
+#[specta::specta]
+pub fn update_app_style_apps(
+    app: AppHandle,
+    apps: Vec<settings::AppStyleApp>,
+) -> Result<Vec<settings::AppStyleApp>, String> {
+    let mut settings = settings::get_settings(&app);
+    settings.app_style_apps = crate::app_style::clean_own_apps(apps);
+    let saved = settings.app_style_apps.clone();
+    settings::write_settings(&app, settings);
+    Ok(saved)
+}
+
 /// Turns per-app Styles on or off and sets the style for each kind of app.
 #[tauri::command]
 #[specta::specta]

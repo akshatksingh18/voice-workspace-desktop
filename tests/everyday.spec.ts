@@ -174,6 +174,10 @@ const installBackend = (options: { spoken: string[] }) => {
       settings.app_styles = styles;
       return null;
     },
+    update_app_style_apps: ({ apps }) => {
+      settings.app_style_apps = apps;
+      return apps;
+    },
     "plugin:event|listen": ({ event, handler }) => {
       listeners.set(event, [...(listeners.get(event) ?? []), handler]);
       return handler;
@@ -449,6 +453,38 @@ test.describe("Everyday screens", () => {
       personal.getByRole("radio", { name: /Very casual/ }),
     ).toHaveAttribute("aria-checked", "true");
     await shot(page, "style");
+  });
+
+  test("your own apps and sites can be put into a kind", async ({ page }) => {
+    await openApp(page);
+    await goTo(page, "Style");
+    const stored = () =>
+      page.evaluate(() => (window as any).backend.settings.app_style_apps);
+    const name = page.getByLabel("App or site name");
+    const add = page.getByRole("button", { name: "Add", exact: true });
+    await expect(add).toBeDisabled();
+
+    // A full path and .exe are trimmed to the program name.
+    await name.fill("C:\\Program Files\\Notion\\Notion.exe");
+    await add.click();
+    await name.fill("Google  Docs");
+    await page.getByLabel("Kind of app").selectOption("email");
+    await name.press("Enter");
+    await expect.poll(stored).toEqual([
+      { name: "notion", kind: "work" },
+      { name: "google docs", kind: "email" },
+    ]);
+    await expect(name).toHaveValue("");
+
+    await name.fill("NOTION");
+    await expect(
+      page.getByText("notion is already on the list."),
+    ).toBeVisible();
+    await expect(add).toBeDisabled();
+    await shot(page, "style-own-apps");
+
+    await page.getByRole("button", { name: "Remove notion" }).click();
+    await expect.poll(stored).toEqual([{ name: "google docs", kind: "email" }]);
   });
 
   test("spoken corrections and technical formatting are saved", async ({

@@ -5,7 +5,7 @@
 //! The app name and window title are read only on this machine to choose the
 //! kind; neither is stored or logged.
 
-use crate::settings::{AppStyles, DictationStyle};
+use crate::settings::{AppStyleApp, AppStyles, DictationStyle, StyleKind};
 
 /// The kinds of app a style can be set for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -14,6 +14,50 @@ pub enum AppKind {
     Work,
     Email,
     Other,
+}
+
+impl From<StyleKind> for AppKind {
+    fn from(kind: StyleKind) -> Self {
+        match kind {
+            StyleKind::Personal => AppKind::Personal,
+            StyleKind::Work => AppKind::Work,
+            StyleKind::Email => AppKind::Email,
+            StyleKind::Other => AppKind::Other,
+        }
+    }
+}
+
+/// How many apps and sites the user can assign, and how long a name can be.
+pub const MAX_OWN_APPS: usize = 50;
+pub const MAX_APP_NAME: usize = 60;
+
+/// An app or site name as it is matched: no folder, no `.exe`, lowercase,
+/// single spaces.
+pub fn normalize_app_name(name: &str) -> String {
+    let base = name.trim().rsplit(['\\', '/']).next().unwrap_or_default();
+    let lower = base
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase();
+    let bare = lower.strip_suffix(".exe").unwrap_or(&lower).trim_end();
+    bare.chars().take(MAX_APP_NAME).collect()
+}
+
+/// The user's assignments, cleaned: names normalized, empty ones dropped,
+/// the first of each name kept, at most [`MAX_OWN_APPS`].
+pub fn clean_own_apps(apps: Vec<AppStyleApp>) -> Vec<AppStyleApp> {
+    let mut seen = std::collections::HashSet::new();
+    apps.into_iter()
+        .filter_map(|app| {
+            let name = normalize_app_name(&app.name);
+            (!name.is_empty() && seen.insert(name.clone())).then_some(AppStyleApp {
+                name,
+                kind: app.kind,
+            })
+        })
+        .take(MAX_OWN_APPS)
+        .collect()
 }
 
 impl AppKind {
@@ -71,29 +115,45 @@ const EMAIL_SITES: &[&str] = &["gmail", "outlook", "yahoo mail", "proton mail", 
 
 /// The kind of app from its executable name (with or without a path or
 /// `.exe`) and, for browsers, the window title.
+#[cfg(test)]
 pub fn app_kind(executable: &str, title: &str) -> AppKind {
-    let name = executable
-        .rsplit(['\\', '/'])
-        .next()
-        .unwrap_or_default()
-        .to_lowercase();
-    let name = name.strip_suffix(".exe").unwrap_or(&name);
+    app_kind_with(executable, title, &[])
+}
+
+/// Like `app_kind`, but the user's own assignments (`own`, already cleaned)
+/// come first: an app by its executable name, a site by its tab title.
+pub fn app_kind_with(executable: &str, title: &str, own: &[AppStyleApp]) -> AppKind {
+    let name = normalize_app_name(executable);
+    let name = name.as_str();
+    let browser = BROWSERS.contains(&name);
+    let parts = if browser {
+        title_parts(title)
+    } else {
+        Vec::new()
+    };
+    if let Some(app) = own
+        .iter()
+        .find(|app| app.name == name || names_site(&parts, &app.name))
+    {
+        return app.kind.into();
+    }
     if PERSONAL_APPS.contains(&name) {
         AppKind::Personal
     } else if WORK_APPS.contains(&name) {
         AppKind::Work
     } else if EMAIL_APPS.contains(&name) {
         AppKind::Email
-    } else if BROWSERS.contains(&name) {
-        site_kind(title)
+    } else if browser {
+        site_kind(&parts)
     } else {
         AppKind::Other
     }
 }
 
-/// A browser tab's kind from the parts of its title ("Inbox - Gmail",
-/// "(3) WhatsApp", "general - Team - Slack"). The last part names the browser.
-fn site_kind(title: &str) -> AppKind {
+/// The parts of a browser tab title ("Inbox - Gmail", "(3) WhatsApp",
+/// "general - Team - Slack"), lowercase, without an unread count; the last
+/// part names the browser and is dropped.
+fn title_parts(title: &str) -> Vec<String> {
     let lower = title
         .to_lowercase()
         .replace(" | ", " - ")
@@ -102,24 +162,34 @@ fn site_kind(title: &str) -> AppKind {
     if parts.len() > 1 {
         parts.pop();
     }
-    let starts = |sites: &[&str]| {
-        parts.iter().any(|part| {
+    parts
+        .into_iter()
+        .map(|part| match part.strip_prefix('(') {
             // Drop an unread count such as "(3) ".
-            let part = match part.strip_prefix('(') {
-                Some(rest) => rest
-                    .split_once(") ")
-                    .map(|(_, after)| after)
-                    .unwrap_or(part),
-                None => part,
-            };
-            sites.iter().any(|site| {
-                part == *site
-                    || part
-                        .strip_prefix(site)
-                        .is_some_and(|rest| rest.starts_with(' '))
-            })
+            Some(rest) => rest
+                .split_once(") ")
+                .map(|(_, after)| after)
+                .unwrap_or(part),
+            None => part,
         })
-    };
+        .map(|part| part.split_whitespace().collect::<Vec<_>>().join(" "))
+        .collect()
+}
+
+/// Whether a title part is the site or starts with it as a whole word.
+fn names_site(parts: &[String], site: &str) -> bool {
+    !site.is_empty()
+        && parts.iter().any(|part| {
+            part == site
+                || part
+                    .strip_prefix(site)
+                    .is_some_and(|rest| rest.starts_with(' '))
+        })
+}
+
+/// A browser tab's kind from the parts of its title.
+fn site_kind(parts: &[String]) -> AppKind {
+    let starts = |sites: &[&str]| sites.iter().any(|site| names_site(parts, site));
     if starts(EMAIL_SITES) {
         AppKind::Email
     } else if starts(WORK_SITES) {
@@ -252,10 +322,11 @@ pub fn foreground_app() -> Option<(String, String)> {
     None
 }
 
-/// The kind of the app in front now; Other when it cannot be read.
-pub fn foreground_kind() -> AppKind {
+/// The kind of the app in front now, with the user's own assignments first;
+/// Other when it cannot be read.
+pub fn foreground_kind(own: &[AppStyleApp]) -> AppKind {
     foreground_app()
-        .map(|(executable, title)| app_kind(&executable, &title))
+        .map(|(executable, title)| app_kind_with(&executable, &title, own))
         .unwrap_or(AppKind::Other)
 }
 
@@ -297,6 +368,53 @@ mod tests {
         );
         assert_eq!(kind("chrome.exe", "Google Chrome"), AppKind::Other);
         assert_eq!(kind("", ""), AppKind::Other);
+    }
+
+    #[test]
+    fn own_assignments_come_first_and_are_cleaned() {
+        let own = clean_own_apps(vec![
+            AppStyleApp {
+                name: r"C:\Program Files\Notion\Notion.EXE".into(),
+                kind: StyleKind::Work,
+            },
+            AppStyleApp {
+                name: "  Google   Docs ".into(),
+                kind: StyleKind::Email,
+            },
+            AppStyleApp {
+                name: "slack".into(),
+                kind: StyleKind::Personal,
+            },
+            AppStyleApp {
+                name: "notion".into(),
+                kind: StyleKind::Personal,
+            },
+            AppStyleApp {
+                name: " .exe ".into(),
+                kind: StyleKind::Work,
+            },
+        ]);
+        let names: Vec<&str> = own.iter().map(|app| app.name.as_str()).collect();
+        // ".exe" alone is no name, and the second "notion" is dropped.
+        assert_eq!(names, ["notion", "google docs", "slack"]);
+        let kind = |exe: &str, title: &str| app_kind_with(exe, title, &own);
+        assert_eq!(kind("Notion.exe", "Roadmap"), AppKind::Work);
+        assert_eq!(kind("slack.exe", "general - Slack"), AppKind::Personal);
+        assert_eq!(
+            kind("chrome.exe", "Plan - Google Docs - Google Chrome"),
+            AppKind::Email
+        );
+        // A site name never matches outside a browser, and built-ins still work.
+        assert_eq!(kind("docs.exe", "google docs"), AppKind::Other);
+        assert_eq!(kind("OUTLOOK.EXE", ""), AppKind::Email);
+        assert_eq!(normalize_app_name(&"x".repeat(80)).len(), MAX_APP_NAME);
+        let many = (0..60)
+            .map(|i| AppStyleApp {
+                name: format!("app{i}"),
+                kind: StyleKind::Other,
+            })
+            .collect();
+        assert_eq!(clean_own_apps(many).len(), MAX_OWN_APPS);
     }
 
     #[test]
