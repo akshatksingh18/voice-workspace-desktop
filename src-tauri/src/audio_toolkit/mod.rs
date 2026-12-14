@@ -4,6 +4,7 @@ pub mod constants;
 pub mod hinglish;
 pub mod lang_id;
 pub mod punctuation;
+pub mod spoken_punctuation;
 pub mod spoken_repair;
 pub mod technical_formatter;
 pub mod text;
@@ -16,6 +17,7 @@ pub use audio::{
 };
 pub use lang_id::detect_output_language;
 pub use punctuation::fix_english_punctuation;
+pub use spoken_punctuation::apply_spoken_punctuation;
 pub use spoken_repair::apply_spoken_repairs;
 pub use technical_formatter::apply_technical_formatting;
 pub use text::{

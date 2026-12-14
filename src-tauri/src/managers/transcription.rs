@@ -1739,6 +1739,17 @@ fn post_process_transcription_text(
             raw
         };
 
+        // Spoken punctuation ("comma", "question mark") before spoken
+        // repairs, which read the sentences it makes. English only.
+        let corrected = if output_language
+            .language()
+            .is_some_and(|language| language.starts_with("en"))
+        {
+            crate::audio_toolkit::apply_spoken_punctuation(&corrected)
+        } else {
+            corrected
+        };
+
         // Explicit spoken repairs ("7 pm. Sorry, 6 pm.") before filler
         // removal, so their cues are still there. English only, opt-in.
         let corrected = if settings.spoken_corrections_enabled

@@ -84,6 +84,15 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   before or after comes first and the sentence names a day, part of the day or a meeting).
   Versions, amounts with a unit or "$" and percentages stay; a bare price beside a day word
   ("closed at 2.30 on Monday") would still change.
+- **Spoken punctuation** (`audio_toolkit/spoken_punctuation.rs`, before Spoken Corrections;
+  English, always on; main after v0.12.4, CI-tested only): "comma", "period" or "full stop",
+  "question mark", "exclamation point" or "exclamation mark", "colon" and "semicolon" become the
+  mark, replacing the recognizer's own mark beside them, and a sentence mark capitalizes the next
+  word, as Wispr Flow documents ("Thanks comma Priya exclamation mark" → "Thanks, Priya!"). A word
+  naming the mark stays ("remove the comma", "a question mark", "colon cancer", "double question
+  mark", "comma separated"), and "period" counts only when the dictation speaks another mark, so
+  "extend the trial period" stays. The recognizer often hears a lone "comma" before a name as
+  "Kama"; that is left alone.
 - **Everyday-use additions (v0.12.0 and later; not live-tested):**
   - _Word Replacements_ (the Dictionary page since main after v0.12.4, Advanced before;
     `apply_word_replacements` in

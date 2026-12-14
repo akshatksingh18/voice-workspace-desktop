@@ -1,0 +1,217 @@
+//! Spoken punctuation words, as Wispr Flow documents them: "comma", "period"
+//! or "full stop", "question mark", "exclamation point" or "exclamation mark",
+//! "colon" and "semicolon" become the mark. English only.
+//!
+//! The recognizer writes these as words, sometimes with its own marks around
+//! them ("milk, comma, eggs"); those give way to the spoken mark. A word that
+//! names the mark stays: "remove the comma", "a question mark", "colon
+//! cancer", "double question mark" (the technical formatter's `??`). "Period"
+//! counts only when the dictation also speaks another mark, so "the trial
+//! period ends" and "extend the trial period" stay.
+
+const MARKS: &str = ",.;:!?";
+
+/// Spoken cues and their marks, longest first.
+const CUES: &[(&[&str], char)] = &[
+    (&["question", "mark"], '?'),
+    (&["exclamation", "point"], '!'),
+    (&["exclamation", "mark"], '!'),
+    (&["full", "stop"], '.'),
+    (&["semi", "colon"], ';'),
+    (&["semicolon"], ';'),
+    (&["colon"], ':'),
+    (&["comma"], ','),
+    (&["period"], '.'),
+];
+
+/// Words before a cue that make it the name of the mark.
+const NAMING_BEFORE: &[&str] = &[
+    "the", "a", "an", "this", "that", "these", "those", "each", "every", "no", "any", "one",
+    "another", "extra", "missing", "double", "triple", "of", "my", "your", "his", "her", "our",
+    "their", "its", "colon",
+];
+
+/// Words after a cue that make it a noun.
+const NOUN_AFTER: &[&str] = &[
+    "is",
+    "was",
+    "are",
+    "were",
+    "ends",
+    "ended",
+    "of",
+    "cancer",
+    "surgery",
+    "health",
+    "screening",
+    "separated",
+    "delimited",
+    "key",
+    "sign",
+    "splice",
+    "colon",
+];
+
+/// A token without surrounding punctuation or quotes, lowercased.
+fn core(token: &str) -> String {
+    token
+        .trim_matches(|c: char| MARKS.contains(c) || "\"'()“”‘’".contains(c))
+        .to_lowercase()
+}
+
+/// The cue starting at `at`, if any: (number of tokens, mark). Inside a
+/// two-word cue the first word carries no punctuation ("question. Mark" is
+/// two sentences).
+fn cue_at(tokens: &[&str], at: usize) -> Option<(usize, char)> {
+    CUES.iter().find_map(|(words, mark)| {
+        let end = at + words.len();
+        if end > tokens.len() {
+            return None;
+        }
+        let matches = words.iter().enumerate().all(|(k, word)| {
+            let token = tokens[at + k];
+            core(token) == *word
+                && (k + 1 == words.len() || !token.ends_with(|c| MARKS.contains(c)))
+        });
+        matches.then_some((words.len(), *mark))
+    })
+}
+
+fn capitalize_first(word: &str) -> String {
+    let mut chars = word.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().chain(chars).collect(),
+        None => String::new(),
+    }
+}
+
+/// Replaces spoken punctuation words with their marks.
+pub fn apply_spoken_punctuation(text: &str) -> String {
+    let tokens: Vec<&str> = text.split_whitespace().collect();
+
+    // A cue never opens the dictation: there is nothing to attach it to.
+    let mut found: Vec<(usize, usize, char)> = Vec::new();
+    let mut at = 1;
+    while at < tokens.len() {
+        if let Some((len, mark)) = cue_at(&tokens, at) {
+            let before = core(tokens[at - 1]);
+            let after = tokens.get(at + len).map(|t| core(t)).unwrap_or_default();
+            if !NAMING_BEFORE.contains(&before.as_str()) && !NOUN_AFTER.contains(&after.as_str()) {
+                found.push((at, len, mark));
+                at += len;
+                continue;
+            }
+        }
+        at += 1;
+    }
+
+    let is_period = |&(at, len, _): &(usize, usize, char)| len == 1 && core(tokens[at]) == "period";
+    let speaks_marks = found.iter().any(|cue| !is_period(cue));
+    found.retain(|cue| speaks_marks || !is_period(cue));
+    if found.is_empty() {
+        return text.to_string();
+    }
+
+    let mut out: Vec<String> = Vec::with_capacity(tokens.len());
+    let mut capitalize = false;
+    let mut cues = found.into_iter().peekable();
+    let mut index = 0;
+    while index < tokens.len() {
+        if let Some(&(at, len, mark)) = cues.peek() {
+            if at == index {
+                cues.next();
+                if let Some(last) = out.last_mut() {
+                    // The spoken mark replaces the recognizer's own.
+                    let kept = last.trim_end_matches(|c| MARKS.contains(c)).len();
+                    last.truncate(kept);
+                    last.push(mark);
+                }
+                capitalize = matches!(mark, '.' | '?' | '!');
+                index += len;
+                continue;
+            }
+        }
+        let token = tokens[index];
+        out.push(if capitalize {
+            capitalize_first(token)
+        } else {
+            token.to_string()
+        });
+        capitalize = false;
+        index += 1;
+    }
+    out.join(" ")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Inputs are the recognizer's actual output for the lab's spoken
+    /// punctuation clips (or that output with "comma" heard right).
+    #[test]
+    fn spoken_marks_are_written() {
+        for (heard, written) in [
+            (
+                "Hi Sam comma can you send the report period",
+                "Hi Sam, can you send the report.",
+            ),
+            ("Did the build pass question mark?", "Did the build pass?"),
+            (
+                "Great news exclamation point we shipped it.",
+                "Great news! We shipped it.",
+            ),
+            (
+                "Three things: colon milk, comma, eggs, comma, and bread full stop.",
+                "Three things: milk, eggs, and bread.",
+            ),
+            (
+                "Three things colon milk comma eggs comma and bread full stop.",
+                "Three things: milk, eggs, and bread.",
+            ),
+            (
+                "It works semicolon the tests are green period.",
+                "It works; the tests are green.",
+            ),
+            ("Thanks comma Priya exclamation mark.", "Thanks, Priya!"),
+            (
+                "Can you call me back question mark I am free after 5 period?",
+                "Can you call me back? I am free after 5.",
+            ),
+            ("Ship it full stop", "Ship it."),
+            ("Wait semi colon then go.", "Wait; then go."),
+        ] {
+            assert_eq!(apply_spoken_punctuation(heard), written, "{heard}");
+        }
+    }
+
+    #[test]
+    fn words_that_name_a_mark_stay() {
+        for text in [
+            "Please remove the comma after the name.",
+            "Type a period at the end of the line.",
+            "The trial period ends on Friday.",
+            "Let's extend the trial period.",
+            "Send the report period",
+            "Is there a question mark on the form?",
+            "Add an exclamation point at the end.",
+            "He had colon cancer surgery last year.",
+            "Use std colon colon fs.",
+            "Value double question mark default value",
+            "The values are comma separated.",
+            "Insert a semicolon here.",
+            "Grammar class covered the comma and the period.",
+            "First line period new line second line",
+            "Comma is my favourite mark.",
+            "Kama Sutra",
+        ] {
+            assert_eq!(apply_spoken_punctuation(text), text, "{text}");
+        }
+    }
+
+    #[test]
+    fn a_question_cue_split_by_a_full_stop_is_not_a_cue() {
+        let text = "That was the question. Mark it as done.";
+        assert_eq!(apply_spoken_punctuation(text), text);
+    }
+}

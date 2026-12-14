@@ -17,8 +17,13 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 25 (features, accuracy first) is next:** the top of the accuracy backlog below,
-after refreshing market-research.md.
+**Iteration 25 (features: spoken punctuation).** Built; CI checks it. From market-research.md
+(Wispr's Smart Formatting page lists the spoken marks; talk about a mark stays words) and the
+lab's first look at what the recognizer writes for them (words, sometimes with its own marks):
+
+1. `audio_toolkit/spoken_punctuation.rs`: comma, period / full stop, question mark,
+   exclamation point / mark, colon and semicolon become marks; naming words stay; "period" only
+   with another spoken mark. 10 conversion tests, 16 must-stay sentences.
 
 ## Completed iterations
 
@@ -122,13 +127,11 @@ after refreshing market-research.md.
 
 **Accuracy and everyday text quality (first; ranked, from market-research.md):**
 
-1. Spoken punctuation words ("comma", "period", "question mark") with a cue, as Willow documents;
-   look-alike prose must stay.
-2. Spoken numbered lists ("number one …, number two …") into a numbered list, like Wispr.
-3. "Redis" heard as "readies" (a real word, so only a Custom Word or a context rule can fix
+1. Spoken numbered lists ("number one …, number two …") into a numbered list, like Wispr.
+2. "Redis" heard as "readies" (a real word, so only a Custom Word or a context rule can fix
    it) and the name Akshat heard several ways: suggest Custom Words from History edits.
-4. Decoder hotword boosting for Custom Words, if the recognizer library can support it.
-5. A second engine (Parakeet TDT v2 for speed or Canary 1B v2 for accuracy, ONNX) only once
+3. Decoder hotword boosting for Custom Words, if the recognizer library can support it.
+4. A second engine (Parakeet TDT v2 for speed or Canary 1B v2 for accuracy, ONNX) only once
    more of Akshat's own gold clips show a clear gain; the comparison's three are too few.
 
 **Other:**
