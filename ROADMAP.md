@@ -17,9 +17,14 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 24 (polish) is next:** no new features; consolidate Iterations 22–23 (spoken
-corrections now on for new installs, the formatter's new names, Custom Words sound match), and
-refresh market-research.md first.
+**Iteration 24 (polish).** Built; CI checks it. No new features.
+
+1. Market research: Voice Arena's Dictation Bench (Wispr 79.4% ready to send); the lab scorer
+   now counts ready-to-send clips (main `93eb3f4e`: 60/70 synthetic, v0.12.4 56/70).
+2. The Settings page and its Playwright stand-in show Spoken Corrections on, as new installs
+   have it; the test turns it off and on again.
+3. A Rust test pins the default: new installs on, settings saved before the switch stay off.
+4. A cloud build of current main is measured on the lab clips for the Iteration 23 fixes.
 
 ## Completed iterations
 

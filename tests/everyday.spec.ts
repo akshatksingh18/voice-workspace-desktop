@@ -77,6 +77,8 @@ const installBackend = (options: { spoken: string[] }) => {
     selected_microphone: "Default",
     word_replacements: [],
     roman_hinglish_enabled: false,
+    // As a new install's defaults have it.
+    spoken_corrections_enabled: true,
     bindings: {
       transcribe: binding("transcribe", "ctrl+space"),
       cancel: binding("cancel", "escape"),
@@ -554,8 +556,12 @@ test.describe("Everyday screens", () => {
     const corrections = page.getByRole("checkbox", {
       name: "Spoken Corrections",
     });
-    await expect(corrections).not.toBeChecked();
+    // On for new installs; it can be turned off and on again.
+    await expect(corrections).toBeChecked();
     // The checkbox is visually hidden behind the drawn switch.
+    await corrections.dispatchEvent("click");
+    await expect(corrections).not.toBeChecked();
+    await expect.poll(() => stored("spoken_corrections_enabled")).toBe(false);
     await corrections.dispatchEvent("click");
     await expect(corrections).toBeChecked();
     await expect.poll(() => stored("spoken_corrections_enabled")).toBe(true);

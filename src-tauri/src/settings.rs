@@ -1495,6 +1495,20 @@ mod tests {
         serde_json::to_value(get_default_settings()).unwrap()
     }
 
+    /// New installs get Spoken Corrections on; a store saved before the
+    /// switch existed (no key) keeps the behavior it had, off.
+    #[test]
+    fn spoken_corrections_are_on_for_new_installs_only() {
+        assert!(get_default_settings().spoken_corrections_enabled);
+        let mut stored = default_settings_json();
+        stored
+            .as_object_mut()
+            .unwrap()
+            .remove("spoken_corrections_enabled");
+        let older: AppSettings = serde_json::from_value(stored).unwrap();
+        assert!(!older.spoken_corrections_enabled);
+    }
+
     /// Every field must survive a partial store: a missing key must never fail
     /// the whole-settings parse (#1619). `json!({})` is the extreme case.
     #[test]

@@ -13,7 +13,7 @@ export const SpokenCorrections: React.FC<SpokenCorrectionsProps> = React.memo(
   ({ descriptionMode = "tooltip", grouped = false }) => {
     const { t } = useTranslation();
     const { getSetting, updateSetting, isUpdating } = useSettings();
-    const enabled = getSetting("spoken_corrections_enabled") ?? false;
+    const enabled = getSetting("spoken_corrections_enabled") ?? true;
 
     return (
       <ToggleSwitch

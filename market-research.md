@@ -19,7 +19,12 @@ device, learning from the user's edits so it "never makes the same mistake twice
 
 **Accuracy claims (Wispr's own tests, not independent).** Canto-2: hard dictionary names and terms
 recognised 69% (was 41%); 14-language average error 9.9% → 6.3%. A third-party May 2026 test
-gave Wispr 3.9% WER (method not published).
+gave Wispr 3.9% WER (method not published). Voice Arena's Dictation Bench (Nov 2026, run with
+Wispr; 10 unnamed Mac apps, Wispr on Canto-1) scores what a person would send unedited: 79.4%
+of Wispr's drafts were ready to send, and it changed 0.40% of characters against 0.93% for the
+next app. The lab's comparison now reports an approximate ready-to-send count (no word errors,
+no missing or extra comma or sentence break, same final mark); its synthetic clips are not
+comparable with Voice Arena's.
 
 **Features most relevant to dictation (changelog, Mar–Dec 2026).**
 
@@ -97,6 +102,7 @@ plus the app's rules already punctuate well; the remaining misses are technical 
 ## Sources
 
 Wispr: wisprflow.ai/post/technical-challenges, wisprflow.ai/whats-new (the changelog),
+wisprflow.ai/research/voice-arena (Dictation Bench, Nov 2026),
 forasoft.com's Wispr Flow walkthrough, voice-list.com's June 2026 accuracy article, Wikipedia
 "Wispr Flow". Competitors: usevoicy.com and flit.fyi alternatives guides (each by a competitor),
 GitHub READMEs of VoiceInk, OpenWhispr and Handy, GitHub issues adamclark64/figg#94 and
