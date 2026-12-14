@@ -11,18 +11,8 @@ without Akshat; local speech only, English only, no Natively code.
 
 ## Current iteration
 
-**Iteration 6 (consolidation and polish; no new features).**
-
-1. The Custom Words box's placeholder fits its width ("Words, comma-separated"); the
-   Iteration 5 screenshot showed it cut off.
-2. The Snippets page compares cues as the backend does, leaving out "um" and other
-   hesitations, so "um sig" no longer offers "inside a sentence" and "um my address" is
-   refused as a repeat instead of being dropped silently on save.
-3. Adding a word from History uses the Custom Words box's own cleaning and repeat check; the
-   two-word rule for inline snippets is one Rust function (`cue_can_be_inline`) used by saving
-   and import.
-
-Status: built; local checks pass; pushed to `main`, CI pending.
+**Iteration 7 (features)** is next: pick 5–8 items from the backlog below, benchmarked against
+Wispr Flow, and spec them here before any code.
 
 ## Completed iterations
 
@@ -48,6 +38,10 @@ Status: built; local checks pass; pushed to `main`, CI pending.
    with repeats found ignoring case, a Custom Words filter above 20 words, and dictations in
    All time. Wispr's other recent desktop changes (meeting notes, cloud sync, its own models,
    other languages) are outside this loop's limits. Unreleased.
+6. **Iteration 6** (`b953e029`, consolidation; CI green: code quality, Rust tests, Playwright):
+   the Custom Words placeholder fits its box, the Snippets page leaves out "um" and other
+   hesitations when comparing cues (as the backend does), and History's add-word and the
+   inline two-word rule reuse the shared Custom Words and `cue_can_be_inline` rules.
 
 ## Backlog
 
