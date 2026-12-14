@@ -11,15 +11,8 @@ without Akshat; local speech only, English only, no Natively code.
 
 ## Current iteration
 
-**Iteration 10 (features, benchmarked against Wispr Flow's Snippets).** Built; local checks
-pass (Rust does not build on this laptop), CI after the push.
-
-1. Snippet fields: `{date}`, `{day}`, `{time}` and `{isodate}` in a snippet's saved text are
-   filled with the local date and time when it is written, for whole and inline cues alike
-   (`fill_snippet_fields` in `audio_toolkit/text.rs`, English formats; other braces stay).
-2. A hint under the snippet text box lists the fields; Rust and Playwright tests.
-
-Iteration 11 (features) follows, then Iteration 12 (consolidation and polish only).
+**Iteration 11 (features)** is next, then Iteration 12 (consolidation and polish only). Spec
+the batch here before any code.
 
 ## Completed iterations
 
@@ -58,6 +51,9 @@ Iteration 11 (features) follows, then Iteration 12 (consolidation and polish onl
 9. **Iteration 9** (polish; `38664b71`; CI green: code quality, Playwright): Your own apps and
    sites moved under the switch, each kind lists the apps added to it, and todo.md's live check
    covers own apps and the Status speed and week strip. Style screenshot checked. Unreleased.
+10. **Iteration 10** (`7c7f35be`; CI green: code quality, Rust tests, Playwright; Wispr Flow's
+    Snippets): `{date}`, `{day}`, `{time}` and `{isodate}` in snippet text are filled with the
+    local date and time when written, with a hint under the text box. Unreleased.
 
 ## Backlog
 
