@@ -124,7 +124,14 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   sentence that opens with "Sorry,", "I mean,", "No wait,", "Correction:" or "Actually," replaces
   the sentence before it when it restates it (two or more words shared at its start and end, at most
   four changed, ignoring "um" and "uh"; "Actually" only for a number or a negation), "Scratch that."
-  drops the sentence before it, and "7 pm, sorry, 6 pm" swaps the number in place. A cue inside a
+  drops the sentence before it ("Scratch that, book the train." replaces it), and "7 pm, sorry,
+  6 pm" swaps the number in place. Wispr-style Backtrack (main after v0.12.4): "Wait," is a cue
+  too and further cues after the first are skipped ("Wait, no, send it to Omar."); "coffee at 2
+  actually 3" and "four actually make it six" swap without commas; a sentence that is only cues
+  and a number ("Actually, wait, 11:30.", "No, 6.") replaces the last number of the sentence
+  before, keeping its unit unless a new one is said; "Never mind." and "Forget that." on their
+  own drop the sentence before when more follows and it was not a question ("Can you send it?
+  Never mind. I found it." stays). A cue inside a
   sentence ("7pm sorry, let's meet at 6 pm", as the recognizer often writes it) works only for a
   number or a negation. A cue with no comma after it, or before something else, changes nothing. It
   runs before filler removal on English output. History stores the corrected text, the recording

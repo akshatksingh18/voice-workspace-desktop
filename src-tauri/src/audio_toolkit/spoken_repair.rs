@@ -8,8 +8,14 @@
 //!   restates it: both share at least two words at the start and end, and the
 //!   words that differ are short. "Actually" also needs the change to be a
 //!   number or a negation, because it so often just starts a sentence.
-//! - "Scratch that." on its own removes the sentence before it.
-//! - "7 pm, sorry, 6 pm" inside a sentence swaps the number.
+//! - "Scratch that." on its own removes the sentence before it, and "Scratch
+//!   that, book the train." replaces it. "Never mind." and "Forget that." on
+//!   their own remove it too, but only with more said after them and not
+//!   after a question ("Can you send it? Never mind. I found it." stays).
+//! - "7 pm, sorry, 6 pm" or "coffee at 2 actually 3" inside a sentence swaps
+//!   the number, and a number said again on its own after a cue ("Actually,
+//!   wait, 11:30." or "No, 6.") replaces the last number of the sentence
+//!   before (not after a question).
 //!
 //! A cue without punctuation after it ("Sorry I missed it"), one inside a
 //! sentence ("She said sorry, …") or a sentence about something else stays as
@@ -28,10 +34,15 @@ const STRONG_CUES: &[&str] = &[
     "i mean",
     "sorry",
     "rather",
+    "wait",
 ];
 const WEAK_CUES: &[&str] = &["actually"];
 /// Cues that withdraw the previous sentence without a replacement.
 const DROP_CUES: &[&str] = &["scratch that", "strike that", "delete that"];
+/// Cues that withdraw it only as a sentence of their own with more after it.
+const SOFT_DROP_CUES: &[&str] = &["never mind", "nevermind", "forget that"];
+/// Cues that may follow the first one ("Actually, wait, …", "Wait, no, …").
+const FOLLOW_CUES: &[&str] = &["no", "wait", "sorry", "actually", "i mean"];
 
 const NEGATIONS: &[&str] = &[
     "not", "don't", "dont", "never", "no", "doesn't", "isn't", "won't", "can't", "cannot",
@@ -77,24 +88,59 @@ const NUMBER_WORDS: &[&str] = &[
 const MAX_CHANGED_WORDS: usize = 4;
 
 /// A number with an optional unit, then a cue, then the number meant instead:
-/// "7 pm, sorry, 6 pm," or "7 pm—sorry, 6 pm—".
+const NUMBER: &str = r"(?:\d[\d:.,]*\d|\d|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)";
+const UNIT: &str = r"(?:\s*(?:a\.m\.|p\.m\.|am|pm)|\s+(?:o'clock|percent|minutes?|hours?|days?|weeks?|months?|years?|dollars?|items?|people))?%?";
+
+/// "7 pm, sorry, 6 pm," or "7 pm—sorry, 6 pm—", and without commas for the
+/// clearer cues: "at 2 actually 3", "four actually make it six".
 static INLINE_REPAIR: Lazy<Regex> = Lazy::new(|| {
-    let number = r"(?:\d[\d:.,]*\d|\d|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)";
-    let unit = r"(?:\s*(?:a\.m\.|p\.m\.|am|pm)|\s+(?:o'clock|percent|minutes?|hours?|days?|weeks?|months?|years?|dollars?|items?|people))?%?";
+    let (number, unit) = (NUMBER, UNIT);
+    let clear = r"(?:actually\s*,?\s+)?(?:make (?:it|that)|sorry|i mean|or rather|wait)|actually";
     Regex::new(&format!(
-        r"(?i)\b{number}{unit}\s*(?:,|—|–|\s-)\s*(?:sorry|i mean|no|or rather|rather)\s*,?\s+(?P<new>{number}{unit})(?P<end>\s*(?:,|—|–|\s-\s?)\s*)?"
+        r"(?i)\b{number}{unit}(?:\s*(?:,|—|–|\s-)\s*(?:{clear}|no|rather)|\s+(?:{clear}))\s*,?\s+(?P<new>{number}{unit})(?P<end>\s*(?:,|—|–|\s-\s?)\s*)?"
     ))
     .unwrap()
 });
 
+/// A sentence that is only cues and a number: "Actually, wait, 11:30." or
+/// "No, 6 pm."
+static NUMBER_FRAGMENT: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(&format!(
+        r"(?i)^(?:(?:actually|sorry|i mean|no|wait|or rather|rather|make (?:it|that))\s*[,:;—–-]?\s*)+(?P<number>{NUMBER})(?P<unit>{UNIT})\s*[.!?]?$"
+    ))
+    .unwrap()
+});
+
+/// A number with its unit, anywhere in a sentence.
+static NUMBER_IN_TEXT: Lazy<Regex> =
+    Lazy::new(|| Regex::new(&format!(r"(?i)\b(?P<number>{NUMBER})(?P<unit>{UNIT})")).unwrap());
+
 /// Applies the clear spoken repairs in an English transcript.
 pub fn apply_spoken_repairs(text: &str) -> String {
+    let sentences = split_sentences(text);
     let mut kept: Vec<String> = Vec::new();
-    for sentence in split_sentences(text) {
-        let sentence = repair_mid_sentence(&repair_inline(&sentence));
+    for (index, sentence) in sentences.iter().enumerate() {
+        let sentence = repair_mid_sentence(&repair_inline(sentence));
+        let more = index + 1 < sentences.len();
+        if let Some(repaired) = kept
+            .last()
+            .and_then(|previous| repair_number_fragment(previous, &sentence))
+        {
+            *kept.last_mut().unwrap() = repaired;
+            continue;
+        }
         let previous = kept.last().map(String::as_str);
         match (previous, match_cue(&sentence)) {
             (Some(_), Some((Cue::Drop, rest))) if rest.trim().is_empty() => {
+                kept.pop();
+            }
+            // "Scratch that, book the train."
+            (Some(_), Some((Cue::Drop, rest))) => {
+                *kept.last_mut().unwrap() = capitalize_first(rest);
+            }
+            (Some(previous), Some((Cue::SoftDrop, _)))
+                if more && !previous.trim_end().ends_with('?') =>
+            {
                 kept.pop();
             }
             (Some(previous), Some((cue @ (Cue::Strong | Cue::Weak), rest)))
@@ -113,6 +159,7 @@ enum Cue {
     Strong,
     Weak,
     Drop,
+    SoftDrop,
 }
 
 /// Sentences with their end punctuation. A period followed by a letter or
@@ -143,6 +190,7 @@ fn split_sentences(text: &str) -> Vec<String> {
 fn match_cue(sentence: &str) -> Option<(Cue, &str)> {
     let lists = [
         (Cue::Drop, DROP_CUES),
+        (Cue::SoftDrop, SOFT_DROP_CUES),
         (Cue::Strong, STRONG_CUES),
         (Cue::Weak, WEAK_CUES),
     ];
@@ -160,15 +208,74 @@ fn match_cue(sentence: &str) -> Option<(Cue, &str)> {
             let whole = after
                 .trim_matches(|c: char| c.is_ascii_punctuation())
                 .is_empty();
-            if punctuated || (cue == Cue::Drop && whole) {
-                let rest = sentence[word.len()..]
-                    .trim_start_matches(|c: char| c.is_whitespace() || ",:;—–-".contains(c));
-                let rest = if cue == Cue::Drop && whole { "" } else { rest };
+            let drop = matches!(cue, Cue::Drop | Cue::SoftDrop);
+            if cue == Cue::SoftDrop && !whole {
+                continue;
+            }
+            if punctuated || (drop && whole) {
+                let rest = skip_follow_cues(after);
+                let rest = if drop && whole { "" } else { rest };
                 return Some((cue, rest));
             }
         }
     }
     None
+}
+
+/// The text after a cue, without the punctuation and any further cues:
+/// ", wait, no, send it" → "send it".
+fn skip_follow_cues(after: &str) -> &str {
+    let separator = |c: char| c.is_whitespace() || ",:;—–-".contains(c);
+    let mut rest = after.trim_start_matches(separator);
+    'more: loop {
+        for word in FOLLOW_CUES {
+            let Some(head) = rest.get(..word.len()) else {
+                continue;
+            };
+            let next = rest[word.len()..].chars().next();
+            if head.eq_ignore_ascii_case(word)
+                && next.is_some_and(|c| matches!(c, ',' | ':' | ';' | '—' | '–' | '-'))
+            {
+                rest = rest[word.len()..].trim_start_matches(separator);
+                continue 'more;
+            }
+        }
+        return rest;
+    }
+}
+
+/// "The call is at 9." then "Actually, wait, 11:30." → "The call is at 11:30."
+/// The new number keeps the old unit unless it brings its own.
+fn repair_number_fragment(previous: &str, sentence: &str) -> Option<String> {
+    if previous.trim_end().ends_with('?') {
+        return None;
+    }
+    let fragment = NUMBER_FRAGMENT.captures(sentence.trim())?;
+    let last = NUMBER_IN_TEXT
+        .captures_iter(previous)
+        .filter(|caps| {
+            let end = caps.get(0).unwrap().end();
+            !previous[end..].starts_with(char::is_alphanumeric)
+        })
+        .last()?;
+    let new_unit = &fragment["unit"];
+    let (start, end, replacement) = if new_unit.trim().is_empty() {
+        let number = last.name("number").unwrap();
+        (number.start(), number.end(), fragment["number"].to_string())
+    } else {
+        let whole = last.get(0).unwrap();
+        (
+            whole.start(),
+            whole.end(),
+            format!("{}{}", &fragment["number"], new_unit),
+        )
+    };
+    Some(format!(
+        "{}{}{}",
+        &previous[..start],
+        replacement,
+        &previous[end..]
+    ))
 }
 
 /// Hesitation sounds, left out when comparing: repairs run before filler
@@ -391,6 +498,50 @@ mod tests {
         }
     }
 
+    /// Wispr Flow's Backtrack examples and others like them.
+    #[test]
+    fn backtrack_repairs() {
+        for (spoken, written) in [
+            ("Let's do coffee at 2 actually 3.", "Let's do coffee at 3."),
+            ("Let's do coffee at 2, actually 3.", "Let's do coffee at 3."),
+            (
+                "Order four actually make it six pizzas.",
+                "Order six pizzas.",
+            ),
+            ("We need 2 sorry 3 chairs.", "We need 3 chairs."),
+            (
+                "The call is at 9. Actually, wait, 11:30. Please keep the same meeting link.",
+                "The call is at 11:30. Please keep the same meeting link.",
+            ),
+            ("Coffee at 2. Actually, 3.", "Coffee at 3."),
+            ("Let's meet at 7 pm. No, 6.", "Let's meet at 6 pm."),
+            ("Let's meet at 7 pm. No, 6 am.", "Let's meet at 6 am."),
+            ("Order 4. Make it 6.", "Order 6."),
+            (
+                "Book the flight. Never mind. Book the train.",
+                "Book the train.",
+            ),
+            (
+                "Book the flight. Forget that. Book the train.",
+                "Book the train.",
+            ),
+            (
+                "Book the flight. Scratch that, book the train.",
+                "Book the train.",
+            ),
+            (
+                "Send it to Priya. Wait, send it to Omar.",
+                "Send it to Omar.",
+            ),
+            (
+                "Send it to Priya. Wait, no, send it to Omar.",
+                "Send it to Omar.",
+            ),
+        ] {
+            assert_eq!(apply_spoken_repairs(spoken), written, "{spoken}");
+        }
+    }
+
     #[test]
     fn ordinary_speech_stays() {
         for prose in [
@@ -406,6 +557,20 @@ mod tests {
             "I was busy sorry, I was out all day.",
             "It is actually, quite good.",
             "We need 6, sorry, sixteen chairs.",
+            "We had 2 actually.",
+            "I'll scratch that idea from the list.",
+            "We expected 10. Actually twenty people came.",
+            "No, thanks.",
+            "Wait for the build to finish.",
+            "I sent it. Wait, what happened?",
+            "Can you send the file? Never mind. I found it.",
+            "Never mind.",
+            "That's fine. Never mind.",
+            "Is it ready? Never mind, it's fine.",
+            "Is it 9? No, 10.",
+            "Room 2 is actually 3 floors up.",
+            "It costs 5 dollars. Actually, that's cheap.",
+            "Forget that movie. Let's watch something else.",
         ] {
             assert_eq!(apply_spoken_repairs(prose), prose, "{prose}");
         }

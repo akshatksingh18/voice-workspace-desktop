@@ -17,9 +17,17 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 22 (features: Backtrack parity), next:** the first item of the accuracy backlog. A
-release and the G4/G5 live check in todo.md would validate Iterations 4–21 on Akshat's voice;
-the two download items need his approval.
+**Iteration 22 (features: Backtrack parity).** Built; CI checks it. From market-research.md
+(Wispr Backtrack, VoiceInk and PopTalk examples), in `audio_toolkit/spoken_repair.rs`:
+
+1. "Never mind." / "Forget that." drop the sentence before (only with more after, not after a
+   question); "Scratch that, X." replaces it.
+2. Inline number swaps without commas ("coffee at 2 actually 3", "four actually make it six").
+3. Cue-and-number sentences ("Actually, wait, 11:30.", "No, 6.") replace the previous number.
+4. "Wait," as a cue, with stacked cues skipped; 14 repair tests and 14 new must-stay sentences.
+
+In parallel (Akshat approved downloads and local tests, December 2026): the recognizer and
+punctuation-model comparison on the lab's clips, results in the lab's performance.md.
 
 ## Completed iterations
 
@@ -107,21 +115,17 @@ the two download items need his approval.
 
 **Accuracy and everyday text quality (first; ranked, from market-research.md):**
 
-1. Backtrack parity with Wispr Flow (no download): "never mind" and "forget that" as drop cues;
-   "coffee at 2 actually 3" without commas (a number right after the cue replaces the number
-   before it); "Actually, wait, 11:30." replacing the previous sentence's time (VoiceInk's
-   example); keep "I'll scratch that idea", "actually twenty people came", "No, thanks".
-2. Spoken Corrections on by default for new installs (Wispr's Backtrack is always on); Akshat's
-   installed copy keeps its saved switch until he turns it on.
-3. Local punctuation model (download approval): `punctuation_fullstop_truecase_english` (ONNX,
+1. Spoken Corrections on by default for new installs (Wispr's Backtrack is always on); saved
+   settings keep their switch (Akshat's installed copy already has it on).
+2. Local punctuation model (comparison running): `punctuation_fullstop_truecase_english` (ONNX,
    Apache-2.0) after recognition for list commas and sentence breaks, the lab's top measured
    gap; adopt only if it beats current output on the E-fixtures without changing words.
-4. Recognizer comparison (download approval): Parakeet TDT 0.6B v2/v3 and Qwen3-ASR-1.7B against
-   the current Parakeet Unified on the lab's fixtures with Akshat's voice and timing.
-5. Spoken punctuation words ("comma", "period", "question mark") with a cue, as Willow documents;
+3. Recognizer comparison (running): Parakeet TDT 0.6B v2/v3, Canary 1B v2 and Qwen3-ASR-1.7B
+   against the current Parakeet Unified on the lab's fixtures with Akshat's voice and timing.
+4. Spoken punctuation words ("comma", "period", "question mark") with a cue, as Willow documents;
    look-alike prose must stay.
-6. Spoken numbered lists ("number one …, number two …") into a numbered list, like Wispr.
-7. Decoder hotword boosting for Custom Words, if the recognizer library can support it.
+5. Spoken numbered lists ("number one …, number two …") into a numbered list, like Wispr.
+6. Decoder hotword boosting for Custom Words, if the recognizer library can support it.
 
 **Other:**
 
