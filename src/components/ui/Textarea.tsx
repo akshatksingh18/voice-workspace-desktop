@@ -10,8 +10,11 @@ export const Textarea: React.FC<TextareaProps> = ({
   variant = "default",
   ...props
 }) => {
-  const baseClasses =
-    "px-2 py-1 text-sm font-semibold bg-wash border border-line-strong rounded-md text-start transition-[background-color,border-color] duration-150 hover:bg-logo-primary/10 hover:border-logo-primary focus:outline-none focus:bg-logo-primary/10 focus:border-logo-primary resize-y";
+  // A weight passed in className wins over the default semibold.
+  const weight = /\bfont-(thin|light|normal|medium|bold)\b/.test(className)
+    ? ""
+    : "font-semibold";
+  const baseClasses = `px-2 py-1 text-sm ${weight} bg-wash border border-line-strong rounded-md text-start transition-[background-color,border-color] duration-150 hover:bg-logo-primary/10 hover:border-logo-primary focus:outline-none focus:bg-logo-primary/10 focus:border-logo-primary resize-y`;
 
   const variantClasses = {
     default: "px-3 py-2 min-h-[100px]",

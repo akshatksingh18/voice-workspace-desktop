@@ -76,7 +76,7 @@
     "intro": "Teach the app your words. Custom Words help it recognize names and terms, Word Replacements fix what it keeps mishearing, and Snippets write saved text when you say a cue. Editing an entry in History can suggest a replacement for you.",
     "wordsTitle": "Words to recognize",
     "fixesTitle": "Fixes",
-    "snippetsTitle": "Snippets",
+    "snippetsTitle": "Saved text",
     "snippets": {
       "title": "Snippets",
       "description": "Say only the cue (for example “my address”) and the app writes the saved text exactly as you typed it, line breaks included. Case, punctuation and an “um” are ignored; a cue inside a longer sentence does nothing.",
@@ -1149,7 +1149,7 @@
       },
       "excited": {
         "name": "Excited",
-        "rule": "Ends with an exclamation mark",
+        "rule": "Ends with “!”",
         "sample": "Hey, are you free for lunch tomorrow? Let's do noon!"
       }
     }

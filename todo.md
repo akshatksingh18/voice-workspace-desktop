@@ -65,6 +65,8 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
 - [ ] Add explicit selected-text edit preview and stale-target revalidation.
 - [ ] Bounded opt-in correction learning: a History edit offers its fixes as Word Replacements, added
       only by a click (main, unreleased; features.md); next is a release and a live check.
+- [ ] Wispr Flow-style Snippets and per-app Styles (main, unreleased; features.md): after a
+      release, live-check a snippet cue and each style in a chat, Slack-type and email app.
 - [ ] Benchmark local/self-hosted text inference for longer notes/summaries on this hardware;
       passing short dictation cleanup does not establish long-document capacity.
 - [ ] Grounded summaries/action items/questions with citations and unknown owner/date handling.

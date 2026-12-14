@@ -11,21 +11,14 @@ without Akshat; local speech only, English only, no Natively code.
 
 ## Current iteration
 
-**Iteration 2 (features).** Akshat asked for the app to work mainly the way Wispr Flow does,
-laptop first and the phone later. Benchmarks: Wispr Flow Snippets (a spoken cue inserts a saved
-block) and Styles (Formal, Casual, Very casual and Excited for personal messages, work messages,
-email and other apps), VoiceInk Power Mode (per-app settings with a default), Wispr's bulk
-dictionary import.
+**Iteration 3 (consolidation and polish; no new features).**
 
-1. **Snippets** on the Dictionary page: a dictation that is only a cue ("my address") writes the
-   saved text as is.
-2. **Paste several** Word Replacements as `cuba ernets -> Kubernetes` lines.
-3. **Use the original text instead** in History after an edit, a Spoken Correction or a style.
-4. **Ctrl+F** focuses History search.
-5. **Style page** (Windows, opt-in): the app in front picks the style for its kind.
+1. Snippets: the group heading reads "Saved text" so the title is not shown twice.
+2. Text boxes honor a lighter weight, so snippet text and History edits are not bold.
+3. The Excited style's description fits one line, keeping the style cards even.
+4. todo.md gains the live check for Snippets and Styles; docs re-read for contradictions.
 
-Status: items 1–4 are on `main` (`58f06360`, CI green); item 5 and the Playwright tests for all
-five are built and pushed, with CI pending.
+Status: built; pushed to `main`, CI pending.
 
 ## Completed iterations
 
@@ -34,6 +27,10 @@ five are built and pushed, with CI pending.
    only by a click; Last 7 days usage on Status; a Saved filter in History; Spoken Corrections
    timing in the log. Playwright screenshots checked. Unreleased. On the next release the lab's
    `testing-guide.md` and `test-cases.md` must say Dictionary instead of Advanced → Custom Words.
+2. **Iteration 2** (`58f06360`, `99c5c6b7`; CI green: code quality, Rust tests, Playwright and
+   the Windows ARM64 build): Snippets; pasting several Word Replacements; "Use the original text
+   instead" in History; Ctrl+F; the Style page (Wispr Flow's Styles, Windows, opt-in). Playwright
+   screenshots of the Style page and Snippets checked. Unreleased.
 
 ## Backlog
 

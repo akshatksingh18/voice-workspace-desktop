@@ -175,7 +175,8 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   Rust tests (snippet matching and the pipeline, app kinds, the four styles), a bun test of
   pasted rules and Playwright (Snippets, pasted rules, restoring, Ctrl+F, the Style page) are
   added; their CI result is recorded in [ROADMAP.md](ROADMAP.md). The foreground-app reading
-  compiles only in the Windows build.
+  is Windows-only code, compiled by the Windows ARM64 build (`99c5c6b7`); it has not run against
+  real apps yet.
 
 - **Spoken layout (v0.12.2 and later; not live-tested; part of the technical formatter):**
   "new line", "new paragraph" and "bullet point" (or "new bullet") become a line break, a blank
