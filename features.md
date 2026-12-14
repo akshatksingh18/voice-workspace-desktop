@@ -43,6 +43,9 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
 - **Custom Words** stay post-ASR fuzzy matching on Parakeet. A prefix fix keeps ordinary preceding
   words when a better suffix match exists ("a post-Gree SQL" → "a PostgreSQL"). The test profile
   seeds PostgreSQL, Kubernetes and REST API at threshold 0.18; this is manual, not learning.
+  The sound match treats first letters that sound alike as one (C/K/Q, S/Z, G/J; main after
+  v0.12.4), so "Cuba Ernets" now becomes "Kubernetes" without a Word Replacement while
+  "cabinets", "Cuban food" and "Cube nets" stay (Rust tests).
 - **Technical & shortcut formatting normalizer** (`technical_formatting_enabled`, on by default
   with UI toggle in Settings → Advanced → Transcription): automatically detects and formats
   spoken keyboard shortcuts (e.g. "continue with left alt space" → "continue with Left Alt + Space",

@@ -63,6 +63,24 @@ fn supports_soundex(key: &str) -> bool {
     !key.is_empty() && key.chars().all(|c| c.is_ascii_alphabetic())
 }
 
+/// Soundex, with first letters that sound the same counted as one: Soundex
+/// keeps the first letter as written, so "Cuba Ernets" never sounded like
+/// "Kubernetes". Keys are lowercase.
+fn sounds_alike(a: &str, b: &str) -> bool {
+    fn canonical(key: &str) -> String {
+        let mut chars = key.chars();
+        let first = match chars.next() {
+            Some('k' | 'q') => 'c',
+            Some('z') => 's',
+            Some('j') => 'g',
+            Some(c) => c,
+            None => return String::new(),
+        };
+        std::iter::once(first).chain(chars).collect()
+    }
+    soundex(&canonical(a), &canonical(b))
+}
+
 /// Finds the best matching custom word for a candidate string
 ///
 /// Uses Levenshtein distance and Soundex phonetic matching to find
@@ -114,7 +132,7 @@ fn find_best_match<'a>(
         // still use edit distance, but must not receive a phonetic boost.
         let phonetic_match = supports_soundex(candidate)
             && supports_soundex(&custom_word_key.key)
-            && soundex(candidate, &custom_word_key.key);
+            && sounds_alike(candidate, &custom_word_key.key);
 
         // Combine scores: favor phonetic matches, but also consider string similarity
         let combined_score = if phonetic_match {
@@ -1170,6 +1188,32 @@ mod tests {
             ),
             "We should review a PostgreSQL Kubernetes and the REST API before release"
         );
+    }
+
+    /// The recognizer's actual output for the lab's E03 and E08 clips.
+    #[test]
+    fn test_apply_custom_words_first_letters_that_sound_alike() {
+        let words = vec![
+            "PostgreSQL".to_string(),
+            "Kubernetes".to_string(),
+            "REST API".to_string(),
+            "Akshat".to_string(),
+        ];
+        for (heard, written) in [
+            (
+                "We should review PostgreSQL, Cuba Ernets, and the REST API before release.",
+                "We should review PostgreSQL, Kubernetes, and the REST API before release.",
+            ),
+            (
+                "Akshut will review the pull request.",
+                "Akshat will review the pull request.",
+            ),
+            ("We bought new cabinets.", "We bought new cabinets."),
+            ("We had Cuban food.", "We had Cuban food."),
+            ("Cube nets are cheap.", "Cube nets are cheap."),
+        ] {
+            assert_eq!(apply_custom_words(heard, &words, 0.18), written, "{heard}");
+        }
     }
 
     #[test]
