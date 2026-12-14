@@ -100,6 +100,34 @@ pub struct Snippet {
     pub text: String,
 }
 
+/// How dictated text is punctuated and capitalized (Wispr Flow-style Styles).
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Type, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum DictationStyle {
+    /// Capitals and full punctuation: the text as the app writes it.
+    #[default]
+    Formal,
+    /// Capitals, no final period.
+    Casual,
+    /// No sentence-start capitals and no final period.
+    VeryCasual,
+    /// The final period becomes an exclamation mark.
+    Excited,
+}
+
+/// The style for each kind of app, chosen by the app in front when dictation stops.
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Type, Default)]
+pub struct AppStyles {
+    #[serde(default)]
+    pub personal: DictationStyle,
+    #[serde(default)]
+    pub work: DictationStyle,
+    #[serde(default)]
+    pub email: DictationStyle,
+    #[serde(default)]
+    pub other: DictationStyle,
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, Type)]
 pub struct LLMPrompt {
     pub id: String,
@@ -472,6 +500,11 @@ pub struct AppSettings {
     /// Saved text blocks: saying only a cue ("my address") writes its text.
     #[serde(default)]
     pub snippets: Vec<Snippet>,
+    /// Opt-in: style pasted text by the kind of app in front (Windows only).
+    #[serde(default)]
+    pub app_styles_enabled: bool,
+    #[serde(default)]
+    pub app_styles: AppStyles,
     #[serde(default)]
     pub model_unload_timeout: ModelUnloadTimeout,
     #[serde(default = "default_word_correction_threshold")]
@@ -1040,6 +1073,8 @@ pub fn get_default_settings() -> AppSettings {
         custom_words: Vec::new(),
         word_replacements: Vec::new(),
         snippets: Vec::new(),
+        app_styles_enabled: false,
+        app_styles: AppStyles::default(),
         model_unload_timeout: ModelUnloadTimeout::default(),
         word_correction_threshold: default_word_correction_threshold(),
         history_limit: default_history_limit(),

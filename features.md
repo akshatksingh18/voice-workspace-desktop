@@ -152,6 +152,31 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   Dictionary page with rule editing, the Saved filter, an edit that offers and adds a rule, the
   usage row) are added; their CI result is recorded in [ROADMAP.md](ROADMAP.md).
 
+- **Snippets, pasted rules, restoring the original and per-app Style (on `main` after v0.12.4,
+  unreleased; not live-tested):**
+  - _Snippets_ (Dictionary page): a dictation that is only a saved cue ("my address", ignoring
+    case, punctuation and an "um") writes the saved text exactly, line breaks included; it is
+    checked first in the text pipeline and skips every later step. A cue inside a longer sentence
+    does nothing. Cues that read the same are refused (`update_snippets` drops repeats).
+  - _Paste several_ Word Replacements, one `heard -> written` line each (also `→`, `=>` or a tab);
+    lines without a separator and phrases that already have a rule are skipped and counted.
+  - _Use the original text instead_ in History puts back what the app first wrote, undoing edits,
+    Spoken Corrections and a style. _Ctrl+F_ focuses History search.
+  - _Style_ page (Wispr Flow's Styles; off by default, Windows only): when dictation stops, the
+    app in front is sorted into personal messages, work messages, email or other (by its
+    executable, and for a browser by the site name in the tab title), and that kind's style is
+    applied before pasting and saving to History: Formal (as written), Casual (no final period),
+    Very casual (also no sentence-start capitals, keeping "I", names in capitals or mixed case,
+    Custom Words and replacement targets) or Excited (the final period becomes "!"). Ellipses and
+    abbreviations such as "p.m." keep their dots. Notes and Snippets are never styled. The app
+    name and title are not stored or logged; the log says only "Style: Casual for work
+    messages".
+
+  Rust tests (snippet matching and the pipeline, app kinds, the four styles), a bun test of
+  pasted rules and Playwright (Snippets, pasted rules, restoring, Ctrl+F, the Style page) are
+  added; their CI result is recorded in [ROADMAP.md](ROADMAP.md). The foreground-app reading
+  compiles only in the Windows build.
+
 - **Spoken layout (v0.12.2 and later; not live-tested; part of the technical formatter):**
   "new line", "new paragraph" and "bullet point" (or "new bullet") become a line break, a blank
   line and a "- " list item. The recognizer's commas and periods around the command are dropped,

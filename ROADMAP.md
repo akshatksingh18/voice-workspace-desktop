@@ -11,18 +11,21 @@ without Akshat; local speech only, English only, no Natively code.
 
 ## Current iteration
 
-**Iteration 2 (features).** Benchmarks: Wispr Flow Snippets (a spoken cue inserts a saved block)
-and Styles (Formal, Casual, Very casual by app category: email, work and personal messaging),
-VoiceInk Power Mode (per-app settings with a default), Wispr's bulk dictionary import.
+**Iteration 2 (features).** Akshat asked for the app to work mainly the way Wispr Flow does,
+laptop first and the phone later. Benchmarks: Wispr Flow Snippets (a spoken cue inserts a saved
+block) and Styles (Formal, Casual, Very casual and Excited for personal messages, work messages,
+email and other apps), VoiceInk Power Mode (per-app settings with a default), Wispr's bulk
+dictionary import.
 
 1. **Snippets** on the Dictionary page: a dictation that is only a cue ("my address") writes the
    saved text as is.
-2. **Bulk add** Word Replacements by pasting lines such as `cuba ernets -> Kubernetes`.
-3. **Restore the original** in History after an edit or a Spoken Correction.
+2. **Paste several** Word Replacements as `cuba ernets -> Kubernetes` lines.
+3. **Use the original text instead** in History after an edit, a Spoken Correction or a style.
 4. **Ctrl+F** focuses History search.
+5. **Style page** (Windows, opt-in): the app in front picks the style for its kind.
 
-Status: all four built (Rust and bun tests); pushed to `main`, CI pending. Playwright coverage for
-Snippets, bulk add and Restore is still to write.
+Status: items 1–4 are on `main` (`58f06360`, CI green); item 5 and the Playwright tests for all
+five are built and pushed, with CI pending.
 
 ## Completed iterations
 
@@ -39,8 +42,14 @@ Snippets, bulk add and Restore is still to write.
 - Snippets that expand inside a longer dictation (Wispr does this); whole-dictation cues come
   first because a cue phrase inside ordinary speech would fire by accident.
 
-- Per-app style (Windows, opt-in): the app in front when dictation stops picks Formal, Casual (no
-  final period) or Very casual (also a lowercase start) by category, with Other as the default.
+- **Phone (Wispr Flow's iPhone keyboard).** Wispr's keyboard now records by itself once Full
+  Access is on and its app has the microphone permission (it began by hopping to its app for each
+  session), and it transcribes in the cloud. A local-speech iPhone version would be a native app
+  plus a keyboard extension with an on-device English model, sideloaded like the other iPhone
+  apps; whether a model fits a keyboard's memory limit has to be measured first. A separate
+  project and plan, started only once Akshat decides it, after the laptop app passes G1.
+- Styles on macOS (the foreground app needs the Accessibility or NSWorkspace route there).
+- Website rules by URL rather than tab title (Wispr reads the page address).
 
 ## Rejected ideas
 

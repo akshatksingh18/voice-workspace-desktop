@@ -1,5 +1,6 @@
 mod actions;
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+mod app_style;
 mod apple_intelligence;
 mod audio_feedback;
 pub mod audio_toolkit;
@@ -712,6 +713,7 @@ pub fn run(cli_args: CliArgs) {
             shortcut::update_custom_words,
             shortcut::update_word_replacements,
             shortcut::update_snippets,
+            shortcut::update_app_styles,
             shortcut::suspend_all_bindings,
             shortcut::resume_all_bindings,
             shortcut::change_mute_while_recording_setting,

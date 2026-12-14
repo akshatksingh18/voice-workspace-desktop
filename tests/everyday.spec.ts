@@ -146,6 +146,15 @@ const installBackend = (options: { spoken: string[] }) => {
       settings.word_replacements = replacements;
       return null;
     },
+    update_snippets: ({ snippets }) => {
+      settings.snippets = snippets;
+      return null;
+    },
+    update_app_styles: ({ enabled, styles }) => {
+      settings.app_styles_enabled = enabled;
+      settings.app_styles = styles;
+      return null;
+    },
     "plugin:event|listen": ({ event, handler }) => {
       listeners.set(event, [...(listeners.get(event) ?? []), handler]);
       return handler;
@@ -289,6 +298,103 @@ test.describe("Everyday screens", () => {
     ).toEqual([]);
   });
 
+  test("several rules can be pasted at once", async ({ page }) => {
+    await openApp(page);
+    await goTo(page, "Dictionary");
+    await page.getByRole("button", { name: "Paste several" }).click();
+    await page
+      .getByLabel("Rules to add, one per line")
+      .fill("cuba ernets -> Kubernetes\npost gress → PostgreSQL\nnot a rule");
+    await page.getByRole("button", { name: "Add these" }).click();
+    await expect(page.getByText("cuba ernets → Kubernetes")).toBeVisible();
+    await expect(page.getByText("Added 2 rules; skipped 1.")).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => (window as any).backend.settings.word_replacements,
+      ),
+    ).toEqual([
+      { from: "cuba ernets", to: "Kubernetes" },
+      { from: "post gress", to: "PostgreSQL" },
+    ]);
+  });
+
+  test("snippets are added, edited and removed", async ({ page }) => {
+    await openApp(page);
+    await goTo(page, "Dictionary");
+    const stored = () =>
+      page.evaluate(() => (window as any).backend.settings.snippets);
+    await page.getByLabel("Snippet cue").fill("My address");
+    await page.getByLabel("Snippet text").fill("1 Main Street\nSpringfield");
+    await page.getByRole("button", { name: "Add snippet" }).click();
+    await expect(page.getByText("“My address”")).toBeVisible();
+    await expect
+      .poll(stored)
+      .toEqual([{ cue: "My address", text: "1 Main Street\nSpringfield" }]);
+    await page
+      .getByRole("button", { name: "Edit the snippet “My address”" })
+      .click();
+    await expect(page.getByLabel("Snippet text")).toHaveValue(
+      "1 Main Street\nSpringfield",
+    );
+    await page.getByLabel("Snippet text").fill("2 Oak Road");
+    await page.getByLabel("Snippet text").press("Control+Enter");
+    await expect
+      .poll(stored)
+      .toEqual([{ cue: "My address", text: "2 Oak Road" }]);
+    // A second snippet with the same cue, written differently, is refused.
+    await page.getByLabel("Snippet cue").fill("my address!");
+    await page.getByLabel("Snippet text").fill("Elsewhere");
+    await page.getByRole("button", { name: "Add snippet" }).click();
+    await expect(
+      page.getByText("There is already a snippet for “my address!”"),
+    ).toBeVisible();
+    await shot(page, "snippets");
+    await page
+      .getByRole("button", { name: "Remove the snippet “My address”" })
+      .click();
+    await expect.poll(stored).toEqual([]);
+  });
+
+  test("Style page sets a style for each kind of app", async ({ page }) => {
+    await openApp(page);
+    await goTo(page, "Style");
+    const stored = () =>
+      page.evaluate(() => {
+        const s = (window as any).backend.settings;
+        return { enabled: s.app_styles_enabled, styles: s.app_styles };
+      });
+    const toggle = page.getByRole("checkbox", {
+      name: "Match the style to the app",
+    });
+    await expect(toggle).not.toBeChecked();
+    await toggle.dispatchEvent("click");
+    await expect.poll(async () => (await stored()).enabled).toBe(true);
+
+    const personal = page.getByRole("radiogroup", {
+      name: "Personal messages",
+    });
+    await expect(
+      personal.getByRole("radio", { name: /Formal/ }),
+    ).toHaveAttribute("aria-checked", "true");
+    await personal.getByRole("radio", { name: /Very casual/ }).click();
+    await page
+      .getByRole("radiogroup", { name: "Email" })
+      .getByRole("radio", { name: /Formal/ })
+      .click();
+    await page
+      .getByRole("radiogroup", { name: "Work messages" })
+      .getByRole("radio", { name: /^Casual/ })
+      .click();
+    await expect.poll(stored).toEqual({
+      enabled: true,
+      styles: { personal: "very_casual", email: "formal", work: "casual" },
+    });
+    await expect(
+      personal.getByRole("radio", { name: /Very casual/ }),
+    ).toHaveAttribute("aria-checked", "true");
+    await shot(page, "style");
+  });
+
   test("spoken corrections and technical formatting are saved", async ({
     page,
   }) => {
@@ -335,6 +441,11 @@ test.describe("Everyday screens", () => {
     await expect(page.getByText(said)).toHaveCount(0);
     await page.getByRole("button", { name: "Show the original text" }).click();
     await expect(page.getByText(said)).toBeVisible();
+
+    // Ctrl+F jumps to the search box.
+    await page.getByText("Lunch moved to noon.").click();
+    await page.keyboard.press("Control+f");
+    await expect(page.getByPlaceholder("Search dictations")).toBeFocused();
 
     await page.getByPlaceholder("Search dictations").fill("zebra");
     await expect(page.getByText("No dictations match “zebra”")).toBeVisible();
@@ -385,11 +496,20 @@ test.describe("Everyday screens", () => {
         page.evaluate(() => (window as any).backend.settings.word_replacements),
       )
       .toEqual([{ from: "tonight", to: "at noon" }]);
-    // The text the app first wrote is still there.
+    // The text the app first wrote is still there, and can be put back.
     await page
       .getByRole("button", { name: "Show the original text" })
       .first()
       .click();
+    await expect(
+      page.getByText("Deploy the Kubernetes cluster tonight."),
+    ).toBeVisible();
+    await page
+      .getByRole("button", { name: "Use the original text instead" })
+      .click();
+    await expect(
+      page.getByText("Deploy the Kubernetes cluster at noon."),
+    ).toHaveCount(0);
     await expect(
       page.getByText("Deploy the Kubernetes cluster tonight."),
     ).toBeVisible();

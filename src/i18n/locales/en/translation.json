@@ -18,7 +18,8 @@
     "notes": "Notes",
     "dictionary": "Dictionary",
     "debug": "Debug",
-    "about": "About"
+    "about": "About",
+    "style": "Style"
   },
   "notes": {
     "title": "Notes",
@@ -1106,5 +1107,51 @@
     "learnMore": "How to fix",
     "recorderBlocked": "Can't record shortcuts right now — macOS Secure Input is blocking key events. Resolve the Secure Input warning first.",
     "dismiss": "Dismiss"
+  },
+  "style": {
+    "intro": "Write the way you would in each app. When dictation stops, the app in front decides the style: casual for chats, formal for email, or whatever you pick below. Pasting into anything else uses Other apps.",
+    "toggle": "Match the style to the app",
+    "toggleDescription": "Reads which app is in front, on this computer only, to pick the style; the app's name is never saved or logged. Notes and Snippets are always written as is.",
+    "windowsOnly": "Works on Windows for now.",
+    "kinds": {
+      "personal": {
+        "title": "Personal messages",
+        "apps": "WhatsApp, Telegram, Signal, Messenger, Discord and their web versions"
+      },
+      "work": {
+        "title": "Work messages",
+        "apps": "Slack, Microsoft Teams, Google Chat, Mattermost, Zoom"
+      },
+      "email": {
+        "title": "Email",
+        "apps": "Outlook, Thunderbird, Gmail and other webmail"
+      },
+      "other": {
+        "title": "Other apps",
+        "apps": "Everything else: documents, notes, code editors and browsers"
+      }
+    },
+    "styles": {
+      "formal": {
+        "name": "Formal",
+        "rule": "Capitals and punctuation",
+        "sample": "Hey, are you free for lunch tomorrow? Let's do noon."
+      },
+      "casual": {
+        "name": "Casual",
+        "rule": "Capitals, no final period",
+        "sample": "Hey, are you free for lunch tomorrow? Let's do noon"
+      },
+      "very_casual": {
+        "name": "Very casual",
+        "rule": "No capitals, no final period",
+        "sample": "hey, are you free for lunch tomorrow? let's do noon"
+      },
+      "excited": {
+        "name": "Excited",
+        "rule": "Ends with an exclamation mark",
+        "sample": "Hey, are you free for lunch tomorrow? Let's do noon!"
+      }
+    }
   }
 }

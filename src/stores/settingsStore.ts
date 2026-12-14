@@ -11,6 +11,7 @@ import type {
   VadBackend,
   WordReplacement,
   Snippet,
+  AppStyles,
 } from "@/bindings";
 import { commands } from "@/bindings";
 import { toast } from "sonner";
@@ -157,6 +158,17 @@ const settingUpdaters: {
   word_replacements: (value) =>
     commands.updateWordReplacements(value as WordReplacement[]),
   snippets: (value) => commands.updateSnippets(value as Snippet[]),
+  // One command saves both; each reads the other's current value.
+  app_styles_enabled: (value) =>
+    commands.updateAppStyles(
+      value as boolean,
+      useSettingsStore.getState().settings?.app_styles ?? {},
+    ),
+  app_styles: (value) =>
+    commands.updateAppStyles(
+      useSettingsStore.getState().settings?.app_styles_enabled ?? false,
+      value as AppStyles,
+    ),
   word_correction_threshold: (value) =>
     commands.changeWordCorrectionThresholdSetting(value as number),
   paste_delay_ms: (value) =>

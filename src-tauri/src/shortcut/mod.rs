@@ -898,6 +898,21 @@ pub fn update_snippets(app: AppHandle, snippets: Vec<settings::Snippet>) -> Resu
     Ok(())
 }
 
+/// Turns per-app Styles on or off and sets the style for each kind of app.
+#[tauri::command]
+#[specta::specta]
+pub fn update_app_styles(
+    app: AppHandle,
+    enabled: bool,
+    styles: settings::AppStyles,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.app_styles_enabled = enabled;
+    settings.app_styles = styles;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
 #[tauri::command]
 #[specta::specta]
 pub fn update_word_replacements(

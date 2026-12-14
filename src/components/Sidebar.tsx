@@ -2,6 +2,7 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import {
   BookA,
+  PenLine,
   Cog,
   FlaskConical,
   History,
@@ -21,6 +22,7 @@ import {
   PostProcessingSettings,
   ModelsSettings,
   DictionarySettings,
+  StyleSettings,
 } from "./settings";
 import { NotesPage } from "./notes/NotesPage";
 
@@ -65,6 +67,12 @@ export const SECTIONS_CONFIG = {
     labelKey: "sidebar.dictionary",
     icon: BookA,
     component: DictionarySettings,
+    enabled: () => true,
+  },
+  style: {
+    labelKey: "sidebar.style",
+    icon: PenLine,
+    component: StyleSettings,
     enabled: () => true,
   },
   models: {

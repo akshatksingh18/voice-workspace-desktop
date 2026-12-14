@@ -545,6 +545,45 @@ pub(crate) async fn process_transcription_output(
     })
 }
 
+/// Applies the style set for the kind of app the text is going to. Snippet
+/// text is written exactly as saved.
+fn apply_app_style(
+    settings: &AppSettings,
+    kind: Option<crate::app_style::AppKind>,
+    processed: &mut ProcessedTranscription,
+) {
+    let Some(kind) = kind else { return };
+    let style = kind.style(&settings.app_styles);
+    if style == crate::settings::DictationStyle::Formal
+        || settings
+            .snippets
+            .iter()
+            .any(|snippet| snippet.text == processed.final_text)
+    {
+        return;
+    }
+    // Names the user taught the app keep their capital in Very casual.
+    let keep: Vec<String> = settings
+        .custom_words
+        .iter()
+        .map(String::as_str)
+        .chain(
+            settings
+                .word_replacements
+                .iter()
+                .map(|rule| rule.to.as_str()),
+        )
+        .flat_map(str::split_whitespace)
+        .map(str::to_string)
+        .collect();
+    let styled = crate::app_style::apply_style(&processed.final_text, style, &keep);
+    if styled != processed.final_text {
+        info!("Style: {:?} for {}", style, kind.label());
+        processed.final_text = styled.clone();
+        processed.post_processed_text = Some(styled);
+    }
+}
+
 impl ShortcutAction for TranscribeAction {
     fn start(&self, app: &AppHandle, binding_id: &str, shortcut_str: &str) {
         let start_time = Instant::now();
@@ -793,6 +832,9 @@ impl ShortcutAction for TranscribeAction {
         let post_process = self.post_process;
         let to_note = self.to_note;
         let note_id = if to_note { take_note_target() } else { None };
+        // The app in front now is the one the text will be pasted into.
+        let app_kind = (!to_note && get_settings(app).app_styles_enabled)
+            .then(crate::app_style::foreground_kind);
         let cancel_generation = rm.cancel_generation();
 
         tauri::async_runtime::spawn(async move {
@@ -910,7 +952,7 @@ impl ShortcutAction for TranscribeAction {
                                 set_tray_state(&ah, TrayIconState::Idle);
                                 return;
                             };
-                            let processed = match processed_result {
+                            let mut processed = match processed_result {
                                 Ok(processed) => processed,
                                 Err(err) => {
                                     // Preserve the recording and raw recognition only for
@@ -949,6 +991,8 @@ impl ShortcutAction for TranscribeAction {
                                 set_tray_state(&ah, TrayIconState::Idle);
                                 return;
                             }
+
+                            apply_app_style(&get_settings(&ah), app_kind, &mut processed);
 
                             // The note also keeps the text as it was before any cleanup,
                             // including Spoken Corrections.

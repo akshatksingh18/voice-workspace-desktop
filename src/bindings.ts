@@ -364,6 +364,17 @@ async updateSnippets(snippets: Snippet[]) : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Turns per-app Styles on or off and sets the style for each kind of app.
+ */
+async updateAppStyles(enabled: boolean, styles: AppStyles) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_app_styles", { enabled, styles }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async updateWordReplacements(replacements: WordReplacement[]) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("update_word_replacements", { replacements }) };
@@ -1275,7 +1286,11 @@ word_replacements?: WordReplacement[];
 /**
  * Saved text blocks: saying only a cue ("my address") writes its text.
  */
-snippets?: Snippet[]; model_unload_timeout?: ModelUnloadTimeout; word_correction_threshold?: number; history_limit?: number; recording_retention_period?: RecordingRetentionPeriod; paste_method?: PasteMethod; clipboard_handling?: ClipboardHandling; auto_submit?: boolean; auto_submit_key?: AutoSubmitKey; post_process_enabled?: boolean; post_process_provider_id?: string; post_process_providers?: PostProcessProvider[]; post_process_api_keys?: SecretMap; post_process_models?: Partial<{ [key in string]: string }>; post_process_prompts?: LLMPrompt[]; post_process_selected_prompt_id?: string | null; mute_while_recording?: boolean; append_trailing_space?: boolean; app_language?: string; theme?: Theme; experimental_enabled?: boolean; lazy_stream_close?: boolean; keyboard_implementation?: KeyboardImplementation; show_tray_icon?: boolean; paste_delay_ms?: number; paste_delay_after_ms?: number;
+snippets?: Snippet[]; 
+/**
+ * Opt-in: style pasted text by the kind of app in front (Windows only).
+ */
+app_styles_enabled?: boolean; app_styles?: AppStyles; model_unload_timeout?: ModelUnloadTimeout; word_correction_threshold?: number; history_limit?: number; recording_retention_period?: RecordingRetentionPeriod; paste_method?: PasteMethod; clipboard_handling?: ClipboardHandling; auto_submit?: boolean; auto_submit_key?: AutoSubmitKey; post_process_enabled?: boolean; post_process_provider_id?: string; post_process_providers?: PostProcessProvider[]; post_process_api_keys?: SecretMap; post_process_models?: Partial<{ [key in string]: string }>; post_process_prompts?: LLMPrompt[]; post_process_selected_prompt_id?: string | null; mute_while_recording?: boolean; append_trailing_space?: boolean; app_language?: string; theme?: Theme; experimental_enabled?: boolean; lazy_stream_close?: boolean; keyboard_implementation?: KeyboardImplementation; show_tray_icon?: boolean; paste_delay_ms?: number; paste_delay_after_ms?: number;
 /**
  * Debug-gated ("beta") receipt-sequenced paste: restore the clipboard only
  * after the target app actually reads the transcript, instead of after a
@@ -1561,6 +1576,14 @@ export type ShortcutBinding = { id: string; name: string; description: string; d
  * A spoken cue and the saved text a dictation of only that cue writes.
  */
 export type Snippet = { cue: string; text: string }
+/**
+ * The style for each kind of app, chosen by the app in front when dictation stops.
+ */
+export type AppStyles = { personal?: DictationStyle; work?: DictationStyle; email?: DictationStyle; other?: DictationStyle }
+/**
+ * How dictated text is punctuated and capitalized (Wispr Flow-style Styles).
+ */
+export type DictationStyle = "formal" | "casual" | "very_casual" | "excited"
 export type SoundTheme = "marimba" | "pop" | "custom"
 /**
  * Phase of the streaming overlay card, emitted to drive its UI state.
