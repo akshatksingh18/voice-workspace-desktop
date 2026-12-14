@@ -40,6 +40,10 @@ comparable with Voice Arena's.
 - Auto Cleanup levels None / Light / Medium / High on the Style tab, with "Undo AI edit" restoring
   the raw words; Styles per app kind; dictionary with starred words, usage ranking and auto-add;
   rich-text snippets; Transforms (AI rewrite of selected text, beta).
+- Auto-learn dictionary words (help page "Teach Flow your words with the dictionary"; on by
+  default, can be turned off): words the user corrects in dictated text are added as vocabulary,
+  not as replacement rules (only "Correct a misspelling" entries replace), not every correction
+  counts, learned words are announced in batches, and a deleted word is never re-added.
 - Mic handling: ranked microphones (switches to the external one when the lid closes), virtual
   devices (Krisp, NVIDIA Broadcast), an immediate "no sound" warning, closed-lid muffling warning.
 - Hands-free by double-tapping push-to-talk; Mouse Flow (mouse buttons); rebindable cancel and
@@ -110,7 +114,7 @@ plus the app's rules already punctuate well; the remaining misses are technical 
 
 Wispr: wisprflow.ai/post/technical-challenges, wisprflow.ai/whats-new (the changelog),
 wisprflow.ai/research/voice-arena (Dictation Bench, Nov 2026), docs.wisprflow.ai (Smart Formatting &
-Backtrack), support.microsoft.com (Dictate your documents in Word), getvoibe.com (Smart Formatting
+Backtrack; Teach Flow your words with the dictionary), support.microsoft.com (Dictate your documents in Word), getvoibe.com (Smart Formatting
 help), forasoft.com's Wispr Flow walkthrough, voice-list.com's June 2026 accuracy article, Wikipedia
 "Wispr Flow". Competitors: usevoicy.com and flit.fyi alternatives guides (each by a competitor),
 GitHub READMEs of VoiceInk, OpenWhispr and Handy, GitHub issues adamclark64/figg#94 and

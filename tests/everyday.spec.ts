@@ -854,6 +854,41 @@ test.describe("Everyday screens", () => {
     ).toBeVisible();
   });
 
+  test("a name fixed in an entry is offered as a Custom Word", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await goTo(page, "History");
+    await page.getByTitle("Edit text").first().click();
+    await page
+      .getByLabel("Edit the text")
+      .fill("Deploy the Kubeflow cluster tonight.");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    // Both the exact rule and the Custom Word are offered; neither is added
+    // without a click.
+    const word = page.getByRole("button", {
+      name: "Add “Kubeflow” to Custom Words",
+    });
+    await expect(word).toBeVisible();
+    await expect(
+      page.getByRole("button", {
+        name: "Always write “Kubeflow” for “Kubernetes”",
+      }),
+    ).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => (window as any).backend.settings.custom_words ?? [],
+      ),
+    ).toEqual([]);
+    await word.click();
+    await expect(word).toHaveCount(0);
+    await expect
+      .poll(() =>
+        page.evaluate(() => (window as any).backend.settings.custom_words),
+      )
+      .toEqual(["Kubeflow"]);
+  });
+
   test("Hindi option shows only for Hindi speakers", async ({ page }) => {
     await openApp(page);
     await expect(

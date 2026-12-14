@@ -17,14 +17,15 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 27 (polish; `4e80546d`, CI green: code quality, Rust tests).** No new features. A
-cloud ARM64 build of `3bef962a` (Iterations 25–26) on the lab bench: all 101 outputs identical to
-`6e0c67d9` (no rule fired on ordinary dictation, Akshat's saved recordings included), same speed.
-The lab's new spoken-formatting clips (`formatting.txt`, `check_formatting.py`): 34/40 as
-expected (was 14/40), every list and every must-stay sentence right. One fix from the misses:
-"Kama" (how the recognizer often writes "comma") now counts as a comma beside another spoken
-mark, like "period". Left: recognizer mishearings ("semicol and") and lowercase names.
-Iteration 28 (features, accuracy first) is next.
+**Iteration 28 (features: Custom Words from History fixes).** Built; CI checks it. From
+market-research.md (Wispr's auto-learn adds corrected words as vocabulary, not replacement
+rules) and the backlog's top item (Redis heard as "readies", Akshat's name heard several ways):
+
+1. `history/learnFromEdit.ts` `suggestCustomWords`: after an edit in History, a name or term
+   written over a mishearing (each word capitalized, a first letter that sounds like the misheard
+   one, not only a sentence start, not known yet) is offered as "Add “X” to Custom Words" beside
+   the Word Replacement; only a click adds it. Bun tests (4 offers, 6 refusals) and a Playwright
+   test.
 
 ## Completed iterations
 
@@ -131,15 +132,17 @@ Iteration 28 (features, accuracy first) is next.
     lists ("number one …", the recognizer's digits, "first … second … third") become "1. …"
     lines after a lead-in with a colon, as Wispr documents; number words alone and lone markers
     stay. Unreleased; not live-tested.
+27. **Iteration 27** (polish; `4e80546d`, CI green: code quality, Rust tests): the `3bef962a`
+    ARM64 build changed none of the lab's 101 outputs and wrote 34/40 spoken-formatting clips as
+    expected (was 14/40); "Kama" now counts as a comma beside another spoken mark. The lab gained
+    `formatting.txt` and `check_formatting.py`. Unreleased.
 
 ## Backlog
 
 **Accuracy and everyday text quality (first; ranked, from market-research.md):**
 
-1. "Redis" heard as "readies" (a real word, so only a Custom Word or a context rule can fix
-   it) and the name Akshat heard several ways: suggest Custom Words from History edits.
-2. Decoder hotword boosting for Custom Words, if the recognizer library can support it.
-3. A second engine (Parakeet TDT v2 for speed or Canary 1B v2 for accuracy, ONNX) only once
+1. Decoder hotword boosting for Custom Words, if the recognizer library can support it.
+2. A second engine (Parakeet TDT v2 for speed or Canary 1B v2 for accuracy, ONNX) only once
    more of Akshat's own gold clips show a clear gain; the comparison's three are too few.
 
 **Other:**

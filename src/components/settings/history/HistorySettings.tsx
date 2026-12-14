@@ -50,7 +50,7 @@ import {
   parseCustomWords,
 } from "../dictionary/customWords";
 import { pickAndTranscribeFiles } from "./transcribeFiles";
-import { suggestReplacements } from "./learnFromEdit";
+import { suggestCustomWords, suggestReplacements } from "./learnFromEdit";
 import type { WordReplacement } from "@/bindings";
 
 const IconButton: React.FC<{
@@ -593,6 +593,8 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
   const [draft, setDraft] = useState<string | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
   const [suggestions, setSuggestions] = useState<WordReplacement[]>([]);
+  // Names and terms the edit wrote, offered for Custom Words.
+  const [wordSuggestions, setWordSuggestions] = useState<string[]>([]);
   // Words selected in the text, offered for Custom Words.
   const [picked, setPicked] = useState<string | null>(null);
   // The program whose Style kind is being set, from its label.
@@ -690,6 +692,9 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
           getSetting("word_replacements") ?? [],
         ),
       );
+      setWordSuggestions(
+        suggestCustomWords(before, after, getSetting("custom_words") ?? []),
+      );
     } catch (error) {
       console.error("Failed to edit entry:", error);
       toast.error(t("settings.history.editError"));
@@ -710,6 +715,7 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
       if (result.status !== "ok") throw new Error(String(result.error));
       setShowRaw(false);
       setSuggestions([]);
+      setWordSuggestions([]);
     } catch (error) {
       console.error("Failed to restore entry:", error);
       toast.error(t("settings.history.editError"));
@@ -748,6 +754,18 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
     }
     setPicked(null);
     window.getSelection()?.removeAllRanges();
+  };
+
+  const learnWord = (word: string) => {
+    const existing = getSetting("custom_words") ?? [];
+    const { words } = parseCustomWords(word, existing);
+    if (words.length === 0) {
+      toast(t("settings.history.wordKnown", { word }));
+    } else {
+      updateSetting("custom_words", [...existing, ...words]);
+      toast.success(t("settings.history.wordAdded", { word: words[0] }));
+    }
+    setWordSuggestions((prev) => prev.filter((other) => other !== word));
   };
 
   const learn = (rule: WordReplacement) => {
@@ -997,7 +1015,7 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
         </div>
       )}
 
-      {suggestions.length > 0 && (
+      {(suggestions.length > 0 || wordSuggestions.length > 0) && (
         <div
           className="rounded-md border border-line px-3 py-2 space-y-2"
           role="status"
@@ -1017,9 +1035,23 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
                 {t("settings.history.learnRule", rule)}
               </Button>
             ))}
+            {wordSuggestions.map((word) => (
+              <Button
+                key={`word:${word}`}
+                onClick={() => learnWord(word)}
+                disabled={isUpdating("custom_words")}
+                variant="secondary"
+                size="sm"
+              >
+                {t("settings.history.addWord", { word })}
+              </Button>
+            ))}
             <button
               type="button"
-              onClick={() => setSuggestions([])}
+              onClick={() => {
+                setSuggestions([]);
+                setWordSuggestions([]);
+              }}
               className="text-xs text-ink-3 hover:text-logo-primary cursor-pointer"
             >
               {t("settings.history.notNow")}

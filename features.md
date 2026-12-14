@@ -181,7 +181,12 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     four words (not a pure addition, deletion, punctuation or sentence-start capital, and not a
     phrase that already has a rule) is offered as "Always write “X” for “Y”", at most three. Only a
     click adds the Word Replacement; nothing is learned silently, and nothing outside History is
-    read.
+    read. When the fix writes a name or term over a mishearing ("readies" → "Redis", "Akshit" →
+    "Akshat", "cuba ernets" → "Kubernetes"; one or two words, each capitalized, starting with a
+    letter that sounds like the misheard one, not only a sentence start's capital, not a Custom
+    Word yet), the prompt also offers "Add “Redis” to Custom Words", which catches the
+    recognizer's other spellings too, like Wispr Flow's auto-learned words but only on a click
+    (main after v0.12.4; bun and Playwright tests).
   - _Last 7 days_ on the Status panel (today and the six local days before it): dictations (not
     file transcripts) and delivered words that History still keeps, a bar of words for each day
     (Wispr Flow's Insights), the speaking speed in words a minute from the recordings still kept

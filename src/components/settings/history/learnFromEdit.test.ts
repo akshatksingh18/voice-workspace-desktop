@@ -1,5 +1,5 @@
 import { strict as assert } from "node:assert";
-import { suggestReplacements } from "./learnFromEdit";
+import { suggestCustomWords, suggestReplacements } from "./learnFromEdit";
 
 // A misheard phrase becomes one rule.
 assert.deepEqual(
@@ -61,5 +61,63 @@ assert.deepEqual(
 assert.deepEqual(suggestReplacements("jon and jon", "John and John", []), [
   { from: "jon", to: "John" },
 ]);
+
+// A name or term written over a mishearing is offered as a Custom Word.
+assert.deepEqual(
+  suggestCustomWords(
+    "Cache it in readies first.",
+    "Cache it in Redis first.",
+    [],
+  ),
+  ["Redis"],
+);
+assert.deepEqual(
+  suggestCustomWords(
+    "Send it to akshit and jon",
+    "Send it to Akshat and John",
+    [],
+  ),
+  ["Akshat", "John"],
+);
+assert.deepEqual(
+  suggestCustomWords(
+    "Deploy the cuba ernets cluster on react native.",
+    "Deploy the Kubernetes cluster on React Native.",
+    [],
+  ),
+  ["Kubernetes", "React Native"],
+);
+assert.deepEqual(
+  suggestCustomWords("Push it to github", "Push it to GitHub", []),
+  ["GitHub"],
+);
+
+// Lowercase words, other-sounding swaps, sentence starts, long phrases and
+// words already known are not offered.
+assert.deepEqual(
+  suggestCustomWords(
+    "Deploy the cluster tonight",
+    "Deploy the cluster at noon",
+    [],
+  ),
+  [],
+);
+assert.deepEqual(suggestCustomWords("Leave tonight", "Leave to Tokyo", []), []);
+assert.deepEqual(
+  suggestCustomWords("Ask Bob about it", "Ask Sarah about it", []),
+  [],
+);
+assert.deepEqual(
+  suggestCustomWords("Done. There plan works.", "Done. Their plan works.", []),
+  [],
+);
+assert.deepEqual(
+  suggestCustomWords("use the new api", "use the New York Times API", []),
+  [],
+);
+assert.deepEqual(
+  suggestCustomWords("Cache it in readies", "Cache it in Redis", ["redis"]),
+  [],
+);
 
 console.log("learnFromEdit tests passed");
