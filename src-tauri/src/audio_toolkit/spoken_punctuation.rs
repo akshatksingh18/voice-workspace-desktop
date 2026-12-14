@@ -7,7 +7,8 @@
 //! names the mark stays: "remove the comma", "a question mark", "colon
 //! cancer", "double question mark" (the technical formatter's `??`). "Period"
 //! counts only when the dictation also speaks another mark, so "the trial
-//! period ends" and "extend the trial period" stay.
+//! period ends" and "extend the trial period" stay. The recognizer often
+//! writes "comma" as "Kama"; that counts on the same terms.
 
 const MARKS: &str = ",.;:!?";
 
@@ -22,7 +23,12 @@ const CUES: &[(&[&str], char)] = &[
     (&["colon"], ':'),
     (&["comma"], ','),
     (&["period"], '.'),
+    (&["kama"], ','),
 ];
+
+/// Cues that count only beside another spoken mark: they are ordinary words
+/// too ("the trial period", the name Kama).
+const WEAK_CUES: &[&str] = &["period", "kama"];
 
 /// Words before a cue that make it the name of the mark.
 const NAMING_BEFORE: &[&str] = &[
@@ -105,9 +111,11 @@ pub fn apply_spoken_punctuation(text: &str) -> String {
         at += 1;
     }
 
-    let is_period = |&(at, len, _): &(usize, usize, char)| len == 1 && core(tokens[at]) == "period";
-    let speaks_marks = found.iter().any(|cue| !is_period(cue));
-    found.retain(|cue| speaks_marks || !is_period(cue));
+    let is_weak = |&(at, len, _): &(usize, usize, char)| {
+        len == 1 && WEAK_CUES.contains(&core(tokens[at]).as_str())
+    };
+    let speaks_marks = found.iter().any(|cue| !is_weak(cue));
+    found.retain(|cue| speaks_marks || !is_weak(cue));
     if found.is_empty() {
         return text.to_string();
     }
@@ -174,6 +182,7 @@ mod tests {
                 "It works; the tests are green.",
             ),
             ("Thanks comma Priya exclamation mark.", "Thanks, Priya!"),
+            ("Thanks Kama Priya exclamation mark.", "Thanks, Priya!"),
             (
                 "Can you call me back question mark I am free after 5 period?",
                 "Can you call me back? I am free after 5.",
@@ -204,6 +213,8 @@ mod tests {
             "First line period new line second line",
             "Comma is my favourite mark.",
             "Kama Sutra",
+            "Meet Kama at noon.",
+            "Hi Sam Kama can you send the report period",
         ] {
             assert_eq!(apply_spoken_punctuation(text), text, "{text}");
         }

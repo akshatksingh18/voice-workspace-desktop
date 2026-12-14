@@ -91,8 +91,11 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   word, as Wispr Flow documents ("Thanks comma Priya exclamation mark" → "Thanks, Priya!"). A word
   naming the mark stays ("remove the comma", "a question mark", "colon cancer", "double question
   mark", "comma separated"), and "period" counts only when the dictation speaks another mark, so
-  "extend the trial period" stays. The recognizer often hears a lone "comma" before a name as
-  "Kama"; that is left alone.
+  "extend the trial period" stays. The recognizer often writes "comma" as "Kama", which now
+  counts on the same terms as "period" (after the measured build; CI-tested only). On the lab's
+  spoken-formatting clips (`check_formatting.py`) the `3bef962a` ARM64 build writes 34 of 40 as
+  expected (`6e0c67d9`: 14); the misses are three "Kama"s, two recognizer mishearings ("semicol
+  and", "the first am") and a name written in lower case.
 - **Everyday-use additions (v0.12.0 and later; not live-tested):**
   - _Word Replacements_ (the Dictionary page since main after v0.12.4, Advanced before;
     `apply_word_replacements` in
