@@ -17,16 +17,14 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 26 (features: spoken numbered lists; `e89c3f67`, CI green: code quality, Rust
-tests).** Unreleased; not live-tested; Iteration 27 (polish) is next. From market-research.md
-(Wispr makes a list from spoken numbers or sequence words, drops the markers and starts it on its
-own line) and the lab's probe of how the recognizer writes them ("number 1 Milk", bare "1 Review
-… 2 Plan …", "first … second … third", with its own commas and "and"):
-
-1. `audio_toolkit/numbered_list.rs`, first step of the technical formatter: "number one" (two
-   items or more), recognizer digits and ordinals (three or more), counting up from one, become
-   "1. …" lines after a lead-in with a colon; number words alone and a lone "number one" stay. 8
-   list tests, 13 prose sentences; the final period skips a numbered last line.
+**Iteration 27 (polish; `4e80546d`, CI green: code quality, Rust tests).** No new features. A
+cloud ARM64 build of `3bef962a` (Iterations 25–26) on the lab bench: all 101 outputs identical to
+`6e0c67d9` (no rule fired on ordinary dictation, Akshat's saved recordings included), same speed.
+The lab's new spoken-formatting clips (`formatting.txt`, `check_formatting.py`): 34/40 as
+expected (was 14/40), every list and every must-stay sentence right. One fix from the misses:
+"Kama" (how the recognizer often writes "comma") now counts as a comma beside another spoken
+mark, like "period". Left: recognizer mishearings ("semicol and") and lowercase names.
+Iteration 28 (features, accuracy first) is next.
 
 ## Completed iterations
 
@@ -129,6 +127,10 @@ own line) and the lab's probe of how the recognizer writes them ("number 1 Milk"
     punctuation ("comma", "period" / "full stop", "question mark", "exclamation point" / "mark",
     "colon", "semicolon") becomes marks, as Wispr documents; naming words stay. Unreleased; not
     live-tested.
+26. **Iteration 26** (features; `e89c3f67`, CI green: code quality, Rust tests): spoken numbered
+    lists ("number one …", the recognizer's digits, "first … second … third") become "1. …"
+    lines after a lead-in with a colon, as Wispr documents; number words alone and lone markers
+    stay. Unreleased; not live-tested.
 
 ## Backlog
 
