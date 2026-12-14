@@ -17,7 +17,8 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 28 (features: Custom Words from History fixes).** Built; CI checks it. From
+**Iteration 28 (features: Custom Words from History fixes; `4f9b2d03`, CI green: code quality,
+Playwright).** Unreleased; not live-tested; Iteration 29 (features) is next, 30 is polish. From
 market-research.md (Wispr's auto-learn adds corrected words as vocabulary, not replacement
 rules) and the backlog's top item (Redis heard as "readies", Akshat's name heard several ways):
 
