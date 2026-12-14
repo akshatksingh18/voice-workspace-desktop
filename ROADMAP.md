@@ -17,7 +17,8 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 25 (features: spoken punctuation).** Built; CI checks it. From market-research.md
+**Iteration 25 (features: spoken punctuation; `fd98f8cb`, CI green: code quality, Rust tests).**
+Unreleased; not live-tested. From market-research.md
 (Wispr's Smart Formatting page lists the spoken marks; talk about a mark stays words) and the
 lab's first look at what the recognizer writes for them (words, sometimes with its own marks):
 
