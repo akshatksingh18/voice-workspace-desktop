@@ -972,7 +972,8 @@ static FAST_API: Lazy<Regex> =
 
 /// Applies all technical and shortcut normalizations to transcription text.
 pub fn apply_technical_formatting(text: &str) -> String {
-    let text = format_layout(text);
+    let text = super::numbered_list::format_numbered_list(text);
+    let text = format_layout(&text);
     let text = format_casing_commands(&text);
     let text = format_spoken_parens(&text);
     let text = format_shortcuts(&text);
@@ -1249,6 +1250,16 @@ mod tests {
         ] {
             assert_eq!(format_layout(spoken), written, "{spoken}");
         }
+    }
+
+    #[test]
+    fn numbered_lists_survive_the_other_formatting() {
+        assert_eq!(
+            apply_technical_formatting(
+                "Steps number one edit index dot ts number two check the ci cd pipeline"
+            ),
+            "Steps:\n1. Edit index.ts\n2. Check the CI/CD pipeline"
+        );
     }
 
     #[test]

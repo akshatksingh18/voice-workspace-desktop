@@ -527,11 +527,12 @@ pub fn ensure_final_period(text: &str) -> String {
         return text.to_string();
     }
     // A spoken list ends with an item, which has no period.
-    if trimmed
-        .rsplit('\n')
-        .next()
-        .is_some_and(|line| line.starts_with("- "))
-    {
+    if trimmed.rsplit('\n').next().is_some_and(|line| {
+        line.starts_with("- ")
+            || line.split_once(". ").is_some_and(|(number, _)| {
+                !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit())
+            })
+    }) {
         return text.to_string();
     }
     let last_word = trimmed.split_whitespace().last().unwrap_or_default();
@@ -850,6 +851,8 @@ mod tests {
             "Set the user_id",
             "Email me at a@b",
             "Look in src/components",
+            "Shopping list:\n- Milk\n- Eggs and bread",
+            "Shopping list:\n1. Milk\n2. Eggs and bread",
             "",
         ] {
             assert_eq!(ensure_final_period(text), text, "{text:?}");

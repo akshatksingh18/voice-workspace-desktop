@@ -3,6 +3,7 @@ pub mod chunking;
 pub mod constants;
 pub mod hinglish;
 pub mod lang_id;
+pub mod numbered_list;
 pub mod punctuation;
 pub mod spoken_punctuation;
 pub mod spoken_repair;

@@ -31,6 +31,10 @@ comparable with Voice Arena's.
 - Spoken punctuation (Smart Formatting help page): "comma", "period" / "full stop", "question
   mark", "exclamation point", "colon", "semicolon"; it overrides automatic punctuation, and talk
   about a mark ("remove the comma") stays words, with unclear cases favouring the mark.
+- Numbered lists (same page): spoken numbers or sequence words ("one … two …", "first … second
+  …") make a list; the spoken markers are dropped and the list starts on its own line (plain
+  "1." lines on Android, rich lists elsewhere). Word dictation instead needs "start numbered list"
+  and "exit list"; Voibe claims to infer lists without any cue.
 - Backtrack: "scratch that" / "never mind" drop the abandoned thought; "coffee at 2 actually 3" →
   "coffee at 3"; restating replaces; ordinary "I actually enjoyed it" stays.
 - Auto Cleanup levels None / Light / Medium / High on the Style tab, with "Undo AI edit" restoring
@@ -106,8 +110,8 @@ plus the app's rules already punctuate well; the remaining misses are technical 
 
 Wispr: wisprflow.ai/post/technical-challenges, wisprflow.ai/whats-new (the changelog),
 wisprflow.ai/research/voice-arena (Dictation Bench, Nov 2026), docs.wisprflow.ai (Smart Formatting &
-Backtrack),
-forasoft.com's Wispr Flow walkthrough, voice-list.com's June 2026 accuracy article, Wikipedia
+Backtrack), support.microsoft.com (Dictate your documents in Word), getvoibe.com (Smart Formatting
+help), forasoft.com's Wispr Flow walkthrough, voice-list.com's June 2026 accuracy article, Wikipedia
 "Wispr Flow". Competitors: usevoicy.com and flit.fyi alternatives guides (each by a competitor),
 GitHub READMEs of VoiceInk, OpenWhispr and Handy, GitHub issues adamclark64/figg#94 and
 thirteen37/PopTalk#98. Models: Open ASR Leaderboard summaries (northflank.com, speechdata.ai,

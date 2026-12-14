@@ -17,14 +17,15 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 25 (features: spoken punctuation; `fd98f8cb`, CI green: code quality, Rust tests).**
-Unreleased; not live-tested. From market-research.md
-(Wispr's Smart Formatting page lists the spoken marks; talk about a mark stays words) and the
-lab's first look at what the recognizer writes for them (words, sometimes with its own marks):
+**Iteration 26 (features: spoken numbered lists).** Built; CI checks it. From market-research.md
+(Wispr makes a list from spoken numbers or sequence words, drops the markers and starts it on its
+own line) and the lab's probe of how the recognizer writes them ("number 1 Milk", bare "1 Review
+… 2 Plan …", "first … second … third", with its own commas and "and"):
 
-1. `audio_toolkit/spoken_punctuation.rs`: comma, period / full stop, question mark,
-   exclamation point / mark, colon and semicolon become marks; naming words stay; "period" only
-   with another spoken mark. 10 conversion tests, 16 must-stay sentences.
+1. `audio_toolkit/numbered_list.rs`, first step of the technical formatter: "number one" (two
+   items or more), recognizer digits and ordinals (three or more), counting up from one, become
+   "1. …" lines after a lead-in with a colon; number words alone and a lone "number one" stay. 8
+   list tests, 13 prose sentences; the final period skips a numbered last line.
 
 ## Completed iterations
 
@@ -123,16 +124,19 @@ lab's first look at what the recognizer writes for them (words, sometimes with i
     Voice Arena's Dictation Bench and the lab scorer counts ready-to-send clips. The `6e0c67d9`
     build on the lab clips: Kubernetes, NumPy, FastAPI and CI/CD now right, WER 0.9% synthetic
     and 0.0% on Akshat's three, ready to send 64/70 (was 56/70 for v0.12.4). Unreleased.
+25. **Iteration 25** (features; `fd98f8cb`, CI green: code quality, Rust tests): spoken
+    punctuation ("comma", "period" / "full stop", "question mark", "exclamation point" / "mark",
+    "colon", "semicolon") becomes marks, as Wispr documents; naming words stay. Unreleased; not
+    live-tested.
 
 ## Backlog
 
 **Accuracy and everyday text quality (first; ranked, from market-research.md):**
 
-1. Spoken numbered lists ("number one …, number two …") into a numbered list, like Wispr.
-2. "Redis" heard as "readies" (a real word, so only a Custom Word or a context rule can fix
+1. "Redis" heard as "readies" (a real word, so only a Custom Word or a context rule can fix
    it) and the name Akshat heard several ways: suggest Custom Words from History edits.
-3. Decoder hotword boosting for Custom Words, if the recognizer library can support it.
-4. A second engine (Parakeet TDT v2 for speed or Canary 1B v2 for accuracy, ONNX) only once
+2. Decoder hotword boosting for Custom Words, if the recognizer library can support it.
+3. A second engine (Parakeet TDT v2 for speed or Canary 1B v2 for accuracy, ONNX) only once
    more of Akshat's own gold clips show a clear gain; the comparison's three are too few.
 
 **Other:**

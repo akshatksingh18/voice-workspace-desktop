@@ -271,6 +271,15 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   With the Direct typing paste method a line break is typed as Enter. Formatter tests pass in CI
   (`07b014ca`), and in a hidden copy of that ARM64 build two synthetic text-to-speech clips came
   out as "Shopping list." with three "- " items, and as two paragraphs with a line break.
+- **Spoken numbered lists** (`audio_toolkit/numbered_list.rs`, first step of the technical
+  formatter; main after v0.12.4, CI-tested only): markers counting up from one become "1. …"
+  lines after the lead-in, which gets a colon, as Wispr Flow documents. "number one … number two"
+  needs two items; the digits the recognizer writes for "one … two … three" and "first … second
+  … third" need three. The recognizer's joining commas, a trailing "and" and item periods are
+  dropped and each item gets a capital ("Shopping list number 1 Milk number 2 Eggs" → "Shopping
+  list:", "1. Milk", "2. Eggs"). Number words alone ("one apple, two pears"), a lone "number one",
+  "the first day", "came in first" and "first of all" stay as spoken; the final period is not
+  added after a numbered last item. The text after the last item stays in that item.
 
 - **Quick note shortcut (v0.12.2 and later; not live-tested):** a separate key
   (default Alt+Shift+N, General; same hold or toggle behavior as dictation, with Escape to cancel)
