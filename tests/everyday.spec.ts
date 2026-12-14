@@ -144,8 +144,15 @@ const installBackend = (options: { spoken: string[] }) => {
           (!search ||
             e.transcription_text.toLowerCase().includes(search.toLowerCase())),
       ).length,
-    delete_history_entries: ({ search, savedOnly }) => {
+    delete_history_entries: ({ search, savedOnly, expected }) => {
       const before = history.length;
+      const matching = history.filter(
+        (e) =>
+          (!savedOnly || e.saved) &&
+          (!search ||
+            e.transcription_text.toLowerCase().includes(search.toLowerCase())),
+      ).length;
+      if (matching !== expected) return null;
       const keep = history.filter(
         (e) =>
           !(
@@ -715,6 +722,25 @@ test.describe("Everyday screens", () => {
     await expect(
       page.getByText("Deploy the Kubernetes cluster tonight."),
     ).toBeVisible();
+
+    // A matching dictation arriving while the dialog is open: nothing goes.
+    await deleteShown.click();
+    await page.evaluate(() => {
+      const list = (window as any).backend.history;
+      list.push({ ...list[0], id: 99, transcription_text: "kubernetes" });
+    });
+    await page
+      .getByRole("dialog", { name: "Delete 1 entry?" })
+      .getByRole("button", { name: "Delete", exact: true })
+      .click();
+    await expect(page.getByText(/The list changed/)).toBeVisible();
+    await page.evaluate(() => {
+      const list = (window as any).backend.history;
+      list.splice(
+        list.findIndex((e: { id: number }) => e.id === 99),
+        1,
+      );
+    });
 
     await deleteShown.click();
     await page

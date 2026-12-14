@@ -16,7 +16,8 @@ Both laptops:
 - [ ] Run the hands-on sitting in the lab's testing-guide.md; it covers the next four items and the
       plugged-in timing.
 - [ ] Broaden technical/punctuation fixtures (T01–T07 written, not yet spoken) and measure live
-      delay; one qualitative retest is not the complete critical-word/reliability suite or a numeric p95.
+      delay; one qualitative retest is not the complete critical-word/reliability suite or a
+      numeric p95.
 - [ ] Live-check the final-period rule (v0.11.1, features.md); Akshat's Notes test showed the
       period missing live on v0.11.0.
 - [ ] Complete English E01–E12 with the chosen microphone.
@@ -38,10 +39,10 @@ Snapdragon X laptop (ARM64, CPU only):
 
 First laptop (x64, NVIDIA):
 
-- [ ] Only if dictating on this laptop again: on it, pull the `voice-workspace` lab, quit the old app, run
-      `scripts/install-desktop.ps1` (it installs the latest x64 release, renames `runtime/handy` to
-      `runtime/desktop` and keeps a rollback folder), then `scripts/start-test.ps1` and confirm the
-      NVIDIA device is listed and bound.
+- [ ] Only if dictating on this laptop again: on it, pull the `voice-workspace` lab, quit the old
+      app, run `scripts/install-desktop.ps1` (it installs the latest x64 release, renames
+      `runtime/handy` to `runtime/desktop` and keeps a rollback folder), then
+      `scripts/start-test.ps1` and confirm the NVIDIA device is listed and bound.
 
 ## G2/G3 — Minimal useful integrated slice
 
@@ -77,7 +78,8 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
       passing short dictation cleanup does not establish long-document capacity.
 - [ ] Grounded summaries/action items/questions with citations and unknown owner/date handling.
 - [ ] Back up `Data/notes.db` and `Data/settings_store.json`: add both to the workspace
-      local-only vault list beside the history entry (a workspace `.claude` change, outside this repo).
+      local-only vault list beside the history entry (a workspace `.claude` change, outside this
+      repo).
 - [ ] Retention/deletion/backup scope, content-redacted logs, egress tests and security review.
 - [ ] Sustained meeting soak tests, signed packaging/update provenance and recovery exercise.
 

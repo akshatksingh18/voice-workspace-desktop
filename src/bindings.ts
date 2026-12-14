@@ -1029,11 +1029,14 @@ async countHistoryEntries(search: string | null, savedOnly: boolean) : Promise<R
 /**
  * Deletes every entry the History page shows for this search and Saved
  * filter, with its recording, stopping any transcription of them first.
- * Returns how many were deleted.
+ * `expected` is the count the confirmation named: if a dictation arrived
+ * (or one was deleted) since, nothing is deleted and `None` comes back, so
+ * the user is never asked about one number and loses another. Otherwise
+ * returns how many were deleted.
  */
-async deleteHistoryEntries(search: string | null, savedOnly: boolean) : Promise<Result<number, string>> {
+async deleteHistoryEntries(search: string | null, savedOnly: boolean, expected: number) : Promise<Result<number | null, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("delete_history_entries", { search, savedOnly }) };
+    return { status: "ok", data: await TAURI_INVOKE("delete_history_entries", { search, savedOnly, expected }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };

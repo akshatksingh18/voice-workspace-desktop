@@ -884,7 +884,8 @@
       "deletedShown_one": "Deleted {{count}} entry",
       "deletedShown_other": "Deleted {{count}} entries",
       "deleteShownError": "Could not delete the entries",
-      "close": "Close"
+      "close": "Close",
+      "deleteShownChanged": "The list changed while you were deciding, so nothing was deleted. Try again."
     },
     "debug": {
       "title": "Debug",
@@ -1207,7 +1208,7 @@
     },
     "own": {
       "title": "Your own apps and sites",
-      "description": "Put an app or website into a kind yourself; it comes before the app lists below. Type the app's program name (Notion, Obsidian) or a site's name as it shows in the browser tab (Google Docs, Linear).",
+      "description": "Put an app or website into a kind yourself; it comes before the app lists below. Type the app's program name (Notion, Obsidian) or a site's name as it shows in the browser tab (Google Docs, Linear). The list moves with the Dictionary file (Export and Import on the Dictionary page).",
       "placeholder": "App or site name",
       "nameLabel": "App or site name",
       "kindLabel": "Kind of app",

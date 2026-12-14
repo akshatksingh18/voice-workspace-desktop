@@ -47,8 +47,8 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   with UI toggle in Settings → Advanced → Transcription): automatically detects and formats
   spoken keyboard shortcuts (e.g. "continue with left alt space" → "continue with Left Alt + Space",
   "ctrl c", "ctrl shift p", "alt f4", "win r"), identifier casing commands (`camel case`,
-  `snake case`, `kebab case`, `constant case`, `pascal case`, `dot case`), CLI flags (`double dash flag`
-  → `--flag`, `minus m` → `-m`), code operators (`fat arrow` → `=>`, `double equals` → `==`,
+  `snake case`, `kebab case`, `constant case`, `pascal case`, `dot case`), CLI flags
+  (`double dash flag` → `--flag`, `minus m` → `-m`), code operators (`fat arrow` → `=>`, `double equals` → `==`,
   `logical and` → `&&`, `std::fs`), web/file extensions (`.com`, `.json`, `.ts`), and canonical
   developer casing for pervasive terms (`GitHub`, `PostgreSQL`, `REST API`, `OAuth`, `JWT`, `ARM64`).
   Everyday words need a cue before they become a shortcut ("press option 2", "command plus a"), so
@@ -156,23 +156,25 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     Nothing matching shows a notice instead of a save dialog; the button's tooltip says so.
   - _Delete shown_ in History deletes every entry the page lists (its search and Saved filter;
     saved entries included) and their recordings, after a confirmation that gives the count;
-    transcriptions of them are stopped first, and the rows go in one transaction.
+    transcriptions of them are stopped first, and the rows go in one transaction. If the count
+    changed while the dialog was open (a dictation arrived), nothing is deleted and a notice says
+    to try again.
 
   Rust tests (saved filter, editing, usage), a bun test of the suggestions and Playwright (the
   Dictionary page with rule editing, the Saved filter, an edit that offers and adds a rule, the
   usage row) are added; their CI result is recorded in [ROADMAP.md](ROADMAP.md).
 
-- **Snippets, dictionary files, pasted rules, restoring the original and per-app Style (on `main` after v0.12.4,
-  unreleased; not live-tested):**
+- **Snippets, dictionary files, pasted rules, restoring the original and per-app Style (on
+  `main` after v0.12.4, unreleased; not live-tested):**
   - _Snippets_ (Dictionary page): a dictation that is only a saved cue ("my address", ignoring
     case, punctuation and an "um") writes the saved text as typed, line breaks included; it is
     checked first in the text pipeline and skips every later step. A cue inside a longer sentence
     does nothing unless the snippet is marked "inside a sentence", which only a cue of two or
     more words allows: the cue is then swapped for the saved text as the last pipeline step,
     after formatting and the final period. Cues that read the same are refused, naming the
-    snippet already saved (`update_snippets` drops repeats). `{date}`, `{day}`, `{time}` and `{isodate}` in the saved
-    text are filled with the local date and time when it is written ("December 14, 2026",
-    "Monday", "3:05 PM", "2026-12-14"); other braces stay as typed.
+    snippet already saved (`update_snippets` drops repeats). `{date}`, `{day}`, `{time}` and
+    `{isodate}` in the saved text are filled with the local date and time when it is written
+    ("December 14, 2026", "Monday", "3:05 PM", "2026-12-14"); other braces stay as typed.
   - _Export_ and _Import_ (Dictionary page) save Custom Words, Word Replacements, Snippets and
     Style's own apps and sites as one JSON file (version 2; version 1 files still import) and add
     a file's new entries, keeping what is already there (words compare without case, rules by the
@@ -269,11 +271,10 @@ In v0.11.0 and later, live-tested: personal notes (N1) and their page.
   A folder inside OneDrive makes this a readable backup. A Rust store test and a Playwright check
   pass in CI (`2b03ce4f`); the folder dialog was not driven in a hidden copy (it opens on screen).
 
-Evidence: at `d10908f6` CI passes the Windows ARM64 build, code quality (with `noteDraft.test.ts`, 15
-autosave and merge checks)
-and Playwright (`tests/notes.spec.ts`: 8 tests of the page in Chromium against a stand-in backend, with
-screenshots reviewed in both themes), and the Rust tests pass at `c5da122f`, whose Rust code is the
-same. That ARM64 build also ran as a hidden portable copy with made-up notes, driven through
+Evidence: at `d10908f6` CI passes the Windows ARM64 build, code quality (with
+`noteDraft.test.ts`, 15 autosave and merge checks) and Playwright (`tests/notes.spec.ts`: 8 tests
+of the page in Chromium against a stand-in backend, with screenshots reviewed in both themes),
+and the Rust tests pass at `c5da122f`, whose Rust code is the same. That ARM64 build also ran as a hidden portable copy with made-up notes, driven through
 WebView2's local debugging port: create, title and tags, autosave, leaving mid-edit, search, tag
 filters, a stale save refused and both texts kept, trash, restore, delete forever (Cancel keeps the
 note), paging past 30 notes, and notes surviving a restart; the log held no note text. With the
@@ -310,10 +311,11 @@ signed packaging.
 ## Spoken correction boundary
 
 Opt-in Spoken Corrections (above) turns "Let's meet at 7 pm. Sorry, let's meet at 6 pm." into
-one corrected sentence before the single paste; the words said are kept for recovery; latency is still unmeasured. Editing
-a previous insertion is a separate target-validated mode. Optional LLM cleanup exists but is not
-configured; the separate local Qwen3-0.6B experiment failed time-repair and clause checks, so no
-local processor is enabled. Design and fixtures live in the Voice Workspace documents.
+one corrected sentence before the single paste; the words said are kept for recovery; latency
+is still unmeasured. Editing a previous insertion is a separate target-validated mode. Optional
+LLM cleanup exists but is not configured; the separate local Qwen3-0.6B experiment failed
+time-repair and clause checks, so no local processor is enabled. Design and fixtures live in the
+Voice Workspace documents.
 
 ## Maintenance
 

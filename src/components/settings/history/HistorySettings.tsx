@@ -360,14 +360,18 @@ export const HistorySettings: React.FC = () => {
     }
   };
   const deleteShown = async () => {
+    const expected = deleteCount ?? 0;
     setDeleteCount(null);
     try {
       const result = await commands.deleteHistoryEntries(
         search.trim() || null,
         savedOnly,
+        expected,
       );
       if (result.status !== "ok") {
         toast.error(t("settings.history.deleteShownError"));
+      } else if (result.data === null) {
+        toast.error(t("settings.history.deleteShownChanged"));
       } else {
         toast.success(
           t("settings.history.deletedShown", { count: result.data }),

@@ -26,7 +26,10 @@ pub fn count_history_entries(
 
 /// Deletes every entry the History page shows for this search and Saved
 /// filter, with its recording, stopping any transcription of them first.
-/// Returns how many were deleted.
+/// `expected` is the count the confirmation named: if a dictation arrived
+/// (or one was deleted) since, nothing is deleted and `None` comes back, so
+/// the user is never asked about one number and loses another. Otherwise
+/// returns how many were deleted.
 #[tauri::command]
 #[specta::specta]
 pub fn delete_history_entries(
@@ -34,15 +37,20 @@ pub fn delete_history_entries(
     jobs: State<'_, Arc<TranscriptionJobManager>>,
     search: Option<String>,
     saved_only: bool,
-) -> Result<u32, String> {
+    expected: u32,
+) -> Result<Option<u32>, String> {
     let entries = history_manager
         .matching_entries(search.as_deref(), saved_only)
         .map_err(|e| e.to_string())?;
+    if u32::try_from(entries.len()).ok() != Some(expected) {
+        return Ok(None);
+    }
     for entry in &entries {
         jobs.cancel(entry.id);
     }
     history_manager
         .delete_entries(&entries)
+        .map(Some)
         .map_err(|e| e.to_string())
 }
 

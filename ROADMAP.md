@@ -11,10 +11,16 @@ without Akshat; local speech only, English only, no Natively code.
 
 ## Current iteration
 
-**Iteration 15 (consolidation and polish only)** is next: no new features. Audit and polish
-Iterations 13–14 and their docs, then Iteration 16 (features). The backlog below is mostly
-blocked on Akshat (download, macOS, phone, live browser checks); a release and the G4/G5 live
-check in todo.md would validate Iterations 4–14 before more features pile up.
+**Iteration 15 (consolidation and polish only).** Built; local checks pass, CI after the push.
+
+1. _Delete shown_ deletes only if the count still matches the one the dialog named (a dictation
+   arriving meanwhile cancels it with a notice), so the number asked about is the number lost.
+2. Style's own apps and sites say they move with the Dictionary file.
+3. Doc audit: the over-long lines in features.md and todo.md rewrapped.
+
+Iteration 16 (features) follows. The backlog below is mostly blocked on Akshat (download, macOS,
+phone, live browser checks); a release and the G4/G5 live check in todo.md would validate
+Iterations 4–15 before more features pile up.
 
 ## Completed iterations
 
