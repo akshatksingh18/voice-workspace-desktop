@@ -1,0 +1,579 @@
+//! English punctuation the recognizer often gets wrong, fixed without a model.
+//!
+//! - A question it ends with a period gets a question mark: "Did the build
+//!   pass." → "Did the build pass?". Only clear question openings count: an
+//!   auxiliary before its subject ("Can you", "Is it", "Did the"), a question
+//!   word before an auxiliary ("What is", "How do", "What time is"), a few
+//!   fixed phrases ("Why not", "What about") and tag endings (", right",
+//!   ", isn't it"). "Do it now.", "Have a good day.", "What I mean is …" and
+//!   "So do I." stay as spoken.
+//! - A clock time written as a decimal gets a colon: "at 3.30" → "at 3:30"
+//!   when am, pm or o'clock follows, or when "at", "around", "until", "till",
+//!   "before" or "after" comes first and the sentence names a day, a part of
+//!   the day or a meeting. Versions, amounts with a unit or "$", and
+//!   percentages stay; a bare price in a sentence with a day ("closed at
+//!   2.30 on Monday") would still change, so no other cue word is used.
+
+use once_cell::sync::Lazy;
+use regex::{Captures, Regex};
+
+/// Applies both fixes; English text only.
+pub fn fix_english_punctuation(text: &str) -> String {
+    mark_questions(&fix_clock_times(text))
+}
+
+// ---------------------------------------------------------------- questions
+
+const MODALS: &[&str] = &[
+    "can",
+    "could",
+    "would",
+    "will",
+    "should",
+    "can't",
+    "couldn't",
+    "wouldn't",
+    "won't",
+    "shouldn't",
+];
+const BE: &[&str] = &[
+    "is", "are", "was", "were", "am", "isn't", "aren't", "wasn't", "weren't",
+];
+const DOES: &[&str] = &["does", "did", "doesn't", "didn't"];
+/// Words that can follow an auxiliary as its subject in a question.
+const SUBJECTS: &[&str] = &[
+    "i",
+    "you",
+    "we",
+    "they",
+    "he",
+    "she",
+    "it",
+    "this",
+    "that",
+    "these",
+    "those",
+    "there",
+    "someone",
+    "somebody",
+    "anyone",
+    "anybody",
+    "everyone",
+    "everybody",
+    "the",
+    "a",
+    "an",
+    "my",
+    "your",
+    "our",
+    "his",
+    "her",
+    "their",
+    "its",
+    "all",
+];
+/// Auxiliaries a question word can come before ("What is", "How do").
+const WH_AUX: &[&str] = &[
+    "is",
+    "are",
+    "was",
+    "were",
+    "do",
+    "does",
+    "did",
+    "can",
+    "could",
+    "would",
+    "will",
+    "should",
+    "shall",
+    "have",
+    "has",
+    "may",
+    "might",
+    "isn't",
+    "aren't",
+    "don't",
+    "doesn't",
+    "didn't",
+    "can't",
+    "won't",
+    "wouldn't",
+    "shouldn't",
+];
+const WH_CONTRACTIONS: &[&str] = &[
+    "what's", "where's", "when's", "who's", "how's", "why's", "what're", "where're", "who're",
+    "how're", "how'd", "what'd", "where'd", "why'd",
+];
+/// Words a question may open with before its question part ("So can you …",
+/// "Hey John, is it …").
+const LEADS: &[&str] = &[
+    "so", "and", "but", "also", "okay", "ok", "oh", "well", "alright", "hey", "hi", "hello",
+    "sorry", "then", "now",
+];
+/// Words with a period that do not end a sentence ("e.g.", "Dr.", "J.").
+const ABBREVIATIONS: &[&str] = &[
+    "mr", "mrs", "ms", "dr", "prof", "st", "vs", "etc", "jr", "sr", "inc", "ltd", "co", "no",
+];
+const BE_LATER: &[&str] = &["is", "are", "was", "were"];
+
+static TAG_ENDING: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(
+        r"(?i),\s+(right|correct|isn't it|aren't (you|they|we)|don't (you|they|we)|doesn't it|didn't (you|it|they|we)|won't (you|it|they)|can't (you|we)|wasn't it|weren't (you|they)|shouldn't (we|i)|haven't (you|we|they))$",
+    )
+    .expect("tag ending pattern")
+});
+
+/// A word as compared: lowercase, curly apostrophes made straight, and the
+/// punctuation around it dropped.
+fn plain(word: &str) -> String {
+    word.replace('\u{2019}', "'")
+        .trim_matches(|c: char| !c.is_alphanumeric() && c != '\'')
+        .to_lowercase()
+}
+
+/// Whether a sentence (without its final period) asks a question.
+fn is_question(sentence: &str) -> bool {
+    let body = sentence
+        .trim()
+        .trim_start_matches("- ")
+        .trim_start_matches(['"', '\u{201c}', '(', '\'']);
+    if TAG_ENDING.is_match(body) {
+        return true;
+    }
+    let raw: Vec<&str> = body.split_whitespace().collect();
+    let words: Vec<String> = raw.iter().map(|word| plain(word)).collect();
+    if words.len() < 2 {
+        return false;
+    }
+    // Skip a lead word ("So", "Hey,") and a name after it ("Hey John,").
+    let mut start = 0;
+    if LEADS.contains(&words[0].as_str()) {
+        start = 1;
+        if !raw[0].ends_with(',') && raw.len() > 2 && raw[1].ends_with(',') {
+            start = 2;
+        }
+    }
+    let rest = &words[start..];
+    let at = |i: usize| rest.get(i).map(String::as_str).unwrap_or("");
+    let (first, second) = (at(0), at(1));
+
+    // Fixed phrases.
+    if matches!(
+        (first, second),
+        ("why", "not") | ("how", "come") | ("what", "about") | ("how", "about") | ("what", "if")
+    ) {
+        return true;
+    }
+    // Inversions need a third word, so "So do I." and "Is it." stay.
+    if rest.len() < 3 {
+        return false;
+    }
+    let subject = SUBJECTS.contains(&second);
+    if (MODALS.contains(&first) || BE.contains(&first) || DOES.contains(&first)) && subject {
+        return true;
+    }
+    match first {
+        "do" | "don't" => return matches!(second, "i" | "you" | "we" | "they"),
+        "have" | "haven't" => return matches!(second, "i" | "you" | "we" | "they"),
+        "has" | "hasn't" => return subject && !matches!(second, "a" | "an"),
+        "shall" | "may" | "might" => return matches!(second, "i" | "we"),
+        _ => {}
+    }
+
+    // "What is …", "How do …", "What time is …", "Where's …"; not "What is
+    // done is done" or "What I mean is …".
+    let be_later = |from: usize| rest[from..].iter().any(|w| BE_LATER.contains(&w.as_str()));
+    if WH_CONTRACTIONS.contains(&first) {
+        return !be_later(1);
+    }
+    let wh = matches!(
+        first,
+        "what" | "where" | "when" | "why" | "who" | "how" | "whose"
+    );
+    if wh && WH_AUX.contains(&second) {
+        return !be_later(2);
+    }
+    // "What time is it", "Which file did you change", "How many people are".
+    if (wh || first == "which") && WH_AUX.contains(&at(2)) {
+        return !be_later(3);
+    }
+    if first == "which" && WH_AUX.contains(&second) && !BE.contains(&second) {
+        return true;
+    }
+    first == "how"
+        && matches!(second, "many" | "much" | "long" | "often" | "far" | "old")
+        && WH_AUX.contains(&at(3))
+}
+
+/// The word just before byte `end`, without its final period.
+fn word_before(text: &str, end: usize) -> &str {
+    text[..end].rsplit(char::is_whitespace).next().unwrap_or("")
+}
+
+/// Whether the period at byte `at` belongs to an abbreviation or an initial.
+fn is_abbreviation(text: &str, at: usize) -> bool {
+    let word = word_before(text, at);
+    let bare = word.trim_start_matches(|c: char| !c.is_alphanumeric());
+    bare.contains('.')
+        || ABBREVIATIONS.contains(&bare.to_lowercase().as_str())
+        || (bare.chars().count() == 1 && bare.chars().all(|c| c.is_alphabetic()))
+}
+
+/// Ends each sentence that asks a question with "?" instead of ".".
+fn mark_questions(text: &str) -> String {
+    // (sentence start, period position) for each sentence ending in a period.
+    let mut periods: Vec<(usize, usize)> = Vec::new();
+    let mut start = 0;
+    let mut chars = text.char_indices().peekable();
+    while let Some((i, c)) = chars.next() {
+        let next = chars.peek().map(|(_, next)| *next);
+        if c == '\n' {
+            start = i + 1;
+        } else if matches!(c, '.' | '!' | '?') && next.is_none_or(char::is_whitespace) {
+            let ends_text = next.is_none_or(|next| next == '\n');
+            if c == '.' && !ends_text && is_abbreviation(text, i) {
+                continue;
+            }
+            if c == '.' {
+                periods.push((start, i));
+            }
+            start = i + 1;
+        }
+    }
+
+    let mut out = String::with_capacity(text.len() + 4);
+    let mut copied = 0;
+    for (start, period) in periods {
+        if !is_question(&text[start..period]) {
+            continue;
+        }
+        out.push_str(&text[copied..period]);
+        // "3 p.m." keeps its period: "3 p.m.?".
+        if word_before(text, period).contains('.') {
+            out.push_str(".?");
+        } else {
+            out.push('?');
+        }
+        copied = period + 1;
+    }
+    out.push_str(&text[copied..]);
+    out
+}
+
+// ------------------------------------------------------------- clock times
+
+static SUFFIXED_TIME: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"(?i)\b(\d{1,2})\.([0-5]\d)(\s?)(a\.m\.|p\.m\.|am\b|pm\b|o'clock\b)")
+        .expect("suffixed time pattern")
+});
+static CUED_TIME: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"(?i)\b(at|around|until|till|before|after)(\s+)(\d{1,2})\.([0-5]\d)\b")
+        .expect("cued time pattern")
+});
+/// Words that show a sentence is about a time of day.
+const TIME_WORDS: &[&str] = &[
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday",
+    "saturday",
+    "sunday",
+    "today",
+    "tomorrow",
+    "tonight",
+    "yesterday",
+    "morning",
+    "afternoon",
+    "evening",
+    "noon",
+    "midnight",
+    "meeting",
+    "meet",
+    "call",
+    "lunch",
+    "dinner",
+    "breakfast",
+    "appointment",
+    "standup",
+    "class",
+    "flight",
+    "train",
+];
+/// Words after a number that make it a quantity, not a time.
+const UNIT_WORDS: &[&str] = &[
+    "dollars",
+    "dollar",
+    "euros",
+    "euro",
+    "pounds",
+    "percent",
+    "million",
+    "billion",
+    "thousand",
+    "kilos",
+    "kg",
+    "km",
+    "miles",
+    "meters",
+    "seconds",
+    "minutes",
+    "hours",
+    "ms",
+    "milliseconds",
+    "gb",
+    "mb",
+    "points",
+    "version",
+];
+
+/// The sentence around bytes `start..end`.
+fn sentence_around(text: &str, start: usize, end: usize) -> &str {
+    let is_end = |(i, c): &(usize, char)| {
+        *c == '\n'
+            || (matches!(*c, '.' | '!' | '?')
+                && text[i + c.len_utf8()..]
+                    .chars()
+                    .next()
+                    .is_none_or(char::is_whitespace))
+    };
+    let from = text[..start]
+        .char_indices()
+        .filter(|item| is_end(item))
+        .last()
+        .map_or(0, |(i, c)| i + c.len_utf8());
+    let to = text[end..]
+        .char_indices()
+        .map(|(i, c)| (end + i, c))
+        .find(|item| is_end(item))
+        .map_or(text.len(), |(i, _)| i);
+    &text[from..to]
+}
+
+/// Whether the number ending at byte `end` goes on as a longer number, a
+/// percentage or a quantity ("2.10.5", "2.30%", "2.30 dollars").
+fn continues_as_quantity(text: &str, end: usize) -> bool {
+    let after = &text[end..];
+    let mut chars = after.chars();
+    match chars.next() {
+        Some('%') => return true,
+        Some('.') if chars.next().is_some_and(|c| c.is_ascii_digit()) => return true,
+        _ => {}
+    }
+    after
+        .split_whitespace()
+        .next()
+        .is_some_and(|word| UNIT_WORDS.contains(&plain(word).as_str()))
+}
+
+/// Whether the character before byte `start` makes the number part of a
+/// longer one or an amount ("1.2.30", "$2.30").
+fn follows_number(text: &str, start: usize) -> bool {
+    text[..start]
+        .chars()
+        .next_back()
+        .is_some_and(|c| c.is_ascii_digit() || matches!(c, '.' | '$' | '€' | '£'))
+}
+
+fn valid_time(hour: &str, max_hour: u32) -> bool {
+    hour.parse::<u32>().is_ok_and(|hour| hour <= max_hour)
+}
+
+/// Writes "3.30 pm" as "3:30 pm", and "at 3.30" as "at 3:30" when the
+/// sentence is about a time of day.
+fn fix_clock_times(text: &str) -> String {
+    let suffixed = SUFFIXED_TIME.replace_all(text, |caps: &Captures| {
+        let whole = caps.get(0).expect("match");
+        let hour = &caps[1];
+        if follows_number(text, whole.start())
+            || !valid_time(hour, 12)
+            || hour.parse::<u32>() == Ok(0)
+        {
+            return whole.as_str().to_string();
+        }
+        format!("{hour}:{}{}{}", &caps[2], &caps[3], &caps[4])
+    });
+    let text: &str = suffixed.as_ref();
+    CUED_TIME
+        .replace_all(text, |caps: &Captures| {
+            let whole = caps.get(0).expect("match");
+            let about_time = sentence_around(text, whole.start(), whole.end())
+                .split(|c: char| !c.is_alphanumeric())
+                .any(|word| TIME_WORDS.contains(&word.to_lowercase().as_str()));
+            if !about_time || !valid_time(&caps[3], 23) || continues_as_quantity(text, whole.end())
+            {
+                return whole.as_str().to_string();
+            }
+            format!("{}{}{}:{}", &caps[1], &caps[2], &caps[3], &caps[4])
+        })
+        .into_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn questions_get_a_question_mark() {
+        let cases = [
+            (
+                "Did the build pass. If not, check the logs.",
+                "Did the build pass? If not, check the logs.",
+            ),
+            ("Can you send me the file.", "Can you send me the file?"),
+            (
+                "Hey John, can you send me the file.",
+                "Hey John, can you send me the file?",
+            ),
+            ("Hey, is it ready yet.", "Hey, is it ready yet?"),
+            (
+                "So what is the plan for tomorrow.",
+                "So what is the plan for tomorrow?",
+            ),
+            ("What time is it now.", "What time is it now?"),
+            ("How are you doing today.", "How are you doing today?"),
+            (
+                "Are we still meeting at 3 pm.",
+                "Are we still meeting at 3 pm?",
+            ),
+            (
+                "Would you like coffee or tea.",
+                "Would you like coffee or tea?",
+            ),
+            ("Should I send it now.", "Should I send it now?"),
+            (
+                "Do you know what time it is.",
+                "Do you know what time it is?",
+            ),
+            ("Why not.", "Why not?"),
+            ("What about tomorrow.", "What about tomorrow?"),
+            ("Where's the report.", "Where's the report?"),
+            ("How many people are coming.", "How many people are coming?"),
+            ("Which file did you change.", "Which file did you change?"),
+            ("Has the deploy finished.", "Has the deploy finished?"),
+            ("Haven't you seen it yet.", "Haven't you seen it yet?"),
+            ("That works for you, right.", "That works for you, right?"),
+            ("It's ready, isn't it.", "It's ready, isn't it?"),
+            ("Can we meet at 3 p.m.", "Can we meet at 3 p.m.?"),
+            ("Did you email J. Smith.", "Did you email J. Smith?"),
+            (
+                "We're done. Are you coming. See you there.",
+                "We're done. Are you coming? See you there.",
+            ),
+            ("Shall we start now.", "Shall we start now?"),
+            ("Is there a fix for it.", "Is there a fix for it?"),
+            (
+                "Is it ready.\nShip it today.",
+                "Is it ready?\nShip it today.",
+            ),
+            ("Can\u{2019}t you see it.", "Can\u{2019}t you see it?"),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(fix_english_punctuation(input), expected, "{input}");
+        }
+    }
+
+    #[test]
+    fn statements_keep_their_period() {
+        let prose = [
+            "Do it now.",
+            "Do the dishes later.",
+            "Have a good day.",
+            "Have the team review it.",
+            "Had I known, I would have called.",
+            "May the best team win.",
+            "What I mean is we need more time.",
+            "What's done is done.",
+            "What is important is the timeline.",
+            "When you get there, call me.",
+            "How long it takes depends on the load.",
+            "Where we go next is up to you.",
+            "Will Smith is here.",
+            "Turn right.",
+            "So do I.",
+            "Is it.",
+            "Which is why we left early.",
+            "I wonder whether it is ready.",
+            "Is it ready!",
+            "Is it ready?",
+            "Use version 2.10, not 2.1.",
+            "That is how it works.",
+            "Thanks, see you at 3 p.m. tomorrow.",
+            "Can",
+            "Who knows what happens next.",
+            "Ask him whether you can come.",
+            "Run cargo build --release",
+            "Please review the e.g. section today.",
+        ];
+        for sentence in prose {
+            assert_eq!(fix_english_punctuation(sentence), sentence, "{sentence}");
+        }
+    }
+
+    #[test]
+    fn clock_times_get_a_colon() {
+        let cases = [
+            (
+                "Please move the planning call to Thursday at 3.30, not Friday.",
+                "Please move the planning call to Thursday at 3:30, not Friday.",
+            ),
+            ("Let's meet at 7.15 pm.", "Let's meet at 7:15 pm."),
+            (
+                "It starts at 10.45 a.m. sharp.",
+                "It starts at 10:45 a.m. sharp.",
+            ),
+            (
+                "Call me tomorrow around 4.30.",
+                "Call me tomorrow around 4:30.",
+            ),
+            (
+                "The flight lands at 18.05 tonight.",
+                "The flight lands at 18:05 tonight.",
+            ),
+            ("Dinner is at 8.00 PM.", "Dinner is at 8:00 PM."),
+            ("Wake me at 6.30 o'clock.", "Wake me at 6:30 o'clock."),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(fix_english_punctuation(input), expected, "{input}");
+        }
+    }
+
+    #[test]
+    fn decimals_that_are_not_times_stay() {
+        let prose = [
+            "Use version 2.1, not 2.10. The timeout is 15 milliseconds.",
+            "The price went up by 2.30 today.",
+            "Raise it by 2.30 percent tomorrow.",
+            "We pay $2.30 at lunch.",
+            "Upgrade to 3.30 at the meeting.",
+            "The ratio is at 1.25.",
+            "Version 3.30 ships tomorrow at noon.",
+            "Set it to 2.10.5 at the meeting.",
+            "Lunch is at 3.75 dollars.",
+            "Meet at 25.30 tomorrow.",
+            "The rate was at 2.30% on Monday.",
+        ];
+        for sentence in prose {
+            let fixed = fix_english_punctuation(sentence);
+            assert!(!fixed.contains(':'), "{sentence} → {fixed}");
+        }
+    }
+
+    #[test]
+    fn the_labs_fixtures_come_out_right() {
+        // E01 and T07 as the recognizer wrote them.
+        assert_eq!(
+            fix_english_punctuation(
+                "Please move the planning call to Thursday at 3.30, not Friday."
+            ),
+            "Please move the planning call to Thursday at 3:30, not Friday."
+        );
+        assert_eq!(
+            fix_english_punctuation(
+                "Did the build pass. If not, check the logs, fix the test, and run it again."
+            ),
+            "Did the build pass? If not, check the logs, fix the test, and run it again."
+        );
+    }
+}

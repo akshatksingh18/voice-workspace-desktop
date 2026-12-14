@@ -1782,7 +1782,10 @@ fn post_process_transcription_text(
             .language()
             .is_some_and(|language| language.starts_with("en"))
         {
-            crate::audio_toolkit::ensure_final_period(&formatted)
+            // Questions get "?" and decimal clock times a colon ("3.30" → "3:30").
+            crate::audio_toolkit::fix_english_punctuation(
+                &crate::audio_toolkit::ensure_final_period(&formatted),
+            )
         } else {
             formatted
         };
