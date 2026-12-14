@@ -9,6 +9,43 @@ use std::sync::Arc;
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
 
+/// How many entries the History page shows for this search and Saved filter,
+/// for the "Delete shown" confirmation.
+#[tauri::command]
+#[specta::specta]
+pub fn count_history_entries(
+    history_manager: State<'_, Arc<HistoryManager>>,
+    search: Option<String>,
+    saved_only: bool,
+) -> Result<u32, String> {
+    history_manager
+        .matching_entries(search.as_deref(), saved_only)
+        .map(|entries| u32::try_from(entries.len()).unwrap_or(u32::MAX))
+        .map_err(|e| e.to_string())
+}
+
+/// Deletes every entry the History page shows for this search and Saved
+/// filter, with its recording, stopping any transcription of them first.
+/// Returns how many were deleted.
+#[tauri::command]
+#[specta::specta]
+pub fn delete_history_entries(
+    history_manager: State<'_, Arc<HistoryManager>>,
+    jobs: State<'_, Arc<TranscriptionJobManager>>,
+    search: Option<String>,
+    saved_only: bool,
+) -> Result<u32, String> {
+    let entries = history_manager
+        .matching_entries(search.as_deref(), saved_only)
+        .map_err(|e| e.to_string())?;
+    for entry in &entries {
+        jobs.cancel(entry.id);
+    }
+    history_manager
+        .delete_entries(&entries)
+        .map_err(|e| e.to_string())
+}
+
 /// Asks where to save, then writes the History entries matching the page's
 /// search and Saved filter as Markdown, with local times
 /// (`utc_offset_minutes`, east positive). Returns how many were written;

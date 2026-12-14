@@ -37,6 +37,7 @@ import {
 import { formatDateTime } from "@/utils/dateFormat";
 import { AudioPlayer, AudioPlayerGroup } from "../../ui/AudioPlayer";
 import { Button } from "../../ui/Button";
+import { Dialog } from "../../ui/Dialog";
 import { Input } from "../../ui/Input";
 import { Textarea } from "../../ui/Textarea";
 import { copyToClipboard } from "./clipboard";
@@ -343,6 +344,41 @@ export const HistorySettings: React.FC = () => {
     }
   };
 
+  // "Delete shown": the count asked first, so the confirmation can name it.
+  const [deleteCount, setDeleteCount] = useState<number | null>(null);
+  const askDeleteShown = async () => {
+    try {
+      const result = await commands.countHistoryEntries(
+        search.trim() || null,
+        savedOnly,
+      );
+      if (result.status === "ok" && result.data > 0) {
+        setDeleteCount(result.data);
+      }
+    } catch (error) {
+      console.error("Failed to count history entries:", error);
+    }
+  };
+  const deleteShown = async () => {
+    setDeleteCount(null);
+    try {
+      const result = await commands.deleteHistoryEntries(
+        search.trim() || null,
+        savedOnly,
+      );
+      if (result.status !== "ok") {
+        toast.error(t("settings.history.deleteShownError"));
+      } else {
+        toast.success(
+          t("settings.history.deletedShown", { count: result.data }),
+        );
+      }
+    } catch {
+      toast.error(t("settings.history.deleteShownError"));
+    }
+    loadPage();
+  };
+
   // Writes what the page shows now (search and Saved filter) to a file.
   const exportHistory = async () => {
     try {
@@ -471,7 +507,44 @@ export const HistorySettings: React.FC = () => {
             />
             {t("settings.history.savedOnly")}
           </Button>
+          <Button
+            onClick={askDeleteShown}
+            variant="danger-ghost"
+            size="sm"
+            className="flex items-center gap-1.5 shrink-0"
+            disabled={entries.length === 0}
+            title={t("settings.history.deleteShownHint")}
+          >
+            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+            {t("settings.history.deleteShown")}
+          </Button>
         </div>
+        <Dialog
+          open={deleteCount !== null}
+          title={t("settings.history.deleteShownTitle", {
+            count: deleteCount ?? 0,
+          })}
+          closeLabel={t("settings.history.cancel")}
+          onOpenChange={(open) => {
+            if (!open) setDeleteCount(null);
+          }}
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setDeleteCount(null)}>
+                {t("settings.history.cancel")}
+              </Button>
+              <Button variant="danger" onClick={deleteShown}>
+                {t("settings.history.deleteShownConfirm")}
+              </Button>
+            </>
+          }
+        >
+          <p className="text-sm text-ink-2">
+            {search.trim() || savedOnly
+              ? t("settings.history.deleteShownBodyFiltered")
+              : t("settings.history.deleteShownBody")}
+          </p>
+        </Dialog>
         <div className="bg-background border border-line rounded-lg overflow-visible">
           {content}
         </div>

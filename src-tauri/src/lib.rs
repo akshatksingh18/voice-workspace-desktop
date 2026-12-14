@@ -791,6 +791,8 @@ pub fn run(cli_args: CliArgs) {
             commands::history::edit_history_entry_text,
             commands::history::get_usage_stats,
             commands::history::export_history,
+            commands::history::count_history_entries,
+            commands::history::delete_history_entries,
             commands::history::get_usage_totals,
             commands::history::get_audio_file_path,
             commands::history::get_recording_duration,

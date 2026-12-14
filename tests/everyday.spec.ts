@@ -137,6 +137,26 @@ const installBackend = (options: { spoken: string[] }) => {
       return target;
     },
     get_usage_stats: () => backend.usage,
+    count_history_entries: ({ search, savedOnly }) =>
+      history.filter(
+        (e) =>
+          (!savedOnly || e.saved) &&
+          (!search ||
+            e.transcription_text.toLowerCase().includes(search.toLowerCase())),
+      ).length,
+    delete_history_entries: ({ search, savedOnly }) => {
+      const before = history.length;
+      const keep = history.filter(
+        (e) =>
+          !(
+            (!savedOnly || e.saved) &&
+            (!search ||
+              e.transcription_text.toLowerCase().includes(search.toLowerCase()))
+          ),
+      );
+      history.splice(0, history.length, ...keep);
+      return before - history.length;
+    },
     export_history: ({ search, savedOnly }) => {
       backend.exports.push({ search, savedOnly });
       const term = (search ?? "").toLowerCase();
@@ -663,6 +683,42 @@ test.describe("Everyday screens", () => {
         { search: null, savedOnly: true },
         { search: "no such words", savedOnly: false },
       ]);
+  });
+
+  test("Delete shown deletes only what the search lists, after asking", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await goTo(page, "History");
+    await expect(page.getByText("Lunch moved to noon.")).toBeVisible();
+    await page.getByPlaceholder("Search dictations").fill("kubernetes");
+    await expect(page.getByText("Lunch moved to noon.")).toHaveCount(0);
+    const deleteShown = page.getByRole("button", { name: "Delete shown" });
+
+    // Cancelling keeps everything.
+    await deleteShown.click();
+    const dialog = page.getByRole("dialog", { name: "Delete 1 entry?" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText(/match the search and filter/)).toBeVisible();
+    await shot(page, "delete shown");
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(
+      page.getByText("Deploy the Kubernetes cluster tonight."),
+    ).toBeVisible();
+
+    await deleteShown.click();
+    await page
+      .getByRole("dialog", { name: "Delete 1 entry?" })
+      .getByRole("button", { name: "Delete", exact: true })
+      .click();
+    await expect(page.getByText("Deleted 1 entry")).toBeVisible();
+    await expect(
+      page.getByText("Deploy the Kubernetes cluster tonight."),
+    ).toHaveCount(0);
+    await expect(deleteShown).toBeDisabled();
+    await page.getByPlaceholder("Search dictations").fill("");
+    await expect(page.getByText("Lunch moved to noon.")).toBeVisible();
   });
 
   test("editing an entry offers the fix as a Word Replacement", async ({

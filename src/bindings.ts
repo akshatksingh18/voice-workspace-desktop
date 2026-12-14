@@ -1015,6 +1015,31 @@ async importDictionary() : Promise<Result<DictionaryImport | null, string>> {
 }
 },
 /**
+ * How many entries the History page shows for this search and Saved filter,
+ * for the "Delete shown" confirmation.
+ */
+async countHistoryEntries(search: string | null, savedOnly: boolean) : Promise<Result<number, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("count_history_entries", { search, savedOnly }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Deletes every entry the History page shows for this search and Saved
+ * filter, with its recording, stopping any transcription of them first.
+ * Returns how many were deleted.
+ */
+async deleteHistoryEntries(search: string | null, savedOnly: boolean) : Promise<Result<number, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_history_entries", { search, savedOnly }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Asks where to save, then writes the History entries matching the page's
  * search and Saved filter as Markdown, with local times
  * (`utc_offset_minutes`, east positive). Returns how many were written;

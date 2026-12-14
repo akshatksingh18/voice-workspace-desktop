@@ -154,6 +154,9 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     Markdown file the user picks: a heading per entry with its local date and time, the source
     file and "saved", then the delivered text; newest first, entries without text left out.
     Nothing matching shows a notice instead of a save dialog; the button's tooltip says so.
+  - _Delete shown_ in History deletes every entry the page lists (its search and Saved filter;
+    saved entries included) and their recordings, after a confirmation that gives the count;
+    transcriptions of them are stopped first, and the rows go in one transaction.
 
   Rust tests (saved filter, editing, usage), a bun test of the suggestions and Playwright (the
   Dictionary page with rule editing, the Saved filter, an edit that offers and adds a rule, the

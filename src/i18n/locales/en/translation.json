@@ -872,7 +872,18 @@
       "exported_other": "Saved {{count}} entries to a Markdown file",
       "exportNothing": "Nothing to export: no entries match",
       "exportError": "Could not export History",
-      "exportHint": "Save the entries shown, with the search and Saved filter, to a Markdown file"
+      "exportHint": "Save the entries shown, with the search and Saved filter, to a Markdown file",
+      "cancel": "Cancel",
+      "deleteShown": "Delete shown",
+      "deleteShownHint": "Delete every entry listed, with the search and Saved filter, and its recording",
+      "deleteShownTitle_one": "Delete {{count}} entry?",
+      "deleteShownTitle_other": "Delete {{count}} entries?",
+      "deleteShownBody": "This deletes every History entry, saved ones included, and their recordings. It cannot be undone.",
+      "deleteShownBodyFiltered": "This deletes the entries that match the search and filter, saved ones included, and their recordings. The rest stay. It cannot be undone.",
+      "deleteShownConfirm": "Delete",
+      "deletedShown_one": "Deleted {{count}} entry",
+      "deletedShown_other": "Deleted {{count}} entries",
+      "deleteShownError": "Could not delete the entries"
     },
     "debug": {
       "title": "Debug",

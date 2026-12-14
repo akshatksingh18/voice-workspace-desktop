@@ -992,6 +992,43 @@ impl HistoryManager {
         Ok(())
     }
 
+    /// Deletes these entries and their recordings in one go (History's
+    /// "Delete shown"). Returns how many rows were deleted.
+    pub fn delete_entries(&self, entries: &[HistoryEntry]) -> Result<u32> {
+        for entry in entries {
+            let file_path = self.get_audio_file_path(&entry.file_name);
+            if file_path.exists() {
+                if let Err(e) = fs::remove_file(&file_path) {
+                    error!("Failed to delete audio file {}: {}", entry.file_name, e);
+                }
+            }
+        }
+        let ids: Vec<i64> = entries.iter().map(|entry| entry.id).collect();
+        let mut conn = self.get_connection()?;
+        let deleted = Self::delete_ids_with_conn(&mut conn, &ids)?;
+        debug!("Deleted {} history entries", deleted);
+        for id in ids {
+            if let Err(e) = (HistoryUpdatePayload::Deleted { id }).emit(&self.app_handle) {
+                error!("Failed to emit history-updated event: {}", e);
+            }
+        }
+        Ok(deleted)
+    }
+
+    fn delete_ids_with_conn(conn: &mut Connection, ids: &[i64]) -> Result<u32> {
+        let transaction = conn.transaction()?;
+        let mut deleted = 0u32;
+        {
+            let mut stmt =
+                transaction.prepare("DELETE FROM transcription_history WHERE id = ?1")?;
+            for id in ids {
+                deleted += stmt.execute(params![id])? as u32;
+            }
+        }
+        transaction.commit()?;
+        Ok(deleted)
+    }
+
     fn format_timestamp_title(&self, timestamp: i64) -> String {
         if let Some(utc_datetime) = DateTime::from_timestamp(timestamp, 0) {
             // Convert UTC to local timezone
@@ -1091,6 +1128,33 @@ mod tests {
         );
         assert_eq!(texts(Some("lunch"), true), ["first note about lunch"]);
         assert_eq!(texts(None, false).len(), 3);
+    }
+
+    #[test]
+    fn deleting_the_matching_entries_keeps_the_rest() {
+        let mut conn = setup_conn();
+        insert_entry(&conn, 100, "lunch at noon", None);
+        insert_entry(&conn, 200, "dinner at eight", None);
+        insert_entry(&conn, 300, "lunch on Friday", None);
+        let matching: Vec<i64> =
+            HistoryManager::query_history_page(&conn, None, None, Some("lunch"), false)
+                .expect("page")
+                .entries
+                .iter()
+                .map(|entry| entry.id)
+                .collect();
+        let deleted = HistoryManager::delete_ids_with_conn(&mut conn, &matching).expect("delete");
+        assert_eq!(deleted, 2);
+        let left = HistoryManager::query_history_page(&conn, None, None, None, false)
+            .expect("rest")
+            .entries;
+        assert_eq!(left.len(), 1);
+        assert_eq!(left[0].transcription_text, "dinner at eight");
+        // Deleting ids that are already gone deletes nothing.
+        assert_eq!(
+            HistoryManager::delete_ids_with_conn(&mut conn, &matching).expect("again"),
+            0
+        );
     }
 
     fn insert_entry(conn: &Connection, timestamp: i64, text: &str, post_processed: Option<&str>) {

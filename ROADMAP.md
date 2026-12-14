@@ -11,10 +11,17 @@ without Akshat; local speech only, English only, no Natively code.
 
 ## Current iteration
 
-**Iteration 13 (features)** is next, then 14, then Iteration 15 (consolidation and polish
-only). Spec the batch here before any code. The backlog below is mostly blocked on Akshat
-(download, macOS, phone, live browser checks); a release and the G4/G5 live check in todo.md
-would validate Iterations 4–12 before more features pile up.
+**Iteration 13 (features, benchmarked against Wispr Flow's delete-all history).** Built; local
+checks pass (Rust does not build on this laptop), CI after the push.
+
+1. History's _Delete shown_: deletes every entry the page lists (search and Saved filter,
+   saved entries included) with its recording, after a dialog naming the count; running
+   transcriptions of them stop first (`count_history_entries`, `delete_history_entries`).
+2. Rust test of the matching delete; Playwright for cancel, confirm, the toast and what stays.
+
+Iteration 14 (features) follows, then Iteration 15 (consolidation and polish only). The backlog
+below is mostly blocked on Akshat (download, macOS, phone, live browser checks); a release and
+the G4/G5 live check in todo.md would validate Iterations 4–13 before more features pile up.
 
 ## Completed iterations
 
