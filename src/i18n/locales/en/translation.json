@@ -883,7 +883,8 @@
       "deleteShownConfirm": "Delete",
       "deletedShown_one": "Deleted {{count}} entry",
       "deletedShown_other": "Deleted {{count}} entries",
-      "deleteShownError": "Could not delete the entries"
+      "deleteShownError": "Could not delete the entries",
+      "close": "Close"
     },
     "debug": {
       "title": "Debug",

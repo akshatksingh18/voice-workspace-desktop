@@ -524,7 +524,7 @@ export const HistorySettings: React.FC = () => {
           title={t("settings.history.deleteShownTitle", {
             count: deleteCount ?? 0,
           })}
-          closeLabel={t("settings.history.cancel")}
+          closeLabel={t("settings.history.close")}
           onOpenChange={(open) => {
             if (!open) setDeleteCount(null);
           }}
