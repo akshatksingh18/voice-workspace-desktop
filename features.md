@@ -173,10 +173,12 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     snippet already saved (`update_snippets` drops repeats). `{date}`, `{day}`, `{time}` and `{isodate}` in the saved
     text are filled with the local date and time when it is written ("December 14, 2026",
     "Monday", "3:05 PM", "2026-12-14"); other braces stay as typed.
-  - _Export_ and _Import_ (Dictionary page) save Custom Words, Word Replacements and Snippets as
-    one JSON file and add a file's new entries, keeping what is already there (words compare
-    without case, rules by the phrase heard, snippets by cue); the toast counts what was added
-    and skipped. Files over 2 MB or not marked as a Voice Workspace dictionary are refused.
+  - _Export_ and _Import_ (Dictionary page) save Custom Words, Word Replacements, Snippets and
+    Style's own apps and sites as one JSON file (version 2; version 1 files still import) and add
+    a file's new entries, keeping what is already there (words compare without case, rules by the
+    phrase heard, snippets by cue, apps and sites by cleaned name, up to 50); the toast counts
+    what was added and skipped. Files over 2 MB or not marked as a Voice Workspace dictionary are
+    refused.
   - _All time_ on Status: dictations and words History keeps, and the run of days with a
     dictation up to today (or yesterday), split at local midnight.
   - _Custom Words_ take several words at once, separated by commas, semicolons or line breaks;

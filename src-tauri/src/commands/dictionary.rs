@@ -1,8 +1,11 @@
-//! Moving the Dictionary (Custom Words, Word Replacements and Snippets)
-//! between computers as one JSON file.
+//! Moving the Dictionary (Custom Words, Word Replacements and Snippets) and
+//! Style's own apps and sites between computers as one JSON file.
 
+use crate::app_style::{normalize_app_name, MAX_OWN_APPS};
 use crate::audio_toolkit::{cue_can_be_inline, cue_key};
-use crate::settings::{get_settings, write_settings, AppSettings, Snippet, WordReplacement};
+use crate::settings::{
+    get_settings, write_settings, AppSettings, AppStyleApp, Snippet, WordReplacement,
+};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::collections::HashSet;
@@ -30,6 +33,9 @@ pub struct DictionaryFile {
     pub word_replacements: Vec<WordReplacement>,
     #[serde(default)]
     pub snippets: Vec<Snippet>,
+    /// Style's "Your own apps and sites" (version 2; older files have none).
+    #[serde(default)]
+    pub app_style_apps: Vec<AppStyleApp>,
 }
 
 /// What an import added, and how many entries it skipped as repeats or
@@ -39,21 +45,24 @@ pub struct DictionaryImport {
     pub words: u32,
     pub rules: u32,
     pub snippets: u32,
+    pub apps: u32,
     pub skipped: u32,
 }
 
 fn export_file(settings: &AppSettings) -> DictionaryFile {
     DictionaryFile {
         kind: FILE_KIND.to_string(),
-        version: 1,
+        version: 2,
         custom_words: settings.custom_words.clone(),
         word_replacements: settings.word_replacements.clone(),
         snippets: settings.snippets.clone(),
+        app_style_apps: settings.app_style_apps.clone(),
     }
 }
 
 /// Adds the file's entries that are new, keeping everything already there.
-/// Words compare ignoring case, rules by the phrase heard, snippets by cue.
+/// Words compare ignoring case, rules by the phrase heard, snippets by cue,
+/// own apps and sites by their cleaned name (the kind already set wins).
 pub fn merge_dictionary(settings: &mut AppSettings, file: DictionaryFile) -> DictionaryImport {
     let mut result = DictionaryImport::default();
 
@@ -122,6 +131,27 @@ pub fn merge_dictionary(settings: &mut AppSettings, file: DictionaryFile) -> Dic
         settings.snippets.push(Snippet { cue, text, inline });
         result.snippets += 1;
     }
+
+    let mut names: HashSet<String> = settings
+        .app_style_apps
+        .iter()
+        .map(|app| normalize_app_name(&app.name))
+        .collect();
+    for app in file.app_style_apps {
+        let name = normalize_app_name(&app.name);
+        if name.is_empty()
+            || settings.app_style_apps.len() >= MAX_OWN_APPS
+            || !names.insert(name.clone())
+        {
+            result.skipped += 1;
+            continue;
+        }
+        settings.app_style_apps.push(AppStyleApp {
+            name,
+            kind: app.kind,
+        });
+        result.apps += 1;
+    }
     result
 }
 
@@ -184,6 +214,14 @@ fn parse_dictionary(text: &str) -> Result<DictionaryFile, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::settings::StyleKind;
+
+    fn own(name: &str, kind: StyleKind) -> AppStyleApp {
+        AppStyleApp {
+            name: name.to_string(),
+            kind,
+        }
+    }
 
     fn rule(from: &str, to: &str) -> WordReplacement {
         WordReplacement {
@@ -206,6 +244,10 @@ mod tests {
             custom_words: vec!["Kubernetes".to_string()],
             word_replacements: vec![rule("cuba ernets", "Kubernetes")],
             snippets: vec![snippet("my address", "1 Main Street", true)],
+            app_style_apps: vec![
+                own("notion", StyleKind::Work),
+                own("google docs", StyleKind::Email),
+            ],
             ..Default::default()
         };
         let json = serde_json::to_string(&export_file(&first)).unwrap();
@@ -213,6 +255,7 @@ mod tests {
         let mut second = AppSettings {
             custom_words: vec!["kubernetes".to_string()],
             word_replacements: vec![rule("Cuba Ernets", "K8s")],
+            app_style_apps: vec![own("Notion.exe", StyleKind::Personal)],
             ..Default::default()
         };
         let result = merge_dictionary(&mut second, parse_dictionary(&json).unwrap());
@@ -223,10 +266,18 @@ mod tests {
                 words: 0,
                 rules: 0,
                 snippets: 1,
-                skipped: 2
+                apps: 1,
+                skipped: 3
             }
         );
         assert_eq!(second.word_replacements, vec![rule("Cuba Ernets", "K8s")]);
+        assert_eq!(
+            second.app_style_apps,
+            vec![
+                own("Notion.exe", StyleKind::Personal),
+                own("google docs", StyleKind::Email)
+            ]
+        );
         assert_eq!(
             second.snippets,
             vec![snippet("my address", "1 Main Street", true)]
@@ -234,8 +285,33 @@ mod tests {
 
         // Importing the same file twice adds nothing.
         let again = merge_dictionary(&mut first, parse_dictionary(&json).unwrap());
-        assert_eq!(again.words + again.rules + again.snippets, 0);
-        assert_eq!(again.skipped, 3);
+        assert_eq!(again.words + again.rules + again.snippets + again.apps, 0);
+        assert_eq!(again.skipped, 5);
+    }
+
+    #[test]
+    fn a_version_one_file_still_imports_and_own_apps_are_capped() {
+        let old =
+            format!("{{\"kind\": \"{FILE_KIND}\", \"version\": 1, \"custom_words\": [\"Redis\"]}}");
+        let mut settings = AppSettings::default();
+        let result = merge_dictionary(&mut settings, parse_dictionary(&old).unwrap());
+        assert_eq!((result.words, result.apps, result.skipped), (1, 0, 0));
+
+        let mut full = AppSettings {
+            app_style_apps: (0..MAX_OWN_APPS)
+                .map(|i| own(&format!("app{i}"), StyleKind::Other))
+                .collect(),
+            ..Default::default()
+        };
+        let file = DictionaryFile {
+            kind: FILE_KIND.to_string(),
+            version: 2,
+            app_style_apps: vec![own("slack", StyleKind::Work), own("  ", StyleKind::Work)],
+            ..Default::default()
+        };
+        let result = merge_dictionary(&mut full, file);
+        assert_eq!((result.apps, result.skipped), (0, 2));
+        assert_eq!(full.app_style_apps.len(), MAX_OWN_APPS);
     }
 
     #[test]
@@ -250,6 +326,7 @@ mod tests {
             word_replacements: vec![rule("", "x"), rule("jay son", "JSON")],
             // A one-word cue cannot expand inside a sentence.
             snippets: vec![snippet("sig", "Best, Sam", true), snippet("um", "x", false)],
+            ..Default::default()
         };
         let mut settings = AppSettings::default();
         let result = merge_dictionary(&mut settings, file);
@@ -259,6 +336,7 @@ mod tests {
                 words: 1,
                 rules: 1,
                 snippets: 1,
+                apps: 0,
                 skipped: 4
             }
         );

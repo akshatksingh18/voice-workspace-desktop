@@ -1797,7 +1797,7 @@ streak_days: number }
  * What an import added, and how many entries it skipped as repeats or
  * unusable.
  */
-export type DictionaryImport = { words: number; rules: number; snippets: number; skipped: number }
+export type DictionaryImport = { words: number; rules: number; snippets: number; apps: number; skipped: number }
 /**
  * The kinds of app a style can be set for, as stored in settings.
  */

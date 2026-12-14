@@ -177,7 +177,11 @@ const installBackend = (options: { spoken: string[] }) => {
         ...(settings.word_replacements ?? []),
         { from: "jay son", to: "JSON" },
       ];
-      return { words: 0, rules: 1, snippets: 0, skipped: 2 };
+      settings.app_style_apps = [
+        ...(settings.app_style_apps ?? []),
+        { name: "notion", kind: "work" },
+      ];
+      return { words: 0, rules: 1, snippets: 0, apps: 1, skipped: 2 };
     },
     get_recording_duration: ({ fileName }) =>
       fileName === "handy-3.wav" ? 4.6 : 61,
@@ -611,11 +615,16 @@ test.describe("Everyday screens", () => {
     await page.getByRole("button", { name: "Import", exact: true }).click();
     await expect(
       page.getByText(
-        "New from the file: words 0, rules 1, snippets 0; skipped 2",
+        "New from the file: words 0, rules 1, snippets 0, own apps and sites 1; skipped 2",
       ),
     ).toBeVisible();
     await page.getByRole("button", { name: "Export", exact: true }).click();
     await expect(page.getByText("Dictionary saved")).toBeVisible();
+    // The imported app shows on the Style page under its kind.
+    await goTo(page, "Style");
+    await expect(
+      page.getByRole("button", { name: "Remove notion" }),
+    ).toBeVisible();
   });
 
   test("selected words can be added to Custom Words", async ({ page }) => {

@@ -11,10 +11,17 @@ without Akshat; local speech only, English only, no Natively code.
 
 ## Current iteration
 
-**Iteration 14 (features)** is next, then Iteration 15 (consolidation and polish only). Spec
-the batch here before any code. The backlog below is mostly blocked on Akshat (download,
-macOS, phone, live browser checks); a release and the G4/G5 live check in todo.md would
-validate Iterations 4–13 before more features pile up.
+**Iteration 14 (features; laptop-to-laptop setup, as Wispr Flow's account sync carries it).**
+Built; local checks pass (Rust does not build on this laptop), CI after the push.
+
+1. The Dictionary file also carries Style's own apps and sites (version 2; version 1 files still
+   import); an import adds new names, keeps the kind already set for a name and stops at 50.
+2. Rust tests of the merge, an old file and the cap; Playwright for the toast and the imported
+   app on the Style page.
+
+Iteration 15 (consolidation and polish only) follows. The backlog below is mostly blocked on
+Akshat (download, macOS, phone, live browser checks); a release and the G4/G5 live check in
+todo.md would validate Iterations 4–14 before more features pile up.
 
 ## Completed iterations
 

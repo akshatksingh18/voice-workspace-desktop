@@ -39,12 +39,13 @@ export const DictionarySettings: React.FC = () => {
       }
       if (!result.data) return;
       await refreshSettings();
-      const { words, rules, snippets, skipped } = result.data;
+      const { words, rules, snippets, apps, skipped } = result.data;
       toast.success(
         t("dictionary.imported", {
           words,
           rules,
           snippets,
+          apps,
           skipped,
         }),
       );

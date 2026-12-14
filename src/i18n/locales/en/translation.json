@@ -97,12 +97,12 @@
       "inlineTag": "inside sentences too"
     },
     "export": "Export",
-    "exportHint": "Save Custom Words, Word Replacements and Snippets to a file",
+    "exportHint": "Save Custom Words, Word Replacements, Snippets and Style's own apps and sites to a file",
     "exported": "Dictionary saved",
     "exportError": "Could not save the dictionary",
     "import": "Import",
     "importHint": "Add the entries from a dictionary file; what you have now is kept",
-    "imported": "New from the file: words {{words}}, rules {{rules}}, snippets {{snippets}}; skipped {{skipped}}",
+    "imported": "New from the file: words {{words}}, rules {{rules}}, snippets {{snippets}}, own apps and sites {{apps}}; skipped {{skipped}}",
     "importError": "Could not import the dictionary"
   },
   "onboarding": {
