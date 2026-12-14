@@ -16,6 +16,7 @@ const installBackend = (options: { spoken: string[] }) => {
     text: string,
     uncorrected?: string,
     saved = false,
+    app: string | null = null,
   ) => ({
     id,
     file_name: `handy-${id}.wav`,
@@ -28,6 +29,7 @@ const installBackend = (options: { spoken: string[] }) => {
     post_process_requested: false,
     source_name: null,
     uncorrected_text: uncorrected ?? null,
+    app_name: app,
   });
   const history = [
     entry(3, "Deploy the Kubernetes cluster tonight."),
@@ -35,6 +37,8 @@ const installBackend = (options: { spoken: string[] }) => {
       2,
       "Lunch moved to noon.",
       "Lunch moved to one. Sorry, lunch moved to noon.",
+      false,
+      "Slack",
     ),
     entry(1, "Water the beans.", undefined, true),
   ];
@@ -123,7 +127,8 @@ const installBackend = (options: { spoken: string[] }) => {
         (e) =>
           (!savedOnly || e.saved) &&
           (!term ||
-            (e.title + " " + e.transcription_text)
+            [e.title, e.transcription_text, e.app_name ?? ""]
+              .join(" ")
               .toLowerCase()
               .includes(term)),
       );
@@ -699,6 +704,21 @@ test.describe("Everyday screens", () => {
         { search: null, savedOnly: true },
         { search: "no such words", savedOnly: false },
       ]);
+  });
+
+  test("an entry shows the app it went into, and search finds it", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await goTo(page, "History");
+    await expect(page.getByTitle("Dictated into Slack")).toBeVisible();
+    await expect(page.getByTitle(/Dictated into/)).toHaveCount(1);
+    await page.getByPlaceholder("Search dictations").fill("slack");
+    await expect(page.getByText("Lunch moved to noon.")).toBeVisible();
+    await expect(
+      page.getByText("Deploy the Kubernetes cluster tonight."),
+    ).toHaveCount(0);
+    await shot(page, "app name");
   });
 
   test("Delete shown deletes only what the search lists, after asking", async ({

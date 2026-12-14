@@ -44,6 +44,23 @@ pub fn normalize_app_name(name: &str) -> String {
     bare.chars().take(MAX_APP_NAME).collect()
 }
 
+/// A program's name as History shows it: no folder and no `.exe`, its case
+/// kept ("Slack", "WINWORD"); `None` when nothing is left.
+pub fn app_display_name(executable: &str) -> Option<String> {
+    let base = executable
+        .trim()
+        .rsplit(['\\', '/'])
+        .next()
+        .unwrap_or_default();
+    let bare = if base.to_lowercase().ends_with(".exe") {
+        &base[..base.len() - 4]
+    } else {
+        base
+    };
+    let name: String = bare.trim().chars().take(MAX_APP_NAME).collect();
+    (!name.is_empty()).then_some(name)
+}
+
 /// The user's assignments, cleaned: names normalized, empty ones dropped,
 /// the first of each name kept, at most [`MAX_OWN_APPS`].
 pub fn clean_own_apps(apps: Vec<AppStyleApp>) -> Vec<AppStyleApp> {
@@ -322,17 +339,24 @@ pub fn foreground_app() -> Option<(String, String)> {
     None
 }
 
-/// The kind of the app in front now, with the user's own assignments first;
-/// Other when it cannot be read.
-pub fn foreground_kind(own: &[AppStyleApp]) -> AppKind {
-    foreground_app()
-        .map(|(executable, title)| app_kind_with(&executable, &title, own))
-        .unwrap_or(AppKind::Other)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn history_shows_the_program_name() {
+        assert_eq!(
+            app_display_name(r"C:\Program Files\Slack\Slack.exe").as_deref(),
+            Some("Slack")
+        );
+        assert_eq!(
+            app_display_name("C:/Office/WINWORD.EXE").as_deref(),
+            Some("WINWORD")
+        );
+        assert_eq!(app_display_name("code").as_deref(), Some("code"));
+        assert_eq!(app_display_name(r"C:\Tools\.exe"), None);
+        assert_eq!(app_display_name("  "), None);
+    }
 
     #[test]
     fn apps_and_sites_map_to_kinds() {

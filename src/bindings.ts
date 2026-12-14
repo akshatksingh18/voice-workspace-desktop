@@ -1455,7 +1455,12 @@ source_name: string | null;
  * What the app first wrote, when Spoken Corrections or an edit in
  * History changed it.
  */
-uncorrected_text: string | null }
+uncorrected_text: string | null; 
+/**
+ * The program a dictation was pasted into ("Slack", "WINWORD"), as
+ * read when it stopped (Windows only; `None` for files and notes).
+ */
+app_name: string | null }
 export type HistoryUpdatePayload = { action: "added"; entry: HistoryEntry } | { action: "updated"; entry: HistoryEntry } | { action: "deleted"; id: number } | { action: "toggled"; id: number }
 /**
  * Result of changing keyboard implementation

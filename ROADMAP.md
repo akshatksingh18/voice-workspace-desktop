@@ -11,8 +11,15 @@ without Akshat; local speech only, English only, no Natively code.
 
 ## Current iteration
 
-**Iteration 16 (features)** is next, then 17, then Iteration 18 (consolidation and polish
-only). Spec the batch here before any code. The backlog below is mostly blocked on Akshat
+**Iteration 16 (features; Wispr Flow's Styles already sort by app, and its history is per
+dictation).** Built; local checks pass (Rust does not build on this laptop), CI after the push.
+
+1. History records the program each dictation went into (executable name only, Windows; a new
+   nullable `app_name` column added without raising the schema version), shows it on the
+   entry, and search, _Delete shown_ and Export include it.
+2. Rust tests of the name, the search and the export; Playwright for the label and search.
+
+Iteration 17 (features) follows, then Iteration 18 (consolidation and polish only). The backlog below is mostly blocked on Akshat
 (download, macOS, phone, live browser checks); a release and the G4/G5 live check in todo.md
 would validate Iterations 4–15 before more features pile up.
 

@@ -11,6 +11,7 @@ import {
   Check,
   Copy,
   Download,
+  AppWindow,
   FileAudio,
   FilePlus,
   FolderOpen,
@@ -85,7 +86,12 @@ const MAX_PICKED_LENGTH = 40;
 const matchesSearch = (entry: HistoryEntry, term: string) => {
   if (!term) return true;
   const needle = term.toLowerCase();
-  return [entry.title, entry.transcription_text, entry.post_processed_text]
+  return [
+    entry.title,
+    entry.transcription_text,
+    entry.post_processed_text,
+    entry.app_name,
+  ]
     .filter((text): text is string => !!text)
     .some((text) => text.toLowerCase().includes(needle));
 };
@@ -784,6 +790,20 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
             >
               <FileAudio width={14} height={14} className="shrink-0" />
               <span className="truncate">{entry.source_name}</span>
+            </span>
+          )}
+          {entry.app_name && (
+            <span
+              className="flex items-center gap-1 min-w-0 text-sm text-ink-3"
+              title={t("settings.history.pastedInto", { app: entry.app_name })}
+            >
+              <AppWindow
+                width={14}
+                height={14}
+                className="shrink-0"
+                aria-hidden="true"
+              />
+              <span className="truncate">{entry.app_name}</span>
             </span>
           )}
         </div>

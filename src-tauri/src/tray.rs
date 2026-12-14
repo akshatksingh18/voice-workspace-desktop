@@ -683,6 +683,7 @@ mod tests {
             post_process_requested: false,
             source_name: None,
             uncorrected_text: None,
+            app_name: None,
         }
     }
 

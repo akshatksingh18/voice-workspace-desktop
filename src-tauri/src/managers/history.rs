@@ -69,6 +69,9 @@ pub struct HistoryEntry {
     /// What the app first wrote, when Spoken Corrections or an edit in
     /// History changed it.
     pub uncorrected_text: Option<String>,
+    /// The program a dictation was pasted into ("Slack", "WINWORD"), as
+    /// read when it stopped (Windows only; `None` for files and notes).
+    pub app_name: Option<String>,
 }
 
 /// History entries as Markdown, in the order given (the page's newest
@@ -96,6 +99,10 @@ pub fn history_markdown(entries: &[HistoryEntry], utc_offset_seconds: i64) -> (S
         if let Some(source) = &entry.source_name {
             out.push_str(" · ");
             out.push_str(source);
+        }
+        if let Some(app) = &entry.app_name {
+            out.push_str(" · in ");
+            out.push_str(app);
         }
         if entry.saved {
             out.push_str(" · saved");
@@ -250,6 +257,13 @@ impl HistoryManager {
             )?;
             info!("Added the uncorrected_text column to transcription history");
         }
+        if !Self::has_column(conn, "app_name")? {
+            conn.execute(
+                "ALTER TABLE transcription_history ADD COLUMN app_name TEXT",
+                [],
+            )?;
+            info!("Added the app_name column to transcription history");
+        }
 
         Ok(())
     }
@@ -336,6 +350,7 @@ impl HistoryManager {
             post_process_requested: row.get("post_process_requested")?,
             source_name: row.get("source_name")?,
             uncorrected_text: row.get("uncorrected_text")?,
+            app_name: row.get("app_name")?,
         })
     }
 
@@ -353,6 +368,7 @@ impl HistoryManager {
         post_process_requested: bool,
         post_processed_text: Option<String>,
         post_process_prompt: Option<String>,
+        app_name: Option<String>,
     ) -> Result<HistoryEntry> {
         let entry = self.insert_entry(HistoryEntry {
             id: 0,
@@ -366,6 +382,7 @@ impl HistoryManager {
             post_process_requested,
             source_name: None,
             uncorrected_text,
+            app_name,
         })?;
 
         self.cleanup_old_entries()?;
@@ -389,6 +406,7 @@ impl HistoryManager {
             post_process_requested: false,
             source_name: Some(source_name),
             uncorrected_text: None,
+            app_name: None,
         })
     }
 
@@ -408,8 +426,9 @@ impl HistoryManager {
                 post_process_prompt,
                 post_process_requested,
                 source_name,
-                uncorrected_text
-            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                uncorrected_text,
+                app_name
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
             params![
                 &entry.file_name,
                 entry.timestamp,
@@ -421,6 +440,7 @@ impl HistoryManager {
                 entry.post_process_requested,
                 &entry.source_name,
                 &entry.uncorrected_text,
+                &entry.app_name,
             ],
         )?;
         entry.id = conn.last_insert_rowid();
@@ -471,7 +491,7 @@ impl HistoryManager {
 
         let entry = conn
             .query_row(
-                "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, post_process_requested, source_name, uncorrected_text
+                "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, post_process_requested, source_name, uncorrected_text, app_name
                  FROM transcription_history WHERE id = ?1",
                 params![id],
                 Self::map_history_entry,
@@ -671,7 +691,7 @@ impl HistoryManager {
         )?;
         let entry = conn
             .query_row(
-                "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, post_process_requested, source_name, uncorrected_text
+                "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, post_process_requested, source_name, uncorrected_text, app_name
                  FROM transcription_history WHERE id = ?1",
                 params![id],
                 Self::map_history_entry,
@@ -813,16 +833,17 @@ impl HistoryManager {
             conditions.push(
                 r"(transcription_text LIKE ? ESCAPE '\'
                  OR COALESCE(post_processed_text, '') LIKE ? ESCAPE '\'
-                 OR title LIKE ? ESCAPE '\')",
+                 OR title LIKE ? ESCAPE '\'
+                 OR COALESCE(app_name, '') LIKE ? ESCAPE '\')",
             );
             let pattern = format!("%{escaped}%");
-            for _ in 0..3 {
+            for _ in 0..4 {
                 values.push(pattern.clone().into());
             }
         }
 
         let mut sql = String::from(
-            "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, post_process_requested, source_name, uncorrected_text
+            "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, post_process_requested, source_name, uncorrected_text, app_name
              FROM transcription_history",
         );
         if !conditions.is_empty() {
@@ -865,7 +886,8 @@ impl HistoryManager {
                 post_process_prompt,
                 post_process_requested,
                 source_name,
-                uncorrected_text
+                uncorrected_text,
+                app_name
              FROM transcription_history
              ORDER BY timestamp DESC
              LIMIT 1",
@@ -895,7 +917,8 @@ impl HistoryManager {
                 post_process_prompt,
                 post_process_requested,
                 source_name,
-                uncorrected_text
+                uncorrected_text,
+                app_name
              FROM transcription_history
              WHERE transcription_text != '' AND source_name IS NULL
              ORDER BY timestamp DESC
@@ -951,7 +974,8 @@ impl HistoryManager {
                 post_process_prompt,
                 post_process_requested,
                 source_name,
-                uncorrected_text
+                uncorrected_text,
+                app_name
              FROM transcription_history
              WHERE id = ?1",
         )?;
@@ -1059,7 +1083,8 @@ mod tests {
                 post_process_prompt TEXT,
                 post_process_requested BOOLEAN NOT NULL DEFAULT 0,
                 source_name TEXT,
-                uncorrected_text TEXT
+                uncorrected_text TEXT,
+                app_name TEXT
             );",
         )
         .expect("create transcription_history table");
@@ -1080,12 +1105,14 @@ mod tests {
             post_process_requested: false,
             source_name: None,
             uncorrected_text: None,
+            app_name: None,
         };
         // 2026-03-09 15:05 UTC, shown at UTC+5:30.
         let at = 1_773_068_700;
         let mut saved = entry(3, at, "raw words");
         saved.post_processed_text = Some("Cleaned words.".to_string());
         saved.saved = true;
+        saved.app_name = Some("Slack".to_string());
         let mut file = entry(2, at - 60 * 60, "From a file.");
         file.source_name = Some("talk.mp3".to_string());
         let empty = entry(1, at - 2 * 60 * 60, "  ");
@@ -1094,7 +1121,7 @@ mod tests {
         assert_eq!(
             markdown,
             "# Voice Workspace history\n\
-             \n## March 9, 2026, 8:35 PM · saved\n\nCleaned words.\n\
+             \n## March 9, 2026, 8:35 PM · in Slack · saved\n\nCleaned words.\n\
              \n## March 9, 2026, 7:35 PM · talk.mp3\n\nFrom a file.\n"
         );
         assert_eq!(
@@ -1128,6 +1155,24 @@ mod tests {
         );
         assert_eq!(texts(Some("lunch"), true), ["first note about lunch"]);
         assert_eq!(texts(None, false).len(), 3);
+    }
+
+    #[test]
+    fn search_finds_entries_by_the_app_they_went_into() {
+        let conn = setup_conn();
+        insert_entry(&conn, 100, "see you at noon", None);
+        insert_entry(&conn, 200, "the quarterly numbers", None);
+        conn.execute(
+            "UPDATE transcription_history SET app_name = 'Slack' WHERE timestamp = 100",
+            [],
+        )
+        .expect("set app");
+        let found = HistoryManager::query_history_page(&conn, None, None, Some("slack"), false)
+            .expect("search")
+            .entries;
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].app_name.as_deref(), Some("Slack"));
+        assert_eq!(found[0].transcription_text, "see you at noon");
     }
 
     #[test]
@@ -1399,6 +1444,7 @@ mod tests {
         HistoryManager::apply_migrations(&mut conn).expect("migrate");
         assert!(HistoryManager::has_column(&conn, "source_name").expect("read table info"));
         assert!(HistoryManager::has_column(&conn, "uncorrected_text").expect("read table info"));
+        assert!(HistoryManager::has_column(&conn, "app_name").expect("read table info"));
         assert_eq!(user_version(&conn), MIGRATIONS.len() as i32);
 
         // Opening it again changes nothing.

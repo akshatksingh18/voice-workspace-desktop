@@ -160,6 +160,10 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     transcriptions of them are stopped first, and the rows go in one transaction. If the count
     changed while the dialog was open (a dictation arrived), nothing is deleted and a notice says
     to try again.
+  - _App name_ in History (Windows): each dictation records the program in front when it stopped
+    ("Slack", "WINWORD"; the executable name only, never the window title), shows it beside the
+    time, and History search and Export include it ("· in Slack"). Files and Quick Notes have
+    none; older entries stay blank. The same single read feeds Styles when they are on.
 
   Rust tests (saved filter, editing, usage), a bun test of the suggestions and Playwright (the
   Dictionary page with rule editing, the Saved filter, an edit that offers and adds a rule, the

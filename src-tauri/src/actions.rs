@@ -833,9 +833,28 @@ impl ShortcutAction for TranscribeAction {
         let to_note = self.to_note;
         let note_id = if to_note { take_note_target() } else { None };
         // The app in front now is the one the text will be pasted into.
+        // Read once: History records the program, and Styles (when on) sort it.
         let style_settings = get_settings(app);
-        let app_kind = (!to_note && style_settings.app_styles_enabled)
-            .then(|| crate::app_style::foreground_kind(&style_settings.app_style_apps));
+        let foreground = if to_note {
+            None
+        } else {
+            crate::app_style::foreground_app()
+        };
+        let app_name = foreground
+            .as_ref()
+            .and_then(|(executable, _)| crate::app_style::app_display_name(executable));
+        let app_kind = (!to_note && style_settings.app_styles_enabled).then(|| {
+            foreground
+                .as_ref()
+                .map(|(executable, title)| {
+                    crate::app_style::app_kind_with(
+                        executable,
+                        title,
+                        &style_settings.app_style_apps,
+                    )
+                })
+                .unwrap_or(crate::app_style::AppKind::Other)
+        });
         let cancel_generation = rm.cancel_generation();
 
         tauri::async_runtime::spawn(async move {
@@ -966,6 +985,7 @@ impl ShortcutAction for TranscribeAction {
                                             post_process,
                                             None,
                                             None,
+                                            app_name.clone(),
                                         );
                                     }
                                     error!("Output conversion failed: {}", err);
@@ -1010,6 +1030,7 @@ impl ShortcutAction for TranscribeAction {
                                     post_process,
                                     processed.post_processed_text.clone(),
                                     processed.post_process_prompt.clone(),
+                                    app_name.clone(),
                                 ) {
                                     error!("Failed to save history entry: {}", err);
                                 }
@@ -1136,6 +1157,7 @@ impl ShortcutAction for TranscribeAction {
                                     post_process,
                                     None,
                                     None,
+                                    app_name.clone(),
                                 ) {
                                     error!("Failed to save failed history entry: {}", save_err);
                                 }

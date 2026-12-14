@@ -848,7 +848,7 @@
       "dropTitle": "Drop to transcribe",
       "dropDescription": "It'll show up in History.",
       "searchLabel": "Search history",
-      "searchPlaceholder": "Search dictations",
+      "searchPlaceholder": "Search dictations and apps",
       "noMatches": "No dictations match “{{query}}”",
       "savedOnly": "Saved",
       "noSaved": "No saved entries yet. Star an entry to keep it here.",
@@ -885,7 +885,8 @@
       "deletedShown_other": "Deleted {{count}} entries",
       "deleteShownError": "Could not delete the entries",
       "close": "Close",
-      "deleteShownChanged": "The list changed while you were deciding, so nothing was deleted. Try again."
+      "deleteShownChanged": "The list changed while you were deciding, so nothing was deleted. Try again.",
+      "pastedInto": "Dictated into {{app}}"
     },
     "debug": {
       "title": "Debug",
