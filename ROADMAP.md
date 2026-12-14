@@ -11,14 +11,10 @@ without Akshat; local speech only, English only, no Natively code.
 
 ## Current iteration
 
-**Iteration 12 (consolidation and polish only).** Built; local checks pass, CI after the push.
-
-1. Snippets: the description no longer says "exactly" now that fields are filled; the fields
-   hint is shorter; a refused duplicate names the snippet already saved ("My address"), not
-   what was just typed ("my address!").
-2. History: Export gets a tooltip saying it saves the entries shown, with the search and Saved
-   filter. The header's three buttons fit on one line at the test window width (screenshot).
-3. Doc audit of Iterations 10–11: features.md and todo.md match the screens.
+**Iteration 13 (features)** is next, then 14, then Iteration 15 (consolidation and polish
+only). Spec the batch here before any code. The backlog below is mostly blocked on Akshat
+(download, macOS, phone, live browser checks); a release and the G4/G5 live check in todo.md
+would validate Iterations 4–12 before more features pile up.
 
 ## Completed iterations
 
@@ -63,6 +59,9 @@ without Akshat; local speech only, English only, no Natively code.
 11. **Iteration 11** (`353cbbeb`; CI green: code quality, Rust tests, Playwright): History's
     Export writes the entries the page shows (search and Saved filter) to a Markdown file with
     local times. Unreleased.
+12. **Iteration 12** (polish; `1f7bfae9`; CI green: code quality, Playwright): snippet wording
+    after fields, the duplicate notice names the saved snippet, History Export tooltip, doc
+    audit of Iterations 10–11. Unreleased.
 
 ## Backlog
 
