@@ -17,7 +17,8 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 26 (features: spoken numbered lists).** Built; CI checks it. From market-research.md
+**Iteration 26 (features: spoken numbered lists; `e89c3f67`, CI green: code quality, Rust
+tests).** Unreleased; not live-tested; Iteration 27 (polish) is next. From market-research.md
 (Wispr makes a list from spoken numbers or sequence words, drops the markers and starts it on its
 own line) and the lab's probe of how the recognizer writes them ("number 1 Milk", bare "1 Review
 … 2 Plan …", "first … second … third", with its own commas and "and"):
