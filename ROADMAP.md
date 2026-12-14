@@ -11,18 +11,9 @@ without Akshat; local speech only, English only, no Natively code.
 
 ## Current iteration
 
-**Iteration 8 (features, benchmarked against Wispr Flow's Styles).** Built; local checks pass
-(tsc, eslint, prettier, cargo fmt; Rust does not build on this laptop), CI after the push.
-
-1. Your own app assignments for Styles: on the Style page, add an app (executable name such as
-   `notion` or `Notion.exe`) or a site name (matched against browser tab titles like the built-in
-   sites) and pick its kind (personal, work, email, other). Stored in settings as a list of
-   `{name, kind}`; checked before the built-in lists in `app_style.rs` `app_kind`; names trimmed,
-   lowercased, `.exe` dropped, deduped, capped at 50 entries of 60 characters.
-2. Rust tests for override order and normalization; Playwright on the Style page (add, list,
-   remove, saved settings) with the stand-in backend.
-
-Then Iteration 9 (consolidation and polish only).
+**Iteration 9 (consolidation and polish only)** is next: no new features. Candidates: the
+Style page's own-apps section sits below four style grids, out of sight; review the Status and
+Style screens together for spacing and wording; check every Iteration 7–8 doc claim.
 
 ## Completed iterations
 
@@ -55,6 +46,9 @@ Then Iteration 9 (consolidation and polish only).
 7. **Iteration 7** (`123823f0`; CI green: code quality, Rust tests, Playwright; Wispr Flow's
    Insights): speaking speed from the recordings still kept, a words-per-day strip for the
    week, and Last 7 days counted by local calendar day. Status screenshot checked. Unreleased.
+8. **Iteration 8** (`7f47fa2b`; CI green: code quality, Rust tests, Playwright; Wispr Flow's
+   Styles): your own apps and sites put into a kind, checked before the built-in lists, with
+   the same name cleaning in Rust and on the page. Style screenshot checked. Unreleased.
 
 ## Backlog
 
