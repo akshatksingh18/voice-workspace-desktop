@@ -11,18 +11,12 @@ without Akshat; local speech only, English only, no Natively code.
 
 ## Current iteration
 
-**Iteration 17 (features; Wispr Flow sets Styles per app, here reached from the dictation).**
-Built; local checks pass (Rust does not build on this laptop), CI after the push.
-
-1. History's program name opens _Style for …_ to put that program into a kind (saved under Your
-   own apps and sites; browsers point to the Style page instead); `program_style_kind`.
-2. Privacy wording fixed: the Style switch, `app_style.rs` and features.md said the app name is
-   never saved, which Iteration 16 made untrue (History keeps the program name, not the title).
-3. Rust test of the kind lookup; Playwright for the dialog, saving and the toast.
-
-Iteration 18 (consolidation and polish only) follows. The backlog below is mostly blocked on Akshat
+**Iteration 18 (consolidation and polish only)** is next: no new features. Known items: the
+_Style for …_ dialog's wording ("are written as: Personal messages" reads as a style, not a
+kind; "turned on on"); then audit Iterations 16–17 and their docs. Iteration 19 (features)
+follows. The backlog below is mostly blocked on Akshat
 (download, macOS, phone, live browser checks); a release and the G4/G5 live check in todo.md
-would validate Iterations 4–16 before more features pile up.
+would validate Iterations 4–17 before more features pile up.
 
 ## Completed iterations
 
@@ -86,6 +80,10 @@ would validate Iterations 4–16 before more features pile up.
     records the program each dictation went into (Windows; executable name only, in a new
     nullable `app_name` column), shows it beside the time, and search, _Delete shown_ and
     Export include it. Unreleased.
+17. **Iteration 17** (`1e588f4e`; CI green: code quality, Rust tests, Playwright): History's
+    program name opens _Style for …_ to put that program into a kind (browsers point to the
+    Style page); the Style switch, `app_style.rs` and features.md no longer say the app name is
+    never saved (History keeps the program name, never the title). Unreleased.
 
 ## Backlog
 
