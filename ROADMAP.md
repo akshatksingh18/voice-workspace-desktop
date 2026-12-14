@@ -11,21 +11,8 @@ without Akshat; local speech only, English only, no Natively code.
 
 ## Current iteration
 
-**Iteration 7 (features, benchmarked against Wispr Flow's Insights).**
-
-1. Speaking speed on Status: words a minute over this week's dictations whose recordings are
-   still kept (read from the WAV headers off the main thread), once they add up to 30 seconds;
-   the time-saved line uses it instead of the assumed 150 wpm.
-2. A seven-bar strip of words per local day, today last, with each day's count as its
-   accessible name and tooltip.
-3. Last 7 days becomes today plus the six local days before it (it was a rolling 168 hours), so
-   the strip and the counts agree.
-
-Only two features: the rest of the backlog needs a download (selected-text voice edit), macOS
-(Styles there) or browser access this loop cannot test (website rules by URL).
-
-Status: built; local checks pass (tsc, eslint, prettier, cargo fmt); Rust tests and Playwright
-run on CI after the push.
+**Iteration 8 (features)** is next, then Iteration 9 (consolidation and polish only). Spec
+the batch here before any code.
 
 ## Completed iterations
 
@@ -55,6 +42,9 @@ run on CI after the push.
    the Custom Words placeholder fits its box, the Snippets page leaves out "um" and other
    hesitations when comparing cues (as the backend does), and History's add-word and the
    inline two-word rule reuse the shared Custom Words and `cue_can_be_inline` rules.
+7. **Iteration 7** (`123823f0`; CI green: code quality, Rust tests, Playwright; Wispr Flow's
+   Insights): speaking speed from the recordings still kept, a words-per-day strip for the
+   week, and Last 7 days counted by local calendar day. Status screenshot checked. Unreleased.
 
 ## Backlog
 
