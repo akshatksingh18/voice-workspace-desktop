@@ -17,16 +17,13 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 20 (features: punctuation the recognizer gets wrong).** Built; local checks pass,
-CI after the push. Targets the lab's measured failures (performance.md: T07's question mark,
-E01's "3.30").
+**Iteration 21 (consolidation and polish only; accuracy).** Built; checks run on CI. Audit of
+Iteration 20: Styles keep "?" (Casual drops only a period); the question rule missed common
+shapes, now covered: a name or number as the subject ("Is John coming", "Did Sarah send it",
+"Is 5 enough"; not "Will Smith is here") and whole-sentence check-ins ("Any questions", "Sound
+good", "Make sense"; not "Sounds good"). Tests for each, plus must-stay prose.
 
-1. Questions end with "?" when they open like one (`audio_toolkit/punctuation.rs`).
-2. Decimal clock times get a colon with a clear time cue ("3.30 pm", "Thursday at 3.30").
-3. Rust tests: 27 questions, 28 statements that must stay, times, decimals that must stay and
-   the lab's E01 and T07.
-
-Iteration 21 (consolidation and polish only) follows, then Iteration 22: Backtrack parity
+Then Iteration 22: Backtrack parity
 (first item of the accuracy backlog). A release and the G4/G5 live check in todo.md would
 validate Iterations 4–20 on Akshat's voice; the two download items need his approval.
 
@@ -102,6 +99,10 @@ validate Iterations 4–20 on Akshat's voice; the two download items need his ap
 19. **Iteration 19** (`c32dd280`; CI green: code quality, Rust tests, Playwright): Status's
     _Last 7 days_ names the three programs dictated into most ("Most dictated into: Slack (70
     words), …"); the Playwright stand-in filters History the backend's way. Unreleased.
+20. **Iteration 20** (`077a741b`; CI green: code quality, Rust tests): questions the recognizer
+    ends with "." get "?" (auxiliary or question-word openings, tag endings) and decimal clock
+    times get a colon ("3.30 pm", "Thursday at 3.30"), from the lab's T07 and E01 failures;
+    `audio_toolkit/punctuation.rs`, with must-stay prose tests. Unreleased; not live-tested.
 
 ## Backlog
 

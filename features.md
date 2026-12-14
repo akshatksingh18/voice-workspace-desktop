@@ -70,9 +70,11 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
 - **Questions and clock times** (`audio_toolkit/punctuation.rs`, after the final period; English,
   always on; main after v0.12.4, CI-tested only): a sentence the recognizer ends with "." gets "?"
   when it opens like a question: an auxiliary before its subject ("Did the build pass", "Can
-  you"), a question word before an auxiliary ("What is", "What time is"), "Why not", "What
-  about", or a tag ending (", right", ", isn't it"); a short lead ("So", "Hey John,") is skipped.
-  "Do it now.", "Have a good day.", "What I mean is …" and "So do I." stay. A decimal clock time
+  you", "Is John", "Is 5"; not "Will Smith"), a question word before an auxiliary ("What is",
+  "What time is"), "Why not", "What about", a whole-sentence check-in ("Any questions", "Sound
+  good", "Make sense") or a tag ending (", right", ", isn't it"); a short lead ("So", "Hey
+  John,") is skipped. "Do it now.", "Have a good day.", "What I mean is …", "Sounds good." and
+  "So do I." stay. Styles keep the question mark (Casual drops only a period). A decimal clock time
   gets a colon ("3.30 pm" → "3:30 pm"; "Thursday at 3.30" → "3:30" when at, around, until, till,
   before or after comes first and the sentence names a day, part of the day or a meeting).
   Versions, amounts with a unit or "$" and percentages stay; a bare price beside a day word

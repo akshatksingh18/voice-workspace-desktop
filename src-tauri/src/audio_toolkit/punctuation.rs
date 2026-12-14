@@ -116,6 +116,17 @@ const ABBREVIATIONS: &[&str] = &[
     "mr", "mrs", "ms", "dr", "prof", "st", "vs", "etc", "jr", "sr", "inc", "ltd", "co", "no",
 ];
 const BE_LATER: &[&str] = &["is", "are", "was", "were"];
+/// Whole sentences that are questions on their own ("Any questions.").
+const CHECK_INS: &[&str] = &[
+    "any questions",
+    "any thoughts",
+    "any updates",
+    "any ideas",
+    "any feedback",
+    "anything else",
+    "sound good",
+    "make sense",
+];
 
 static TAG_ENDING: Lazy<Regex> = Lazy::new(|| {
     Regex::new(
@@ -158,7 +169,10 @@ fn is_question(sentence: &str) -> bool {
     let at = |i: usize| rest.get(i).map(String::as_str).unwrap_or("");
     let (first, second) = (at(0), at(1));
 
-    // Fixed phrases.
+    // Fixed phrases, and check-ins that make up the whole sentence.
+    if CHECK_INS.contains(&rest.join(" ").as_str()) {
+        return true;
+    }
     if matches!(
         (first, second),
         ("why", "not") | ("how", "come") | ("what", "about") | ("how", "about") | ("what", "if")
@@ -169,7 +183,14 @@ fn is_question(sentence: &str) -> bool {
     if rest.len() < 3 {
         return false;
     }
-    let subject = SUBJECTS.contains(&second);
+    // A name ("Is John coming") or a number ("Is 5 enough") can be the
+    // subject too, though not after "Will", which is also a name.
+    let raw_second = raw.get(start + 1).copied().unwrap_or("");
+    let named = second != "i"
+        && first != "will"
+        && raw_second.chars().next().is_some_and(char::is_uppercase);
+    let numbered = second.chars().next().is_some_and(|c| c.is_ascii_digit());
+    let subject = SUBJECTS.contains(&second) || named || numbered;
     if (MODALS.contains(&first) || BE.contains(&first) || DOES.contains(&first)) && subject {
         return true;
     }
@@ -468,6 +489,18 @@ mod tests {
                 "Is it ready?\nShip it today.",
             ),
             ("Can\u{2019}t you see it.", "Can\u{2019}t you see it?"),
+            ("Is John coming tonight.", "Is John coming tonight?"),
+            ("Did Sarah send the deck.", "Did Sarah send the deck?"),
+            ("Can Alex join the call.", "Can Alex join the call?"),
+            ("Has GitHub fixed it yet.", "Has GitHub fixed it yet?"),
+            ("Is 5 enough for the team.", "Is 5 enough for the team?"),
+            ("Any questions.", "Any questions?"),
+            ("Okay, anything else.", "Okay, anything else?"),
+            ("Sound good.", "Sound good?"),
+            (
+                "Thanks for the update. Make sense.",
+                "Thanks for the update. Make sense?",
+            ),
         ];
         for (input, expected) in cases {
             assert_eq!(fix_english_punctuation(input), expected, "{input}");
@@ -478,6 +511,12 @@ mod tests {
     fn statements_keep_their_period() {
         let prose = [
             "Do it now.",
+            "Sounds good.",
+            "Makes sense.",
+            "Any questions can go to me.",
+            "May June be warm for you.",
+            "Will Smith is here today.",
+            "Do John a favor tomorrow.",
             "Do the dishes later.",
             "Have a good day.",
             "Have the team review it.",
