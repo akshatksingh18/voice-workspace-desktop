@@ -67,8 +67,9 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
       only by a click (main, unreleased; features.md); next is a release and a live check.
 - [ ] Wispr Flow-style Snippets, per-app Styles and the no-sound warning (main, unreleased;
       features.md): after a release, live-check a whole and an inline snippet cue, each style in
-      a chat, Slack-type and email app, and that a muted microphone (and only a muted one) shows
-      the no-sound warning.
+      a chat, Slack-type and email app and in an app or site added under Your own apps and sites,
+      that a muted microphone (and only a muted one) shows the no-sound warning, and that Status
+      shows a believable speaking speed and today's bar after a few dictations.
 - [ ] Benchmark local/self-hosted text inference for longer notes/summaries on this hardware;
       passing short dictation cleanup does not establish long-document capacity.
 - [ ] Grounded summaries/action items/questions with citations and unknown owner/date handling.

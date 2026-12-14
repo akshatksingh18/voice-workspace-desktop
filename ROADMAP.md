@@ -11,9 +11,12 @@ without Akshat; local speech only, English only, no Natively code.
 
 ## Current iteration
 
-**Iteration 9 (consolidation and polish only)** is next: no new features. Candidates: the
-Style page's own-apps section sits below four style grids, out of sight; review the Status and
-Style screens together for spacing and wording; check every Iteration 7–8 doc claim.
+**Iteration 9 (consolidation and polish only).** Built; local checks pass, CI after the push.
+
+1. Style page: Your own apps and sites moves up under the switch (it sat below four style grids,
+   out of sight), and each kind's description adds "yours: …" for the apps put into it.
+2. Doc audit of Iterations 7–8: features.md matches the page; todo.md's live check now covers an
+   own app or site and the Status speed and week strip.
 
 ## Completed iterations
 

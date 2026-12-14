@@ -190,9 +190,9 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     Custom Words and replacement targets) or Excited (the final period becomes "!"). Ellipses and
     abbreviations such as "p.m." keep their dots. Notes and Snippets are never styled. The app
     name and title are not stored or logged; the log says only "Style: Casual for work
-    messages". _Your own apps and sites_ on the same page puts an app (its program name, such as
-    `notion`) or a site (a name in the browser tab title, such as `google docs`) into a kind;
-    these come before the built-in lists. Names are lowercased, a folder and `.exe` dropped,
+    messages". _Your own apps and sites_, under the switch, puts an app (its program name, such
+    as `notion`) or a site (a name in the browser tab title, such as `google docs`) into a kind;
+    these come before the built-in lists, and each kind's description lists them. Names are lowercased, a folder and `.exe` dropped,
     duplicates refused; at most 50 of 60 characters. Only names typed there are saved.
 
   Rust tests (snippet matching, inline snippets and the pipeline, dictionary merge, all-time

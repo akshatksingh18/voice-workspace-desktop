@@ -1188,14 +1188,15 @@
     },
     "own": {
       "title": "Your own apps and sites",
-      "description": "Put an app or website into a kind yourself; it comes before the lists above. Type the app's program name (Notion, Obsidian) or a site's name as it shows in the browser tab (Google Docs, Linear).",
+      "description": "Put an app or website into a kind yourself; it comes before the app lists below. Type the app's program name (Notion, Obsidian) or a site's name as it shows in the browser tab (Google Docs, Linear).",
       "placeholder": "App or site name",
       "nameLabel": "App or site name",
       "kindLabel": "Kind of app",
       "add": "Add",
       "duplicate": "{{name}} is already on the list.",
       "remove": "Remove {{name}}",
-      "removeShort": "Remove"
+      "removeShort": "Remove",
+      "yours": "yours: {{names}}"
     }
   }
 }

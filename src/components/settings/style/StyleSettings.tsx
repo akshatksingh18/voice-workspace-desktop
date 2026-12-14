@@ -57,6 +57,17 @@ export const StyleSettings: React.FC = () => {
     ownApps.length < MAX_OWN_APPS &&
     !isUpdating("app_style_apps");
 
+  // Each kind lists its built-in apps, then the ones the user added to it.
+  const kindDescription = (kind: StyleKind) => {
+    const mine = ownApps.filter((app) => app.kind === kind);
+    const builtIn = t(`style.kinds.${kind}.apps`);
+    return mine.length === 0
+      ? builtIn
+      : `${builtIn} · ${t("style.own.yours", {
+          names: mine.map((app) => app.name).join(", "),
+        })}`;
+  };
+
   const choose = (kind: (typeof APP_KINDS)[number], style: DictationStyle) =>
     updateSetting("app_styles", { ...styles, [kind]: style });
 
@@ -86,53 +97,6 @@ export const StyleSettings: React.FC = () => {
           grouped
         />
       </SettingsGroup>
-      {APP_KINDS.map((kind) => {
-        const current = styles[kind] ?? "formal";
-        return (
-          <SettingsGroup
-            key={kind}
-            title={t(`style.kinds.${kind}.title`)}
-            description={t(`style.kinds.${kind}.apps`)}
-          >
-            <div
-              role="radiogroup"
-              aria-label={t(`style.kinds.${kind}.title`)}
-              className={`grid grid-cols-2 sm:grid-cols-4 gap-2 p-3 ${
-                enabled ? "" : "opacity-60"
-              }`}
-            >
-              {STYLES.map((style) => {
-                const selected = current === style;
-                return (
-                  <button
-                    key={style}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    disabled={busy}
-                    onClick={() => choose(kind, style)}
-                    className={`flex flex-col gap-1 rounded-lg border p-2 text-start transition-colors cursor-pointer disabled:cursor-not-allowed ${
-                      selected
-                        ? "border-logo-primary bg-logo-primary/10"
-                        : "border-line hover:border-logo-primary/60"
-                    }`}
-                  >
-                    <span className="text-sm font-medium">
-                      {t(`style.styles.${style}.name`)}
-                    </span>
-                    <span className="text-xs text-ink-3">
-                      {t(`style.styles.${style}.rule`)}
-                    </span>
-                    <span className="mt-1 rounded-md bg-wash px-2 py-1 text-xs">
-                      {t(`style.styles.${style}.sample`)}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </SettingsGroup>
-        );
-      })}
       <SettingsGroup
         title={t("style.own.title")}
         description={t("style.own.description")}
@@ -212,6 +176,53 @@ export const StyleSettings: React.FC = () => {
           </ul>
         )}
       </SettingsGroup>
+      {APP_KINDS.map((kind) => {
+        const current = styles[kind] ?? "formal";
+        return (
+          <SettingsGroup
+            key={kind}
+            title={t(`style.kinds.${kind}.title`)}
+            description={kindDescription(kind)}
+          >
+            <div
+              role="radiogroup"
+              aria-label={t(`style.kinds.${kind}.title`)}
+              className={`grid grid-cols-2 sm:grid-cols-4 gap-2 p-3 ${
+                enabled ? "" : "opacity-60"
+              }`}
+            >
+              {STYLES.map((style) => {
+                const selected = current === style;
+                return (
+                  <button
+                    key={style}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    disabled={busy}
+                    onClick={() => choose(kind, style)}
+                    className={`flex flex-col gap-1 rounded-lg border p-2 text-start transition-colors cursor-pointer disabled:cursor-not-allowed ${
+                      selected
+                        ? "border-logo-primary bg-logo-primary/10"
+                        : "border-line hover:border-logo-primary/60"
+                    }`}
+                  >
+                    <span className="text-sm font-medium">
+                      {t(`style.styles.${style}.name`)}
+                    </span>
+                    <span className="text-xs text-ink-3">
+                      {t(`style.styles.${style}.rule`)}
+                    </span>
+                    <span className="mt-1 rounded-md bg-wash px-2 py-1 text-xs">
+                      {t(`style.styles.${style}.sample`)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </SettingsGroup>
+        );
+      })}
     </div>
   );
 };

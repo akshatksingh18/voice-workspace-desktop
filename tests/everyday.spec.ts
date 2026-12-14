@@ -475,6 +475,12 @@ test.describe("Everyday screens", () => {
       { name: "google docs", kind: "email" },
     ]);
     await expect(name).toHaveValue("");
+    // Each kind's description lists what was added to it.
+    await expect(
+      page.getByText(
+        "Outlook, Thunderbird, Gmail and other webmail · yours: google docs",
+      ),
+    ).toBeVisible();
 
     await name.fill("NOTION");
     await expect(
