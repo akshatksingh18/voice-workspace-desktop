@@ -79,12 +79,12 @@
     "snippetsTitle": "Saved text",
     "snippets": {
       "title": "Snippets",
-      "description": "Say only the cue (for example “my address”) and the app writes the saved text exactly as you typed it, line breaks included. Case, punctuation and an “um” are ignored. A cue inside a longer sentence does nothing unless you tick “inside a sentence”.",
+      "description": "Say only the cue (for example “my address”) and the app writes the saved text as you typed it, line breaks included. Case, punctuation and an “um” are ignored. A cue inside a longer sentence does nothing unless you tick “inside a sentence”.",
       "cuePlaceholder": "Cue, e.g. my address",
       "cueLabel": "Snippet cue",
       "textPlaceholder": "Text to write",
       "textLabel": "Snippet text",
-      "fieldsHint": "{date}, {day}, {time} and {isodate} are filled in when the snippet is written, e.g. “December 14, 2026”, “Monday”, “3:05 PM”, “2026-12-14”.",
+      "fieldsHint": "{date}, {day}, {time} and {isodate} are filled in when written: December 14, 2026 · Monday · 3:05 PM · 2026-12-14.",
       "add": "Add snippet",
       "save": "Save",
       "cancel": "Cancel",
@@ -871,7 +871,8 @@
       "exported_one": "Saved {{count}} entry to a Markdown file",
       "exported_other": "Saved {{count}} entries to a Markdown file",
       "exportNothing": "Nothing to export: no entries match",
-      "exportError": "Could not export History"
+      "exportError": "Could not export History",
+      "exportHint": "Save the entries shown, with the search and Saved filter, to a Markdown file"
     },
     "debug": {
       "title": "Debug",

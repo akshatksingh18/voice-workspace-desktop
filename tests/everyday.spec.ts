@@ -397,7 +397,7 @@ test.describe("Everyday screens", () => {
     await page.getByLabel("Snippet text").fill("Elsewhere");
     await page.getByRole("button", { name: "Add snippet" }).click();
     await expect(
-      page.getByText("There is already a snippet for “my address!”"),
+      page.getByText("There is already a snippet for “My address”"),
     ).toBeVisible();
     await shot(page, "snippets");
 

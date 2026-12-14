@@ -96,19 +96,22 @@ interface HeaderButtonProps {
   onClick: () => void;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
+  /** Tooltip when the label alone does not say enough. */
+  hint?: string;
 }
 
 const HeaderButton: React.FC<HeaderButtonProps> = ({
   onClick,
   label,
   icon: Icon,
+  hint,
 }) => (
   <Button
     onClick={onClick}
     variant="secondary"
     size="sm"
     className="flex items-center gap-2"
-    title={label}
+    title={hint ?? label}
   >
     <Icon className="w-4 h-4" />
     <span>{label}</span>
@@ -427,6 +430,7 @@ export const HistorySettings: React.FC = () => {
             <HeaderButton
               onClick={exportHistory}
               label={t("settings.history.export")}
+              hint={t("settings.history.exportHint")}
               icon={Download}
             />
             <HeaderButton

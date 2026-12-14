@@ -153,7 +153,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   - _Export_ in History writes the entries the page shows (its search and Saved filter) to a
     Markdown file the user picks: a heading per entry with its local date and time, the source
     file and "saved", then the delivered text; newest first, entries without text left out.
-    Nothing matching shows a notice instead of a save dialog.
+    Nothing matching shows a notice instead of a save dialog; the button's tooltip says so.
 
   Rust tests (saved filter, editing, usage), a bun test of the suggestions and Playwright (the
   Dictionary page with rule editing, the Saved filter, an edit that offers and adds a rule, the
@@ -162,12 +162,12 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
 - **Snippets, dictionary files, pasted rules, restoring the original and per-app Style (on `main` after v0.12.4,
   unreleased; not live-tested):**
   - _Snippets_ (Dictionary page): a dictation that is only a saved cue ("my address", ignoring
-    case, punctuation and an "um") writes the saved text exactly, line breaks included; it is
+    case, punctuation and an "um") writes the saved text as typed, line breaks included; it is
     checked first in the text pipeline and skips every later step. A cue inside a longer sentence
     does nothing unless the snippet is marked "inside a sentence", which only a cue of two or
     more words allows: the cue is then swapped for the saved text as the last pipeline step,
-    after formatting and the final period. Cues that read the same are refused
-    (`update_snippets` drops repeats). `{date}`, `{day}`, `{time}` and `{isodate}` in the saved
+    after formatting and the final period. Cues that read the same are refused, naming the
+    snippet already saved (`update_snippets` drops repeats). `{date}`, `{day}`, `{time}` and `{isodate}` in the saved
     text are filled with the local date and time when it is written ("December 14, 2026",
     "Monday", "3:05 PM", "2026-12-14"); other braces stay as typed.
   - _Export_ and _Import_ (Dictionary page) save Custom Words, Word Replacements and Snippets as

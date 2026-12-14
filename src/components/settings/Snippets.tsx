@@ -70,7 +70,10 @@ export const Snippets: React.FC<SnippetsProps> = React.memo(
         (snippet, index) => index !== editing && cueKey(snippet.cue) === key,
       );
       if (clash >= 0) {
-        toast.error(t("dictionary.snippets.duplicate", { cue: cue.trim() }));
+        // Name the snippet already saved, as the list shows it.
+        toast.error(
+          t("dictionary.snippets.duplicate", { cue: snippets[clash].cue }),
+        );
         return;
       }
       const snippet = {

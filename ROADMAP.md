@@ -11,9 +11,14 @@ without Akshat; local speech only, English only, no Natively code.
 
 ## Current iteration
 
-**Iteration 12 (consolidation and polish only)** is next: no new features. Candidates: a review
-of the History header now that it holds three buttons, the export toast wording, and a doc
-audit of Iterations 10–11.
+**Iteration 12 (consolidation and polish only).** Built; local checks pass, CI after the push.
+
+1. Snippets: the description no longer says "exactly" now that fields are filled; the fields
+   hint is shorter; a refused duplicate names the snippet already saved ("My address"), not
+   what was just typed ("my address!").
+2. History: Export gets a tooltip saying it saves the entries shown, with the search and Saved
+   filter. The header's three buttons fit on one line at the test window width (screenshot).
+3. Doc audit of Iterations 10–11: features.md and todo.md match the screens.
 
 ## Completed iterations
 
