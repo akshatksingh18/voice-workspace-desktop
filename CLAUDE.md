@@ -42,8 +42,8 @@ meeting notes follow once G1 passes ([todo.md](todo.md)).
 - `src/` — React/TypeScript interface; `src/lib/model-catalog/` is the vendored model catalog
   library (see its README for provenance and license).
 - `tests/` — Playwright tests against a stand-in backend: app smoke tests, the Notes page and the
-  everyday screens (Status panel, microphone test, Dictionary with Snippets, Style, History
-  search, editing, learning and restoring).
+  everyday screens (Status panel, microphone test, Dictionary with Snippets and its file, Style,
+  History search, editing, learning, restoring, export, _Delete shown_ and program names).
 - `.github/workflows/` — code quality, Rust tests (on Linux), Playwright, the manual Windows
   ARM64 and x64 builds, and `release.yml`, which builds both and publishes a GitHub Release.
 - `package.json` and `bun.lock` — Bun-managed frontend dependencies.

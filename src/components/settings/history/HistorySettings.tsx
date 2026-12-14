@@ -814,10 +814,12 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
               <span className="truncate">{entry.app_name}</span>
             </button>
           )}
-          <AppStyleDialog
-            appName={styleApp}
-            onClose={() => setStyleApp(null)}
-          />
+          {styleApp !== null && (
+            <AppStyleDialog
+              appName={styleApp}
+              onClose={() => setStyleApp(null)}
+            />
+          )}
         </div>
         <div className="flex items-center shrink-0">
           <IconButton

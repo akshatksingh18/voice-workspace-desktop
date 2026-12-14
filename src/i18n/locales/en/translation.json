@@ -890,12 +890,12 @@
       "appStyle": {
         "open": "{{app}}: set its style",
         "title": "Style for {{app}}",
-        "label": "Dictations into {{app}} are written as:",
+        "label": "{{app}} counts as:",
         "save": "Save",
         "saved": "{{app}} is now in {{kind}}",
-        "browser": "{{app}} is a browser, so the site in the tab decides the style. To sort a site, add its name under Your own apps and sites on the Style page.",
-        "full": "Your own apps and sites already holds 50 names; remove one on the Style page first.",
-        "off": "Styles are off, so this applies once Match the style to the app is turned on on the Style page."
+        "browser": "{{app}} is a browser, so the site in the tab decides the style. To sort a site, add its name under “Your own apps and sites” on the Style page.",
+        "full": "“Your own apps and sites” already holds 50 names; remove one on the Style page first.",
+        "off": "Styles are off. This applies once “Match the style to the app” is switched on (Style page)."
       }
     },
     "debug": {

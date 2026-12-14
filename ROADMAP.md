@@ -11,12 +11,16 @@ without Akshat; local speech only, English only, no Natively code.
 
 ## Current iteration
 
-**Iteration 18 (consolidation and polish only)** is next: no new features. Known items: the
-_Style for …_ dialog's wording ("are written as: Personal messages" reads as a style, not a
-kind; "turned on on"); then audit Iterations 16–17 and their docs. Iteration 19 (features)
-follows. The backlog below is mostly blocked on Akshat
-(download, macOS, phone, live browser checks); a release and the G4/G5 live check in todo.md
-would validate Iterations 4–17 before more features pile up.
+**Iteration 18 (consolidation and polish only).** Built; local checks pass, CI after the push.
+
+1. _Style for …_ wording: "Slack counts as:" (the list names kinds, not styles), the Styles-off
+   note without "turned on on", and the switch and section names quoted.
+2. The dialog mounts only when opened instead of once per History entry.
+3. Doc audit of Iterations 16–17: CLAUDE.md's tests line, todo.md's live check.
+
+Iteration 19 (features) follows. The backlog below is mostly blocked on Akshat (download, macOS,
+phone, live browser checks); a release and the G4/G5 live check in todo.md would validate
+Iterations 4–18 before more features pile up.
 
 ## Completed iterations
 

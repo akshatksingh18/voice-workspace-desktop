@@ -732,7 +732,7 @@ test.describe("Everyday screens", () => {
     // The label sets the app's style kind from History.
     await page.getByRole("button", { name: "Slack: set its style" }).click();
     const dialog = page.getByRole("dialog", { name: "Style for Slack" });
-    const kind = dialog.getByLabel("Dictations into Slack are written as:");
+    const kind = dialog.getByLabel("Slack counts as:");
     await expect(kind).toHaveValue("work");
     const save = dialog.getByRole("button", { name: "Save" });
     await expect(save).toBeDisabled();
