@@ -73,7 +73,8 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
       warning, that Status shows a believable speaking speed and today's bar after a few
       dictations, that History's Export writes a readable Markdown file, and that _Delete shown_
       with a search removes only those entries and their recordings, and that a Dictionary file
-      exported on one laptop brings its own apps and sites into Style on the other.
+      exported on one laptop brings its own apps and sites into Style on the other, and that
+      History shows the right program name (Slack, a browser, Word) on new dictations.
 - [ ] Benchmark local/self-hosted text inference for longer notes/summaries on this hardware;
       passing short dictation cleanup does not establish long-document capacity.
 - [ ] Grounded summaries/action items/questions with citations and unknown owner/date handling.
