@@ -1,0 +1,98 @@
+# Market research: Wispr Flow, competitors and speech models
+
+What the dictation market offers and how it is built, for choosing each iteration's work. Refresh
+the parts an iteration touches during its audit (ROADMAP.md says when) and update facts in place.
+Vendor claims are marked as such; nothing here is a measurement of this app. Last full pass:
+December 2026.
+
+## Wispr Flow (main benchmark)
+
+**Architecture (official engineering post, Sep 2025, plus third-party reporting).** Cloud only, no
+offline mode at any tier. Speech goes to Wispr's own recognizer (Canto, default since Sep 2026;
+Canto-2 rolling out since Nov 2026), then an LLM pass ("multi-AI-layer clean-up") removes fillers,
+applies self-corrections and formats punctuation, lists and paragraphs. Latency target: text
+within 700 ms of the end of speech (ASR under 200 ms, LLM under 200 ms, network under 200 ms),
+judged at p90/p99 per user rather than p50. Hosting reportedly runs on Baseten with a fine-tuned
+Llama for the cleanup; subprocessors include OpenAI, Anthropic and Cerebras. Stated goals, not all
+shipped: context-conditioned recognition (app, history, speaker), personalisation kept on the
+device, learning from the user's edits so it "never makes the same mistake twice".
+
+**Accuracy claims (Wispr's own tests, not independent).** Canto-2: hard dictionary names and terms
+recognised 69% (was 41%); 14-language average error 9.9% → 6.3%. A third-party May 2026 test
+gave Wispr 3.9% WER (method not published).
+
+**Features most relevant to dictation (changelog, Mar–Dec 2026).**
+
+- Backtrack: "scratch that" / "never mind" drop the abandoned thought; "coffee at 2 actually 3" →
+  "coffee at 3"; restating replaces; ordinary "I actually enjoyed it" stays.
+- Auto Cleanup levels None / Light / Medium / High on the Style tab, with "Undo AI edit" restoring
+  the raw words; Styles per app kind; dictionary with starred words, usage ranking and auto-add;
+  rich-text snippets; Transforms (AI rewrite of selected text, beta).
+- Mic handling: ranked microphones (switches to the external one when the lid closes), virtual
+  devices (Krisp, NVIDIA Broadcast), an immediate "no sound" warning, closed-lid muffling warning.
+- Hands-free by double-tapping push-to-talk; Mouse Flow (mouse buttons); rebindable cancel and
+  Enter; dark mode; Notetaker (bot-free meetings, Mac Aug, Windows Sep, iOS Nov).
+
+**What went wrong (useful lessons).** Jun–Jul 2026: months of complaints about choppy punctuation,
+missed course corrections and words swapped for ones never said. Wispr's stated causes: an Auto
+Cleanup change "meant to tighten formatting", some dictations running on older models (one too
+conservative on corrections, one too aggressive about changing words), and infrastructure strain.
+Fixes: rollback, one current model for everyone, broader regression benchmarks and A/B tests.
+User complaints otherwise: cloud-only privacy (screen context is sent), weak in noisy rooms and on
+laptop microphones, word caps on the free plan, no Linux.
+
+**Lessons for this app.** Over-eager cleanup costs more trust than missing punctuation; keep each
+fix narrow, deterministic and tested against prose that must stay, keep the raw words in History,
+and run the fixture benchmark before each release.
+
+## Competitors
+
+| App | Platforms | Speech | Cleanup | Notable |
+|---|---|---|---|---|
+| Superwhisper | Mac, Win, iOS, Android | Local (Whisper, Parakeet) or cloud | Custom "modes"; cloud LLMs | File transcription; $250 lifetime |
+| VoiceInk (GPL) | Mac | Local: whisper.cpp, Parakeet, GGUF, SenseVoice | "Smart Modes" | App/URL modes, screen context, dictionary + replacements; $25+ once |
+| Aqua Voice | Mac, Win, mobile | Own cloud model | Cloud, reads screen | Strong on jargon; voice commands on the top plan |
+| Willow Voice | Mac, Win, iOS | Cloud (lighter free model); offline on Mac/iOS | Cloud | Auto-learning dictionary; spoken "comma", "period", "new paragraph"; SOC 2/HIPAA |
+| Typeless | All desktop and mobile | Cloud | Cloud | Per-app tones, team SSO |
+| OpenWhispr (MIT) | Mac, Win, Linux | Local: whisper.cpp, Parakeet (sherpa-onnx) and others; or own API keys | Local llama.cpp (Qwen, Gemma) or cloud | Edits highlighted text in place, meetings with diarization, notes, MCP |
+| Handy (MIT, our origin) | Mac, Win, Linux | Local Whisper, Parakeet; Silero VAD | Optional LLM | Transcription hook; reliable paste |
+| Windows Voice Access / Win+H | Windows 11 | On-device (Voice Access) | AI cleanup on Copilot+ PCs | Free, full voice control |
+
+Self-correction elsewhere: VoiceInk turns "The call is at nine. Actually, wait, eleven thirty."
+into "The call is at 11:30."; FluidVoice reaches back across a sentence ("Sorry, I meant 9:30
+am"); PopTalk ships a rule for "scratch that" / "delete that" as its own phrase and found that
+local LLMs fumble "<A> no <B> instead" (meaning inverted) and "twelve actually five". Look-alikes
+that must stay: "I'll scratch that idea", "No, thanks", "wait for the build", "actually twenty
+people came".
+
+## Local speech models (for Akshat's approval before any download)
+
+Open ASR Leaderboard snapshots differ by date; English average WER roughly: Qwen3-ASR-1.7B ≈5.4%,
+Canary-Qwen-2.5B ≈5.6%, Parakeet TDT 0.6B v3 ≈5.7–6.3%, v2 ≈6.0%, Whisper large-v3 6.5–8%,
+large-v3-turbo ≈7–7.6%. Parakeet is about 13× faster than Whisper large-v3. This app runs
+Parakeet Unified EN 0.6B (GGUF, streaming-capable); the lab measured Whisper Turbo adding list
+commas but taking 3.2 s, too slow for dictation.
+
+Decoder biasing: transducer models (Parakeet TDT included) can boost hotwords during beam search
+(NeMo phrase boosting since 2.5; sherpa-onnx hotwords with modified beam search). This app's Custom
+Words are fuzzy matching after recognition instead; decoder boosting would need support in the
+recognizer library.
+
+## Punctuation models (the lab's main measured gap)
+
+The lab's failures are list commas and sentence breaks inside one hold (performance.md). Small
+local punctuation restorers exist: `punctuation_fullstop_truecase_english` (Apache-2.0, ONNX,
+6-layer encoder; period, comma, question mark, acronyms, sentence boundaries and true-casing in
+one pass) and `punctuation-restoration-small` (Apache-2.0, ONNX, 140M, 88 languages, no casing).
+Either would be a download and a dependency (an ONNX runtime), so it waits for Akshat; it must
+first beat the current output on the lab's E-fixtures without changing words.
+
+## Sources
+
+Wispr: wisprflow.ai/post/technical-challenges, wisprflow.ai/whats-new (the changelog),
+forasoft.com's Wispr Flow walkthrough, voice-list.com's June 2026 accuracy article, Wikipedia
+"Wispr Flow". Competitors: usevoicy.com and flit.fyi alternatives guides (each by a competitor),
+GitHub READMEs of VoiceInk, OpenWhispr and Handy, GitHub issues adamclark64/figg#94 and
+thirteen37/PopTalk#98. Models: Open ASR Leaderboard summaries (northflank.com, speechdata.ai,
+pinggy.io), NVIDIA NeMo word-boosting docs, sherpa-onnx hotwords docs, Hugging Face model cards of
+the two punctuation models.

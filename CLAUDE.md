@@ -24,6 +24,8 @@ meeting notes follow once G1 passes ([todo.md](todo.md)).
 - `todo.md` — open work and transition gates only; done items live in Git history.
 - `ROADMAP.md` — the enhancement loop's working file: current batch, completed iterations,
   backlog and rejected ideas; todo.md keeps the acceptance gates.
+- `market-research.md` — Wispr Flow (features, architecture, failures), competitors and local
+  speech and punctuation models, with sources; refreshed in each iteration's audit.
 - `plans/meeting-notes.md` — accepted plan for notes and local bot-free meeting notes
   (clean-room rule, design, phases, acceptance list); read before notes or meeting work.
 - `../voice-workspace/CLAUDE.md` — the lab: per-laptop setup, measurements, test procedures and

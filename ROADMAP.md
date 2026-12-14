@@ -9,20 +9,26 @@ Standing limits for the loop: work lands on `main` and CI checks it; no release,
 change to Akshat's installed settings, model download, meeting-notes (G2) code or screen control
 without Akshat; local speech only, English only, no Natively code.
 
+**Priority (Akshat, December 2026): accuracy and everyday text quality first** (recognition,
+sentence punctuation, spoken corrections and small daily-use fixes); interface work comes second.
+**Every iteration's audit starts with market research:** refresh the parts of
+[market-research.md](market-research.md) the batch touches (Wispr Flow's changelog and user
+discussions, competitors, their architecture, new local models), then pick the batch from it.
+
 ## Current iteration
 
-**Iteration 19 (features; Wispr Flow's Insights, using Iteration 16's program names).** Built;
-local checks pass (Rust does not build on this laptop), CI after the push.
+**Iteration 20 (features: punctuation the recognizer gets wrong).** Built; local checks pass,
+CI after the push. Targets the lab's measured failures (performance.md: T07's question mark,
+E01's "3.30").
 
-1. Status's _Last 7 days_ adds "Most dictated into: Slack (70 words), …": the top three programs
-   by words that week (`UsageStats.top_apps`), case-insensitive, unnamed entries left out.
-2. The Playwright stand-in uses one History filter (title, text and program) for listing,
-   counting and _Delete shown_, as the backend does; a stale `usage_week` doc comment fixed.
-3. Rust test of the ranking and the week window; Playwright checks the line.
+1. Questions end with "?" when they open like one (`audio_toolkit/punctuation.rs`).
+2. Decimal clock times get a colon with a clear time cue ("3.30 pm", "Thursday at 3.30").
+3. Rust tests: 27 questions, 28 statements that must stay, times, decimals that must stay and
+   the lab's E01 and T07.
 
-Iteration 20 (features) and 21 (consolidation and polish only) follow. The backlog below is mostly blocked on Akshat (download,
-macOS, phone, live browser checks); a release and the G4/G5 live check in todo.md would
-validate Iterations 4–18 before more features pile up.
+Iteration 21 (consolidation and polish only) follows, then Iteration 22: Backtrack parity
+(first item of the accuracy backlog). A release and the G4/G5 live check in todo.md would
+validate Iterations 4–20 on Akshat's voice; the two download items need his approval.
 
 ## Completed iterations
 
@@ -93,8 +99,31 @@ validate Iterations 4–18 before more features pile up.
 18. **Iteration 18** (polish; `fe096dd1`; CI green: code quality, Playwright): _Style for …_
     wording ("Slack counts as:", the Styles-off note), the dialog mounts only when opened, and
     CLAUDE.md's tests line and todo.md's live check cover Iterations 16–17. Unreleased.
+19. **Iteration 19** (`c32dd280`; CI green: code quality, Rust tests, Playwright): Status's
+    _Last 7 days_ names the three programs dictated into most ("Most dictated into: Slack (70
+    words), …"); the Playwright stand-in filters History the backend's way. Unreleased.
 
 ## Backlog
+
+**Accuracy and everyday text quality (first; ranked, from market-research.md):**
+
+1. Backtrack parity with Wispr Flow (no download): "never mind" and "forget that" as drop cues;
+   "coffee at 2 actually 3" without commas (a number right after the cue replaces the number
+   before it); "Actually, wait, 11:30." replacing the previous sentence's time (VoiceInk's
+   example); keep "I'll scratch that idea", "actually twenty people came", "No, thanks".
+2. Spoken Corrections on by default for new installs (Wispr's Backtrack is always on); Akshat's
+   installed copy keeps its saved switch until he turns it on.
+3. Local punctuation model (download approval): `punctuation_fullstop_truecase_english` (ONNX,
+   Apache-2.0) after recognition for list commas and sentence breaks, the lab's top measured
+   gap; adopt only if it beats current output on the E-fixtures without changing words.
+4. Recognizer comparison (download approval): Parakeet TDT 0.6B v2/v3 and Qwen3-ASR-1.7B against
+   the current Parakeet Unified on the lab's fixtures with Akshat's voice and timing.
+5. Spoken punctuation words ("comma", "period", "question mark") with a cue, as Willow documents;
+   look-alike prose must stay.
+6. Spoken numbered lists ("number one …, number two …") into a numbered list, like Wispr.
+7. Decoder hotword boosting for Custom Words, if the recognizer library can support it.
+
+**Other:**
 
 - Light cleanup preset grouping filler removal, the final period and spoken layout.
 - Selected-text voice edit (needs a local text model: download approval).
