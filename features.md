@@ -54,7 +54,9 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   (`double dash flag` → `--flag`, `minus m` → `-m`), code operators (`fat arrow` → `=>`,
   `double equals` → `==`, `logical and` → `&&`, `std::fs`), web/file extensions (`.com`,
   `.json`, `.ts`), and canonical developer casing for pervasive terms (`GitHub`, `PostgreSQL`,
-  `REST API`, `OAuth`, `JWT`, `ARM64`).
+  `REST API`, `OAuth`, `JWT`, `ARM64`). Main after v0.12.4 adds the recognizers' spellings
+  from the lab comparison: "NumberPy" → NumPy, "CI slash CD" → CI/CD, PyTorch, and "the Fast API
+  service" → FastAPI ("a fast API" and a sentence-opening "Fast API" stay).
   Everyday words need a cue before they become a shortcut ("press option 2", "command plus a"), so
   "option 2", "Windows 8", "a new line", "ten minus five" and "snake case for the column names" stay
   prose. Unit tests in `src-tauri/src/audio_toolkit/technical_formatter.rs` cover each conversion, a

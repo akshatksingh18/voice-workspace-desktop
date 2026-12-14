@@ -214,6 +214,12 @@ static TECHNICAL_TERMS: Lazy<Vec<(Regex, &'static str)>> = Lazy::new(|| {
         (r"(?i)\bdevops\b", "DevOps"),
         (r"(?i)\bci\s*\/\s*cd\b", "CI/CD"),
         (r"(?i)\bci\s*cd\b", "CI/CD"),
+        // How the recognizers write these when spoken (lab comparison).
+        (r"(?i)\bci\s+slash\s+cd\b", "CI/CD"),
+        (r"(?i)\bnumpy\b", "NumPy"),
+        (r"(?i)\bnumber\s?py\b", "NumPy"),
+        (r"(?i)\bpytorch\b", "PyTorch"),
+        (r"(?i)\bfastapi\b", "FastAPI"),
         (r"(?i)\bprs\b", "PRs"),
         (r"(?i)\bpr\b", "PR"),
     ];
@@ -958,6 +964,12 @@ pub fn format_technical_terms(text: &str) -> String {
     current
 }
 
+/// "Fast API" with a capital F after a lowercase word is the framework's name
+/// ("run the Fast API service"); "a fast API" and a sentence-opening "Fast"
+/// stay as written.
+static FAST_API: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"\b([a-z][a-z']*,?\s+)Fast API\b").unwrap());
+
 /// Applies all technical and shortcut normalizations to transcription text.
 pub fn apply_technical_formatting(text: &str) -> String {
     let text = format_layout(text);
@@ -968,7 +980,7 @@ pub fn apply_technical_formatting(text: &str) -> String {
     let text = format_symbols(&text);
     let text = format_web_and_ext(&text);
     let text = format_technical_terms(&text);
-    text
+    FAST_API.replace_all(&text, "${1}FastAPI").into_owned()
 }
 
 #[cfg(test)]
@@ -1177,6 +1189,37 @@ mod tests {
             apply_technical_formatting("Running on arm64 cpu and checking cicd."),
             "Running on ARM64 CPU and checking CI/CD."
         );
+    }
+
+    /// The recognizers' actual output for the lab's E10 and E11 clips, and
+    /// prose that must stay.
+    #[test]
+    fn spoken_library_names_are_written_as_names() {
+        for (heard, written) in [
+            (
+                "Use Python, PyTorch, and NumberPy, and run the Fast API service in Docker.",
+                "Use Python, PyTorch, and NumPy, and run the FastAPI service in Docker.",
+            ),
+            (
+                "Use Python, pytorch, and Number Py, and run the fast api service.",
+                "Use Python, PyTorch, and NumPy, and run the fast API service.",
+            ),
+            (
+                "Open a pull request on GitHub and check the CI slash CD pipeline.",
+                "Open a pull request on GitHub and check the CI/CD pipeline.",
+            ),
+            (
+                "We need a fast API for search.",
+                "We need a fast API for search.",
+            ),
+            (
+                "Fast API calls keep it snappy.",
+                "Fast API calls keep it snappy.",
+            ),
+            ("Pick a number, Py.", "Pick a number, Py."),
+        ] {
+            assert_eq!(apply_technical_formatting(heard), written, "{heard}");
+        }
     }
 
     #[test]

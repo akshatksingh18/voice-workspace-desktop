@@ -25,7 +25,10 @@ punctuation-model comparison (lab performance.md; Akshat approved the downloads 
    three clips, but neither is worth a new engine path yet; the same technical terms fail in all.
 2. Custom Words treat first letters that sound alike as one (C/K/Q, S/Z, G/J), so "Cuba Ernets"
    becomes Kubernetes; "cabinets", "Cuban food" and "Cube nets" stay (`d3a75655`, CI green).
-3. Spoken Corrections on for new installs, as Wispr's Backtrack is; saved settings keep theirs.
+3. Spoken Corrections on for new installs, as Wispr's Backtrack is; saved settings keep theirs
+   (`bf186c15`, CI green).
+4. The technical formatter writes the recognizers' spellings as names: "NumberPy" → NumPy,
+   "CI slash CD" → CI/CD, "the Fast API service" → FastAPI; "a fast API" stays.
 
 ## Completed iterations
 
@@ -120,9 +123,8 @@ punctuation-model comparison (lab performance.md; Akshat approved the downloads 
 1. Spoken punctuation words ("comma", "period", "question mark") with a cue, as Willow documents;
    look-alike prose must stay.
 2. Spoken numbered lists ("number one …, number two …") into a numbered list, like Wispr.
-3. Known misses from the comparison: "Redis" heard as "readies", "NumPy" as "NumberPy",
-   "FastAPI" as "Fast API", "CI slash CD"; fix through the technical formatter or suggested
-   Custom Words, with look-alike prose kept.
+3. "Redis" heard as "readies" (a real word, so only a Custom Word or a context rule can fix
+   it) and the name Akshat heard several ways: suggest Custom Words from History edits.
 4. Decoder hotword boosting for Custom Words, if the recognizer library can support it.
 5. A second engine (Parakeet TDT v2 for speed or Canary 1B v2 for accuracy, ONNX) only once
    more of Akshat's own gold clips show a clear gain; the comparison's three are too few.
