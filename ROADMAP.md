@@ -11,14 +11,8 @@ without Akshat; local speech only, English only, no Natively code.
 
 ## Current iteration
 
-**Iteration 18 (consolidation and polish only).** Built; local checks pass, CI after the push.
-
-1. _Style for …_ wording: "Slack counts as:" (the list names kinds, not styles), the Styles-off
-   note without "turned on on", and the switch and section names quoted.
-2. The dialog mounts only when opened instead of once per History entry.
-3. Doc audit of Iterations 16–17: CLAUDE.md's tests line, todo.md's live check.
-
-Iteration 19 (features) follows. The backlog below is mostly blocked on Akshat (download, macOS,
+**Iteration 19 (features)** is next, then 20 and 21 (21 is consolidation and polish only).
+Spec the batch here before any code. The backlog below is mostly blocked on Akshat (download, macOS,
 phone, live browser checks); a release and the G4/G5 live check in todo.md would validate
 Iterations 4–18 before more features pile up.
 
@@ -88,6 +82,9 @@ Iterations 4–18 before more features pile up.
     program name opens _Style for …_ to put that program into a kind (browsers point to the
     Style page); the Style switch, `app_style.rs` and features.md no longer say the app name is
     never saved (History keeps the program name, never the title). Unreleased.
+18. **Iteration 18** (polish; `fe096dd1`; CI green: code quality, Playwright): _Style for …_
+    wording ("Slack counts as:", the Styles-off note), the dialog mounts only when opened, and
+    CLAUDE.md's tests line and todo.md's live check cover Iterations 16–17. Unreleased.
 
 ## Backlog
 
