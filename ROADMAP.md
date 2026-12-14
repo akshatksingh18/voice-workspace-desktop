@@ -17,17 +17,15 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 22 (features: Backtrack parity).** Built; CI checks it. From market-research.md
-(Wispr Backtrack, VoiceInk and PopTalk examples), in `audio_toolkit/spoken_repair.rs`:
+**Iteration 23 (features: accuracy first).** Built; CI checks it. From the recognizer and
+punctuation-model comparison (lab performance.md; Akshat approved the downloads and local tests):
 
-1. "Never mind." / "Forget that." drop the sentence before (only with more after, not after a
-   question); "Scratch that, X." replaces it.
-2. Inline number swaps without commas ("coffee at 2 actually 3", "four actually make it six").
-3. Cue-and-number sentences ("Actually, wait, 11:30.", "No, 6.") replace the previous number.
-4. "Wait," as a cue, with stacked cues skipped; 14 repair tests and 14 new must-stay sentences.
-
-In parallel (Akshat approved downloads and local tests, December 2026): the recognizer and
-punctuation-model comparison on the lab's clips, results in the lab's performance.md.
+1. The comparison itself: the punctuation model made punctuation worse on every recognizer and
+   is not adopted; Parakeet TDT v2 is 35–40% faster and Canary 1B v2 most accurate on Akshat's
+   three clips, but neither is worth a new engine path yet; the same technical terms fail in all.
+2. Custom Words treat first letters that sound alike as one (C/K/Q, S/Z, G/J), so "Cuba Ernets"
+   becomes Kubernetes; "cabinets", "Cuban food" and "Cube nets" stay (`d3a75655`, CI green).
+3. Spoken Corrections on for new installs, as Wispr's Backtrack is; saved settings keep theirs.
 
 ## Completed iterations
 
@@ -110,22 +108,24 @@ punctuation-model comparison on the lab's clips, results in the lab's performanc
     not "Will Smith is here") and whole-sentence check-ins ("Any questions", "Sound good"; not
     "Sounds good"); Styles keep "?"; code quality now also runs on Markdown-only pushes, since
     its Prettier check covers Markdown. Unreleased; not live-tested.
+22. **Iteration 22** (`93eb3f4e`; CI green: code quality, Rust tests): Backtrack parity in
+    `audio_toolkit/spoken_repair.rs`: "Never mind." / "Forget that." drop the sentence before,
+    inline number swaps ("coffee at 2 actually 3"), cue-and-number sentences ("No, 6.") and
+    "Wait,"; 14 repair tests, 14 must-stay sentences. Unreleased; not live-tested.
 
 ## Backlog
 
 **Accuracy and everyday text quality (first; ranked, from market-research.md):**
 
-1. Spoken Corrections on by default for new installs (Wispr's Backtrack is always on); saved
-   settings keep their switch (Akshat's installed copy already has it on).
-2. Local punctuation model (comparison running): `punctuation_fullstop_truecase_english` (ONNX,
-   Apache-2.0) after recognition for list commas and sentence breaks, the lab's top measured
-   gap; adopt only if it beats current output on the E-fixtures without changing words.
-3. Recognizer comparison (running): Parakeet TDT 0.6B v2/v3, Canary 1B v2 and Qwen3-ASR-1.7B
-   against the current Parakeet Unified on the lab's fixtures with Akshat's voice and timing.
-4. Spoken punctuation words ("comma", "period", "question mark") with a cue, as Willow documents;
+1. Spoken punctuation words ("comma", "period", "question mark") with a cue, as Willow documents;
    look-alike prose must stay.
-5. Spoken numbered lists ("number one …, number two …") into a numbered list, like Wispr.
-6. Decoder hotword boosting for Custom Words, if the recognizer library can support it.
+2. Spoken numbered lists ("number one …, number two …") into a numbered list, like Wispr.
+3. Known misses from the comparison: "Redis" heard as "readies", "NumPy" as "NumberPy",
+   "FastAPI" as "Fast API", "CI slash CD"; fix through the technical formatter or suggested
+   Custom Words, with look-alike prose kept.
+4. Decoder hotword boosting for Custom Words, if the recognizer library can support it.
+5. A second engine (Parakeet TDT v2 for speed or Canary 1B v2 for accuracy, ONNX) only once
+   more of Akshat's own gold clips show a clear gain; the comparison's three are too few.
 
 **Other:**
 

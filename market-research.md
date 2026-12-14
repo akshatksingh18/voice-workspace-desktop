@@ -65,7 +65,7 @@ local LLMs fumble "<A> no <B> instead" (meaning inverted) and "twelve actually f
 that must stay: "I'll scratch that idea", "No, thanks", "wait for the build", "actually twenty
 people came".
 
-## Local speech models (for Akshat's approval before any download)
+## Local speech models
 
 Open ASR Leaderboard snapshots differ by date; English average WER roughly: Qwen3-ASR-1.7B ≈5.4%,
 Canary-Qwen-2.5B ≈5.6%, Parakeet TDT 0.6B v3 ≈5.7–6.3%, v2 ≈6.0%, Whisper large-v3 6.5–8%,
@@ -78,14 +78,21 @@ Decoder biasing: transducer models (Parakeet TDT included) can boost hotwords du
 Words are fuzzy matching after recognition instead; decoder boosting would need support in the
 recognizer library.
 
+Measured on this laptop (lab performance.md, December 2026): Parakeet TDT v2 and v3 and Canary
+1B v2 (int8 ONNX) against the app's Parakeet Unified Q8 on 70 synthetic clips and three of
+Akshat's: all within 2.2–2.8% WER with near-equal punctuation; TDT v2 35–40% faster, Canary
+1.6–1.8× slower and best on Akshat's three. Qwen3-ASR-1.7B was not run in this comparison.
+
 ## Punctuation models (the lab's main measured gap)
 
 The lab's failures are list commas and sentence breaks inside one hold (performance.md). Small
 local punctuation restorers exist: `punctuation_fullstop_truecase_english` (Apache-2.0, ONNX,
 6-layer encoder; period, comma, question mark, acronyms, sentence boundaries and true-casing in
 one pass) and `punctuation-restoration-small` (Apache-2.0, ONNX, 140M, 88 languages, no casing).
-Either would be a download and a dependency (an ONNX runtime), so it waits for Akshat; it must
-first beat the current output on the lab's E-fixtures without changing words.
+Measured (lab performance.md): `punctuation_fullstop_truecase_english` made every recognizer
+worse (comma F1 from about 0.98 to 0.66, sentence breaks from 1.0 to 0.75–0.8, two questions
+lost) and its casing was unreliable, so it is not adopted. On the lab's clips the recognizers
+plus the app's rules already punctuate well; the remaining misses are technical terms.
 
 ## Sources
 

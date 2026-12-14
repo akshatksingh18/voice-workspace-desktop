@@ -594,8 +594,9 @@ pub struct AppSettings {
     pub filler_word_removal_enabled: bool,
     #[serde(default = "default_technical_formatting_enabled")]
     pub technical_formatting_enabled: bool,
-    /// Explicit spoken repairs within one recording ("7 pm. Sorry, 6 pm.");
-    /// off unless turned on.
+    /// Explicit spoken repairs within one recording ("7 pm. Sorry, 6 pm.").
+    /// On for new installs, as Wispr's Backtrack is; settings saved before
+    /// the switch existed keep it off.
     #[serde(default)]
     pub spoken_corrections_enabled: bool,
     #[serde(default)]
@@ -1132,7 +1133,7 @@ pub fn get_default_settings() -> AppSettings {
         external_script_path: None,
         filler_word_removal_enabled: default_filler_word_removal_enabled(),
         technical_formatting_enabled: default_technical_formatting_enabled(),
-        spoken_corrections_enabled: false,
+        spoken_corrections_enabled: true,
         custom_filler_words: None,
         chinese_script: default_chinese_script(),
         transcribe_accelerator: TranscribeAcceleratorSetting::default(),

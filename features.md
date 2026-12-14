@@ -122,7 +122,8 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     full-recording mode re-warmed in 380 and 317 ms, and all five notices fit the overlay. The
     microphone test was not run there (it records room audio), and no real failure was forced.
 
-- **Spoken corrections (v0.12.4 and later, opt-in, not live-tested;
+- **Spoken corrections (v0.12.4 and later; opt-in in v0.12.4, on for new installs on main after
+  it; not live-tested;
   `audio_toolkit/spoken_repair.rs`, Settings → Advanced → Transcription):** within one recording, a
   sentence that opens with "Sorry,", "I mean,", "No wait,", "Correction:" or "Actually," replaces
   the sentence before it when it restates it (two or more words shared at its start and end, at most
@@ -343,7 +344,7 @@ signed packaging.
 
 ## Spoken correction boundary
 
-Opt-in Spoken Corrections (above) turns "Let's meet at 7 pm. Sorry, let's meet at 6 pm." into
+Spoken Corrections (above) turns "Let's meet at 7 pm. Sorry, let's meet at 6 pm." into
 one corrected sentence before the single paste; the words said are kept for recovery; latency
 is still unmeasured. Editing a previous insertion is a separate target-validated mode. Optional
 LLM cleanup exists but is not configured; the separate local Qwen3-0.6B experiment failed

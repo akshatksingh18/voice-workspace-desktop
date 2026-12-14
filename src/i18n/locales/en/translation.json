@@ -738,7 +738,7 @@
       },
       "spokenCorrections": {
         "title": "Spoken Corrections",
-        "description": "When you correct yourself in one recording, only the correction is kept: \"Let's meet at 7 pm. Sorry, let's meet at 6 pm.\" becomes \"Let's meet at 6 pm.\" Works on clear repairs that start with sorry, I mean, actually, no wait or scratch that. History keeps what you said too."
+        "description": "When you correct yourself in one recording, only the correction is kept: \"Let's meet at 7 pm. Sorry, let's meet at 6 pm.\" becomes \"Let's meet at 6 pm.\" Works on clear repairs that start with sorry, I mean, actually, wait or no, and on scratch that and never mind. History keeps what you said too."
       },
       "technicalFormatting": {
         "title": "Technical & Shortcut Formatting",

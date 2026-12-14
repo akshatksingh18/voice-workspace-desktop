@@ -90,7 +90,7 @@ off; downloads/testing are not an activation decision. The Qwen3-0.6B Q8 experim
 kept superseded times and dropped clauses, so that prompt/configuration was not adopted (the lab's performance.md).
 Do not hardcode the test sentence or equate normal completion with semantic safety.
 
-Spoken self-correction is a requested behavior, now built as opt-in Spoken Corrections
+Spoken self-correction is a requested behavior, now built as Spoken Corrections (on for new installs after v0.12.4)
 (features.md), keeping the uncorrected words in History, and not yet live-tested. First slice:
 while the user holds the recording shortcut, keep ASR text provisional, recognize explicit
 backtracking and replace only the clearly superseded clause before the one final paste. Full

@@ -26,7 +26,8 @@ Both laptops:
       keep subjective speed acceptance distinct from the proposed numeric/p95 gate and cold/first run.
 - [ ] Test other missed vocabulary one variable at a time; no automatic learning implemented.
 - [ ] Prove a safe spoken-repair implementation: the deterministic Spoken Corrections rule is
-      built (opt-in, features.md) and keeps the uncorrected words; live-test C01–C08 with it
+      built (on for new installs after v0.12.4, features.md) and keeps the uncorrected words;
+      live-test C01–C08 with it
       on and off, with added latency.
 - [ ] Prepare OpenWhispr offline comparison profile only after reviewing released onboarding/egress.
 - [ ] Compare same model/settings; retain the desktop app unless Akshat explicitly accepts a change.
@@ -58,7 +59,7 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
 
 ## G4/G5 — Intelligence and release quality
 
-- [ ] Same-recording English backtracking before paste is built as opt-in Spoken Corrections
+- [ ] Same-recording English backtracking before paste is built as Spoken Corrections
       (features.md); next is its live C01–C08 test, then chained/elliptical cases it leaves alone.
 - [ ] Later explicit previous-insertion correction: verify target and unchanged text, preview/fallback
       and exact undo; never blind backspaces or global typing surveillance.
