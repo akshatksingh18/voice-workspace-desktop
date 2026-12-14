@@ -76,7 +76,17 @@ pub struct HistoryEntry {
 pub struct UsageStats {
     pub dictations: u32,
     pub words: u32,
+    /// Words on each of the last seven local days, oldest first, today last.
+    pub daily_words: Vec<u32>,
+    /// Speaking speed over the dictations whose recordings are still kept,
+    /// once they add up to at least half a minute; pauses count as time.
+    pub words_per_minute: Option<u32>,
 }
+
+/// Days the Status panel's week covers, today included.
+pub const USAGE_WEEK_DAYS: i64 = 7;
+/// Speed is shown only once the timed recordings add up to this many seconds.
+const MIN_TIMED_SECONDS: f64 = 30.0;
 
 /// All-time words and the run of days with a dictation, for the Status panel.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, Type, PartialEq)]
@@ -628,22 +638,63 @@ impl HistoryManager {
 
     /// Dictations (not file transcripts) since `since` (Unix seconds), and
     /// how many words they delivered. Only what History still keeps counts.
-    pub fn usage_since(&self, since: i64) -> Result<UsageStats> {
+    /// Dictations of the last seven local days. `duration_of` gives a
+    /// recording's length in seconds from its file name, if it is still kept.
+    pub fn usage_week(
+        &self,
+        now: i64,
+        utc_offset_seconds: i64,
+        duration_of: impl Fn(&str) -> Option<f64>,
+    ) -> Result<UsageStats> {
         let conn = self.get_connection()?;
-        Self::usage_since_with_conn(&conn, since)
+        Self::usage_week_with_conn(&conn, now, utc_offset_seconds, duration_of)
     }
 
-    fn usage_since_with_conn(conn: &Connection, since: i64) -> Result<UsageStats> {
+    fn usage_week_with_conn(
+        conn: &Connection,
+        now: i64,
+        utc_offset_seconds: i64,
+        duration_of: impl Fn(&str) -> Option<f64>,
+    ) -> Result<UsageStats> {
+        let first_day = (now + utc_offset_seconds).div_euclid(DAY_SECONDS) - (USAGE_WEEK_DAYS - 1);
+        let since = first_day * DAY_SECONDS - utc_offset_seconds;
         let mut stmt = conn.prepare(
-            "SELECT COALESCE(post_processed_text, transcription_text)
+            "SELECT timestamp, COALESCE(post_processed_text, transcription_text), file_name
              FROM transcription_history
              WHERE timestamp >= ?1 AND source_name IS NULL AND transcription_text != ''",
         )?;
-        let texts = stmt.query_map(params![since], |row| row.get::<_, String>(0))?;
-        let mut stats = UsageStats::default();
-        for text in texts {
+        let rows = stmt.query_map(params![since], |row| {
+            Ok((
+                row.get::<_, i64>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+            ))
+        })?;
+        let mut stats = UsageStats {
+            daily_words: vec![0; USAGE_WEEK_DAYS as usize],
+            ..Default::default()
+        };
+        let (mut timed_words, mut timed_seconds) = (0u64, 0f64);
+        for row in rows {
+            let (timestamp, text, file_name) = row?;
+            let words = text.split_whitespace().count() as u32;
             stats.dictations += 1;
-            stats.words += text?.split_whitespace().count() as u32;
+            stats.words = stats.words.saturating_add(words);
+            let day = (timestamp + utc_offset_seconds).div_euclid(DAY_SECONDS) - first_day;
+            if let Some(slot) = usize::try_from(day)
+                .ok()
+                .and_then(|day| stats.daily_words.get_mut(day))
+            {
+                *slot = slot.saturating_add(words);
+            }
+            if let Some(seconds) = duration_of(&file_name).filter(|s| *s >= 1.0) {
+                timed_words += u64::from(words);
+                timed_seconds += seconds;
+            }
+        }
+        if timed_seconds >= MIN_TIMED_SECONDS {
+            stats.words_per_minute =
+                Some((timed_words as f64 * 60.0 / timed_seconds).round() as u32);
         }
         Ok(stats)
     }
@@ -1071,29 +1122,62 @@ mod tests {
     }
 
     #[test]
-    fn usage_counts_recent_dictations_only() {
+    fn usage_counts_this_weeks_dictations_by_local_day() {
         let conn = setup_conn();
-        insert_entry(&conn, 100, "old words here", None);
-        insert_entry(&conn, 200, "two words", None);
-        insert_entry(&conn, 300, "raw text", Some("Cleaned up text here."));
-        insert_entry(&conn, 400, "", None);
-        insert_entry(&conn, 500, "a long file transcript", None);
+        let day = DAY_SECONDS;
+        // UTC+5:30, so local midnight is 18:30 UTC the day before.
+        let offset = 5 * 60 * 60 + 30 * 60;
+        let now = 200 * day + 12 * 60 * 60; // local 17:30 on day 200
+        let local = |d: i64, hour: i64| d * day + hour * 60 * 60 - offset;
+        insert_entry(&conn, local(193, 23), "eight days ago", None);
+        insert_entry(&conn, local(194, 0), "six days ago here", None);
+        insert_entry(&conn, local(198, 9), "two words", None);
+        insert_entry(
+            &conn,
+            local(200, 8),
+            "raw text",
+            Some("Cleaned up text here."),
+        );
+        insert_entry(&conn, local(200, 9), "", None);
+        insert_entry(&conn, local(200, 10), "a long file transcript", None);
         conn.execute(
-            "UPDATE transcription_history SET source_name = 'talk.mp3' WHERE timestamp = 500",
+            "UPDATE transcription_history SET source_name = 'talk.mp3' WHERE transcription_text = 'a long file transcript'",
             [],
         )
         .expect("mark file");
 
-        let stats = HistoryManager::usage_since_with_conn(&conn, 150).expect("stats");
+        let no_audio = |_: &str| None;
+        let stats =
+            HistoryManager::usage_week_with_conn(&conn, now, offset, no_audio).expect("stats");
         assert_eq!(
             stats,
             UsageStats {
-                dictations: 2,
-                words: 6
+                dictations: 3,
+                words: 10,
+                daily_words: vec![4, 0, 0, 0, 2, 0, 4],
+                words_per_minute: None,
             }
         );
-        let none = HistoryManager::usage_since_with_conn(&conn, 1000).expect("none");
-        assert_eq!(none, UsageStats::default());
+
+        // Speed comes from the recordings still kept; two seconds of audio is
+        // too little to judge from.
+        let short = |name: &str| (name == format!("handy-{}.wav", local(198, 9))).then_some(2.0);
+        let stats = HistoryManager::usage_week_with_conn(&conn, now, offset, short).expect("short");
+        assert_eq!(stats.words_per_minute, None);
+        // 8 words over 60 seconds, one recording missing.
+        let kept = |name: &str| {
+            [local(194, 0), local(200, 8)]
+                .iter()
+                .any(|t| name == format!("handy-{t}.wav"))
+                .then_some(30.0)
+        };
+        let stats = HistoryManager::usage_week_with_conn(&conn, now, offset, kept).expect("kept");
+        assert_eq!(stats.words_per_minute, Some(8));
+
+        let empty = HistoryManager::usage_week_with_conn(&conn, now + 30 * day, offset, no_audio)
+            .expect("none");
+        assert_eq!(empty.dictations, 0);
+        assert_eq!(empty.daily_words, vec![0; 7]);
     }
 
     #[test]

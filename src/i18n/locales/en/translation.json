@@ -1062,7 +1062,12 @@
         "words_other": "{{count}} words",
         "saved_one": "About {{count}} minute saved against typing at {{typing}} wpm",
         "saved_other": "About {{count}} minutes saved against typing at {{typing}} wpm",
-        "none": "No dictations in the last 7 days."
+        "none": "No dictations in the last 7 days.",
+        "speed_one": "about {{count}} word a minute",
+        "speed_other": "about {{count}} words a minute",
+        "day_one": "{{day}}: {{count}} word",
+        "day_other": "{{day}}: {{count}} words",
+        "week": "Words per day, this week"
       },
       "totals": {
         "label": "All time",

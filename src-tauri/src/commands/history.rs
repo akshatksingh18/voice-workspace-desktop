@@ -53,16 +53,29 @@ pub fn get_usage_totals(
         .map_err(|e| e.to_string())
 }
 
-/// Dictations and words since `since` (Unix seconds), for the Status panel.
+/// The last seven local days of dictation for the Status panel: counts,
+/// words per day and speaking speed. `utc_offset_minutes` is the local offset
+/// from UTC (east positive). Reads recording lengths, so it runs off the main
+/// thread.
 #[tauri::command]
 #[specta::specta]
-pub fn get_usage_stats(
+pub async fn get_usage_stats(
     history_manager: State<'_, Arc<HistoryManager>>,
-    since: i64,
+    utc_offset_minutes: i32,
 ) -> Result<UsageStats, String> {
-    history_manager
-        .usage_since(since)
-        .map_err(|e| e.to_string())
+    let manager = Arc::clone(&history_manager);
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_secs() as i64)
+        .unwrap_or_default();
+    tokio::task::spawn_blocking(move || {
+        manager.usage_week(now, i64::from(utc_offset_minutes) * 60, |file_name| {
+            wav_duration_seconds(&manager.get_audio_file_path(file_name))
+        })
+    })
+    .await
+    .map_err(|e| format!("usage task join failed: {e}"))?
+    .map_err(|e| e.to_string())
 }
 
 #[tauri::command]

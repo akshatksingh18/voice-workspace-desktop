@@ -84,7 +84,12 @@ const installBackend = (options: { spoken: string[] }) => {
     settings,
     micTest: { peak_db: -12.4, average_db: -30, silent: false },
     searches: [] as (string | null)[],
-    usage: { dictations: 3, words: 120 },
+    usage: {
+      dictations: 3,
+      words: 120,
+      daily_words: [0, 20, 0, 40, 0, 0, 60],
+      words_per_minute: 120,
+    },
     totals: { dictations: 31, words: 450, streak_days: 4 },
     history,
   };
@@ -244,8 +249,15 @@ test.describe("Everyday screens", () => {
     await expect(page.getByText(/pastes it again/)).toBeVisible();
     await expect(page.getByText("Quick Note", { exact: true })).toBeVisible();
     await expect(page.getByText("Alt + Shift + N")).toBeVisible();
-    // The last 7 days: 120 words is 3 minutes typed, under 1 spoken.
+    // The last 7 days: 120 words is 3 minutes typed, 1 spoken at the measured 120 wpm.
     await expect(page.getByText("3 dictations, 120 words")).toBeVisible();
+    // Speed measured from kept recordings, and words per day with today last.
+    await expect(page.getByText("about 120 words a minute")).toBeVisible();
+    const week = page.getByRole("list", { name: "Words per day, this week" });
+    await expect(week.getByRole("listitem")).toHaveCount(7);
+    await expect(week.getByRole("listitem").last()).toHaveAccessibleName(
+      /: 60 words$/,
+    );
     await expect(
       page.getByText("31 dictations · 450 words · 4 days in a row"),
     ).toBeVisible();

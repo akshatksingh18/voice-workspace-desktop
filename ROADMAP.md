@@ -11,8 +11,21 @@ without Akshat; local speech only, English only, no Natively code.
 
 ## Current iteration
 
-**Iteration 7 (features)** is next: pick 5–8 items from the backlog below, benchmarked against
-Wispr Flow, and spec them here before any code.
+**Iteration 7 (features, benchmarked against Wispr Flow's Insights).**
+
+1. Speaking speed on Status: words a minute over this week's dictations whose recordings are
+   still kept (read from the WAV headers off the main thread), once they add up to 30 seconds;
+   the time-saved line uses it instead of the assumed 150 wpm.
+2. A seven-bar strip of words per local day, today last, with each day's count as its
+   accessible name and tooltip.
+3. Last 7 days becomes today plus the six local days before it (it was a rolling 168 hours), so
+   the strip and the counts agree.
+
+Only two features: the rest of the backlog needs a download (selected-text voice edit), macOS
+(Styles there) or browser access this loop cannot test (website rules by URL).
+
+Status: built; local checks pass (tsc, eslint, prettier, cargo fmt); Rust tests and Playwright
+run on CI after the push.
 
 ## Completed iterations
 

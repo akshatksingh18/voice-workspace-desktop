@@ -22,15 +22,25 @@ import { formatDateTime } from "@/utils/dateFormat";
 // History rows to scan for the newest one that has text.
 const RECENT_ENTRIES = 5;
 
-// Usage covers this many days back.
-const USAGE_DAYS = 7;
-// Time saved compares typing with speaking the same words (words per minute).
+// Time saved compares typing with speaking the same words (words per minute);
+// the measured speaking speed replaces the assumed one once it is known.
 export const TYPING_WPM = 40;
 export const SPEAKING_WPM = 150;
 
 /** Whole minutes saved by speaking `words` instead of typing them. */
-export const minutesSaved = (words: number) =>
-  Math.round(words / TYPING_WPM - words / SPEAKING_WPM);
+export const minutesSaved = (words: number, speakingWpm = SPEAKING_WPM) =>
+  Math.round(words / TYPING_WPM - words / Math.max(speakingWpm, TYPING_WPM));
+
+/** Short weekday names for the week strip, oldest first, today last. */
+const weekDays = (count: number, locale: string) => {
+  const format = new Intl.DateTimeFormat(locale, { weekday: "short" });
+  const today = new Date();
+  return Array.from({ length: count }, (_, i) => {
+    const day = new Date(today);
+    day.setDate(today.getDate() - (count - 1 - i));
+    return format.format(day);
+  });
+};
 
 // Microphone test thresholds, in dB below full scale (peak).
 const QUIET_PEAK_DB = -45;
@@ -48,6 +58,41 @@ const micVerdict = (result: MicrophoneTest) => {
   if (result.peak_db < QUIET_PEAK_DB) return "quiet";
   if (result.peak_db > CLIPPING_PEAK_DB) return "loud";
   return "good";
+};
+
+/** Words per day as small bars, today on the right (Wispr Flow's Insights). */
+const WeekStrip: React.FC<{
+  words: number[];
+  days: string[];
+  label: (day: string, count: number) => string;
+  title: string;
+}> = ({ words, days, label, title }) => {
+  const most = Math.max(...words, 1);
+  return (
+    <div className="mt-2 flex items-end gap-1.5" role="list" aria-label={title}>
+      {words.map((count, i) => (
+        <div
+          key={i}
+          role="listitem"
+          aria-label={label(days[i], count)}
+          title={label(days[i], count)}
+          className="flex w-7 flex-col items-center gap-0.5"
+        >
+          <div className="flex h-8 w-3 items-end rounded-sm bg-line/40">
+            <div
+              className={`w-full rounded-sm ${
+                count > 0 ? "bg-logo-primary" : ""
+              } ${i === words.length - 1 ? "" : "opacity-70"}`}
+              style={{
+                height: count > 0 ? `${Math.max(8, (count / most) * 100)}%` : 0,
+              }}
+            />
+          </div>
+          <span className="text-[10px] leading-none text-ink-3">{days[i]}</span>
+        </div>
+      ))}
+    </div>
+  );
 };
 
 const Row: React.FC<{ label: string; children: React.ReactNode }> = ({
@@ -108,14 +153,12 @@ export const StatusPanel: React.FC = () => {
   }, [romanHinglish]);
 
   const loadUsage = useCallback(async () => {
-    const since = Math.floor(Date.now() / 1000) - USAGE_DAYS * 24 * 60 * 60;
+    // getTimezoneOffset is minutes behind UTC; the backend wants east positive.
+    const utcOffset = -new Date().getTimezoneOffset();
     try {
-      const result = await commands.getUsageStats(since);
+      const result = await commands.getUsageStats(utcOffset);
       if (result.status === "ok") setUsage(result.data);
-      // getTimezoneOffset is minutes behind UTC; the backend wants east positive.
-      const all = await commands.getUsageTotals(
-        -new Date().getTimezoneOffset(),
-      );
+      const all = await commands.getUsageTotals(utcOffset);
       if (all.status === "ok") setTotals(all.data);
     } catch (error) {
       console.error("Failed to load usage:", error);
@@ -133,6 +176,10 @@ export const StatusPanel: React.FC = () => {
       unlisten.then((fn) => fn());
     };
   }, [loadLast, loadUsage]);
+
+  const saved = usage
+    ? minutesSaved(usage.words, usage.words_per_minute ?? SPEAKING_WPM)
+    : 0;
 
   const bindings = getSetting("bindings") ?? {};
   const shortcut = (id: string) => {
@@ -263,15 +310,31 @@ export const StatusPanel: React.FC = () => {
                 })}
                 {", "}
                 {t("settings.status.usage.words", { count: usage.words })}
+                {usage.words_per_minute !== null && (
+                  <>
+                    {" · "}
+                    {t("settings.status.usage.speed", {
+                      count: usage.words_per_minute,
+                    })}
+                  </>
+                )}
               </span>
-              {minutesSaved(usage.words) > 0 && (
+              {saved > 0 && (
                 <div className="text-xs text-ink-3">
                   {t("settings.status.usage.saved", {
-                    count: minutesSaved(usage.words),
+                    count: saved,
                     typing: TYPING_WPM,
                   })}
                 </div>
               )}
+              <WeekStrip
+                words={usage.daily_words}
+                days={weekDays(usage.daily_words.length, i18n.language)}
+                label={(day, count) =>
+                  t("settings.status.usage.day", { day, count })
+                }
+                title={t("settings.status.usage.week")}
+              />
             </div>
           ) : (
             <span className="text-ink-2">

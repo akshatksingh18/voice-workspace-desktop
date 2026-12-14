@@ -1003,11 +1003,14 @@ async importDictionary() : Promise<Result<DictionaryImport | null, string>> {
 }
 },
 /**
- * Dictations and words since `since` (Unix seconds), for the Status panel.
+ * The last seven local days of dictation for the Status panel: counts,
+ * words per day and speaking speed. `utc_offset_minutes` is the local offset
+ * from UTC (east positive). Reads recording lengths, so it runs off the main
+ * thread.
  */
-async getUsageStats(since: number) : Promise<Result<UsageStats, string>> {
+async getUsageStats(utcOffsetMinutes: number) : Promise<Result<UsageStats, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("get_usage_stats", { since }) };
+    return { status: "ok", data: await TAURI_INVOKE("get_usage_stats", { utcOffsetMinutes }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1735,7 +1738,16 @@ streak_days: number }
  * unusable.
  */
 export type DictionaryImport = { words: number; rules: number; snippets: number; skipped: number }
-export type UsageStats = { dictations: number; words: number }
+export type UsageStats = { dictations: number; words: number; 
+/**
+ * Words on each of the last seven local days, oldest first, today last.
+ */
+daily_words: number[]; 
+/**
+ * Speaking speed over the dictations whose recordings are still kept,
+ * once they add up to at least half a minute; pauses count as time.
+ */
+words_per_minute: number | null }
 export type VadBackend = "silero" | "earshot"
 export type WindowsMicrophonePermissionStatus = { supported: boolean; overall_access: PermissionAccess; device_access: PermissionAccess; app_access: PermissionAccess; desktop_app_access: PermissionAccess }
 /**

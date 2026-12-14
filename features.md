@@ -144,8 +144,11 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     phrase that already has a rule) is offered as "Always write “X” for “Y”", at most three. Only a
     click adds the Word Replacement; nothing is learned silently, and nothing outside History is
     read.
-  - _Last 7 days_ on the Status panel: dictations (not file transcripts) and delivered words that
-    History still keeps, and the minutes saved against typing at 40 wpm versus speaking at 150.
+  - _Last 7 days_ on the Status panel (today and the six local days before it): dictations (not
+    file transcripts) and delivered words that History still keeps, a bar of words for each day
+    (Wispr Flow's Insights), the speaking speed in words a minute from the recordings still kept
+    (pauses count as time; shown once they add up to 30 seconds), and the minutes saved against
+    typing at 40 wpm versus that speed (150 until it is known).
   - _Saved_ filter in History, combined with search (`saved = 1` in the query).
 
   Rust tests (saved filter, editing, usage), a bun test of the suggestions and Playwright (the
