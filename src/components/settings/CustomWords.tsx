@@ -5,40 +5,56 @@ import { useSettings } from "../../hooks/useSettings";
 import { Input } from "../ui/Input";
 import { Button } from "../ui/Button";
 import { SettingContainer } from "../ui/SettingContainer";
+import { parseCustomWords } from "./dictionary/customWords";
 
 interface CustomWordsProps {
   descriptionMode?: "inline" | "tooltip";
   grouped?: boolean;
 }
 
-const normalizeCustomWord = (word: string) =>
-  word
-    .replace(/[<>"']/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
+// Above this many words a filter box appears.
+const FILTER_FROM = 20;
 
 export const CustomWords: React.FC<CustomWordsProps> = React.memo(
   ({ descriptionMode = "tooltip", grouped = false }) => {
     const { t } = useTranslation();
     const { getSetting, updateSetting, isUpdating } = useSettings();
     const [newWord, setNewWord] = useState("");
+    const [filter, setFilter] = useState("");
     const customWords = getSetting("custom_words") || [];
-    const normalizedWord = normalizeCustomWord(newWord);
+    // Several words can be typed at once, separated by commas.
+    const parsed = parseCustomWords(newWord, customWords);
+    const canAdd =
+      !isUpdating("custom_words") &&
+      parsed.words.length + parsed.skipped.length > 0;
 
     const handleAddWord = () => {
-      if (normalizedWord && normalizedWord.length <= 50) {
-        if (customWords.includes(normalizedWord)) {
-          toast.error(
-            t("settings.advanced.customWords.duplicate", {
-              word: normalizedWord,
-            }),
-          );
-          return;
-        }
-        updateSetting("custom_words", [...customWords, normalizedWord]);
-        setNewWord("");
+      if (!canAdd) return;
+      const { words, skipped } = parsed;
+      if (words.length === 0) {
+        toast.error(
+          t("settings.advanced.customWords.duplicate", {
+            word: skipped.join(", "),
+          }),
+        );
+        return;
+      }
+      updateSetting("custom_words", [...customWords, ...words]);
+      setNewWord("");
+      if (words.length > 1 || skipped.length > 0) {
+        toast.success(
+          t("settings.advanced.customWords.added", {
+            count: words.length,
+            skipped: skipped.length,
+          }),
+        );
       }
     };
+
+    const needle = filter.trim().toLowerCase();
+    const shown = needle
+      ? customWords.filter((word) => word.toLowerCase().includes(needle))
+      : customWords;
 
     const handleRemoveWord = (wordToRemove: string) => {
       updateSetting(
@@ -65,7 +81,7 @@ export const CustomWords: React.FC<CustomWordsProps> = React.memo(
           <div className="flex items-center gap-2">
             <Input
               type="text"
-              className="max-w-40"
+              className="max-w-56"
               value={newWord}
               onChange={(e) => setNewWord(e.target.value)}
               onKeyDown={handleKeyPress}
@@ -75,11 +91,7 @@ export const CustomWords: React.FC<CustomWordsProps> = React.memo(
             />
             <Button
               onClick={handleAddWord}
-              disabled={
-                !normalizedWord ||
-                normalizedWord.length > 50 ||
-                isUpdating("custom_words")
-              }
+              disabled={!canAdd}
               variant="primary"
               size="md"
             >
@@ -89,34 +101,58 @@ export const CustomWords: React.FC<CustomWordsProps> = React.memo(
         </SettingContainer>
         {customWords.length > 0 && (
           <div
-            className={`px-4 p-2 ${grouped ? "" : "rounded-lg border border-line"} flex flex-wrap gap-1`}
+            className={`px-4 p-2 ${grouped ? "" : "rounded-lg border border-line"} space-y-2`}
           >
-            {customWords.map((word) => (
-              <Button
-                key={word}
-                onClick={() => handleRemoveWord(word)}
-                disabled={isUpdating("custom_words")}
-                variant="secondary"
-                size="sm"
-                className="inline-flex items-center gap-1 cursor-pointer"
-                aria-label={t("settings.advanced.customWords.remove", { word })}
-              >
-                <span>{word}</span>
-                <svg
-                  className="w-3 h-3"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
+            {customWords.length > FILTER_FROM && (
+              <Input
+                type="search"
+                className="max-w-60"
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+                placeholder={t("settings.advanced.customWords.filter", {
+                  count: customWords.length,
+                })}
+                aria-label={t("settings.advanced.customWords.filter", {
+                  count: customWords.length,
+                })}
+                variant="compact"
+              />
+            )}
+            {shown.length === 0 && (
+              <p className="text-sm text-ink-3">
+                {t("settings.advanced.customWords.noMatch")}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-1">
+              {shown.map((word) => (
+                <Button
+                  key={word}
+                  onClick={() => handleRemoveWord(word)}
+                  disabled={isUpdating("custom_words")}
+                  variant="secondary"
+                  size="sm"
+                  className="inline-flex items-center gap-1 cursor-pointer"
+                  aria-label={t("settings.advanced.customWords.remove", {
+                    word,
+                  })}
                 >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M6 18L18 6M6 6l12 12"
-                  />
-                </svg>
-              </Button>
-            ))}
+                  <span>{word}</span>
+                  <svg
+                    className="w-3 h-3"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M6 18L18 6M6 6l12 12"
+                    />
+                  </svg>
+                </Button>
+              ))}
+            </div>
           </div>
         )}
       </>

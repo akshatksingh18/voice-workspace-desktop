@@ -12,6 +12,7 @@ import type {
 import i18n, { syncLanguageFromSettings } from "@/i18n";
 import type { ModelStateEvent } from "@/lib/types/events";
 import { getLanguageDirection } from "@/lib/utils/rtl";
+import { SILENCE_WARN_MS, hasSound } from "./silence";
 
 /** Short notices, mostly failures; they hide themselves. */
 const NOTICE_KEYS = {
@@ -84,6 +85,11 @@ const RecordingOverlay: React.FC = () => {
   const [overflowing, setOverflowing] = useState(false);
 
   const smoothedLevelsRef = useRef<number[]>(Array(16).fill(0));
+  // Whether any sound has arrived since capture began, and whether the
+  // microphone has stayed silent long enough to say so (Wispr Flow-style).
+  const heardRef = useRef(false);
+  const silenceTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [silent, setSilent] = useState(false);
   // Live-text scroll-back: the text region "sticks" to the newest line while the
   // user is at the bottom; if they scroll up to read history, auto-follow pauses
   // until they scroll back down.
@@ -99,6 +105,9 @@ const RecordingOverlay: React.FC = () => {
         // recording-ready while the awaits below are in flight; resetting after
         // them would overwrite that event and leave the overlay stuck arming.
         if (overlayState === "recording" || overlayState === "streaming") {
+          clearTimeout(silenceTimerRef.current);
+          heardRef.current = false;
+          setSilent(false);
           setCaptureReady(false);
           smoothedLevelsRef.current = Array(16).fill(0);
           setLevels(Array(WAVE_BARS).fill(0));
@@ -130,6 +139,8 @@ const RecordingOverlay: React.FC = () => {
       });
 
       const unlistenHide = await listen("hide-overlay", () => {
+        clearTimeout(silenceTimerRef.current);
+        setSilent(false);
         setIsVisible(false);
         setCaptureReady(false);
       });
@@ -137,10 +148,19 @@ const RecordingOverlay: React.FC = () => {
       const unlistenReady = await listen("recording-ready", () => {
         setElapsed(0);
         setCaptureReady(true);
+        clearTimeout(silenceTimerRef.current);
+        silenceTimerRef.current = setTimeout(() => {
+          if (!heardRef.current) setSilent(true);
+        }, SILENCE_WARN_MS);
       });
 
       const unlistenLevel = await listen<number[]>("mic-level", (event) => {
         const newLevels = event.payload as number[];
+        if (!heardRef.current && hasSound(newLevels)) {
+          heardRef.current = true;
+          clearTimeout(silenceTimerRef.current);
+          setSilent(false);
+        }
         // Exponential smoothing across the 16 buckets, then take the first N
         // bars for the shared waveform.
         const smoothed = smoothedLevelsRef.current.map((prev, i) => {
@@ -197,6 +217,7 @@ const RecordingOverlay: React.FC = () => {
         unlistenPhase();
         unlistenModel();
         clearTimeout(modelLoadTimerRef.current);
+        clearTimeout(silenceTimerRef.current);
       };
     };
 
@@ -286,7 +307,13 @@ const RecordingOverlay: React.FC = () => {
       <div className="sbase-l">
         <span className={`sdot ${captureReady ? "ready" : "arming"}`} />
       </div>
-      {waveform}
+      {silent ? (
+        <span className="swork-label" role="alert">
+          {t("overlay.noSound")}
+        </span>
+      ) : (
+        waveform
+      )}
       <div className="sbase-r">
         {showTimer && <span className="stimer">{fmtTime(elapsed)}</span>}
         {showCancel && cancelBtn}
@@ -408,7 +435,7 @@ const RecordingOverlay: React.FC = () => {
       className={`ov-stage ${position} ov-fade ${isVisible ? "show" : ""}`}
     >
       <div
-        className={`scard compact ${working && isVisible ? "cworking" : ""}`}
+        className={`scard compact ${(working || silent) && isVisible ? "cworking" : ""}`}
       >
         {working ? workingRow(workLabel, true) : listeningRow(false, true)}
       </div>

@@ -284,6 +284,10 @@ export const StatusPanel: React.FC = () => {
         <Row label={t("settings.status.totals.label")}>
           <div>
             <span>
+              {t("settings.status.totals.dictations", {
+                count: totals.dictations,
+              })}
+              {" · "}
               {t("settings.status.totals.words", { count: totals.words })}
               {totals.streak_days > 0 && (
                 <>

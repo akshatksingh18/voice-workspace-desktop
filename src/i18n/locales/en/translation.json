@@ -681,10 +681,14 @@
       "customWords": {
         "title": "Custom Words",
         "description": "Help supported models recognize names and specialized terms. Fuzzy correction is currently limited to words using A–Z and numbers.",
-        "placeholder": "Add a word",
+        "placeholder": "Add words, separated by commas",
         "add": "Add",
         "remove": "Remove {{word}}",
-        "duplicate": "\"{{word}}\" already exists"
+        "duplicate": "Already in Custom Words: {{word}}",
+        "added_one": "Added {{count}} word; skipped {{skipped}} already there",
+        "added_other": "Added {{count}} words; skipped {{skipped}} already there",
+        "filter": "Filter {{count}} words",
+        "noMatch": "No words match."
       },
       "wordReplacements": {
         "title": "Word Replacements",
@@ -1062,11 +1066,13 @@
       },
       "totals": {
         "label": "All time",
-        "words_one": "{{count}} word dictated",
-        "words_other": "{{count}} words dictated",
+        "words_one": "{{count}} word",
+        "words_other": "{{count}} words",
         "streak_one": "{{count}} day in a row",
         "streak_other": "{{count}} days in a row",
-        "note": "Counts the dictations History still keeps."
+        "note": "Counts the dictations History still keeps.",
+        "dictations_one": "{{count}} dictation",
+        "dictations_other": "{{count}} dictations"
       }
     }
   },
@@ -1116,7 +1122,8 @@
     "recordingFailed": "Couldn't start recording",
     "transcriptionFailed": "Transcription failed",
     "noteFailed": "Not added to the note",
-    "noteAdded": "Added to Quick notes"
+    "noteAdded": "Added to Quick notes",
+    "noSound": "No sound from the mic yet"
   },
   "secureInput": {
     "blockedWithCulprit_one": "{{name}} may be blocking 1 shortcut",

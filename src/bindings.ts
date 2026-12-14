@@ -1718,6 +1718,10 @@ export type TypingTool = "auto" | "wtype" | "kwtype" | "dotool" | "ydotool" | "x
  */
 export type UsageTotals = { 
 /**
+ * Dictations History still keeps (transcribed files are not counted).
+ */
+dictations: number; 
+/**
  * Words in every dictation History still keeps.
  */
 words: number; 

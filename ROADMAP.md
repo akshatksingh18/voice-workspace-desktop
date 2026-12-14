@@ -11,19 +11,22 @@ without Akshat; local speech only, English only, no Natively code.
 
 ## Current iteration
 
-**Iteration 4 (features, benchmarked against Wispr Flow).**
+**Iteration 5 (features, benchmarked against Wispr Flow's desktop releases to December 2026).**
 
-1. Snippets inside a sentence: a snippet with a cue of two or more words can be marked to
-   expand wherever it is said (Wispr expands snippets inside dictation); one-word cues stay
-   whole-dictation only so a common word never fires.
-2. Dictionary export and import as one JSON file, merging without duplicates (Wispr's
-   dictionary is synced across devices; a file is the local-only equivalent).
-3. All time on Status: total words and the day streak (Wispr's Insights show both). History
-   keeps no durations, so no words-per-minute figure.
-4. Add selected words from a History entry to Custom Words with one click.
+1. No-sound warning: when the microphone sends nothing but silence for 3 seconds after capture
+   starts, the overlay says "No sound from the mic yet" in place of the waveform, and the
+   waveform returns once sound arrives (Wispr added this warning in October 2026). It needs the
+   overlay to be on, since the overlay is what receives the levels.
+2. Custom Words take several words at once, separated by commas, semicolons or line breaks;
+   repeats are found ignoring case, as import and History already do.
+3. Custom Words get a filter box above 20 words, as Word Replacements have above 8.
+4. All time on Status also counts dictations.
 
-Status: built; local checks pass (tsc, eslint, prettier, cargo fmt); Rust compile, Rust tests
-and Playwright run on CI after the push.
+Wispr's other recent desktop changes are meeting notes (G2), cloud sync, its own models or
+other languages, all outside this loop's limits.
+
+Status: built; local checks pass (tsc, eslint, prettier, cargo fmt, the two new bun tests);
+Rust tests and Playwright run on CI after the push.
 
 ## Completed iterations
 
@@ -39,6 +42,10 @@ and Playwright run on CI after the push.
 3. **Iteration 3** (`633c63bb`, consolidation; CI green: code quality, Playwright): the
    Snippets heading reads "Saved text", text boxes honor a lighter weight, the Excited card fits
    one line, and todo.md has the live check for Snippets and Styles.
+4. **Iteration 4** (`5c844fd5`, `ac7ac490`; CI green: code quality, Rust tests, Playwright):
+   Snippets inside a sentence (cues of two or more words), Dictionary export and import, All
+   time words and day streak on Status, adding selected History words to Custom Words.
+   Playwright screenshots of Status, Dictionary and Snippets checked. Unreleased.
 
 ## Backlog
 

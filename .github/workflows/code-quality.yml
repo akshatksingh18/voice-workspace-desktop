@@ -72,6 +72,12 @@ jobs:
       - name: Test pasting several Word Replacements
         run: bun src/components/settings/dictionary/bulkRules.test.ts
 
+      - name: Test adding several Custom Words
+        run: bun src/components/settings/dictionary/customWords.test.ts
+
+      - name: Test the no-sound check
+        run: bun src/overlay/silence.test.ts
+
       - name: Test note saving and merging
         run: bun src/components/notes/noteDraft.test.ts
 

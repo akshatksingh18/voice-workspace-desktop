@@ -165,8 +165,14 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     one JSON file and add a file's new entries, keeping what is already there (words compare
     without case, rules by the phrase heard, snippets by cue); the toast counts what was added
     and skipped. Files over 2 MB or not marked as a Voice Workspace dictionary are refused.
-  - _All time_ on Status: words in every dictation History keeps, and the run of days with a
+  - _All time_ on Status: dictations and words History keeps, and the run of days with a
     dictation up to today (or yesterday), split at local midnight.
+  - _Custom Words_ take several words at once, separated by commas, semicolons or line breaks;
+    a word already there in any case is skipped and counted. A filter appears above 20 words.
+  - _No-sound warning_ (overlay): if the microphone sends only silence for 3 seconds after
+    capture starts, the overlay shows "No sound from the mic yet" instead of the waveform until
+    sound arrives. The level meter's floor is below normal room noise, so only a muted or dead
+    microphone should trigger it; with the overlay off there is no warning.
   - _Add to Custom Words_ in History: selecting one to three words in an entry offers a button
     that adds them, unless they are already there.
   - _Paste several_ Word Replacements, one `heard -> written` line each (also `→`, `=>` or a tab);
@@ -186,7 +192,8 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   Rust tests (snippet matching, inline snippets and the pipeline, dictionary merge, all-time
   totals and the streak, app kinds, the four styles), a bun test of pasted rules and Playwright
   (Snippets, pasted rules, restoring, Ctrl+F, the Style page, import and export, adding a
-  selected word, the All time row) are added; their CI result is recorded in [ROADMAP.md](ROADMAP.md). The foreground-app reading
+  selected word, several Custom Words, the All time row) and bun tests of adding several words
+  and the no-sound check are added; their CI result is recorded in [ROADMAP.md](ROADMAP.md). The foreground-app reading
   is Windows-only code, compiled by the Windows ARM64 build (`99c5c6b7`); it has not run against
   real apps yet.
 

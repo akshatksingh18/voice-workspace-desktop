@@ -81,6 +81,8 @@ pub struct UsageStats {
 /// All-time words and the run of days with a dictation, for the Status panel.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, Type, PartialEq)]
 pub struct UsageTotals {
+    /// Dictations History still keeps (transcribed files are not counted).
+    pub dictations: u32,
     /// Words in every dictation History still keeps.
     pub words: u32,
     /// Days in a row with a dictation, ending today, or yesterday when there
@@ -666,15 +668,18 @@ impl HistoryManager {
         let rows = stmt.query_map([], |row| {
             Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
         })?;
+        let mut dictations = 0u32;
         let mut words = 0u32;
         let mut days = std::collections::BTreeSet::new();
         for row in rows {
             let (timestamp, text) = row?;
+            dictations += 1;
             words = words.saturating_add(text.split_whitespace().count() as u32);
             days.insert((timestamp + utc_offset_seconds).div_euclid(DAY_SECONDS));
         }
         let today = (now + utc_offset_seconds).div_euclid(DAY_SECONDS);
         Ok(UsageTotals {
+            dictations,
             words,
             streak_days: day_streak(&days, today),
         })
@@ -1108,6 +1113,7 @@ mod tests {
         assert_eq!(
             totals,
             UsageTotals {
+                dictations: 4,
                 words: 7,
                 streak_days: 3
             }

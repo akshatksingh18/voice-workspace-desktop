@@ -85,7 +85,7 @@ const installBackend = (options: { spoken: string[] }) => {
     micTest: { peak_db: -12.4, average_db: -30, silent: false },
     searches: [] as (string | null)[],
     usage: { dictations: 3, words: 120 },
-    totals: { words: 450, streak_days: 4 },
+    totals: { dictations: 31, words: 450, streak_days: 4 },
     history,
   };
   w.backend = backend;
@@ -247,7 +247,7 @@ test.describe("Everyday screens", () => {
     // The last 7 days: 120 words is 3 minutes typed, under 1 spoken.
     await expect(page.getByText("3 dictations, 120 words")).toBeVisible();
     await expect(
-      page.getByText("450 words dictated · 4 days in a row"),
+      page.getByText("31 dictations · 450 words · 4 days in a row"),
     ).toBeVisible();
     await expect(
       page.getByText("About 2 minutes saved against typing at 40 wpm"),
@@ -490,6 +490,28 @@ test.describe("Everyday screens", () => {
 
     await page.getByPlaceholder("Search dictations").fill("zebra");
     await expect(page.getByText("No dictations match “zebra”")).toBeVisible();
+  });
+
+  test("several Custom Words can be added at once", async ({ page }) => {
+    await openApp(page);
+    await goTo(page, "Dictionary");
+    const box = page.getByPlaceholder("Add words, separated by commas");
+    await box.fill("Kubernetes, Redis; kubernetes");
+    await box.press("Enter");
+    await expect(
+      page.getByText("Added 2 words; skipped 1 already there"),
+    ).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(() => (window as any).backend.settings.custom_words),
+      )
+      .toEqual(["Kubernetes", "Redis"]);
+    // A word already there, in another case, is refused.
+    await box.fill("REDIS");
+    await box.press("Enter");
+    await expect(
+      page.getByText("Already in Custom Words: REDIS"),
+    ).toBeVisible();
   });
 
   test("dictionary import reports what it added", async ({ page }) => {
