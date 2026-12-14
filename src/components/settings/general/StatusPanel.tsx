@@ -319,6 +319,20 @@ export const StatusPanel: React.FC = () => {
                   </>
                 )}
               </span>
+              {usage.top_apps.length > 0 && (
+                <div className="text-xs text-ink-3">
+                  {t("settings.status.usage.topApps", {
+                    apps: usage.top_apps
+                      .map((app) =>
+                        t("settings.status.usage.appWords", {
+                          app: app.name,
+                          count: app.words,
+                        }),
+                      )
+                      .join(", "),
+                  })}
+                </div>
+              )}
               {saved > 0 && (
                 <div className="text-xs text-ink-3">
                   {t("settings.status.usage.saved", {

@@ -1098,7 +1098,10 @@
         "speed_other": "about {{count}} words a minute",
         "day_one": "{{day}}: {{count}} word",
         "day_other": "{{day}}: {{count}} words",
-        "week": "Words per day, this week"
+        "week": "Words per day, this week",
+        "topApps": "Most dictated into: {{apps}}",
+        "appWords_one": "{{app}} ({{count}} word)",
+        "appWords_other": "{{app}} ({{count}} words)"
       },
       "totals": {
         "label": "All time",

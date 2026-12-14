@@ -11,8 +11,16 @@ without Akshat; local speech only, English only, no Natively code.
 
 ## Current iteration
 
-**Iteration 19 (features)** is next, then 20 and 21 (21 is consolidation and polish only).
-Spec the batch here before any code. The backlog below is mostly blocked on Akshat (download,
+**Iteration 19 (features; Wispr Flow's Insights, using Iteration 16's program names).** Built;
+local checks pass (Rust does not build on this laptop), CI after the push.
+
+1. Status's _Last 7 days_ adds "Most dictated into: Slack (70 words), …": the top three programs
+   by words that week (`UsageStats.top_apps`), case-insensitive, unnamed entries left out.
+2. The Playwright stand-in uses one History filter (title, text and program) for listing,
+   counting and _Delete shown_, as the backend does; a stale `usage_week` doc comment fixed.
+3. Rust test of the ranking and the week window; Playwright checks the line.
+
+Iteration 20 (features) and 21 (consolidation and polish only) follow. The backlog below is mostly blocked on Akshat (download,
 macOS, phone, live browser checks); a release and the G4/G5 live check in todo.md would
 validate Iterations 4–18 before more features pile up.
 

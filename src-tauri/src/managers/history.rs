@@ -125,10 +125,22 @@ pub struct UsageStats {
     /// Speaking speed over the dictations whose recordings are still kept,
     /// once they add up to at least half a minute; pauses count as time.
     pub words_per_minute: Option<u32>,
+    /// The programs dictated into most this week, by words, most first (at
+    /// most `TOP_APPS`); dictations without a program name are left out.
+    pub top_apps: Vec<AppWords>,
+}
+
+/// Words dictated into one program, as History names it.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, Type, PartialEq)]
+pub struct AppWords {
+    pub name: String,
+    pub words: u32,
 }
 
 /// Days the Status panel's week covers, today included.
 pub const USAGE_WEEK_DAYS: i64 = 7;
+/// How many programs the week lists.
+const TOP_APPS: usize = 3;
 /// Speed is shown only once the timed recordings add up to this many seconds.
 const MIN_TIMED_SECONDS: f64 = 30.0;
 
@@ -704,9 +716,8 @@ impl HistoryManager {
         Ok(entry)
     }
 
-    /// Dictations (not file transcripts) since `since` (Unix seconds), and
-    /// how many words they delivered. Only what History still keeps counts.
-    /// Dictations of the last seven local days. `duration_of` gives a
+    /// Dictations (not file transcripts) of the last seven local days and the
+    /// words they delivered; only what History still keeps counts. `duration_of` gives a
     /// recording's length in seconds from its file name, if it is still kept.
     pub fn usage_week(
         &self,
@@ -727,7 +738,8 @@ impl HistoryManager {
         let first_day = (now + utc_offset_seconds).div_euclid(DAY_SECONDS) - (USAGE_WEEK_DAYS - 1);
         let since = first_day * DAY_SECONDS - utc_offset_seconds;
         let mut stmt = conn.prepare(
-            "SELECT timestamp, COALESCE(post_processed_text, transcription_text), file_name
+            "SELECT timestamp, COALESCE(post_processed_text, transcription_text), file_name,
+                    app_name
              FROM transcription_history
              WHERE timestamp >= ?1 AND source_name IS NULL AND transcription_text != ''",
         )?;
@@ -736,16 +748,26 @@ impl HistoryManager {
                 row.get::<_, i64>(0)?,
                 row.get::<_, String>(1)?,
                 row.get::<_, String>(2)?,
+                row.get::<_, Option<String>>(3)?,
             ))
         })?;
+        // Keyed case-insensitively; the first spelling seen is shown.
+        let mut apps: std::collections::HashMap<String, AppWords> =
+            std::collections::HashMap::new();
         let mut stats = UsageStats {
             daily_words: vec![0; USAGE_WEEK_DAYS as usize],
             ..Default::default()
         };
         let (mut timed_words, mut timed_seconds) = (0u64, 0f64);
         for row in rows {
-            let (timestamp, text, file_name) = row?;
+            let (timestamp, text, file_name, app_name) = row?;
             let words = text.split_whitespace().count() as u32;
+            if let Some(name) = app_name.filter(|name| !name.trim().is_empty()) {
+                let app = apps
+                    .entry(name.to_lowercase())
+                    .or_insert(AppWords { name, words: 0 });
+                app.words = app.words.saturating_add(words);
+            }
             stats.dictations += 1;
             stats.words = stats.words.saturating_add(words);
             let day = (timestamp + utc_offset_seconds).div_euclid(DAY_SECONDS) - first_day;
@@ -764,6 +786,14 @@ impl HistoryManager {
             stats.words_per_minute =
                 Some((timed_words as f64 * 60.0 / timed_seconds).round() as u32);
         }
+        let mut apps: Vec<AppWords> = apps.into_values().filter(|app| app.words > 0).collect();
+        apps.sort_by(|a, b| {
+            b.words
+                .cmp(&a.words)
+                .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+        });
+        apps.truncate(TOP_APPS);
+        stats.top_apps = apps;
         Ok(stats)
     }
 
@@ -1377,6 +1407,7 @@ mod tests {
                 words: 10,
                 daily_words: vec![4, 0, 0, 0, 2, 0, 4],
                 words_per_minute: None,
+                top_apps: vec![],
             }
         );
 
@@ -1399,6 +1430,56 @@ mod tests {
             .expect("none");
         assert_eq!(empty.dictations, 0);
         assert_eq!(empty.daily_words, vec![0; 7]);
+    }
+
+    #[test]
+    fn usage_lists_the_programs_dictated_into_most() {
+        let conn = setup_conn();
+        let now = 200 * DAY_SECONDS;
+        let entries = [
+            ("one two three", Some("Slack")),
+            ("four five", Some("slack")),
+            ("a b c d", Some("WINWORD")),
+            ("x y", Some("chrome")),
+            ("z", Some("Notepad")),
+            ("no program here at all", None),
+            ("blank name", Some("  ")),
+        ];
+        for (i, (text, app)) in entries.iter().enumerate() {
+            let timestamp = now - 100 + i as i64;
+            insert_entry(&conn, timestamp, text, None);
+            conn.execute(
+                "UPDATE transcription_history SET app_name = ?1 WHERE timestamp = ?2",
+                params![app, timestamp],
+            )
+            .expect("set app");
+        }
+        // An old dictation does not count toward this week.
+        insert_entry(&conn, now - 30 * DAY_SECONDS, "old words in notepad", None);
+        conn.execute(
+            "UPDATE transcription_history SET app_name = 'Notepad' WHERE timestamp = ?1",
+            params![now - 30 * DAY_SECONDS],
+        )
+        .expect("set old app");
+
+        let stats = HistoryManager::usage_week_with_conn(&conn, now, 0, |_| None).expect("stats");
+        assert_eq!(
+            stats.top_apps,
+            vec![
+                AppWords {
+                    name: "Slack".to_string(),
+                    words: 5,
+                },
+                AppWords {
+                    name: "WINWORD".to_string(),
+                    words: 4,
+                },
+                AppWords {
+                    name: "chrome".to_string(),
+                    words: 2,
+                },
+            ]
+        );
     }
 
     #[test]

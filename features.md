@@ -149,7 +149,9 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     file transcripts) and delivered words that History still keeps, a bar of words for each day
     (Wispr Flow's Insights), the speaking speed in words a minute from the recordings still kept
     (pauses count as time; shown once they add up to 30 seconds), and the minutes saved against
-    typing at 40 wpm versus that speed (150 until it is known).
+    typing at 40 wpm versus that speed (150 until it is known). _Most dictated into_ names the
+    three programs that got the most words that week, from History's program names (matched
+    regardless of case; entries without one are left out).
   - _Saved_ filter in History, combined with search (`saved = 1` in the query).
   - _Export_ in History writes the entries the page shows (its search and Saved filter) to a
     Markdown file the user picks: a heading per entry with its local date and time, the source

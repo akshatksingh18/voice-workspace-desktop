@@ -1473,6 +1473,10 @@ app_name: string | null }
  * apps first), and whether it is a browser, whose kind follows the site.
  */
 export type ProgramStyleKind = { kind: StyleKind; browser: boolean }
+/**
+ * Words dictated into one program, as History names it.
+ */
+export type AppWords = { name: string; words: number }
 export type HistoryUpdatePayload = { action: "added"; entry: HistoryEntry } | { action: "updated"; entry: HistoryEntry } | { action: "deleted"; id: number } | { action: "toggled"; id: number }
 /**
  * Result of changing keyboard implementation
@@ -1831,7 +1835,12 @@ daily_words: number[];
  * Speaking speed over the dictations whose recordings are still kept,
  * once they add up to at least half a minute; pauses count as time.
  */
-words_per_minute: number | null }
+words_per_minute: number | null; 
+/**
+ * The programs dictated into most this week, by words, most first (at
+ * most `TOP_APPS`); dictations without a program name are left out.
+ */
+top_apps: AppWords[] }
 export type VadBackend = "silero" | "earshot"
 export type WindowsMicrophonePermissionStatus = { supported: boolean; overall_access: PermissionAccess; device_access: PermissionAccess; app_access: PermissionAccess; desktop_app_access: PermissionAccess }
 /**

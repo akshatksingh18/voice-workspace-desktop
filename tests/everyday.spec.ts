@@ -94,11 +94,23 @@ const installBackend = (options: { spoken: string[] }) => {
       words: 120,
       daily_words: [0, 20, 0, 40, 0, 0, 60],
       words_per_minute: 120,
+      top_apps: [
+        { name: "Slack", words: 70 },
+        { name: "WINWORD", words: 1 },
+      ],
     },
     totals: { dictations: 31, words: 450, streak_days: 4 },
     history,
   };
   w.backend = backend;
+  // The backend's History filter: Saved, then search over title, text and app.
+  const shown = (e: any, search: string | null, savedOnly: boolean) =>
+    (!savedOnly || e.saved) &&
+    (!search ||
+      [e.title, e.transcription_text, e.app_name ?? ""]
+        .join(" ")
+        .toLowerCase()
+        .includes(search.toLowerCase()));
 
   const callbacks = new Map<number, (event: any) => void>();
   const listeners = new Map<string, number[]>();
@@ -122,16 +134,7 @@ const installBackend = (options: { spoken: string[] }) => {
     ],
     get_history_entries: ({ limit, search, savedOnly }) => {
       backend.searches.push(search);
-      const term = (search ?? "").toLowerCase();
-      const entries = history.filter(
-        (e) =>
-          (!savedOnly || e.saved) &&
-          (!term ||
-            [e.title, e.transcription_text, e.app_name ?? ""]
-              .join(" ")
-              .toLowerCase()
-              .includes(term)),
-      );
+      const entries = history.filter((e) => shown(e, search, savedOnly));
       return { entries: entries.slice(0, limit ?? undefined), has_more: false };
     },
     edit_history_entry_text: ({ id, text }) => {
@@ -143,29 +146,14 @@ const installBackend = (options: { spoken: string[] }) => {
     },
     get_usage_stats: () => backend.usage,
     count_history_entries: ({ search, savedOnly }) =>
-      history.filter(
-        (e) =>
-          (!savedOnly || e.saved) &&
-          (!search ||
-            e.transcription_text.toLowerCase().includes(search.toLowerCase())),
-      ).length,
+      history.filter((e) => shown(e, search, savedOnly)).length,
     delete_history_entries: ({ search, savedOnly, expected }) => {
       const before = history.length;
-      const matching = history.filter(
-        (e) =>
-          (!savedOnly || e.saved) &&
-          (!search ||
-            e.transcription_text.toLowerCase().includes(search.toLowerCase())),
+      const matching = history.filter((e) =>
+        shown(e, search, savedOnly),
       ).length;
       if (matching !== expected) return null;
-      const keep = history.filter(
-        (e) =>
-          !(
-            (!savedOnly || e.saved) &&
-            (!search ||
-              e.transcription_text.toLowerCase().includes(search.toLowerCase()))
-          ),
-      );
+      const keep = history.filter((e) => !shown(e, search, savedOnly));
       history.splice(0, history.length, ...keep);
       return before - history.length;
     },
@@ -312,6 +300,10 @@ test.describe("Everyday screens", () => {
     await expect(page.getByText("3 dictations, 120 words")).toBeVisible();
     // Speed measured from kept recordings, and words per day with today last.
     await expect(page.getByText("about 120 words a minute")).toBeVisible();
+    // The programs dictated into most, from History's program names.
+    await expect(
+      page.getByText("Most dictated into: Slack (70 words), WINWORD (1 word)"),
+    ).toBeVisible();
     const week = page.getByRole("list", { name: "Words per day, this week" });
     await expect(week.getByRole("listitem")).toHaveCount(7);
     await expect(week.getByRole("listitem").last()).toHaveAccessibleName(
