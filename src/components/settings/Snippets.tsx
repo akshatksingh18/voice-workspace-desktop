@@ -16,12 +16,25 @@ interface SnippetsProps {
 const MAX_CUE = 60;
 const MAX_TEXT = 4000;
 
-/** A cue as the app compares it: lowercase words, punctuation ignored. */
+// Hesitations a cue may carry; the backend's `cue_key` leaves the same out.
+const CUE_HESITATIONS = new Set([
+  "um",
+  "uh",
+  "uhm",
+  "umm",
+  "er",
+  "erm",
+  "ah",
+  "hmm",
+  "mm",
+]);
+
+/** A cue as the backend compares it: lowercase words, hesitations left out. */
 export const cueKey = (cue: string) =>
   cue
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
-    .filter(Boolean)
+    .filter((word) => word && !CUE_HESITATIONS.has(word))
     .join(" ");
 
 export const Snippets: React.FC<SnippetsProps> = React.memo(

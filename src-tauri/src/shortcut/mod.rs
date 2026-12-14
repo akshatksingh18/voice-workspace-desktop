@@ -888,8 +888,7 @@ pub fn update_snippets(app: AppHandle, snippets: Vec<settings::Snippet>) -> Resu
         .map(|snippet| {
             let cue = snippet.cue.trim().to_string();
             // Only a cue of two or more words may expand inside a sentence.
-            let inline =
-                snippet.inline && crate::audio_toolkit::cue_key(&cue).split(' ').count() >= 2;
+            let inline = snippet.inline && crate::audio_toolkit::cue_can_be_inline(&cue);
             settings::Snippet {
                 cue,
                 text: snippet.text.trim_end().to_string(),

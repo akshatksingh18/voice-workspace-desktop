@@ -11,22 +11,18 @@ without Akshat; local speech only, English only, no Natively code.
 
 ## Current iteration
 
-**Iteration 5 (features, benchmarked against Wispr Flow's desktop releases to December 2026).**
+**Iteration 6 (consolidation and polish; no new features).**
 
-1. No-sound warning: when the microphone sends nothing but silence for 3 seconds after capture
-   starts, the overlay says "No sound from the mic yet" in place of the waveform, and the
-   waveform returns once sound arrives (Wispr added this warning in October 2026). It needs the
-   overlay to be on, since the overlay is what receives the levels.
-2. Custom Words take several words at once, separated by commas, semicolons or line breaks;
-   repeats are found ignoring case, as import and History already do.
-3. Custom Words get a filter box above 20 words, as Word Replacements have above 8.
-4. All time on Status also counts dictations.
+1. The Custom Words box's placeholder fits its width ("Words, comma-separated"); the
+   Iteration 5 screenshot showed it cut off.
+2. The Snippets page compares cues as the backend does, leaving out "um" and other
+   hesitations, so "um sig" no longer offers "inside a sentence" and "um my address" is
+   refused as a repeat instead of being dropped silently on save.
+3. Adding a word from History uses the Custom Words box's own cleaning and repeat check; the
+   two-word rule for inline snippets is one Rust function (`cue_can_be_inline`) used by saving
+   and import.
 
-Wispr's other recent desktop changes are meeting notes (G2), cloud sync, its own models or
-other languages, all outside this loop's limits.
-
-Status: built; local checks pass (tsc, eslint, prettier, cargo fmt, the two new bun tests);
-Rust tests and Playwright run on CI after the push.
+Status: built; local checks pass; pushed to `main`, CI pending.
 
 ## Completed iterations
 
@@ -46,6 +42,12 @@ Rust tests and Playwright run on CI after the push.
    Snippets inside a sentence (cues of two or more words), Dictionary export and import, All
    time words and day streak on Status, adding selected History words to Custom Words.
    Playwright screenshots of Status, Dictionary and Snippets checked. Unreleased.
+5. **Iteration 5** (`2001fe29`; CI green: code quality, Rust tests, Playwright; benchmarked
+   against Wispr Flow's desktop releases to December 2026): the overlay's no-sound warning
+   after 3 seconds of silence (Wispr added one in October 2026), several Custom Words at once
+   with repeats found ignoring case, a Custom Words filter above 20 words, and dictations in
+   All time. Wispr's other recent desktop changes (meeting notes, cloud sync, its own models,
+   other languages) are outside this loop's limits. Unreleased.
 
 ## Backlog
 

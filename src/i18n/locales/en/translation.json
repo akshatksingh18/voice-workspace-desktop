@@ -681,7 +681,7 @@
       "customWords": {
         "title": "Custom Words",
         "description": "Help supported models recognize names and specialized terms. Fuzzy correction is currently limited to words using A–Z and numbers.",
-        "placeholder": "Add words, separated by commas",
+        "placeholder": "Words, comma-separated",
         "add": "Add",
         "remove": "Remove {{word}}",
         "duplicate": "Already in Custom Words: {{word}}",

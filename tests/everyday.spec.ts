@@ -375,6 +375,9 @@ test.describe("Everyday screens", () => {
     const inside = page.getByRole("checkbox", { name: /inside a sentence/ });
     await page.getByLabel("Snippet cue").fill("sig");
     await expect(inside).toBeDisabled();
+    // A hesitation does not count as a word of the cue.
+    await page.getByLabel("Snippet cue").fill("um sig");
+    await expect(inside).toBeDisabled();
     await page.getByLabel("Snippet cue").fill("booking link");
     await expect(inside).toBeEnabled();
     await inside.check();
@@ -495,7 +498,7 @@ test.describe("Everyday screens", () => {
   test("several Custom Words can be added at once", async ({ page }) => {
     await openApp(page);
     await goTo(page, "Dictionary");
-    const box = page.getByPlaceholder("Add words, separated by commas");
+    const box = page.getByPlaceholder("Words, comma-separated");
     await box.fill("Kubernetes, Redis; kubernetes");
     await box.press("Enter");
     await expect(

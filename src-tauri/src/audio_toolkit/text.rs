@@ -588,6 +588,16 @@ pub fn cue_key(text: &str) -> String {
         .join(" ")
 }
 
+/// Whether a snippet with this cue may expand inside a longer dictation:
+/// only cues of two or more words, so a common word never fires by accident.
+pub fn cue_can_be_inline(cue: &str) -> bool {
+    cue_key(cue)
+        .split(' ')
+        .filter(|word| !word.is_empty())
+        .count()
+        >= 2
+}
+
 /// The saved text when a whole dictation is only a snippet's cue ("My
 /// address." → the address), ignoring case, punctuation and hesitations.
 /// The first snippet with that cue wins.
@@ -670,6 +680,16 @@ mod tests {
             expand_inline_snippets("Use my booking link.", snippets).0,
             "Use my https://example.com/book?a=$1."
         );
+    }
+
+    #[test]
+    fn only_cues_of_two_words_can_be_inline() {
+        assert!(cue_can_be_inline("Booking link"));
+        assert!(cue_can_be_inline("my, address!"));
+        assert!(!cue_can_be_inline("sig"));
+        // A hesitation is not a word of the cue.
+        assert!(!cue_can_be_inline("um sig"));
+        assert!(!cue_can_be_inline("  "));
     }
 
     #[test]

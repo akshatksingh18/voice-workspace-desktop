@@ -41,6 +41,10 @@ import { Textarea } from "../../ui/Textarea";
 import { copyToClipboard } from "./clipboard";
 import { historyDeliveryText } from "./deliveryText";
 import { useSettings } from "@/hooks/useSettings";
+import {
+  normalizeCustomWord,
+  parseCustomWords,
+} from "../dictionary/customWords";
 import { pickAndTranscribeFiles } from "./transcribeFiles";
 import { suggestReplacements } from "./learnFromEdit";
 import type { WordReplacement } from "@/bindings";
@@ -599,12 +603,11 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
   };
 
   const pickSelection = () => {
-    // Cleaned as the Custom Words box cleans what is typed.
-    const selected = (window.getSelection()?.toString() ?? "")
-      .replace(/[<>"']/g, "")
-      .replace(/\s+/g, " ")
-      .trim()
-      .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+    // Cleaned as the Custom Words box cleans what is typed, without the
+    // punctuation a selection tends to catch at either end.
+    const selected = normalizeCustomWord(
+      window.getSelection()?.toString() ?? "",
+    ).replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
     const words = selected.split(" ").filter(Boolean).length;
     setPicked(
       words >= 1 &&
@@ -618,12 +621,14 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
 
   const addPicked = () => {
     if (!picked) return;
-    const words = getSetting("custom_words") ?? [];
-    if (words.some((word) => word.toLowerCase() === picked.toLowerCase())) {
+    const existing = getSetting("custom_words") ?? [];
+    // The same rules as the Custom Words box: a repeat in any case is skipped.
+    const { words } = parseCustomWords(picked.replace(/[,;]/g, " "), existing);
+    if (words.length === 0) {
       toast(t("settings.history.wordKnown", { word: picked }));
     } else {
-      updateSetting("custom_words", [...words, picked]);
-      toast.success(t("settings.history.wordAdded", { word: picked }));
+      updateSetting("custom_words", [...existing, ...words]);
+      toast.success(t("settings.history.wordAdded", { word: words[0] }));
     }
     setPicked(null);
     window.getSelection()?.removeAllRanges();

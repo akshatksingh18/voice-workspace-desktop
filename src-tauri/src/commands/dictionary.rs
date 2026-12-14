@@ -1,7 +1,7 @@
 //! Moving the Dictionary (Custom Words, Word Replacements and Snippets)
 //! between computers as one JSON file.
 
-use crate::audio_toolkit::cue_key;
+use crate::audio_toolkit::{cue_can_be_inline, cue_key};
 use crate::settings::{get_settings, write_settings, AppSettings, Snippet, WordReplacement};
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -118,7 +118,7 @@ pub fn merge_dictionary(settings: &mut AppSettings, file: DictionaryFile) -> Dic
             result.skipped += 1;
             continue;
         }
-        let inline = snippet.inline && key.split(' ').count() >= 2;
+        let inline = snippet.inline && cue_can_be_inline(&cue);
         settings.snippets.push(Snippet { cue, text, inline });
         result.snippets += 1;
     }
