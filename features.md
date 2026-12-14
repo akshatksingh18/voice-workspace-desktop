@@ -152,12 +152,23 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   Dictionary page with rule editing, the Saved filter, an edit that offers and adds a rule, the
   usage row) are added; their CI result is recorded in [ROADMAP.md](ROADMAP.md).
 
-- **Snippets, pasted rules, restoring the original and per-app Style (on `main` after v0.12.4,
+- **Snippets, dictionary files, pasted rules, restoring the original and per-app Style (on `main` after v0.12.4,
   unreleased; not live-tested):**
   - _Snippets_ (Dictionary page): a dictation that is only a saved cue ("my address", ignoring
     case, punctuation and an "um") writes the saved text exactly, line breaks included; it is
     checked first in the text pipeline and skips every later step. A cue inside a longer sentence
-    does nothing. Cues that read the same are refused (`update_snippets` drops repeats).
+    does nothing unless the snippet is marked "inside a sentence", which only a cue of two or
+    more words allows: the cue is then swapped for the saved text as the last pipeline step,
+    after formatting and the final period. Cues that read the same are refused
+    (`update_snippets` drops repeats).
+  - _Export_ and _Import_ (Dictionary page) save Custom Words, Word Replacements and Snippets as
+    one JSON file and add a file's new entries, keeping what is already there (words compare
+    without case, rules by the phrase heard, snippets by cue); the toast counts what was added
+    and skipped. Files over 2 MB or not marked as a Voice Workspace dictionary are refused.
+  - _All time_ on Status: words in every dictation History keeps, and the run of days with a
+    dictation up to today (or yesterday), split at local midnight.
+  - _Add to Custom Words_ in History: selecting one to three words in an entry offers a button
+    that adds them, unless they are already there.
   - _Paste several_ Word Replacements, one `heard -> written` line each (also `→`, `=>` or a tab);
     lines without a separator and phrases that already have a rule are skipped and counted.
   - _Use the original text instead_ in History puts back what the app first wrote, undoing edits,
@@ -172,9 +183,10 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     name and title are not stored or logged; the log says only "Style: Casual for work
     messages".
 
-  Rust tests (snippet matching and the pipeline, app kinds, the four styles), a bun test of
-  pasted rules and Playwright (Snippets, pasted rules, restoring, Ctrl+F, the Style page) are
-  added; their CI result is recorded in [ROADMAP.md](ROADMAP.md). The foreground-app reading
+  Rust tests (snippet matching, inline snippets and the pipeline, dictionary merge, all-time
+  totals and the streak, app kinds, the four styles), a bun test of pasted rules and Playwright
+  (Snippets, pasted rules, restoring, Ctrl+F, the Style page, import and export, adding a
+  selected word, the All time row) are added; their CI result is recorded in [ROADMAP.md](ROADMAP.md). The foreground-app reading
   is Windows-only code, compiled by the Windows ARM64 build (`99c5c6b7`); it has not run against
   real apps yet.
 

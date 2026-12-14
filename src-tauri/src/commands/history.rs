@@ -1,5 +1,5 @@
 use crate::managers::{
-    history::{HistoryEntry, HistoryManager, PaginatedHistory, UsageStats},
+    history::{HistoryEntry, HistoryManager, PaginatedHistory, UsageStats, UsageTotals},
     transcription_jobs::TranscriptionJobManager,
 };
 use std::path::PathBuf;
@@ -33,6 +33,23 @@ pub fn edit_history_entry_text(
 ) -> Result<HistoryEntry, String> {
     history_manager
         .edit_entry_text(id, &text)
+        .map_err(|e| e.to_string())
+}
+
+/// All-time words and the day streak. `utc_offset_minutes` is the local
+/// offset from UTC (east positive), so days end at local midnight.
+#[tauri::command]
+#[specta::specta]
+pub fn get_usage_totals(
+    history_manager: State<'_, Arc<HistoryManager>>,
+    utc_offset_minutes: i32,
+) -> Result<UsageTotals, String> {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_secs() as i64)
+        .unwrap_or_default();
+    history_manager
+        .usage_totals(now, i64::from(utc_offset_minutes) * 60)
         .map_err(|e| e.to_string())
 }
 

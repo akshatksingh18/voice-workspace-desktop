@@ -11,14 +11,19 @@ without Akshat; local speech only, English only, no Natively code.
 
 ## Current iteration
 
-**Iteration 3 (consolidation and polish; no new features).**
+**Iteration 4 (features, benchmarked against Wispr Flow).**
 
-1. Snippets: the group heading reads "Saved text" so the title is not shown twice.
-2. Text boxes honor a lighter weight, so snippet text and History edits are not bold.
-3. The Excited style's description fits one line, keeping the style cards even.
-4. todo.md gains the live check for Snippets and Styles; docs re-read for contradictions.
+1. Snippets inside a sentence: a snippet with a cue of two or more words can be marked to
+   expand wherever it is said (Wispr expands snippets inside dictation); one-word cues stay
+   whole-dictation only so a common word never fires.
+2. Dictionary export and import as one JSON file, merging without duplicates (Wispr's
+   dictionary is synced across devices; a file is the local-only equivalent).
+3. All time on Status: total words and the day streak (Wispr's Insights show both). History
+   keeps no durations, so no words-per-minute figure.
+4. Add selected words from a History entry to Custom Words with one click.
 
-Status: built; pushed to `main`, CI pending.
+Status: built; local checks pass (tsc, eslint, prettier, cargo fmt); Rust compile, Rust tests
+and Playwright run on CI after the push.
 
 ## Completed iterations
 
@@ -31,13 +36,14 @@ Status: built; pushed to `main`, CI pending.
    the Windows ARM64 build): Snippets; pasting several Word Replacements; "Use the original text
    instead" in History; Ctrl+F; the Style page (Wispr Flow's Styles, Windows, opt-in). Playwright
    screenshots of the Style page and Snippets checked. Unreleased.
+3. **Iteration 3** (`633c63bb`, consolidation; CI green: code quality, Playwright): the
+   Snippets heading reads "Saved text", text boxes honor a lighter weight, the Excited card fits
+   one line, and todo.md has the live check for Snippets and Styles.
 
 ## Backlog
 
 - Light cleanup preset grouping filler removal, the final period and spoken layout.
 - Selected-text voice edit (needs a local text model: download approval).
-- Snippets that expand inside a longer dictation (Wispr does this); whole-dictation cues come
-  first because a cue phrase inside ordinary speech would fire by accident.
 
 - **Phone (Wispr Flow's iPhone keyboard).** Wispr's keyboard now records by itself once Full
   Access is on and its app has the microphone permission (it began by hopping to its app for each

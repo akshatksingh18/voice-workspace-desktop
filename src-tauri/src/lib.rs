@@ -789,6 +789,7 @@ pub fn run(cli_args: CliArgs) {
             commands::history::toggle_history_entry_saved,
             commands::history::edit_history_entry_text,
             commands::history::get_usage_stats,
+            commands::history::get_usage_totals,
             commands::history::get_audio_file_path,
             commands::history::get_recording_duration,
             commands::history::delete_history_entry,
@@ -809,6 +810,8 @@ pub fn run(cli_args: CliArgs) {
             commands::notes::restore_note,
             commands::notes::delete_note_forever,
             commands::notes::export_note,
+            commands::dictionary::export_dictionary,
+            commands::dictionary::import_dictionary,
             commands::notes::export_all_notes,
             helpers::clamshell::is_laptop,
         ])

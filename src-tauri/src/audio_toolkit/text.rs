@@ -605,9 +605,72 @@ pub fn match_snippet<'a>(
         .map(|(_, saved)| saved)
 }
 
+/// Replaces each inline snippet's cue inside the text with its saved text.
+/// Cues need two or more words; the words match whole, ignoring case and
+/// commas or spaces between them. Returns how many cues were expanded.
+pub fn expand_inline_snippets<'a>(
+    text: &str,
+    snippets: impl IntoIterator<Item = (&'a str, &'a str)>,
+) -> (String, usize) {
+    let mut out = text.to_string();
+    let mut expanded = 0;
+    for (cue, saved) in snippets {
+        let key = cue_key(cue);
+        let words: Vec<&str> = key.split(' ').collect();
+        if words.len() < 2 || saved.trim().is_empty() {
+            continue;
+        }
+        let pattern = format!(
+            r"(?i)\b{}\b",
+            words
+                .iter()
+                .map(|word| regex::escape(word))
+                .collect::<Vec<_>>()
+                .join(r"[\s,]+")
+        );
+        let Ok(cue_pattern) = Regex::new(&pattern) else {
+            continue;
+        };
+        let found = cue_pattern.find_iter(&out).count();
+        if found > 0 {
+            expanded += found;
+            out = cue_pattern
+                .replace_all(&out, regex::NoExpand(saved))
+                .into_owned();
+        }
+    }
+    (out, expanded)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn inline_snippets_expand_whole_multi_word_cues() {
+        let snippets = [
+            ("my address", "1 Main Street, Springfield"),
+            ("sig", "Best, Sam"),
+            ("booking link", "https://example.com/book?a=$1"),
+        ];
+        let (text, count) =
+            expand_inline_snippets("Send it to my address. My, address works too.", snippets);
+        assert_eq!(
+            text,
+            "Send it to 1 Main Street, Springfield. 1 Main Street, Springfield works too."
+        );
+        assert_eq!(count, 2);
+        // One-word cues never expand inside a sentence; parts of words never match.
+        assert_eq!(
+            expand_inline_snippets("Add a sig here, mybooking links.", snippets),
+            ("Add a sig here, mybooking links.".to_string(), 0)
+        );
+        // The saved text is written literally.
+        assert_eq!(
+            expand_inline_snippets("Use my booking link.", snippets).0,
+            "Use https://example.com/book?a=$1."
+        );
+    }
 
     #[test]
     fn snippets_match_only_a_whole_dictation_of_the_cue() {

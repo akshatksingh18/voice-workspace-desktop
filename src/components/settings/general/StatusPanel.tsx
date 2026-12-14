@@ -7,6 +7,7 @@ import {
   type HistoryEntry,
   type MicrophoneTest,
   type UsageStats,
+  type UsageTotals,
 } from "@/bindings";
 import { SettingsGroup } from "../../ui/SettingsGroup";
 import { Button } from "../../ui/Button";
@@ -70,6 +71,7 @@ export const StatusPanel: React.FC = () => {
   const [copied, setCopied] = useState(false);
   const [micCheck, setMicCheck] = useState<MicCheck>({ status: "idle" });
   const [usage, setUsage] = useState<UsageStats | null>(null);
+  const [totals, setTotals] = useState<UsageTotals | null>(null);
 
   const testMicrophone = async () => {
     setMicCheck({ status: "listening" });
@@ -110,6 +112,11 @@ export const StatusPanel: React.FC = () => {
     try {
       const result = await commands.getUsageStats(since);
       if (result.status === "ok") setUsage(result.data);
+      // getTimezoneOffset is minutes behind UTC; the backend wants east positive.
+      const all = await commands.getUsageTotals(
+        -new Date().getTimezoneOffset(),
+      );
+      if (all.status === "ok") setTotals(all.data);
     } catch (error) {
       console.error("Failed to load usage:", error);
     }
@@ -271,6 +278,26 @@ export const StatusPanel: React.FC = () => {
               {t("settings.status.usage.none")}
             </span>
           )}
+        </Row>
+      )}
+      {totals && totals.words > 0 && (
+        <Row label={t("settings.status.totals.label")}>
+          <div>
+            <span>
+              {t("settings.status.totals.words", { count: totals.words })}
+              {totals.streak_days > 0 && (
+                <>
+                  {" · "}
+                  {t("settings.status.totals.streak", {
+                    count: totals.streak_days,
+                  })}
+                </>
+              )}
+            </span>
+            <div className="text-xs text-ink-3">
+              {t("settings.status.totals.note")}
+            </div>
+          </div>
         </Row>
       )}
     </SettingsGroup>

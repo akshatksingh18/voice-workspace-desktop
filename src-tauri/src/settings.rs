@@ -98,6 +98,10 @@ pub struct WordReplacement {
 pub struct Snippet {
     pub cue: String,
     pub text: String,
+    /// Also expand the cue inside a longer dictation (cues of two or more
+    /// words only, so a common word never fires by accident).
+    #[serde(default)]
+    pub inline: bool,
 }
 
 /// How dictated text is punctuated and capitalized (Wispr Flow-style Styles).

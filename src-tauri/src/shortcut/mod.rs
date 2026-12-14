@@ -885,9 +885,16 @@ pub fn update_snippets(app: AppHandle, snippets: Vec<settings::Snippet>) -> Resu
     let mut seen = std::collections::HashSet::new();
     settings.snippets = snippets
         .into_iter()
-        .map(|snippet| settings::Snippet {
-            cue: snippet.cue.trim().to_string(),
-            text: snippet.text.trim_end().to_string(),
+        .map(|snippet| {
+            let cue = snippet.cue.trim().to_string();
+            // Only a cue of two or more words may expand inside a sentence.
+            let inline =
+                snippet.inline && crate::audio_toolkit::cue_key(&cue).split(' ').count() >= 2;
+            settings::Snippet {
+                cue,
+                text: snippet.text.trim_end().to_string(),
+                inline,
+            }
         })
         .filter(|snippet| {
             let key = crate::audio_toolkit::cue_key(&snippet.cue);

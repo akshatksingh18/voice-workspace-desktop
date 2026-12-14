@@ -71,6 +71,9 @@ const PAGE_SIZE = 30;
 // Wait this long after typing before searching.
 const SEARCH_DELAY_MS = 250;
 const SEARCH_BOX_ID = "history-search";
+// A selection this short can be offered for Custom Words.
+const MAX_PICKED_WORDS = 3;
+const MAX_PICKED_LENGTH = 40;
 
 /** Mirrors the backend search, for entries that arrive while searching. */
 const matchesSearch = (entry: HistoryEntry, term: string) => {
@@ -472,6 +475,8 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
   const [draft, setDraft] = useState<string | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
   const [suggestions, setSuggestions] = useState<WordReplacement[]>([]);
+  // Words selected in the text, offered for Custom Words.
+  const [picked, setPicked] = useState<string | null>(null);
   const deliveryText = historyDeliveryText(
     entry,
     getSetting("roman_hinglish_enabled") ?? false,
@@ -591,6 +596,37 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
     } finally {
       setSavingEdit(false);
     }
+  };
+
+  const pickSelection = () => {
+    // Cleaned as the Custom Words box cleans what is typed.
+    const selected = (window.getSelection()?.toString() ?? "")
+      .replace(/[<>"']/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+    const words = selected.split(" ").filter(Boolean).length;
+    setPicked(
+      words >= 1 &&
+        words <= MAX_PICKED_WORDS &&
+        selected.length <= MAX_PICKED_LENGTH &&
+        /\p{L}/u.test(selected)
+        ? selected
+        : null,
+    );
+  };
+
+  const addPicked = () => {
+    if (!picked) return;
+    const words = getSetting("custom_words") ?? [];
+    if (words.some((word) => word.toLowerCase() === picked.toLowerCase())) {
+      toast(t("settings.history.wordKnown", { word: picked }));
+    } else {
+      updateSetting("custom_words", [...words, picked]);
+      toast.success(t("settings.history.wordAdded", { word: picked }));
+    }
+    setPicked(null);
+    window.getSelection()?.removeAllRanges();
   };
 
   const learn = (rule: WordReplacement) => {
@@ -740,6 +776,8 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
         <div className="flex flex-col items-start gap-1 pb-2">
           <p
             ref={textRef}
+            onMouseUp={hasTranscription ? pickSelection : undefined}
+            onKeyUp={hasTranscription ? pickSelection : undefined}
             className={`italic text-sm w-full ${
               retrying
                 ? ""
@@ -790,6 +828,26 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
                 : t("settings.history.showMore")}
             </button>
           )}
+        </div>
+      )}
+
+      {picked && (
+        <div className="flex items-center gap-2">
+          <Button
+            onClick={addPicked}
+            disabled={isUpdating("custom_words")}
+            variant="secondary"
+            size="sm"
+          >
+            {t("settings.history.addWord", { word: picked })}
+          </Button>
+          <button
+            type="button"
+            onClick={() => setPicked(null)}
+            className="text-xs text-ink-3 hover:text-logo-primary cursor-pointer"
+          >
+            {t("settings.history.notNow")}
+          </button>
         </div>
       )}
 

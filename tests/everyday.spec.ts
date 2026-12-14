@@ -85,6 +85,7 @@ const installBackend = (options: { spoken: string[] }) => {
     micTest: { peak_db: -12.4, average_db: -30, silent: false },
     searches: [] as (string | null)[],
     usage: { dictations: 3, words: 120 },
+    totals: { words: 450, streak_days: 4 },
     history,
   };
   w.backend = backend;
@@ -130,6 +131,19 @@ const installBackend = (options: { spoken: string[] }) => {
       return target;
     },
     get_usage_stats: () => backend.usage,
+    get_usage_totals: () => backend.totals,
+    update_custom_words: ({ words }) => {
+      settings.custom_words = words;
+      return null;
+    },
+    export_dictionary: () => true,
+    import_dictionary: () => {
+      settings.word_replacements = [
+        ...(settings.word_replacements ?? []),
+        { from: "jay son", to: "JSON" },
+      ];
+      return { words: 0, rules: 1, snippets: 0, skipped: 2 };
+    },
     get_recording_duration: ({ fileName }) =>
       fileName === "handy-3.wav" ? 4.6 : 61,
     test_microphone: () =>
@@ -233,6 +247,9 @@ test.describe("Everyday screens", () => {
     // The last 7 days: 120 words is 3 minutes typed, under 1 spoken.
     await expect(page.getByText("3 dictations, 120 words")).toBeVisible();
     await expect(
+      page.getByText("450 words dictated · 4 days in a row"),
+    ).toBeVisible();
+    await expect(
       page.getByText("About 2 minutes saved against typing at 40 wpm"),
     ).toBeVisible();
     await shot(page, "status");
@@ -327,9 +344,13 @@ test.describe("Everyday screens", () => {
     await page.getByLabel("Snippet text").fill("1 Main Street\nSpringfield");
     await page.getByRole("button", { name: "Add snippet" }).click();
     await expect(page.getByText("“My address”", { exact: true })).toBeVisible();
-    await expect
-      .poll(stored)
-      .toEqual([{ cue: "My address", text: "1 Main Street\nSpringfield" }]);
+    await expect.poll(stored).toEqual([
+      {
+        cue: "My address",
+        text: "1 Main Street\nSpringfield",
+        inline: false,
+      },
+    ]);
     await page
       .getByRole("button", { name: "Edit the snippet “My address”" })
       .click();
@@ -340,7 +361,7 @@ test.describe("Everyday screens", () => {
     await page.getByLabel("Snippet text").press("Control+Enter");
     await expect
       .poll(stored)
-      .toEqual([{ cue: "My address", text: "2 Oak Road" }]);
+      .toEqual([{ cue: "My address", text: "2 Oak Road", inline: false }]);
     // A second snippet with the same cue, written differently, is refused.
     await page.getByLabel("Snippet cue").fill("my address!");
     await page.getByLabel("Snippet text").fill("Elsewhere");
@@ -349,10 +370,30 @@ test.describe("Everyday screens", () => {
       page.getByText("There is already a snippet for “my address!”"),
     ).toBeVisible();
     await shot(page, "snippets");
+
+    // Only a cue of two or more words can expand inside a sentence.
+    const inside = page.getByRole("checkbox", { name: /inside a sentence/ });
+    await page.getByLabel("Snippet cue").fill("sig");
+    await expect(inside).toBeDisabled();
+    await page.getByLabel("Snippet cue").fill("booking link");
+    await expect(inside).toBeEnabled();
+    await inside.check();
+    await page.getByLabel("Snippet text").fill("https://example.com/book");
+    await page.getByRole("button", { name: "Add snippet" }).click();
+    await expect(page.getByText("inside sentences too")).toBeVisible();
+    await expect.poll(stored).toContainEqual({
+      cue: "booking link",
+      text: "https://example.com/book",
+      inline: true,
+    });
     await page
       .getByRole("button", { name: "Remove the snippet “My address”" })
       .click();
-    await expect.poll(stored).toEqual([]);
+    await expect
+      .poll(stored)
+      .toEqual([
+        { cue: "booking link", text: "https://example.com/book", inline: true },
+      ]);
   });
 
   test("Style page sets a style for each kind of app", async ({ page }) => {
@@ -449,6 +490,48 @@ test.describe("Everyday screens", () => {
 
     await page.getByPlaceholder("Search dictations").fill("zebra");
     await expect(page.getByText("No dictations match “zebra”")).toBeVisible();
+  });
+
+  test("dictionary import reports what it added", async ({ page }) => {
+    await openApp(page);
+    await goTo(page, "Dictionary");
+    await page.getByRole("button", { name: "Import", exact: true }).click();
+    await expect(
+      page.getByText(
+        "New from the file: words 0, rules 1, snippets 0; skipped 2",
+      ),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Export", exact: true }).click();
+    await expect(page.getByText("Dictionary saved")).toBeVisible();
+  });
+
+  test("selected words can be added to Custom Words", async ({ page }) => {
+    await openApp(page);
+    await goTo(page, "History");
+    const text = page.getByText("Deploy the Kubernetes cluster tonight.", {
+      exact: true,
+    });
+    await expect(text).toBeVisible();
+    // Select "Kubernetes" in the entry, as a double-click would.
+    await text.evaluate((p) => {
+      const node = p.firstChild!;
+      const start = node.textContent!.indexOf("Kubernetes");
+      const range = document.createRange();
+      range.setStart(node, start);
+      range.setEnd(node, start + "Kubernetes".length);
+      const selection = window.getSelection()!;
+      selection.removeAllRanges();
+      selection.addRange(range);
+      p.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+    });
+    await page
+      .getByRole("button", { name: "Add “Kubernetes” to Custom Words" })
+      .click();
+    await expect
+      .poll(() =>
+        page.evaluate(() => (window as any).backend.settings.custom_words),
+      )
+      .toEqual(["Kubernetes"]);
   });
 
   test("Saved filter shows only starred entries", async ({ page }) => {

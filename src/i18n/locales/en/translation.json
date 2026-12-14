@@ -79,7 +79,7 @@
     "snippetsTitle": "Saved text",
     "snippets": {
       "title": "Snippets",
-      "description": "Say only the cue (for example “my address”) and the app writes the saved text exactly as you typed it, line breaks included. Case, punctuation and an “um” are ignored; a cue inside a longer sentence does nothing.",
+      "description": "Say only the cue (for example “my address”) and the app writes the saved text exactly as you typed it, line breaks included. Case, punctuation and an “um” are ignored. A cue inside a longer sentence does nothing unless you tick “inside a sentence”.",
       "cuePlaceholder": "Cue, e.g. my address",
       "cueLabel": "Snippet cue",
       "textPlaceholder": "Text to write",
@@ -91,8 +91,18 @@
       "editShort": "Edit",
       "remove": "Remove the snippet “{{cue}}”",
       "removeShort": "Remove",
-      "duplicate": "There is already a snippet for “{{cue}}”"
-    }
+      "duplicate": "There is already a snippet for “{{cue}}”",
+      "inline": "Also when I say it inside a sentence (cues of two or more words)",
+      "inlineTag": "inside sentences too"
+    },
+    "export": "Export",
+    "exportHint": "Save Custom Words, Word Replacements and Snippets to a file",
+    "exported": "Dictionary saved",
+    "exportError": "Could not save the dictionary",
+    "import": "Import",
+    "importHint": "Add the entries from a dictionary file; what you have now is kept",
+    "imported": "New from the file: words {{words}}, rules {{rules}}, snippets {{snippets}}; skipped {{skipped}}",
+    "importError": "Could not import the dictionary"
   },
   "onboarding": {
     "customModelDescription": "Not officially supported",
@@ -848,7 +858,10 @@
       "learned": "Added “{{from}}” → “{{to}}” to the Dictionary.",
       "notNow": "Not now",
       "restoreOriginal": "Use the original text instead",
-      "searchShortcut": "Search history (Ctrl+F)"
+      "searchShortcut": "Search history (Ctrl+F)",
+      "addWord": "Add “{{word}}” to Custom Words",
+      "wordAdded": "Added “{{word}}” to Custom Words",
+      "wordKnown": "“{{word}}” is already a Custom Word"
     },
     "debug": {
       "title": "Debug",
@@ -1046,6 +1059,14 @@
         "saved_one": "About {{count}} minute saved against typing at {{typing}} wpm",
         "saved_other": "About {{count}} minutes saved against typing at {{typing}} wpm",
         "none": "No dictations in the last 7 days."
+      },
+      "totals": {
+        "label": "All time",
+        "words_one": "{{count}} word dictated",
+        "words_other": "{{count}} words dictated",
+        "streak_one": "{{count}} day in a row",
+        "streak_other": "{{count}} days in a row",
+        "note": "Counts the dictations History still keeps."
       }
     }
   },

@@ -967,6 +967,42 @@ async editHistoryEntryText(id: number, text: string) : Promise<Result<HistoryEnt
 }
 },
 /**
+ * All-time words and the day streak. `utc_offset_minutes` is the local
+ * offset from UTC (east positive), so days end at local midnight.
+ */
+async getUsageTotals(utcOffsetMinutes: number) : Promise<Result<UsageTotals, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_usage_totals", { utcOffsetMinutes }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Asks where to save and writes the Dictionary as JSON. False when the user
+ * cancels.
+ */
+async exportDictionary() : Promise<Result<boolean, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("export_dictionary") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Asks for a dictionary file and adds its new entries. Nothing when the user
+ * cancels.
+ */
+async importDictionary() : Promise<Result<DictionaryImport | null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("import_dictionary") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Dictations and words since `since` (Unix seconds), for the Status panel.
  */
 async getUsageStats(since: number) : Promise<Result<UsageStats, string>> {
@@ -1575,7 +1611,12 @@ export type ShortcutBinding = { id: string; name: string; description: string; d
 /**
  * A spoken cue and the saved text a dictation of only that cue writes.
  */
-export type Snippet = { cue: string; text: string }
+export type Snippet = { cue: string; text: string; 
+/**
+ * Also expand the cue inside a longer dictation (cues of two or more
+ * words only, so a common word never fires by accident).
+ */
+inline?: boolean }
 /**
  * The style for each kind of app, chosen by the app in front when dictation stops.
  */
@@ -1672,6 +1713,24 @@ export type TypingTool = "auto" | "wtype" | "kwtype" | "dotool" | "ydotool" | "x
 /**
  * Dictation counts for the Status panel.
  */
+/**
+ * All-time words and the run of days with a dictation, for the Status panel.
+ */
+export type UsageTotals = { 
+/**
+ * Words in every dictation History still keeps.
+ */
+words: number; 
+/**
+ * Days in a row with a dictation, ending today, or yesterday when there
+ * is none yet today.
+ */
+streak_days: number }
+/**
+ * What an import added, and how many entries it skipped as repeats or
+ * unusable.
+ */
+export type DictionaryImport = { words: number; rules: number; snippets: number; skipped: number }
 export type UsageStats = { dictations: number; words: number }
 export type VadBackend = "silero" | "earshot"
 export type WindowsMicrophonePermissionStatus = { supported: boolean; overall_access: PermissionAccess; device_access: PermissionAccess; app_access: PermissionAccess; desktop_app_access: PermissionAccess }

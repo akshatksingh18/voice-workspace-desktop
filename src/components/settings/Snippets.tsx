@@ -30,10 +30,13 @@ export const Snippets: React.FC<SnippetsProps> = React.memo(
     const { getSetting, updateSetting, isUpdating } = useSettings();
     const [cue, setCue] = useState("");
     const [text, setText] = useState("");
+    const [inline, setInline] = useState(false);
     const [editing, setEditing] = useState<number | null>(null);
     const snippets: Snippet[] = getSetting("snippets") || [];
     const busy = isUpdating("snippets");
     const key = cueKey(cue);
+    // Only a cue of two or more words may expand inside a sentence.
+    const canInline = key.split(" ").length >= 2;
     const canSave =
       !busy &&
       key.length > 0 &&
@@ -44,6 +47,7 @@ export const Snippets: React.FC<SnippetsProps> = React.memo(
     const reset = () => {
       setCue("");
       setText("");
+      setInline(false);
       setEditing(null);
     };
 
@@ -56,7 +60,11 @@ export const Snippets: React.FC<SnippetsProps> = React.memo(
         toast.error(t("dictionary.snippets.duplicate", { cue: cue.trim() }));
         return;
       }
-      const snippet = { cue: cue.trim(), text: text.trimEnd() };
+      const snippet = {
+        cue: cue.trim(),
+        text: text.trimEnd(),
+        inline: inline && canInline,
+      };
       updateSetting(
         "snippets",
         editing === null
@@ -70,6 +78,7 @@ export const Snippets: React.FC<SnippetsProps> = React.memo(
       setEditing(index);
       setCue(snippets[index].cue);
       setText(snippets[index].text);
+      setInline(snippets[index].inline ?? false);
     };
 
     const handleRemove = (index: number) => {
@@ -117,6 +126,18 @@ export const Snippets: React.FC<SnippetsProps> = React.memo(
               className="w-full font-normal"
               disabled={busy}
             />
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={inline && canInline}
+                disabled={busy || !canInline}
+                onChange={(e) => setInline(e.target.checked)}
+                className="accent-logo-primary"
+              />
+              <span className={canInline ? "" : "text-ink-3"}>
+                {t("dictionary.snippets.inline")}
+              </span>
+            </label>
             <div className="flex items-center gap-2">
               <Button
                 onClick={handleSave}
@@ -149,6 +170,11 @@ export const Snippets: React.FC<SnippetsProps> = React.memo(
               >
                 <span className="min-w-0">
                   <span className="font-medium">“{snippet.cue}”</span>
+                  {snippet.inline && (
+                    <span className="ms-2 text-xs text-ink-3">
+                      {t("dictionary.snippets.inlineTag")}
+                    </span>
+                  )}
                   <span className="block text-ink-3 whitespace-pre-wrap break-words line-clamp-3">
                     {snippet.text}
                   </span>

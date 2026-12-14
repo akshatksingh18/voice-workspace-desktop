@@ -1776,14 +1776,28 @@ fn post_process_transcription_text(
             normalized
         };
 
-        if output_language
+        let finished = if output_language
             .language()
             .is_some_and(|language| language.starts_with("en"))
         {
             crate::audio_toolkit::ensure_final_period(&formatted)
         } else {
             formatted
+        };
+
+        // Inline snippets expand last, so their saved text is written as is.
+        let (expanded, count) = crate::audio_toolkit::expand_inline_snippets(
+            &finished,
+            settings
+                .snippets
+                .iter()
+                .filter(|snippet| snippet.inline)
+                .map(|snippet| (snippet.cue.as_str(), snippet.text.as_str())),
+        );
+        if count > 0 {
+            info!("Snippet: expanded {count} cue(s) inside the dictation");
         }
+        expanded
     })
 }
 
@@ -2177,10 +2191,18 @@ mod tests {
     fn a_snippet_cue_writes_the_saved_text_untouched() {
         let english = OutputLanguageEvidence::UserSelected("en".to_string());
         let settings = AppSettings {
-            snippets: vec![crate::settings::Snippet {
-                cue: "my address".to_string(),
-                text: "1 Main Street\nSpringfield".to_string(),
-            }],
+            snippets: vec![
+                crate::settings::Snippet {
+                    cue: "my address".to_string(),
+                    text: "1 Main Street\nSpringfield".to_string(),
+                    inline: false,
+                },
+                crate::settings::Snippet {
+                    cue: "booking link".to_string(),
+                    text: "https://example.com/book".to_string(),
+                    inline: true,
+                },
+            ],
             ..Default::default()
         };
         let run = |raw: &str| {
@@ -2195,6 +2217,15 @@ mod tests {
         // No final period, formatting or replacements on the saved text.
         assert_eq!(run("Um, my address."), "1 Main Street\nSpringfield");
         assert_eq!(run("Send it to my address"), "Send it to my address.");
+        // An inline snippet expands inside a sentence, after the final period.
+        assert_eq!(
+            run("Here is my booking link"),
+            "Here is my https://example.com/book."
+        );
+        assert_eq!(
+            run("Use my, booking link for Friday"),
+            "Use my, https://example.com/book for Friday."
+        );
     }
 
     #[test]

@@ -78,6 +78,33 @@ pub struct UsageStats {
     pub words: u32,
 }
 
+/// All-time words and the run of days with a dictation, for the Status panel.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, Type, PartialEq)]
+pub struct UsageTotals {
+    /// Words in every dictation History still keeps.
+    pub words: u32,
+    /// Days in a row with a dictation, ending today, or yesterday when there
+    /// is none yet today.
+    pub streak_days: u32,
+}
+
+const DAY_SECONDS: i64 = 24 * 60 * 60;
+
+/// Consecutive days back from `today` (or from yesterday when today has none).
+fn day_streak(days: &std::collections::BTreeSet<i64>, today: i64) -> u32 {
+    let mut day = if days.contains(&today) {
+        today
+    } else {
+        today - 1
+    };
+    let mut streak = 0;
+    while days.contains(&day) {
+        streak += 1;
+        day -= 1;
+    }
+    streak
+}
+
 pub struct HistoryManager {
     app_handle: AppHandle,
     recordings_dir: PathBuf,
@@ -619,6 +646,40 @@ impl HistoryManager {
         Ok(stats)
     }
 
+    /// All-time words and the day streak; `utc_offset_seconds` places day
+    /// boundaries at local midnight.
+    pub fn usage_totals(&self, now: i64, utc_offset_seconds: i64) -> Result<UsageTotals> {
+        let conn = self.get_connection()?;
+        Self::usage_totals_with_conn(&conn, now, utc_offset_seconds)
+    }
+
+    fn usage_totals_with_conn(
+        conn: &Connection,
+        now: i64,
+        utc_offset_seconds: i64,
+    ) -> Result<UsageTotals> {
+        let mut stmt = conn.prepare(
+            "SELECT timestamp, COALESCE(post_processed_text, transcription_text)
+             FROM transcription_history
+             WHERE source_name IS NULL AND transcription_text != ''",
+        )?;
+        let rows = stmt.query_map([], |row| {
+            Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
+        })?;
+        let mut words = 0u32;
+        let mut days = std::collections::BTreeSet::new();
+        for row in rows {
+            let (timestamp, text) = row?;
+            words = words.saturating_add(text.split_whitespace().count() as u32);
+            days.insert((timestamp + utc_offset_seconds).div_euclid(DAY_SECONDS));
+        }
+        let today = (now + utc_offset_seconds).div_euclid(DAY_SECONDS);
+        Ok(UsageTotals {
+            words,
+            streak_days: day_streak(&days, today),
+        })
+    }
+
     /// One page of history, newest first. `search` keeps entries whose title,
     /// transcript or processed text contains it (case-insensitive for ASCII).
     fn query_history_page(
@@ -1028,6 +1089,37 @@ mod tests {
         );
         let none = HistoryManager::usage_since_with_conn(&conn, 1000).expect("none");
         assert_eq!(none, UsageStats::default());
+    }
+
+    #[test]
+    fn usage_totals_count_all_words_and_the_day_streak() {
+        let conn = setup_conn();
+        let day = DAY_SECONDS;
+        // UTC-6: local midnight is 06:00 UTC.
+        let offset = -6 * 60 * 60;
+        let today_noon = 100 * day + 18 * 60 * 60;
+        insert_entry(&conn, today_noon, "one two", None);
+        insert_entry(&conn, today_noon - day, "three", None);
+        // 01:00 UTC on day 99 is still the evening of local day 98.
+        insert_entry(&conn, 99 * day + 60 * 60, "four five six", None);
+        insert_entry(&conn, today_noon - 5 * day, "seven", None);
+        let totals =
+            HistoryManager::usage_totals_with_conn(&conn, today_noon + 60, offset).expect("totals");
+        assert_eq!(
+            totals,
+            UsageTotals {
+                words: 7,
+                streak_days: 3
+            }
+        );
+        // Tomorrow, with nothing dictated yet, the streak still stands.
+        let tomorrow =
+            HistoryManager::usage_totals_with_conn(&conn, today_noon + day, offset).expect("next");
+        assert_eq!(tomorrow.streak_days, 3);
+        // The day after, it has ended.
+        let later = HistoryManager::usage_totals_with_conn(&conn, today_noon + 2 * day, offset)
+            .expect("later");
+        assert_eq!(later.streak_days, 0);
     }
 
     fn user_version(conn: &Connection) -> i32 {
