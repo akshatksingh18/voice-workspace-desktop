@@ -17,18 +17,9 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 23 (features: accuracy first).** Built; CI checks it. From the recognizer and
-punctuation-model comparison (lab performance.md; Akshat approved the downloads and local tests):
-
-1. The comparison itself: the punctuation model made punctuation worse on every recognizer and
-   is not adopted; Parakeet TDT v2 is 35–40% faster and Canary 1B v2 most accurate on Akshat's
-   three clips, but neither is worth a new engine path yet; the same technical terms fail in all.
-2. Custom Words treat first letters that sound alike as one (C/K/Q, S/Z, G/J), so "Cuba Ernets"
-   becomes Kubernetes; "cabinets", "Cuban food" and "Cube nets" stay (`d3a75655`, CI green).
-3. Spoken Corrections on for new installs, as Wispr's Backtrack is; saved settings keep theirs
-   (`bf186c15`, CI green).
-4. The technical formatter writes the recognizers' spellings as names: "NumberPy" → NumPy,
-   "CI slash CD" → CI/CD, "the Fast API service" → FastAPI; "a fast API" stays.
+**Iteration 24 (polish) is next:** no new features; consolidate Iterations 22–23 (spoken
+corrections now on for new installs, the formatter's new names, Custom Words sound match), and
+refresh market-research.md first.
 
 ## Completed iterations
 
@@ -115,6 +106,12 @@ punctuation-model comparison (lab performance.md; Akshat approved the downloads 
     `audio_toolkit/spoken_repair.rs`: "Never mind." / "Forget that." drop the sentence before,
     inline number swaps ("coffee at 2 actually 3"), cue-and-number sentences ("No, 6.") and
     "Wait,"; 14 repair tests, 14 must-stay sentences. Unreleased; not live-tested.
+23. **Iteration 23** (accuracy; `d3a75655`, `bf186c15`, `ad7f67a0`, CI green): recognizer and
+    punctuation-model comparison (lab performance.md; the punctuation model is not adopted, no
+    engine change yet); Custom Words match first letters that sound alike ("Cuba Ernets" →
+    Kubernetes); Spoken Corrections on for new installs; the formatter writes NumPy, PyTorch,
+    FastAPI and "CI slash CD" as CI/CD. The `93eb3f4e` build measured on the lab clips: clock
+    times fixed, nothing else changed. Unreleased; not live-tested.
 
 ## Backlog
 
