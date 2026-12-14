@@ -11,14 +11,8 @@ without Akshat; local speech only, English only, no Natively code.
 
 ## Current iteration
 
-**Iteration 15 (consolidation and polish only).** Built; local checks pass, CI after the push.
-
-1. _Delete shown_ deletes only if the count still matches the one the dialog named (a dictation
-   arriving meanwhile cancels it with a notice), so the number asked about is the number lost.
-2. Style's own apps and sites say they move with the Dictionary file.
-3. Doc audit: the over-long lines in features.md and todo.md rewrapped.
-
-Iteration 16 (features) follows. The backlog below is mostly blocked on Akshat (download, macOS,
+**Iteration 16 (features)** is next, then 17, then Iteration 18 (consolidation and polish
+only). Spec the batch here before any code. The backlog below is mostly blocked on Akshat (download, macOS,
 phone, live browser checks); a release and the G4/G5 live check in todo.md would validate
 Iterations 4–15 before more features pile up.
 
@@ -76,6 +70,10 @@ Iterations 4–15 before more features pile up.
     Dictionary file also carries Style's own apps and sites (version 2; version 1 files still
     import; names already set keep their kind; at most 50), so one file moves the setup to the
     other laptop. Unreleased.
+15. **Iteration 15** (polish; `2a1077b6`; CI green: code quality, Rust tests, Playwright):
+    _Delete shown_ deletes only if the count still matches the one its dialog named (a dictation
+    arriving meanwhile cancels it with a notice); Style's own apps and sites say they move with
+    the Dictionary file; over-long lines in features.md and todo.md rewrapped. Unreleased.
 
 ## Backlog
 

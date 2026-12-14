@@ -48,9 +48,10 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   spoken keyboard shortcuts (e.g. "continue with left alt space" → "continue with Left Alt + Space",
   "ctrl c", "ctrl shift p", "alt f4", "win r"), identifier casing commands (`camel case`,
   `snake case`, `kebab case`, `constant case`, `pascal case`, `dot case`), CLI flags
-  (`double dash flag` → `--flag`, `minus m` → `-m`), code operators (`fat arrow` → `=>`, `double equals` → `==`,
-  `logical and` → `&&`, `std::fs`), web/file extensions (`.com`, `.json`, `.ts`), and canonical
-  developer casing for pervasive terms (`GitHub`, `PostgreSQL`, `REST API`, `OAuth`, `JWT`, `ARM64`).
+  (`double dash flag` → `--flag`, `minus m` → `-m`), code operators (`fat arrow` → `=>`,
+  `double equals` → `==`, `logical and` → `&&`, `std::fs`), web/file extensions (`.com`,
+  `.json`, `.ts`), and canonical developer casing for pervasive terms (`GitHub`, `PostgreSQL`,
+  `REST API`, `OAuth`, `JWT`, `ARM64`).
   Everyday words need a cue before they become a shortcut ("press option 2", "command plus a"), so
   "option 2", "Windows 8", "a new line", "ten minus five" and "snake case for the column names" stay
   prose. Unit tests in `src-tauri/src/audio_toolkit/technical_formatter.rs` cover each conversion, a
