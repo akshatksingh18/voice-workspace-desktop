@@ -17,15 +17,9 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 21 (consolidation and polish only; accuracy).** Built; checks run on CI. Audit of
-Iteration 20: Styles keep "?" (Casual drops only a period); the question rule missed common
-shapes, now covered: a name or number as the subject ("Is John coming", "Did Sarah send it",
-"Is 5 enough"; not "Will Smith is here") and whole-sentence check-ins ("Any questions", "Sound
-good", "Make sense"; not "Sounds good"). Tests for each, plus must-stay prose.
-
-Then Iteration 22: Backtrack parity
-(first item of the accuracy backlog). A release and the G4/G5 live check in todo.md would
-validate Iterations 4–20 on Akshat's voice; the two download items need his approval.
+**Iteration 22 (features: Backtrack parity), next:** the first item of the accuracy backlog. A
+release and the G4/G5 live check in todo.md would validate Iterations 4–21 on Akshat's voice;
+the two download items need his approval.
 
 ## Completed iterations
 
@@ -103,6 +97,11 @@ validate Iterations 4–20 on Akshat's voice; the two download items need his ap
     ends with "." get "?" (auxiliary or question-word openings, tag endings) and decimal clock
     times get a colon ("3.30 pm", "Thursday at 3.30"), from the lab's T07 and E01 failures;
     `audio_toolkit/punctuation.rs`, with must-stay prose tests. Unreleased; not live-tested.
+21. **Iteration 21** (polish; `82524445` Rust tests green, formatting fixed in `29096106`): the
+    question rule also takes a name or number as the subject ("Is John coming", "Is 5 enough";
+    not "Will Smith is here") and whole-sentence check-ins ("Any questions", "Sound good"; not
+    "Sounds good"); Styles keep "?"; code quality now also runs on Markdown-only pushes, since
+    its Prettier check covers Markdown. Unreleased; not live-tested.
 
 ## Backlog
 
