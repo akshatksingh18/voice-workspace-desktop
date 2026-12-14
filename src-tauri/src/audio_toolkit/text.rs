@@ -615,6 +615,29 @@ pub fn match_snippet<'a>(
         .map(|(_, saved)| saved)
 }
 
+/// Fills the fields a snippet's saved text can hold, at the moment it is
+/// written: `{date}` "December 14, 2026", `{day}` "Monday", `{time}`
+/// "3:05 PM" and `{isodate}` "2026-12-14". Anything else in braces stays.
+pub fn fill_snippet_fields(saved: &str, now: chrono::NaiveDateTime) -> String {
+    if !saved.contains('{') {
+        return saved.to_string();
+    }
+    [
+        ("{date}", "%B %-d, %Y"),
+        ("{day}", "%A"),
+        ("{time}", "%-I:%M %p"),
+        ("{isodate}", "%Y-%m-%d"),
+    ]
+    .iter()
+    .fold(saved.to_string(), |text, (field, format)| {
+        if text.contains(field) {
+            text.replace(field, &now.format(format).to_string())
+        } else {
+            text
+        }
+    })
+}
+
 /// Replaces each inline snippet's cue inside the text with its saved text.
 /// Cues need two or more words; the words match whole, ignoring case and
 /// commas or spaces between them. Returns how many cues were expanded.
@@ -655,6 +678,22 @@ pub fn expand_inline_snippets<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn snippet_fields_fill_with_the_date_and_time() {
+        let now = chrono::NaiveDate::from_ymd_opt(2026, 3, 9)
+            .and_then(|day| day.and_hms_opt(15, 5, 0))
+            .expect("date");
+        assert_eq!(
+            fill_snippet_fields("Sent {day}, {date} at {time} ({isodate})", now),
+            "Sent Monday, March 9, 2026 at 3:05 PM (2026-03-09)"
+        );
+        assert_eq!(
+            fill_snippet_fields("{name} {DATE} {date", now),
+            "{name} {DATE} {date"
+        );
+        assert_eq!(fill_snippet_fields("no fields", now), "no fields");
+    }
 
     #[test]
     fn inline_snippets_expand_whole_multi_word_cues() {

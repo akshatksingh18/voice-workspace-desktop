@@ -84,6 +84,7 @@
       "cueLabel": "Snippet cue",
       "textPlaceholder": "Text to write",
       "textLabel": "Snippet text",
+      "fieldsHint": "{date}, {day}, {time} and {isodate} are filled in when the snippet is written, e.g. “December 14, 2026”, “Monday”, “3:05 PM”, “2026-12-14”.",
       "add": "Add snippet",
       "save": "Save",
       "cancel": "Cancel",

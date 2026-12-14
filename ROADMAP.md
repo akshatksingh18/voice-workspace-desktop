@@ -11,8 +11,15 @@ without Akshat; local speech only, English only, no Natively code.
 
 ## Current iteration
 
-**Iteration 10 (features)** is next, then 11, then Iteration 12 (consolidation and polish
-only). Spec the batch here before any code.
+**Iteration 10 (features, benchmarked against Wispr Flow's Snippets).** Built; local checks
+pass (Rust does not build on this laptop), CI after the push.
+
+1. Snippet fields: `{date}`, `{day}`, `{time}` and `{isodate}` in a snippet's saved text are
+   filled with the local date and time when it is written, for whole and inline cues alike
+   (`fill_snippet_fields` in `audio_toolkit/text.rs`, English formats; other braces stay).
+2. A hint under the snippet text box lists the fields; Rust and Playwright tests.
+
+Iteration 11 (features) follows, then Iteration 12 (consolidation and polish only).
 
 ## Completed iterations
 

@@ -163,7 +163,9 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     does nothing unless the snippet is marked "inside a sentence", which only a cue of two or
     more words allows: the cue is then swapped for the saved text as the last pipeline step,
     after formatting and the final period. Cues that read the same are refused
-    (`update_snippets` drops repeats).
+    (`update_snippets` drops repeats). `{date}`, `{day}`, `{time}` and `{isodate}` in the saved
+    text are filled with the local date and time when it is written ("December 14, 2026",
+    "Monday", "3:05 PM", "2026-12-14"); other braces stay as typed.
   - _Export_ and _Import_ (Dictionary page) save Custom Words, Word Replacements and Snippets as
     one JSON file and add a file's new entries, keeping what is already there (words compare
     without case, rules by the phrase heard, snippets by cue); the toast counts what was added
@@ -192,14 +194,16 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     name and title are not stored or logged; the log says only "Style: Casual for work
     messages". _Your own apps and sites_, under the switch, puts an app (its program name, such
     as `notion`) or a site (a name in the browser tab title, such as `google docs`) into a kind;
-    these come before the built-in lists, and each kind's description lists them. Names are lowercased, a folder and `.exe` dropped,
-    duplicates refused; at most 50 of 60 characters. Only names typed there are saved.
+    these come before the built-in lists, and each kind's description lists them. Names are
+    lowercased, a folder and `.exe` dropped, duplicates refused; at most 50 of 60 characters.
+    Only names typed there are saved.
 
-  Rust tests (snippet matching, inline snippets and the pipeline, dictionary merge, all-time
-  totals and the streak, app kinds, own app assignments, the four styles), a bun test of pasted rules and Playwright
-  (Snippets, pasted rules, restoring, Ctrl+F, the Style page and own apps, import and export, adding a
-  selected word, several Custom Words, the All time row) and bun tests of adding several words
-  and the no-sound check are added; their CI result is recorded in [ROADMAP.md](ROADMAP.md). The foreground-app reading
+  Rust tests (snippet matching, inline snippets, snippet fields and the pipeline, dictionary
+  merge, all-time totals and the streak, app kinds, own app assignments, the four styles), a bun
+  test of pasted rules and Playwright (Snippets, pasted rules, restoring, Ctrl+F, the Style page
+  and own apps, import and export, adding a selected word, several Custom Words, the All time
+  row) and bun tests of adding several words and the no-sound check are added; their CI result
+  is recorded in [ROADMAP.md](ROADMAP.md). The foreground-app reading
   is Windows-only code, compiled by the Windows ARM64 build (`99c5c6b7`); it has not run against
   real apps yet.
 

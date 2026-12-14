@@ -139,6 +139,9 @@ export const Snippets: React.FC<SnippetsProps> = React.memo(
               className="w-full font-normal"
               disabled={busy}
             />
+            <p className="text-xs text-ink-3">
+              {t("dictionary.snippets.fieldsHint")}
+            </p>
             <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"

@@ -1668,6 +1668,8 @@ fn post_process_transcription_text(
 ) -> String {
     let converts_script = settings.chinese_script != ChineseScript::AsTranscribed;
     fail_open_text_transform(raw, |raw| {
+        // Snippet fields such as {date} are filled with the local time now.
+        let now = chrono::Local::now().naive_local();
         // A dictation of only a snippet's cue writes its saved text as is.
         if let Some(saved) = crate::audio_toolkit::match_snippet(
             &raw,
@@ -1677,7 +1679,7 @@ fn post_process_transcription_text(
                 .map(|snippet| (snippet.cue.as_str(), snippet.text.as_str())),
         ) {
             info!("Snippet: wrote a saved text for its cue");
-            return saved.to_string();
+            return crate::audio_toolkit::fill_snippet_fields(saved, now);
         }
 
         // Last-resort language evidence: confidence-gated detection from the
@@ -1786,13 +1788,20 @@ fn post_process_transcription_text(
         };
 
         // Inline snippets expand last, so their saved text is written as is.
+        let inline: Vec<(&str, String)> = settings
+            .snippets
+            .iter()
+            .filter(|snippet| snippet.inline)
+            .map(|snippet| {
+                (
+                    snippet.cue.as_str(),
+                    crate::audio_toolkit::fill_snippet_fields(&snippet.text, now),
+                )
+            })
+            .collect();
         let (expanded, count) = crate::audio_toolkit::expand_inline_snippets(
             &finished,
-            settings
-                .snippets
-                .iter()
-                .filter(|snippet| snippet.inline)
-                .map(|snippet| (snippet.cue.as_str(), snippet.text.as_str())),
+            inline.iter().map(|(cue, text)| (*cue, text.as_str())),
         );
         if count > 0 {
             info!("Snippet: expanded {count} cue(s) inside the dictation");

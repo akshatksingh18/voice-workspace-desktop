@@ -357,6 +357,10 @@ test.describe("Everyday screens", () => {
     const stored = () =>
       page.evaluate(() => (window as any).backend.settings.snippets);
     await page.getByLabel("Snippet cue").fill("My address");
+    // The date and time fields are explained beside the text box.
+    await expect(
+      page.getByText(/^\{date\}, \{day\}, \{time\} and \{isodate\}/),
+    ).toBeVisible();
     await page.getByLabel("Snippet text").fill("1 Main Street\nSpringfield");
     await page.getByRole("button", { name: "Add snippet" }).click();
     await expect(page.getByText("“My address”", { exact: true })).toBeVisible();

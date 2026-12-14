@@ -18,8 +18,8 @@ pub use spoken_repair::apply_spoken_repairs;
 pub use technical_formatter::apply_technical_formatting;
 pub use text::{
     apply_custom_words, apply_word_replacements, cue_can_be_inline, cue_key, ensure_final_period,
-    expand_inline_snippets, match_snippet, normalize_transcription_output, remove_filler_words,
-    OutputLanguageEvidence,
+    expand_inline_snippets, fill_snippet_fields, match_snippet, normalize_transcription_output,
+    remove_filler_words, OutputLanguageEvidence,
 };
 pub use utils::get_cpal_host;
 pub use vad::{EarshotVad, SileroVad, SpeechScorer, VoiceActivityDetector};
