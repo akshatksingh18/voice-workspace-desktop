@@ -1315,12 +1315,18 @@ struct RunSetup {
     languages: Vec<String>,
     applied_language_hint: Option<String>,
     output_was_translated: bool,
+    /// The model reads the vocabulary as a text prompt (whisper), not as a
+    /// decoder boost (parakeet).
+    vocabulary_is_prompt: bool,
 }
 
 impl RunSetup {
-    /// Custom words went to the model as vocabulary; skip fuzzy correction.
+    /// Custom words went to the model as a prompt; skip fuzzy correction.
+    /// A decoder boost (parakeet) gives no bonus to a term's first token and
+    /// does not reach the live preview, so fuzzy correction still runs after
+    /// it; it leaves a correctly written term alone.
     fn custom_words_prompted(&self) -> bool {
-        !self.run_options.vocabulary.is_empty()
+        self.vocabulary_is_prompt && !self.run_options.vocabulary.is_empty()
     }
 
     /// What the output language is known to be, given the model's own
@@ -1387,6 +1393,7 @@ fn run_setup(info: &LoadedInfo, settings: &AppSettings, validated_language: &str
         languages,
         applied_language_hint,
         output_was_translated,
+        vocabulary_is_prompt: info.supports_initial_prompt,
     }
 }
 
@@ -2540,6 +2547,25 @@ mod tests {
         assert!(matches!(plan.task, Task::Transcribe));
         assert_eq!(plan.language.as_deref(), Some("es"));
         assert_eq!(plan.target_language, None);
+    }
+
+    #[test]
+    fn fuzzy_correction_runs_after_a_decoder_boost() {
+        let setup = |vocabulary: &[&str], vocabulary_is_prompt| RunSetup {
+            run_options: RunOptions {
+                vocabulary: vocabulary.iter().map(|w| w.to_string()).collect(),
+                ..Default::default()
+            },
+            languages: languages(&["en"]),
+            applied_language_hint: None,
+            output_was_translated: false,
+            vocabulary_is_prompt,
+        };
+        // Whisper read the words as a prompt: leave its output alone.
+        assert!(setup(&["Kubeflow"], true).custom_words_prompted());
+        // Parakeet's decoder boost: still correct what it missed.
+        assert!(!setup(&["Kubeflow"], false).custom_words_prompted());
+        assert!(!setup(&[], true).custom_words_prompted());
     }
 
     #[test]
