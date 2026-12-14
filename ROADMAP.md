@@ -17,14 +17,8 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 24 (polish).** Built; CI checks it. No new features.
-
-1. Market research: Voice Arena's Dictation Bench (Wispr 79.4% ready to send); the lab scorer
-   now counts ready-to-send clips (main `93eb3f4e`: 60/70 synthetic, v0.12.4 56/70).
-2. The Settings page and its Playwright stand-in show Spoken Corrections on, as new installs
-   have it; the test turns it off and on again.
-3. A Rust test pins the default: new installs on, settings saved before the switch stay off.
-4. A cloud build of current main is measured on the lab clips for the Iteration 23 fixes.
+**Iteration 25 (features, accuracy first) is next:** the top of the accuracy backlog below,
+after refreshing market-research.md.
 
 ## Completed iterations
 
@@ -117,6 +111,12 @@ discussions, competitors, their architecture, new local models), then pick the b
     Kubernetes); Spoken Corrections on for new installs; the formatter writes NumPy, PyTorch,
     FastAPI and "CI slash CD" as CI/CD. The `93eb3f4e` build measured on the lab clips: clock
     times fixed, nothing else changed. Unreleased; not live-tested.
+24. **Iteration 24** (polish; `4131185d`, CI green: code quality, Rust tests, Playwright):
+    Settings and its Playwright stand-in show Spoken Corrections on as new installs have it; a
+    Rust test pins the default (saved settings without the key stay off); market research adds
+    Voice Arena's Dictation Bench and the lab scorer counts ready-to-send clips. The `6e0c67d9`
+    build on the lab clips: Kubernetes, NumPy, FastAPI and CI/CD now right, WER 0.9% synthetic
+    and 0.0% on Akshat's three, ready to send 64/70 (was 56/70 for v0.12.4). Unreleased.
 
 ## Backlog
 
