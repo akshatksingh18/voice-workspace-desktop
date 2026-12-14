@@ -47,16 +47,16 @@ and run the fixture benchmark before each release.
 
 ## Competitors
 
-| App | Platforms | Speech | Cleanup | Notable |
-|---|---|---|---|---|
-| Superwhisper | Mac, Win, iOS, Android | Local (Whisper, Parakeet) or cloud | Custom "modes"; cloud LLMs | File transcription; $250 lifetime |
-| VoiceInk (GPL) | Mac | Local: whisper.cpp, Parakeet, GGUF, SenseVoice | "Smart Modes" | App/URL modes, screen context, dictionary + replacements; $25+ once |
-| Aqua Voice | Mac, Win, mobile | Own cloud model | Cloud, reads screen | Strong on jargon; voice commands on the top plan |
-| Willow Voice | Mac, Win, iOS | Cloud (lighter free model); offline on Mac/iOS | Cloud | Auto-learning dictionary; spoken "comma", "period", "new paragraph"; SOC 2/HIPAA |
-| Typeless | All desktop and mobile | Cloud | Cloud | Per-app tones, team SSO |
-| OpenWhispr (MIT) | Mac, Win, Linux | Local: whisper.cpp, Parakeet (sherpa-onnx) and others; or own API keys | Local llama.cpp (Qwen, Gemma) or cloud | Edits highlighted text in place, meetings with diarization, notes, MCP |
-| Handy (MIT, our origin) | Mac, Win, Linux | Local Whisper, Parakeet; Silero VAD | Optional LLM | Transcription hook; reliable paste |
-| Windows Voice Access / Win+H | Windows 11 | On-device (Voice Access) | AI cleanup on Copilot+ PCs | Free, full voice control |
+| App                          | Platforms              | Speech                                                                 | Cleanup                                | Notable                                                                          |
+| ---------------------------- | ---------------------- | ---------------------------------------------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------- |
+| Superwhisper                 | Mac, Win, iOS, Android | Local (Whisper, Parakeet) or cloud                                     | Custom "modes"; cloud LLMs             | File transcription; $250 lifetime                                                |
+| VoiceInk (GPL)               | Mac                    | Local: whisper.cpp, Parakeet, GGUF, SenseVoice                         | "Smart Modes"                          | App/URL modes, screen context, dictionary + replacements; $25+ once              |
+| Aqua Voice                   | Mac, Win, mobile       | Own cloud model                                                        | Cloud, reads screen                    | Strong on jargon; voice commands on the top plan                                 |
+| Willow Voice                 | Mac, Win, iOS          | Cloud (lighter free model); offline on Mac/iOS                         | Cloud                                  | Auto-learning dictionary; spoken "comma", "period", "new paragraph"; SOC 2/HIPAA |
+| Typeless                     | All desktop and mobile | Cloud                                                                  | Cloud                                  | Per-app tones, team SSO                                                          |
+| OpenWhispr (MIT)             | Mac, Win, Linux        | Local: whisper.cpp, Parakeet (sherpa-onnx) and others; or own API keys | Local llama.cpp (Qwen, Gemma) or cloud | Edits highlighted text in place, meetings with diarization, notes, MCP           |
+| Handy (MIT, our origin)      | Mac, Win, Linux        | Local Whisper, Parakeet; Silero VAD                                    | Optional LLM                           | Transcription hook; reliable paste                                               |
+| Windows Voice Access / Win+H | Windows 11             | On-device (Voice Access)                                               | AI cleanup on Copilot+ PCs             | Free, full voice control                                                         |
 
 Self-correction elsewhere: VoiceInk turns "The call is at nine. Actually, wait, eleven thirty."
 into "The call is at 11:30."; FluidVoice reaches back across a sentence ("Sorry, I meant 9:30
