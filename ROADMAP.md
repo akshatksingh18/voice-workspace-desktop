@@ -11,12 +11,8 @@ without Akshat; local speech only, English only, no Natively code.
 
 ## Current iteration
 
-**Iteration 9 (consolidation and polish only).** Built; local checks pass, CI after the push.
-
-1. Style page: Your own apps and sites moves up under the switch (it sat below four style grids,
-   out of sight), and each kind's description adds "yours: …" for the apps put into it.
-2. Doc audit of Iterations 7–8: features.md matches the page; todo.md's live check now covers an
-   own app or site and the Status speed and week strip.
+**Iteration 10 (features)** is next, then 11, then Iteration 12 (consolidation and polish
+only). Spec the batch here before any code.
 
 ## Completed iterations
 
@@ -52,6 +48,9 @@ without Akshat; local speech only, English only, no Natively code.
 8. **Iteration 8** (`7f47fa2b`; CI green: code quality, Rust tests, Playwright; Wispr Flow's
    Styles): your own apps and sites put into a kind, checked before the built-in lists, with
    the same name cleaning in Rust and on the page. Style screenshot checked. Unreleased.
+9. **Iteration 9** (polish; `38664b71`; CI green: code quality, Playwright): Your own apps and
+   sites moved under the switch, each kind lists the apps added to it, and todo.md's live check
+   covers own apps and the Status speed and week strip. Style screenshot checked. Unreleased.
 
 ## Backlog
 
