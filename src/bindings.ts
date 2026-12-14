@@ -1015,6 +1015,20 @@ async importDictionary() : Promise<Result<DictionaryImport | null, string>> {
 }
 },
 /**
+ * Asks where to save, then writes the History entries matching the page's
+ * search and Saved filter as Markdown, with local times
+ * (`utc_offset_minutes`, east positive). Returns how many were written;
+ * `Some(0)` without asking when none match, `None` when the user cancels.
+ */
+async exportHistory(search: string | null, savedOnly: boolean, utcOffsetMinutes: number) : Promise<Result<number | null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("export_history", { search, savedOnly, utcOffsetMinutes }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * The last seven local days of dictation for the Status panel: counts,
  * words per day and speaking speed. `utc_offset_minutes` is the local offset
  * from UTC (east positive). Reads recording lengths, so it runs off the main

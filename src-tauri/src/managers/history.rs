@@ -71,6 +71,43 @@ pub struct HistoryEntry {
     pub uncorrected_text: Option<String>,
 }
 
+/// History entries as Markdown, in the order given (the page's newest
+/// first): a heading per entry with its local date and time, the file it was
+/// transcribed from and whether it is saved, then the text it delivered.
+/// Entries without text are left out. Returns the Markdown and how many
+/// entries it holds.
+pub fn history_markdown(entries: &[HistoryEntry], utc_offset_seconds: i64) -> (String, u32) {
+    let mut out = String::from("# Voice Workspace history\n");
+    let mut count = 0u32;
+    for entry in entries {
+        let text = entry
+            .post_processed_text
+            .as_deref()
+            .unwrap_or(&entry.transcription_text)
+            .trim();
+        if text.is_empty() {
+            continue;
+        }
+        let when = chrono::DateTime::from_timestamp(entry.timestamp + utc_offset_seconds, 0)
+            .map(|time| time.naive_utc().format("%B %-d, %Y, %-I:%M %p").to_string())
+            .unwrap_or_default();
+        out.push_str("\n## ");
+        out.push_str(&when);
+        if let Some(source) = &entry.source_name {
+            out.push_str(" · ");
+            out.push_str(source);
+        }
+        if entry.saved {
+            out.push_str(" · saved");
+        }
+        out.push_str("\n\n");
+        out.push_str(text);
+        out.push('\n');
+        count += 1;
+    }
+    (out, count)
+}
+
 /// Dictation counts for the Status panel.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, Type, PartialEq)]
 pub struct UsageStats {
@@ -586,6 +623,17 @@ impl HistoryManager {
         Self::query_history_page(&conn, cursor, limit, search.as_deref(), saved_only)
     }
 
+    /// Every entry the History page shows for this search and Saved filter,
+    /// newest first.
+    pub fn matching_entries(
+        &self,
+        search: Option<&str>,
+        saved_only: bool,
+    ) -> Result<Vec<HistoryEntry>> {
+        let conn = self.get_connection()?;
+        Ok(Self::query_history_page(&conn, None, None, search, saved_only)?.entries)
+    }
+
     /// Replace the text an entry delivered with the user's fix. The text the
     /// app first wrote is kept in `uncorrected_text` (unless it already holds
     /// one), so History can still show what was said.
@@ -979,6 +1027,70 @@ mod tests {
         )
         .expect("create transcription_history table");
         conn
+    }
+
+    #[test]
+    fn history_exports_as_markdown_with_local_times() {
+        let entry = |id: i64, timestamp: i64, text: &str| HistoryEntry {
+            id,
+            file_name: format!("handy-{timestamp}.wav"),
+            timestamp,
+            saved: false,
+            title: String::new(),
+            transcription_text: text.to_string(),
+            post_processed_text: None,
+            post_process_prompt: None,
+            post_process_requested: false,
+            source_name: None,
+            uncorrected_text: None,
+        };
+        // 2026-03-09 15:05 UTC, shown at UTC+5:30.
+        let at = 1_773_068_700;
+        let mut saved = entry(3, at, "raw words");
+        saved.post_processed_text = Some("Cleaned words.".to_string());
+        saved.saved = true;
+        let mut file = entry(2, at - 60 * 60, "From a file.");
+        file.source_name = Some("talk.mp3".to_string());
+        let empty = entry(1, at - 2 * 60 * 60, "  ");
+        let (markdown, count) = history_markdown(&[saved, file, empty], 5 * 60 * 60 + 30 * 60);
+        assert_eq!(count, 2);
+        assert_eq!(
+            markdown,
+            "# Voice Workspace history\n\
+             \n## March 9, 2026, 8:35 PM · saved\n\nCleaned words.\n\
+             \n## March 9, 2026, 7:35 PM · talk.mp3\n\nFrom a file.\n"
+        );
+        assert_eq!(
+            history_markdown(&[], 0),
+            ("# Voice Workspace history\n".to_string(), 0)
+        );
+    }
+
+    #[test]
+    fn matching_entries_follow_the_search_and_saved_filter() {
+        let conn = setup_conn();
+        insert_entry(&conn, 100, "first note about lunch", None);
+        insert_entry(&conn, 200, "second about dinner", None);
+        insert_entry(&conn, 300, "third about lunch", None);
+        conn.execute(
+            "UPDATE transcription_history SET saved = 1 WHERE timestamp = 100",
+            [],
+        )
+        .expect("save");
+        let texts = |search: Option<&str>, saved_only: bool| -> Vec<String> {
+            HistoryManager::query_history_page(&conn, None, None, search, saved_only)
+                .expect("page")
+                .entries
+                .into_iter()
+                .map(|entry| entry.transcription_text)
+                .collect()
+        };
+        assert_eq!(
+            texts(Some("lunch"), false),
+            ["third about lunch", "first note about lunch"]
+        );
+        assert_eq!(texts(Some("lunch"), true), ["first note about lunch"]);
+        assert_eq!(texts(None, false).len(), 3);
     }
 
     fn insert_entry(conn: &Connection, timestamp: i64, text: &str, post_processed: Option<&str>) {

@@ -150,6 +150,10 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     (pauses count as time; shown once they add up to 30 seconds), and the minutes saved against
     typing at 40 wpm versus that speed (150 until it is known).
   - _Saved_ filter in History, combined with search (`saved = 1` in the query).
+  - _Export_ in History writes the entries the page shows (its search and Saved filter) to a
+    Markdown file the user picks: a heading per entry with its local date and time, the source
+    file and "saved", then the delivered text; newest first, entries without text left out.
+    Nothing matching shows a notice instead of a save dialog.
 
   Rust tests (saved filter, editing, usage), a bun test of the suggestions and Playwright (the
   Dictionary page with rule editing, the Saved filter, an edit that offers and adds a rule, the

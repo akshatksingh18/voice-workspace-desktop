@@ -10,6 +10,7 @@ import { readFile } from "@tauri-apps/plugin-fs";
 import {
   Check,
   Copy,
+  Download,
   FileAudio,
   FilePlus,
   FolderOpen,
@@ -339,6 +340,26 @@ export const HistorySettings: React.FC = () => {
     }
   };
 
+  // Writes what the page shows now (search and Saved filter) to a file.
+  const exportHistory = async () => {
+    try {
+      const result = await commands.exportHistory(
+        search.trim() || null,
+        savedOnly,
+        -new Date().getTimezoneOffset(),
+      );
+      if (result.status !== "ok") {
+        toast.error(t("settings.history.exportError"));
+      } else if (result.data === 0) {
+        toast(t("settings.history.exportNothing"));
+      } else if (result.data !== null) {
+        toast.success(t("settings.history.exported", { count: result.data }));
+      }
+    } catch {
+      toast.error(t("settings.history.exportError"));
+    }
+  };
+
   let content: React.ReactNode;
 
   if (loading) {
@@ -402,6 +423,11 @@ export const HistorySettings: React.FC = () => {
               onClick={transcribeFile}
               label={t("settings.history.transcribeFile")}
               icon={FilePlus}
+            />
+            <HeaderButton
+              onClick={exportHistory}
+              label={t("settings.history.export")}
+              icon={Download}
             />
             <HeaderButton
               onClick={openRecordingsFolder}

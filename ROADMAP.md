@@ -11,8 +11,16 @@ without Akshat; local speech only, English only, no Natively code.
 
 ## Current iteration
 
-**Iteration 11 (features)** is next, then Iteration 12 (consolidation and polish only). Spec
-the batch here before any code.
+**Iteration 11 (features).** Built; local checks pass (Rust does not build on this laptop), CI
+after the push.
+
+1. Export History to Markdown (Wispr Flow keeps History in the app only; Voice Workspace's Notes
+   already export): the entries the page shows, its search and Saved filter included, with
+   local times, source file and saved mark (`history_markdown`, `export_history`).
+2. Rust tests for the Markdown and the matching; Playwright for the button, the toasts and the
+   filter passed to the backend.
+
+Iteration 12 (consolidation and polish only) follows.
 
 ## Completed iterations
 

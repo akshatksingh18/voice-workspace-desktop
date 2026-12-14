@@ -1,10 +1,47 @@
 use crate::managers::{
-    history::{HistoryEntry, HistoryManager, PaginatedHistory, UsageStats, UsageTotals},
+    history::{
+        history_markdown, HistoryEntry, HistoryManager, PaginatedHistory, UsageStats, UsageTotals,
+    },
     transcription_jobs::TranscriptionJobManager,
 };
 use std::path::PathBuf;
 use std::sync::Arc;
 use tauri::{AppHandle, State};
+use tauri_plugin_dialog::DialogExt;
+
+/// Asks where to save, then writes the History entries matching the page's
+/// search and Saved filter as Markdown, with local times
+/// (`utc_offset_minutes`, east positive). Returns how many were written;
+/// `Some(0)` without asking when none match, `None` when the user cancels.
+#[tauri::command]
+#[specta::specta]
+pub async fn export_history(
+    app: AppHandle,
+    history_manager: State<'_, Arc<HistoryManager>>,
+    search: Option<String>,
+    saved_only: bool,
+    utc_offset_minutes: i32,
+) -> Result<Option<u32>, String> {
+    let entries = history_manager
+        .matching_entries(search.as_deref(), saved_only)
+        .map_err(|e| e.to_string())?;
+    let (markdown, count) = history_markdown(&entries, i64::from(utc_offset_minutes) * 60);
+    if count == 0 {
+        return Ok(Some(0));
+    }
+    let Some(path) = app
+        .dialog()
+        .file()
+        .add_filter("Markdown", &["md"])
+        .set_file_name("Voice Workspace history.md")
+        .blocking_save_file()
+    else {
+        return Ok(None);
+    };
+    let path = path.into_path().map_err(|e| e.to_string())?;
+    std::fs::write(&path, markdown).map_err(|e| e.to_string())?;
+    Ok(Some(count))
+}
 
 #[tauri::command]
 #[specta::specta]

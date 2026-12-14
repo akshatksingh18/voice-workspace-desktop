@@ -866,7 +866,12 @@
       "searchShortcut": "Search history (Ctrl+F)",
       "addWord": "Add “{{word}}” to Custom Words",
       "wordAdded": "Added “{{word}}” to Custom Words",
-      "wordKnown": "“{{word}}” is already a Custom Word"
+      "wordKnown": "“{{word}}” is already a Custom Word",
+      "export": "Export",
+      "exported_one": "Saved {{count}} entry to a Markdown file",
+      "exported_other": "Saved {{count}} entries to a Markdown file",
+      "exportNothing": "Nothing to export: no entries match",
+      "exportError": "Could not export History"
     },
     "debug": {
       "title": "Debug",

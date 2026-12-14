@@ -84,6 +84,7 @@ const installBackend = (options: { spoken: string[] }) => {
     settings,
     micTest: { peak_db: -12.4, average_db: -30, silent: false },
     searches: [] as (string | null)[],
+    exports: [] as { search: string | null; savedOnly: boolean }[],
     usage: {
       dictations: 3,
       words: 120,
@@ -136,6 +137,15 @@ const installBackend = (options: { spoken: string[] }) => {
       return target;
     },
     get_usage_stats: () => backend.usage,
+    export_history: ({ search, savedOnly }) => {
+      backend.exports.push({ search, savedOnly });
+      const term = (search ?? "").toLowerCase();
+      return history.filter(
+        (e) =>
+          (!savedOnly || e.saved) &&
+          (!term || e.transcription_text.toLowerCase().includes(term)),
+      ).length;
+    },
     get_usage_totals: () => backend.totals,
     update_custom_words: ({ words }) => {
       settings.custom_words = words;
@@ -627,8 +637,32 @@ test.describe("Everyday screens", () => {
     await expect(page.getByText("Water the beans.")).toBeVisible();
     await expect(page.getByText("Lunch moved to noon.")).toHaveCount(0);
     await shot(page, "saved filter");
+
+    // Export writes what the page shows: here only the saved entries.
+    const exportButton = page.getByRole("button", {
+      name: "Export",
+      exact: true,
+    });
+    await exportButton.click();
+    await expect(
+      page.getByText(/^Saved \d+ entr(y|ies) to a Markdown file$/),
+    ).toBeVisible();
     await saved.click();
     await expect(page.getByText("Lunch moved to noon.")).toBeVisible();
+    await page.getByPlaceholder("Search dictations").fill("no such words");
+    await expect(
+      page.getByText("No dictations match “no such words”"),
+    ).toBeVisible();
+    await exportButton.click();
+    await expect(
+      page.getByText("Nothing to export: no entries match"),
+    ).toBeVisible();
+    await expect
+      .poll(() => page.evaluate(() => (window as any).backend.exports))
+      .toEqual([
+        { search: null, savedOnly: true },
+        { search: "no such words", savedOnly: false },
+      ]);
   });
 
   test("editing an entry offers the fix as a Word Replacement", async ({
