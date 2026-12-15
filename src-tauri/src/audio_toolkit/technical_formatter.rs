@@ -77,7 +77,8 @@ const EMAIL_CUES: &[&str] = &[
 /// at acme dot com" stays a sentence).
 const NOT_EMAIL_NAMES: &[&str] = &[
     "me", "us", "you", "him", "her", "them", "it", "this", "that", "here", "there", "home", "work",
-    "everyone", "all", "one", "the", "a", "an",
+    "everyone", "all", "one", "the", "a", "an", "docs", "demo", "signup", "login", "repo", "faq",
+    "specs",
 ];
 
 /// A web address followed by spoken path parts: "example.com slash docs"
@@ -861,7 +862,9 @@ fn has_email_cue(before: &str) -> bool {
 /// Writes spoken email addresses. "at the rate" and "at sign" always mean @;
 /// a plain "at" does when the name part is joined ("priya dot sharma"), is not
 /// a common English word ("priya"), or follows an email cue ("contact sales").
-/// So "look at google dot com" and "meet the team at acme dot com" stay prose.
+/// So "look at google dot com" and "meet the team at acme dot com" stay prose,
+/// and an address followed by a path ("docs at example.com/setup") is a web
+/// address, not an email.
 pub fn format_spoken_emails(text: &str) -> String {
     SPOKEN_EMAIL
         .replace_all(text, |caps: &Captures| {
@@ -869,11 +872,17 @@ pub fn format_spoken_emails(text: &str) -> String {
             let lower = name.to_ascii_lowercase();
             let explicit = !caps[2].trim().eq_ignore_ascii_case("at");
             let joined = name.contains(['.', '_', '-']) || name.split_whitespace().count() > 1;
-            let start = caps.get(0).map_or(0, |m| m.start());
-            let is_email = explicit
-                || joined
-                || (!NOT_EMAIL_NAMES.contains(&lower.as_str())
-                    && (!super::text::is_common_word(&lower) || has_email_cue(&text[..start])));
+            let whole = caps.get(0).unwrap();
+            let start = whole.start();
+            let rest = text[whole.end()..].trim_start();
+            let is_web_path =
+                rest.starts_with('/') || rest.to_ascii_lowercase().starts_with("slash ");
+            let is_email = !is_web_path
+                && (explicit
+                    || joined
+                    || (!NOT_EMAIL_NAMES.contains(&lower.as_str())
+                        && (!super::text::is_common_word(&lower)
+                            || has_email_cue(&text[..start]))));
             if is_email {
                 format!("{}@{}", join_address(name), join_address(&caps[3]))
             } else {
@@ -1328,6 +1337,8 @@ mod tests {
             "Look at google.com for the answer.",
             "Meet the team at acme.com today.",
             "Contact us at acme.com today.",
+            "Docs at example.com/setup.",
+            "The demo at acme.io is live.",
             "We met at the office at noon.",
             "Charge it at the rate of five percent.",
             "Use and slash or sparingly.",
