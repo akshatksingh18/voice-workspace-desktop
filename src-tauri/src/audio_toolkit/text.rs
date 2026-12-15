@@ -89,7 +89,9 @@ fn supports_soundex(key: &str) -> bool {
 
 /// Soundex, with first letters that sound the same counted as one: Soundex
 /// keeps the first letter as written, so "Cuba Ernets" never sounded like
-/// "Kubernetes". Keys are lowercase.
+/// "Kubernetes". A first vowel counts as any vowel, since an unstressed one is
+/// heard loosely ("Alama" for "Ollama", "Ukshut" for "Akshat"). Keys are
+/// lowercase.
 fn sounds_alike(a: &str, b: &str) -> bool {
     fn canonical(key: &str) -> String {
         let mut chars = key.chars();
@@ -97,6 +99,7 @@ fn sounds_alike(a: &str, b: &str) -> bool {
             Some('k' | 'q') => 'c',
             Some('z') => 's',
             Some('j') => 'g',
+            Some('e' | 'i' | 'o' | 'u') => 'a',
             Some(c) => c,
             None => return String::new(),
         };
@@ -1223,7 +1226,7 @@ mod tests {
         );
     }
 
-    /// The recognizer's actual output for the lab's E03 and E08 clips.
+    /// The recognizer's actual output for the lab's E03, E08 and vocabulary clips.
     #[test]
     fn test_apply_custom_words_first_letters_that_sound_alike() {
         let words = vec![
@@ -1231,6 +1234,7 @@ mod tests {
             "Kubernetes".to_string(),
             "REST API".to_string(),
             "Akshat".to_string(),
+            "Ollama".to_string(),
         ];
         for (heard, written) in [
             (
@@ -1244,6 +1248,10 @@ mod tests {
             ("We bought new cabinets.", "We bought new cabinets."),
             ("We had Cuban food.", "We had Cuban food."),
             ("Cube nets are cheap.", "Cube nets are cheap."),
+            ("Ukshut is here.", "Akshat is here."),
+            ("Run it with Alama locally.", "Run it with Ollama locally."),
+            ("Call me tomorrow.", "Call me tomorrow."),
+            ("It was a long drama.", "It was a long drama."),
         ] {
             assert_eq!(apply_custom_words(heard, &words, 0.18), written, "{heard}");
         }
