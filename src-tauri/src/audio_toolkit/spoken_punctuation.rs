@@ -3,8 +3,9 @@
 //! - Marks: "comma", "period" or "full stop", "question mark", "exclamation
 //!   point" or "exclamation mark", "colon" and "semicolon" (Wispr Flow's list),
 //!   plus "ellipsis" ("...") from Windows voice typing. "Open quote … close
-//!   quote" (or "end quote", "unquote") wraps the words between in straight
-//!   quotes when both are said. A spoken mark replaces the recognizer's own
+//!   quote" (or "quote", "begin quote" … "end quote", "unquote") wraps the
+//!   words between in straight quotes when both are said; an empty pair
+//!   ("quote unquote") stays. A spoken mark replaces the recognizer's own
 //!   beside it ("milk, comma, eggs").
 //! - The recognizer's spellings: "Kama" or "Kamma" for "comma", "semicol and"
 //!   for "semicolon", "well-hyphen known" for "well hyphen known", and a glued
@@ -60,6 +61,8 @@ const CUES: &[(&[&str], char)] = &[
     (&["end", "quote"], CLOSE_QUOTE),
     (&["end", "quotes"], CLOSE_QUOTE),
     (&["unquote"], CLOSE_QUOTE),
+    // Mac and iPhone's bare "quote … end quote"; kept only in a pair.
+    (&["quote"], OPEN_QUOTE),
     (&["exclamation", "point"], '!'),
     (&["exclamation", "mark"], '!'),
     (&["full", "stop"], '.'),
@@ -172,9 +175,17 @@ pub fn spoken_marks(text: &str) -> SpokenMarks {
     let text = joined.as_ref();
     let tokens: Vec<&str> = text.split_whitespace().collect();
 
-    // A cue never opens the dictation: there is nothing to attach it to.
+    // Only an opening quote can start the dictation: other marks have nothing
+    // to attach to.
     let mut found: Vec<(usize, usize, char)> = Vec::new();
     let mut at = 1;
+    if let Some((len, OPEN_QUOTE)) = cue_at(&tokens, 0) {
+        let after = tokens.get(len).map(|t| core(t)).unwrap_or_default();
+        if !NOUN_AFTER.contains(&after.as_str()) {
+            found.push((0, len, OPEN_QUOTE));
+            at = len;
+        }
+    }
     while at < tokens.len() {
         if is_glued_dash(tokens[at]) && !NAMING_BEFORE.contains(&core(tokens[at - 1]).as_str()) {
             found.push((at, 1, GLUED_DASH));
@@ -184,7 +195,14 @@ pub fn spoken_marks(text: &str) -> SpokenMarks {
         if let Some((len, mark)) = cue_at(&tokens, at) {
             let before = core(tokens[at - 1]);
             let after = tokens.get(at + len).map(|t| core(t)).unwrap_or_default();
-            if !NAMING_BEFORE.contains(&before.as_str()) && !NOUN_AFTER.contains(&after.as_str()) {
+            // "the open quote" leaves its bare "quote" alone too.
+            let bare_quote_after_cue_word = mark == OPEN_QUOTE
+                && len == 1
+                && matches!(before.as_str(), "open" | "begin" | "end" | "close");
+            if !NAMING_BEFORE.contains(&before.as_str())
+                && !NOUN_AFTER.contains(&after.as_str())
+                && !bare_quote_after_cue_word
+            {
                 found.push((at, len, mark));
                 at += len;
                 continue;
@@ -196,17 +214,7 @@ pub fn spoken_marks(text: &str) -> SpokenMarks {
     let is_weak = |&(at, len, mark): &(usize, usize, char)| {
         mark == GLUED_DASH || (len == 1 && WEAK_CUES.contains(&core(tokens[at]).as_str()))
     };
-    // Quotes only in pairs: an opening one before a closing one.
-    let found: Vec<(usize, usize, char)> = found
-        .iter()
-        .enumerate()
-        .filter(|&(index, cue)| match cue.2 {
-            OPEN_QUOTE => found[index..].iter().any(|later| later.2 == CLOSE_QUOTE),
-            CLOSE_QUOTE => found[..index].iter().any(|earlier| earlier.2 == OPEN_QUOTE),
-            _ => true,
-        })
-        .map(|(_, cue)| *cue)
-        .collect();
+    let found = paired_quotes(found);
 
     let weak_marks: std::collections::BTreeSet<char> = found
         .iter()
@@ -319,6 +327,40 @@ pub fn spoken_marks(text: &str) -> SpokenMarks {
     }
 }
 
+/// Keeps quote cues only in pairs, each opening quote with the next closing
+/// one; a later opening quote replaces an unclosed one, and a pair with no
+/// words between ("quote unquote") stays as words.
+fn paired_quotes(found: Vec<(usize, usize, char)>) -> Vec<(usize, usize, char)> {
+    let mut keep = vec![true; found.len()];
+    let mut open: Option<usize> = None;
+    for (index, &(at, _, mark)) in found.iter().enumerate() {
+        match mark {
+            OPEN_QUOTE => {
+                if let Some(earlier) = open.replace(index) {
+                    keep[earlier] = false;
+                }
+            }
+            CLOSE_QUOTE => match open.take() {
+                Some(start) if found[start].0 + found[start].1 < at => {}
+                Some(start) => {
+                    keep[start] = false;
+                    keep[index] = false;
+                }
+                None => keep[index] = false,
+            },
+            _ => {}
+        }
+    }
+    if let Some(start) = open {
+        keep[start] = false;
+    }
+    found
+        .into_iter()
+        .zip(keep)
+        .filter_map(|(cue, kept)| kept.then_some(cue))
+        .collect()
+}
+
 /// Whether "open paren(thesis)" is said and later closed.
 fn speaks_parentheses(tokens: &[&str]) -> bool {
     let words: Vec<String> = tokens.iter().map(|token| core(token)).collect();
@@ -395,6 +437,23 @@ mod tests {
                 "She said \"ship it\" and left.",
             ),
             ("Reply open quote got it close quote.", "Reply \"got it\"."),
+            // Lab F95–F99: Mac and iPhone's bare "quote".
+            (
+                "She said quote see you soon end quote and left period.",
+                "She said \"see you soon\" and left.",
+            ),
+            (
+                "The sign read quote no parking end quote.",
+                "The sign read \"no parking\".",
+            ),
+            (
+                "Quote we ship on Friday end quote said the manager period.",
+                "\"We ship on Friday\" said the manager.",
+            ),
+            (
+                "He called it quote unquote a success, quote fine end quote.",
+                "He called it quote unquote a success, \"fine\".",
+            ),
             (
                 "He called it quote unquote done, end quote. Open quote fine, end quote.",
                 "He called it quote unquote done, end quote. \"Fine,\"",
@@ -411,6 +470,12 @@ mod tests {
     #[test]
     fn words_that_name_a_mark_stay() {
         for text in [
+            "He called it quote unquote a success.",
+            "He called it quote-unquote a success.",
+            "Send me a quote for the repair by Friday.",
+            "I quote the report often.",
+            "Quote of the day, end quote.",
+            "Find the open quote and the end quote.",
             "Please remove the comma after the name.",
             "Type a period at the end of the line.",
             "The trial period ends on Friday.",
