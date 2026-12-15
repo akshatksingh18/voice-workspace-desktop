@@ -201,8 +201,10 @@ Other open cleanup models (Hugging Face model cards, self-reported, December 202
   writes punctuation, capitals and digits without rewording. Its plain prompt (`tone:`, `before:`,
   `text:` lines, then `out:`) takes the text before the cursor, so it can continue a sentence
   mid-field; Spokenly quotes about 0.3 s for one or two sentences on a 6-core desktop CPU. Trained
-  mostly on generated sentences with simulated speech errors; no accuracy numbers published. The
-  closest open match to S1-mini, so it is the next model for the lab's gate run.
+  mostly on generated sentences with simulated speech errors; no accuracy numbers published. In
+  the lab it ties S1-mini behind the gate (17/28 messy clips exact) at the same speed (median
+  0.57 s) and rewrites almost no clean text even ungated (1/78 against 14/78), so it is now the
+  chosen cleanup model.
 - Quill (Quobi): Qwen3.5 fine-tunes at 0.8B, 2B and 4B, Apache-2.0, GGUF Q4_K_M (0.8B is about
   505 MB). Claims fillers, punctuation and capitals, self-corrections, false starts and stutters;
   no numbers published. Measured in the lab behind the same gate and guard (performance.md):

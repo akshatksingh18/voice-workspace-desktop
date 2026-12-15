@@ -194,8 +194,9 @@ validated drop-in. A small local text-model/Windows runtime test is approved fro
 GitHub/Hugging Face. No inference server or cleanup is configured in Handy; keep the experiment
 separate and default cleanup off unless speed/meaning/fallback gates independently pass.
 The generic Qwen3-0.6B Q8 configuration failed explicit time repairs and clause preservation.
-Superwhisper's S1-mini behind a messy-text gate and a format guard passed the lab's messy and
-clean checks and is the chosen design (ROADMAP accuracy item 1: gate and guard in
+Spokenly Cleanup 1 (Apache-2.0; it replaced Superwhisper's S1-mini after a tie on messy clips and
+far fewer clean-text rewrites) behind a messy-text gate and a format guard passed the lab's messy
+and clean checks and is the chosen design (ROADMAP accuracy item 1: gate and guard in
 `audio_toolkit/`, a dedicated provider path in `actions.rs`, an app-managed loopback llama.cpp
 server, opt-in download, off by default); none of it is built yet. Benchmark helpers
 (`scripts/benchmark-cleanup.ps1`, `cleanup_bench.py`, `cleanup_gate.py`) live in the lab and are

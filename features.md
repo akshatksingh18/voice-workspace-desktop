@@ -481,7 +481,7 @@ Spoken Corrections (above) turns "Let's meet at 7 pm. Sorry, let's meet at 6 pm.
 one corrected sentence before the single paste; the words said are kept for recovery; latency
 is still unmeasured. Editing a previous insertion is a separate target-validated mode. Optional
 LLM cleanup exists but is not configured, and no local processor is enabled. The lab chose a
-local design (Superwhisper's S1-mini behind a messy-text gate and a format guard; ROADMAP backlog
+local design (Spokenly Cleanup 1 behind a messy-text gate and a format guard; ROADMAP backlog
 item 1); the gate and guard are in `audio_toolkit/cleanup_gate.rs` but nothing calls them yet.
 Fixtures and measurements live in the lab.
 

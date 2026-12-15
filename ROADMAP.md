@@ -18,14 +18,15 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 60 (polish: no new features).** Iteration 61 (features) is next: Spokenly Cleanup 1
-through the lab's gate run, then the S1-mini (or winning) provider path.
+**Iteration 61 (features, lab only).** Iteration 62 (features) is next: the provider path for
+Spokenly Cleanup 1 (backlog item 1, second step); Iteration 63 is polish.
 
-1. CI green on `5ce00a80`. Market research refreshed: no Wispr release since Canto-2 in late
-   November; Spokenly ships an open cleanup model (Cleanup 1, Qwen3-0.6B-Base, Apache-2.0, 639 MB
-   GGUF on Windows) that takes the text before the cursor, the closest open match to S1-mini.
-2. features.md still called local cleanup a failed experiment; it now names the chosen design and
-   the uncalled gate. todo.md's cleanup item points to backlog item 1.
+1. CI green on `5ffabaed`.
+2. Spokenly Cleanup 1 through the lab's gate and guard on the same app outputs: 17/28 messy clips
+   exact behind the gate (S1-mini 17/28), 20/28 ungated, and 0/78 clean texts changed with the
+   guard (S1-mini 2/78; ungated 1/78 against 14/78), median 0.57 s. It replaces S1-mini as the
+   chosen model; it misses the email layout and "gonna" that S1-mini fixed. `cleanup_bench.py`
+   and `cleanup_gate.py` take its plain prompt.
 
 ## Completed iterations
 
@@ -237,27 +238,29 @@ through the lab's gate run, then the S1-mini (or winning) provider path.
     in Rust (`audio_toolkit/cleanup_gate.rs`) with the lab's cases as unit tests; not called yet.
 59. **Iteration 59** (features, lab only; lab `50feb80`): Quill 0.8B and 2B behind the same gate
     and guard, 11/28 and 14/28 messy clips exact against S1-mini's 17/28 and slower; S1-mini stays.
+60. **Iteration 60** (polish; `5ffabaed`): market research found Spokenly Cleanup 1;
+    features.md and todo.md name the chosen cleanup design.
 
 ## Backlog
 
 **Accuracy and everyday text quality (first; ranked, from market-research.md):**
 
 1. Local cleanup model for messy speech (Akshat chose it as the main item after email layout).
-   Lab-proven design (Iterations 53 and 56): Superwhisper's S1-mini behind a messy-text gate and a
-   format guard, 17/28 messy clips exact against 7/28 for the rules, with clean text left alone
-   and about 0.55 s on the Snapdragon CPU only when the gate fires. The same model later gives
-   topic-shift paragraphs and selected-text voice edit. Quill 0.8B and 2B scored lower and
-   slower on the same run (Iteration 59); Spokenly Cleanup 1 (Apache-2.0, 639 MB GGUF) gets that
-   run before the provider step. Steps:
+   Lab-proven design (Iterations 53, 56 and 61): Spokenly Cleanup 1 (Apache-2.0, 639 MB GGUF)
+   behind a messy-text gate and a format guard, 17/28 messy clips exact against 7/28 for the
+   rules, no clean text changed, and about 0.57 s on the Snapdragon CPU only when the gate fires.
+   It replaced S1-mini (same 17/28, more clean-text rewrites, extra naming term); Quill 0.8B and
+   2B scored lower (Iteration 59). Its `before:` key later gives cursor-aware continuation.
+   Steps:
    - Done (`dbd67eb3`): the gate and guard in Rust (`audio_toolkit/cleanup_gate.rs`) with the
      lab's cases as unit tests.
-   - A "Local cleanup (S1-mini)" provider path in `actions.rs`: its exact system prompt and the
-     control line (`[Styling: semi-formal] [Structure: prose] [Context: general|email]`) sent to a
-     loopback llama.cpp server only when the gate fires; the guard's text or, on any error or
-     after 1.5 s, the app's own text. History already keeps both.
+   - A "Local cleanup (Spokenly Cleanup 1)" provider path in `actions.rs`: the plain prompt
+     (`text: …` then `out:`) on a loopback llama.cpp server's `/completion`, greedy, only when the
+     gate fires; the guard's text or, on any error or after 1.5 s, the app's own text. History
+     already keeps both. The guard should also refuse a lowercased name (lab M14).
    - Runtime: the app starts and stops that server itself; llama.cpp and the model are an opt-in
-     download into `Data/` (with S1-mini's LICENSE and NOTICE and its exact name), never in the
-     release zip. Off by default and in the test profile.
+     download into `Data/` (with its LICENSE and NOTICE, named "Spokenly Cleanup 1 by Spokenly"),
+     never in the release zip. Off by default and in the test profile.
 2. A false start split into its own sentence ("Let's meet at the. Let's meet in the lobby."):
    within one sentence it is handled since `9c1e8da5`, and all 12 synthetic clips came out as
    one sentence; build it only if History or live tests show the split form.

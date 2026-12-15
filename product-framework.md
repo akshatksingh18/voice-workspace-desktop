@@ -87,9 +87,10 @@ punctuation passed without cleanup. Akshat approved a separate small local text-
 runtime experiment from official GitHub/Hugging Face, mainly for broader cleanup/repair tests;
 latency/meaning validation and safe fallback are required before adoption. Default cleanup stays
 off; downloads/testing are not an activation decision. Generic prompts on Qwen3 (0.6B, 1.7B) kept
-superseded times or changed almost nothing; Superwhisper's purpose-built S1-mini behind a
-messy-text gate and a format guard made 17 of 28 messy lab clips exact (7 for the rules alone)
-and left clean text alone. It is the chosen design, not yet built (ROADMAP accuracy item 1; the
+superseded times or changed almost nothing; purpose-built cleanup models behind a messy-text
+gate and a format guard made 17 of 28 messy lab clips exact (7 for the rules alone) and left
+clean text alone. Spokenly Cleanup 1 is the chosen model (it ties Superwhisper's S1-mini and
+rewrites far less clean text); not yet built (ROADMAP accuracy item 1; the
 lab's performance.md).
 Do not hardcode the test sentence or equate normal completion with semantic safety.
 
@@ -251,7 +252,7 @@ secure text fields and keyboard-extension microphone limits must be respected.
 ## Order and decisions
 
 Retain Parakeet/full-recording/vocabulary after the user-reported technical/punctuation pass.
-Broaden fixtures; local cleanup is measured (S1-mini with a gate and guard is the chosen design,
+Broaden fixtures; local cleanup is measured (Spokenly Cleanup 1 with a gate and guard is the chosen design,
 not yet built; the lab's performance.md);
 same-recording spoken self-correction is built as an opt-in deterministic rule (features.md),
 preserving speed and raw recovery, and is not yet live-tested. Then build notes + manual meeting
