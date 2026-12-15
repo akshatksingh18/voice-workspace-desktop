@@ -71,7 +71,10 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   sign" → @, "ananya underscore k" → ananya_k, "example dot com slash docs" →
   example.com/docs. A plain "at" becomes @ only when the name is joined, is not a common English
   word (the list Custom Words uses) or follows an email cue ("contact sales at …"), so "look at
-  google.com", "meet the team at acme.com" and "contact us at …" stay prose.
+  google.com", "meet the team at acme.com" and "contact us at …" stay prose, and an address
+  followed by a path is a web address. On the lab's 16 synthetic address clips (F21–F28 in
+  `formatting.txt`) the `36b8c060` ARM64 build writes 14 as expected (5 before); both misses are
+  mishearings ("charma", "doc"). CI-tested and synthetic only; not live-tested.
   Everyday words need a cue before they become a shortcut ("press option 2", "command plus a"), so
   "option 2", "Windows 8", "a new line", "ten minus five" and "snake case for the column names" stay
   prose. Unit tests in `src-tauri/src/audio_toolkit/technical_formatter.rs` cover each conversion, a

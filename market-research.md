@@ -28,6 +28,9 @@ comparable with Voice Arena's.
 
 **Features most relevant to dictation (changelog, Mar–Dec 2026).**
 
+- Smart Formatting's help page names punctuation, lists and Backtrack but not email or web
+  addresses, numbers or dates; snippets are the documented route for typing one's own address.
+  This app writes spoken addresses in its technical formatter (Iteration 31).
 - Spoken punctuation (Smart Formatting help page): "comma", "period" / "full stop", "question
   mark", "exclamation point", "colon", "semicolon"; it overrides automatic punctuation, and talk
   about a mark ("remove the comma") stays words, with unclear cases favouring the mark.

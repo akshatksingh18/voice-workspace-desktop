@@ -17,22 +17,22 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 30 (polish: fuzzy Custom Words leave common words alone; `acd979c3`, CI green:
-code quality, Rust tests, Windows ARM64 build).** Unreleased; not live-tested; Iteration 31
-(features) is next. From Iteration 29's measurement (6 of 12 sound-alike controls rewritten):
+**Iteration 31 (features: spoken email addresses and web paths; `aceafb57`, `256f76df`,
+`8b0cc99a`, CI green on `36b8c060`: code quality, Rust tests, Windows ARM64 build).** Unreleased;
+not live-tested; Iteration 32 (features) is next, then 33 (polish).
 
-1. `audio_toolkit/text.rs`: fuzzy matching no longer turns a single common English word into a
-   different Custom Word ("queen" stays, not Qwen); case-only fixes ("parakeet" → Parakeet) and
-   misheard non-words ("Versal" → Vercel) still apply, and multi-word matches are unchanged. The
-   list is ESDB (formerly SCOWL) size 35, American, 38,673 words with inflections, in
-   `common_words.txt` with its permission notice; README credits it. Rust test
-   `test_apply_custom_words_leaves_common_words_alone`.
-2. Measured on the `acd979c3` build: the 101 lab outputs identical to `111d0f7f`; Custom Words
-   clips 28/36 terms and 12/12 controls left alone (was 29/36 and 6/12). The term lost: "Whisper
-   Flow" no longer becomes "Wispr Flow" when only "Wispr" is listed (listing "Wispr Flow" would
-   match the two words).
-3. market-research.md: Wispr's troubleshooting pages blame wrong words on dictionary entries and
-   name no guard for ordinary words.
+1. `audio_toolkit/technical_formatter.rs`: "priya dot sharma at gmail dot com" →
+   priya.sharma@gmail.com; Indian English "at the rate" and "at sign" → @ (also when the
+   recognizer runs "rate" into the domain); "underscore", "dash", "hyphen" in the name;
+   "example dot com slash docs" → example.com/docs (also after a recognizer-written "/slash").
+   A plain "at" becomes @ only when the name is joined, is not a common English word (Iteration
+   30's list) or follows an email cue; never for pronouns or a few everyday nouns, or when a path
+   follows. Rust tests `spoken_emails_and_paths` and `at_and_slash_stay_in_prose`.
+2. Lab: 8 fixtures F21–F28 (5 addresses, 3 prose controls) in `formatting.txt`. The address
+   clips went from 5/16 to 14/16 (misses are mishearings); the other 40 formatting clips and all
+   101 lab outputs are unchanged (the 101 measured on `aceafb57`).
+3. Research: Wispr's Smart Formatting help page names punctuation, lists and Backtrack, not
+   email addresses or web addresses; snippets are its documented route for one's own address.
 
 ## Completed iterations
 
@@ -152,15 +152,17 @@ code quality, Rust tests, Windows ARM64 build).** Unreleased; not live-tested; I
     with fuzzy matching still after it (skipped only for Whisper's prompt). The 101 lab clips
     scored as before; the boost alone wrote 16/36 Custom Words terms and changed no control.
     Unreleased.
+30. **Iteration 30** (polish; `acd979c3`, CI green): fuzzy Custom Words leave a single common
+    English word alone (ESDB size 35 list, `common_words.txt`), so the 12 sound-alike controls
+    all stay while 28/36 terms are still written; the 101 lab outputs are unchanged. Unreleased.
 
 ## Backlog
 
 **Accuracy and everyday text quality (first; ranked, from market-research.md):**
 
-1. Spoken email addresses ("priya at example dot com" → priya@example.com) and web paths
-   ("example dot com slash docs"), as Wispr's Smart Formatting writes them; the technical
-   formatter already writes domains ("google dot com" → google.com). Must leave "at" in ordinary
-   sentences alone.
+1. Spoken numbers check: measure on synthetic clips how the recognizer writes times ("five
+   thirty pm"), money, percentages, dates and phone numbers, then format only what comes out
+   wrong (Wispr's help pages document none of these).
 2. A second engine (Parakeet TDT v2 for speed or Canary 1B v2 for accuracy, ONNX) only once
    more of Akshat's own gold clips show a clear gain; the comparison's three are too few.
 
