@@ -94,7 +94,10 @@ Open ASR Leaderboard snapshots differ by date; English average WER roughly: Qwen
 Canary-Qwen-2.5B ≈5.6%, Parakeet TDT 0.6B v3 ≈5.7–6.3%, v2 ≈6.0%, Whisper large-v3 6.5–8%,
 large-v3-turbo ≈7–7.6%. Parakeet is about 13× faster than Whisper large-v3. This app runs
 Parakeet Unified EN 0.6B (GGUF, streaming-capable); the lab measured Whisper Turbo adding list
-commas but taking 3.2 s, too slow for dictation.
+commas but taking 3.2 s, too slow for dictation. Parakeet already writes spoken numbers in
+written form (inverse text normalization): on 12 synthetic number fixtures (times, money,
+percentages, decimals, dates, a phone number, rupees) it wrote 22 of 24 clips acceptably; the
+only fix needed was a space in "5:30pm" (Iteration 32).
 
 Decoder biasing: transducer models (Parakeet TDT included) can boost hotwords during beam search
 (NeMo phrase boosting since 2.5; sherpa-onnx hotwords with modified beam search). transcribe.cpp

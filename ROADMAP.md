@@ -17,22 +17,21 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 31 (features: spoken email addresses and web paths; `aceafb57`, `256f76df`,
-`8b0cc99a`, CI green on `36b8c060`: code quality, Rust tests, Windows ARM64 build).** Unreleased;
-not live-tested; Iteration 32 (features) is next, then 33 (polish).
+**Iteration 32 (features: spoken numbers check; `62b0972e`, CI green: code quality, Rust tests,
+Windows ARM64 build).** Unreleased; not live-tested; Iteration 33 (polish) is next.
 
-1. `audio_toolkit/technical_formatter.rs`: "priya dot sharma at gmail dot com" →
-   priya.sharma@gmail.com; Indian English "at the rate" and "at sign" → @ (also when the
-   recognizer runs "rate" into the domain); "underscore", "dash", "hyphen" in the name;
-   "example dot com slash docs" → example.com/docs (also after a recognizer-written "/slash").
-   A plain "at" becomes @ only when the name is joined, is not a common English word (Iteration
-   30's list) or follows an email cue; never for pronouns or a few everyday nouns, or when a path
-   follows. Rust tests `spoken_emails_and_paths` and `at_and_slash_stay_in_prose`.
-2. Lab: 8 fixtures F21–F28 (5 addresses, 3 prose controls) in `formatting.txt`. The address
-   clips went from 5/16 to 14/16 (misses are mishearings); the other 40 formatting clips and all
-   101 lab outputs are unchanged (the 101 measured on `aceafb57`).
-3. Research: Wispr's Smart Formatting help page names punctuation, lists and Backtrack, not
-   email addresses or web addresses; snippets are its documented route for one's own address.
+1. Measured first: 12 synthetic fixtures F29–F40 in the lab's `formatting.txt` (times, money,
+   percentages, decimals, dates, a ten-digit phone number, rupees, and "one question" as a
+   control). Parakeet already wrote them in written form: "$25", "12%", "350 units", "2.5
+   kilograms", "$1.2 million", "9876543210", "500 rupees", "15 January"; "one question" stayed.
+2. The one inconsistency fixed: `audio_toolkit/punctuation.rs` spaces a time from am or pm
+   ("5:30pm" → "5:30 pm"), as the recognizer writes "10 am"; hours above 12 and 0 stay. Rust
+   test cases in `clock_times_get_a_colon`.
+3. Measured on the `62b0972e` build: all 24 number clips as expected (72/80 formatting clips; the
+   other 56 unchanged); of the 101 lab outputs, 99 identical and two of Akshat's saved recordings
+   gained only that space.
+4. Research: market-research.md records Parakeet's number writing; Wispr's help pages document
+   no number formatting.
 
 ## Completed iterations
 
@@ -155,14 +154,19 @@ not live-tested; Iteration 32 (features) is next, then 33 (polish).
 30. **Iteration 30** (polish; `acd979c3`, CI green): fuzzy Custom Words leave a single common
     English word alone (ESDB size 35 list, `common_words.txt`), so the 12 sound-alike controls
     all stay while 28/36 terms are still written; the 101 lab outputs are unchanged. Unreleased.
+31. **Iteration 31** (features; `aceafb57`, `256f76df`, `8b0cc99a`, CI green): spoken email
+    addresses ("priya at gmail dot com", Indian English "at the rate") and web paths ("example
+    dot com slash docs") are written in the technical formatter; a plain "at" after a common
+    word with no email cue stays prose. Address clips 5/16 → 14/16; nothing else changed.
+    Unreleased.
 
 ## Backlog
 
 **Accuracy and everyday text quality (first; ranked, from market-research.md):**
 
-1. Spoken numbers check: measure on synthetic clips how the recognizer writes times ("five
-   thirty pm"), money, percentages, dates and phone numbers, then format only what comes out
-   wrong (Wispr's help pages document none of these).
+1. Iteration 33 (polish): the formatting clips' remaining misses ("comma" heard as "Kama" with no
+   other spoken mark, "semicol and", "the first am", "priya" lowercase after a comma) and a
+   size and drift check of features.md's formatter sections.
 2. A second engine (Parakeet TDT v2 for speed or Canary 1B v2 for accuracy, ONNX) only once
    more of Akshat's own gold clips show a clear gain; the comparison's three are too few.
 

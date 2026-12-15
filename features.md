@@ -101,7 +101,9 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   gets a colon ("3.30 pm" → "3:30 pm"; "Thursday at 3.30" → "3:30" when at, around, until, till,
   before or after comes first and the sentence names a day, part of the day or a meeting).
   Versions, amounts with a unit or "$" and percentages stay; a bare price beside a day word
-  ("closed at 2.30 on Monday") would still change.
+  ("closed at 2.30 on Monday") would still change. Since `62b0972e` (Iteration 32) a time joined
+  to am or pm gets a space ("5:30pm" → "5:30 pm"), as the recognizer already writes "10 am"; on
+  the lab's 24 synthetic number clips (F29–F40) every one now comes out as expected.
 - **Spoken punctuation** (`audio_toolkit/spoken_punctuation.rs`, before Spoken Corrections;
   English, always on; main after v0.12.4, CI-tested only): "comma", "period" or "full stop",
   "question mark", "exclamation point" or "exclamation mark", "colon" and "semicolon" become the
