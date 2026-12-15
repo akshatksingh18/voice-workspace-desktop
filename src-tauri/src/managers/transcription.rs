@@ -1747,11 +1747,14 @@ fn post_process_transcription_text(
         };
 
         // Spoken punctuation ("comma", "question mark") before spoken
-        // repairs, which read the sentences it makes. English only.
+        // repairs, which read the sentences it makes. English only. A spoken
+        // "period" later keeps its sentence from becoming a question.
+        let mut spoke_period = false;
         let corrected = if output_language
             .language()
             .is_some_and(|language| language.starts_with("en"))
         {
+            spoke_period = crate::audio_toolkit::speaks_a_period(&corrected);
             crate::audio_toolkit::apply_spoken_punctuation(&corrected)
         } else {
             corrected
@@ -1801,9 +1804,12 @@ fn post_process_transcription_text(
             .is_some_and(|language| language.starts_with("en"))
         {
             // Questions get "?" and decimal clock times a colon ("3.30" → "3:30").
-            crate::audio_toolkit::fix_english_punctuation(
-                &crate::audio_toolkit::ensure_final_period(&formatted),
-            )
+            let ended = crate::audio_toolkit::ensure_final_period(&formatted);
+            if spoke_period {
+                crate::audio_toolkit::fix_english_punctuation_keeping_periods(&ended)
+            } else {
+                crate::audio_toolkit::fix_english_punctuation(&ended)
+            }
         } else {
             formatted
         };
@@ -2291,6 +2297,31 @@ mod tests {
         assert_eq!(
             (plain.text.as_str(), plain.uncorrected),
             ("Let's meet at 6 pm.", None)
+        );
+    }
+
+    #[test]
+    fn a_spoken_period_is_not_turned_into_a_question() {
+        let settings = AppSettings::default();
+        let supported = languages(&["en"]);
+        let evidence = resolve_output_language_evidence(&settings, Some("en"), &supported, false);
+        let process = |raw: &str| {
+            post_process_transcription_text(
+                raw.to_string(),
+                &settings,
+                false,
+                &evidence,
+                &supported,
+            )
+        };
+        // Lab F01, both voices.
+        assert_eq!(
+            process("Hi Sam Kama can you send the report period?"),
+            "Hi Sam, can you send the report."
+        );
+        assert_eq!(
+            process("Can you send the report."),
+            "Can you send the report?"
         );
     }
 

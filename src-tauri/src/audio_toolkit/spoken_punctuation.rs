@@ -15,7 +15,9 @@
 //! you send the report period"). A spoken quote pair or "open parenthesis …
 //! close parenthesis" (written by the technical formatter) counts as speaking
 //! marks too. It sometimes writes "semicolon" as "semicol and", which is
-//! never English.
+//! never English. A spoken "period" also keeps the app's question rule from
+//! turning its sentence into a question, and a common word the recognizer
+//! capitalized after its own break at "Kama." is lowercased again.
 
 const MARKS: &str = ",.;:!?";
 
@@ -113,8 +115,27 @@ fn capitalize_first(word: &str) -> String {
     }
 }
 
+/// Words the recognizer may capitalize after a sentence break it put where a
+/// comma was spoken ("Hi Omar Kama. The tests"); names are never in it.
+const LOWER_AFTER_COMMA: &[&str] = &[
+    "the", "a", "an", "it", "its", "we", "our", "you", "your", "they", "their", "he", "she",
+    "this", "that", "these", "those", "there", "and", "but", "so", "or", "then", "can", "could",
+    "will", "would", "please", "let's", "is", "are", "was",
+];
+
 /// Replaces spoken punctuation words with their marks.
 pub fn apply_spoken_punctuation(text: &str) -> String {
+    spoken_marks(text).0
+}
+
+/// Whether the dictation speaks a sentence-ending "period" or "full stop"
+/// that `apply_spoken_punctuation` writes.
+pub fn speaks_a_period(text: &str) -> bool {
+    spoken_marks(text).1
+}
+
+/// The text with its spoken marks, and whether one of them is a period.
+fn spoken_marks(text: &str) -> (String, bool) {
     let tokens: Vec<&str> = text.split_whitespace().collect();
 
     // A cue never opens the dictation: there is nothing to attach it to.
@@ -159,12 +180,14 @@ pub fn apply_spoken_punctuation(text: &str) -> String {
     let mut found = found;
     found.retain(|cue| speaks_marks || !is_weak(cue));
     if found.is_empty() {
-        return text.to_string();
+        return (text.to_string(), false);
     }
+    let spoke_period = found.iter().any(|cue| cue.2 == '.');
 
     let mut out: Vec<String> = Vec::with_capacity(tokens.len());
     let mut capitalize = false;
     let mut open_quote = false;
+    let mut lower_next = false;
     let mut cues = found.into_iter().peekable();
     let mut index = 0;
     while index < tokens.len() {
@@ -199,15 +222,21 @@ pub fn apply_spoken_punctuation(text: &str) -> String {
                     last.push(mark);
                 }
                 capitalize = matches!(mark, '.' | '?' | '!');
+                // "Kama." with the recognizer's own sentence break.
+                lower_next = matches!(mark, ',' | ';' | ':')
+                    && tokens[at + len - 1].ends_with(|c| matches!(c, '.' | '?' | '!'));
                 continue;
             }
         }
         let token = tokens[index];
         let word = if capitalize {
             capitalize_first(token)
+        } else if lower_next && LOWER_AFTER_COMMA.contains(&core(token).as_str()) {
+            token.to_lowercase()
         } else {
             token.to_string()
         };
+        lower_next = false;
         out.push(if open_quote {
             format!("\"{word}")
         } else {
@@ -217,7 +246,7 @@ pub fn apply_spoken_punctuation(text: &str) -> String {
         open_quote = false;
         index += 1;
     }
-    out.join(" ")
+    (out.join(" "), spoke_period)
 }
 
 /// Whether "open paren(thesis)" is said and later closed.
@@ -284,6 +313,12 @@ mod tests {
                 "Hi Omar Kama the build passed period.",
                 "Hi Omar, the build passed.",
             ),
+            // The recognizer's own sentence break at "Kama." (F69, Zira).
+            (
+                "Hi Omar Kama. The tests are green period.",
+                "Hi Omar, the tests are green.",
+            ),
+            ("Thanks Kama. Priya exclamation mark.", "Thanks, Priya!"),
             // Lab F74, F75 (parentheses are the technical formatter's).
             (
                 "She said open quote ship it close quote and left period.",
@@ -331,6 +366,16 @@ mod tests {
         ] {
             assert_eq!(apply_spoken_punctuation(text), text, "{text}");
         }
+    }
+
+    #[test]
+    fn a_spoken_period_is_reported() {
+        assert!(speaks_a_period(
+            "Hi Sam Kama can you send the report period?"
+        ));
+        assert!(speaks_a_period("Ship it full stop"));
+        assert!(!speaks_a_period("Did the build pass question mark?"));
+        assert!(!speaks_a_period("The trial period ends on Friday."));
     }
 
     #[test]

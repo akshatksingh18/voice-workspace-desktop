@@ -24,6 +24,12 @@ pub fn fix_english_punctuation(text: &str) -> String {
     mark_questions(&fix_clock_times(text))
 }
 
+/// Clock times only, for a dictation that spoke its own "period": a spoken
+/// mark wins over the question rule ("Can you send the report period").
+pub fn fix_english_punctuation_keeping_periods(text: &str) -> String {
+    fix_clock_times(text)
+}
+
 // ---------------------------------------------------------------- questions
 
 const MODALS: &[&str] = &[

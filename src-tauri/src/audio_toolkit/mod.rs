@@ -17,8 +17,8 @@ pub use audio::{
     CaptureSink, CaptureVad, VadPolicy,
 };
 pub use lang_id::detect_output_language;
-pub use punctuation::fix_english_punctuation;
-pub use spoken_punctuation::apply_spoken_punctuation;
+pub use punctuation::{fix_english_punctuation, fix_english_punctuation_keeping_periods};
+pub use spoken_punctuation::{apply_spoken_punctuation, speaks_a_period};
 pub use spoken_repair::apply_spoken_repairs;
 pub use technical_formatter::apply_technical_formatting;
 pub use text::{
