@@ -58,10 +58,11 @@ const ADDRESS_TLDS: &str = "com|org|net|io|dev|ai|app|edu|gov|co|in|us|uk|me|inf
 
 /// A spoken email address: "priya dot sharma at gmail dot com", Indian English
 /// "nikhil at the rate gmail dot com", "sam at sign acme dot io". Parts the
-/// recognizer already joined ("priya.sharma", "gmail.com") match too.
+/// recognizer already joined ("priya.sharma", "gmail.com", even "the
+/// rategmail.com") match too.
 static SPOKEN_EMAIL: Lazy<Regex> = Lazy::new(|| {
     Regex::new(&format!(
-        r"(?i)\b([a-z0-9]+(?:(?:\s+(?:dot|underscore|dash|hyphen)\s+|[._-])[a-z0-9]+)*)\s+(at\s+the\s+rate(?:\s+of)?|at\s+sign|at)\s+([a-z0-9-]+(?:(?:\s+dot\s+|\.)[a-z0-9-]+)*(?:\s+dot\s+|\.)(?:{ADDRESS_TLDS}))\b"
+        r"(?i)\b([a-z0-9]+(?:(?:\s+(?:dot|underscore|dash|hyphen)\s+|[._-])[a-z0-9]+)*)\s+(at\s+the\s+rate(?:\s+of)?\s*|at\s+sign\s+|at\s+)([a-z0-9-]+(?:(?:\s+dot\s+|\.)[a-z0-9-]+)*(?:\s+dot\s+|\.)(?:{ADDRESS_TLDS}))\b"
     ))
     .unwrap()
 });
@@ -79,10 +80,11 @@ const NOT_EMAIL_NAMES: &[&str] = &[
     "everyone", "all", "one", "the", "a", "an",
 ];
 
-/// A web address followed by spoken path parts: "example.com slash docs".
+/// A web address followed by spoken path parts: "example.com slash docs"
+/// (or "example.com/slash docs", as the recognizer sometimes writes it).
 static SPOKEN_PATH: Lazy<Regex> = Lazy::new(|| {
     Regex::new(&format!(
-        r"(?i)\b([a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:{ADDRESS_TLDS})(?:/[a-z0-9_-]+)*)\s+slash\s+([a-z0-9_-]+)"
+        r"(?i)\b([a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:{ADDRESS_TLDS})(?:/[a-z0-9_-]+)*)(?:\s+|/)slash\s+([a-z0-9_-]+)"
     ))
     .unwrap()
 });
@@ -865,7 +867,7 @@ pub fn format_spoken_emails(text: &str) -> String {
         .replace_all(text, |caps: &Captures| {
             let name = &caps[1];
             let lower = name.to_ascii_lowercase();
-            let explicit = !caps[2].eq_ignore_ascii_case("at");
+            let explicit = !caps[2].trim().eq_ignore_ascii_case("at");
             let joined = name.contains(['.', '_', '-']) || name.split_whitespace().count() > 1;
             let start = caps.get(0).map_or(0, |m| m.start());
             let is_email = explicit
@@ -1289,6 +1291,14 @@ mod tests {
                 "Send it to nickel@gmail.com",
             ),
             ("Ping sam at sign acme dot io.", "Ping sam@acme.io."),
+            (
+                "Send it to Nickel at the rategmail.com",
+                "Send it to nickel@gmail.com",
+            ),
+            (
+                "Docs at example.com/slash doc slash setup.",
+                "Docs at example.com/doc/setup.",
+            ),
             (
                 "Contact sales at acme dot io for a quote.",
                 "Contact sales@acme.io for a quote.",
