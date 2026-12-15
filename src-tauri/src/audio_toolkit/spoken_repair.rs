@@ -30,7 +30,8 @@
 //!   sentence's first two words come again within eight words, right after a
 //!   word that cannot end a thought ("the", "to", "of", …), and nothing before
 //!   that is followed by a comma ("The same Sydney, with the same luck."
-//!   stays).
+//!   stays). Words the restart repeats keep the fragment's lowercase spelling
+//!   when the recognizer capitalizes them ("the Let's Meet in").
 //!
 //! A cue without punctuation after it ("Sorry I missed it"), one inside a
 //! sentence ("She said sorry, …") or a sentence about something else stays as
@@ -378,7 +379,26 @@ fn drop_false_start(sentence: &str) -> String {
             .iter()
             .all(|token| !token.ends_with(|c| matches!(c, ',' | ';' | ':')));
         if DANGLING.contains(&lowered[before].as_str()) && clean_fragment {
-            return capitalize_first(&tokens[restart..].join(" "));
+            // The recognizer may capitalize the restart as if a new title
+            // began ("Let's meet at the Let's Meet in the lobby"): a word the
+            // restart repeats takes the fragment's lowercase spelling.
+            let kept: Vec<String> = tokens[restart..]
+                .iter()
+                .enumerate()
+                .map(|(offset, token)| {
+                    let said = first + offset;
+                    let repeated = offset > 0
+                        && said < restart
+                        && lowered[said] == lowered[restart + offset]
+                        && !tokens[said].chars().any(char::is_uppercase);
+                    if repeated {
+                        token.to_lowercase()
+                    } else {
+                        token.to_string()
+                    }
+                })
+                .collect();
+            return capitalize_first(&kept.join(" "));
         }
     }
     sentence.to_string()
@@ -739,6 +759,19 @@ mod tests {
             (
                 "Send it. I want to, I want to ship it.",
                 "Send it. I want to ship it.",
+            ),
+            // Lab M05: the recognizer capitalizes the restart.
+            (
+                "Let's meet at the Let's Meet in the lobby at noon.",
+                "Let's meet in the lobby at noon.",
+            ),
+            (
+                "Can you send the Can You Send me the report?",
+                "Can you send me the report?",
+            ),
+            (
+                "Ask the team to, ask the Team about Priya.",
+                "Ask the team about Priya.",
             ),
         ] {
             assert_eq!(apply_spoken_repairs(spoken), expected, "{spoken}");
