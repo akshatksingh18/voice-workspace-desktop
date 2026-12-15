@@ -100,7 +100,8 @@ Spoken punctuation elsewhere: Windows 11 voice typing (Win+H) lists "period" / "
 "hyphen", "minus sign", "n-dash", "m-dash", "ellipsis" / "dot dot dot", "new line" and "new
 paragraph"; there is no plain "dash", and the page does not say whether a spoken mark overrides
 its automatic punctuation. This app now has the quotes, parentheses, "hyphen", "em dash" and
-"ellipsis" (`e0e59e20`); "dot dot dot" is not reliable, as the recognizer writes one "dot".
+"ellipsis" (`e0e59e20`), and a bare "dash" between words as an em dash (`96f515eb`); "dot dot
+dot" is not reliable, as the recognizer writes one "dot".
 Across six built-in dictation tools (Mac, iPhone, Windows voice typing, Word Dictate, Google
 Docs, Gboard; Laxis cheat sheet, Sep 2026), only "period", "comma", "question mark" and "new
 line" are on every list and "new paragraph" on five; capital-letter and delete commands differ

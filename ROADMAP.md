@@ -18,14 +18,18 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 45 (polish: consolidation, no new features).** Iteration 46 (features) is next.
+**Iteration 46 (features: a spoken "dash").** Iteration 47 (features) is next, then 48 (polish).
 
-1. Market research refreshed: Wispr's December changelog (a Cloud Sync control for stored
-   transcripts and audio; MCP connectors on Pro) brings no dictation-accuracy, punctuation or
-   Backtrack change; no app documents a rule for names swapped mid-sentence. The stale line
-   saying this app leaves a bare "quote" as a word is corrected.
-2. Spoken repair module docs rewritten into one bullet per kind of repair, and a long
-   technical-formatter doc line wrapped. No behavior change.
+1. Measured first: F79 ("well-known issue dash we fixed it period") was a standing miss; the
+   recognizer keeps a bare "dash" as a word or glues it ("tomorrow-I"), and the "period" then
+   stays a word too.
+2. `76912cd6`, `96f515eb`: a bare "dash" between words, or the glued "-I", writes an em dash
+   ("passed—we"), counting only beside another spoken mark and staying a word in "a dash of
+   salt", "had to dash", "a mad dash home" and before a short flag ("commit dash m"). Of the
+   43,164 book sentences, five verb uses shaped the guards; none matches now.
+3. Lab F106–F110 (10 clips) plus F79: formatting 204/214, up from 196/204; F79 and F107 pass on
+   both voices. The 101 lab outputs identical to `5379bff9`, scores unchanged (medians 1146 /
+   1400 / 1140 ms under other load). CI green.
 
 ## Completed iterations
 
@@ -195,6 +199,8 @@ discussions, competitors, their architecture, new local models), then pick the b
 44. **Iteration 44** (features; `5379bff9`, CI green): a name or month swapped in mid-sentence
     ("flying to Boston, sorry, Denver"). New clips 12/12, formatting 196/204; the 101 lab outputs
     unchanged; one of 43,164 book sentences changed, itself a correction. Unreleased.
+45. **Iteration 45** (polish; `f026f0e9`, CI green): market research refreshed with Wispr's
+    December changes, spoken repair module docs by kind of repair. No behavior change.
 
 ## Backlog
 
@@ -205,6 +211,10 @@ discussions, competitors, their architecture, new local models), then pick the b
    one sentence; build it only if History or live tests show the split form.
 2. A second engine (Parakeet TDT v2 for speed or Canary 1B v2 for accuracy, ONNX) only once
    more of Akshat's own gold clips show a clear gain; the comparison's three are too few.
+3. The recognizer's glued "commit-m" for "commit dash m" (lab F109, both voices): the technical
+   formatter writes "-m" only from the spoken words.
+4. A lone final "period" left after the recognizer wrote a spoken "comma" itself ("salt, then
+   stir period", lab F110 on Zira): the spoken comma no longer shows, so "period" counts alone.
 
 **Other:**
 

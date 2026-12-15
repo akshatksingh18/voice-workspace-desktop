@@ -114,7 +114,9 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     parenthesis"); a parenthesis holding prose keeps its space ("The fix (see the log)") while "foo
     (x)" and "getUserDetails ()" join. Beyond Wispr's list, from Windows voice typing (`e0e59e20`):
     "ellipsis" writes "..." ("I was thinking ellipsis maybe not" → "I was thinking... maybe not";
-    "an ellipsis" stays).
+    "an ellipsis" stays). A bare "dash" between two words writes an em dash (`96f515eb`: "the
+    build passed dash we can ship it" → "passed—we"), as does the recognizer's glued "tomorrow-I"
+    for "tomorrow dash I" (Windows voice typing has no plain "dash").
   - _The recognizer's spellings:_ "Kama" and "Kamma" for "comma", "semicol and" for the
     semicolon (`1117e393`); "well-hyphen known" for "well hyphen known" ("well-known"); "issue
     m-we" for "issue em dash we" ("issue—we", only beside another spoken mark, since
@@ -127,17 +129,24 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     report."), as do two "period"s beside a layout command ("done period new paragraph … tomorrow
     period"; a lone "First line period new line" stays); a quote cue without its pair ("a quote
     unquote expert", "send me a quote") or with nothing inside ("called it quote unquote a
-    success"). Plain "dash" is not a mark, as in Windows voice typing.
+    success"). "Dash" counts only beside another spoken mark too, and stays a word after "a",
+    "to" or "mad" or before "of", "to", "cam", "by", "the" and the like ("a dash of salt", "had
+    to dash to the store", "a mad dash home") or before a short flag ("commit dash m"); of the
+    43,164 book sentences, the five uses before "by", "with", "at", "against" and "themselves"
+    led to those guards, and it now matches none.
   - _Spoken marks win:_ a dictation that speaks a "period" skips the app's question rule for it,
     as Wispr says spoken marks override automatic ones (`1d6196a5`), and a comma spoken just
     before "new line" or another layout command is kept ("Hi Sam comma new line thanks" → "Hi
     Sam,", then "Thanks" on the next line; `81845b25`), where the recognizer's own comma there is
     dropped.
-  - _Evidence:_ on the lab's 192 spoken-formatting clips (`check_formatting.py`, synthetic speech)
-    the `e3a6e672` ARM64 build writes 184 as expected, all ten em-dash, ellipsis and hyphen clips,
-    all 14 layout clips and all ten bare-"quote" clips included (`1117e393`: 74 of the first 80;
-    `9c1e8da5`: 110 of the first 116, now 112). Left are recognizer word errors ("the first" for "I"
-    after a question twice, "ship at", a name in lower case, two address mishearings) and "dash".
+  - _Evidence:_ on the lab's 214 spoken-formatting clips (`check_formatting.py`, synthetic speech)
+    the `96f515eb` ARM64 build writes 204 as expected, all ten em-dash, ellipsis and hyphen clips,
+    all 14 layout clips, all ten bare-"quote" clips and both "dash" clips (F79) included
+    (`1117e393`: 74 of the first 80; `9c1e8da5`: 110 of the first 116, now 112). Left are
+    recognizer word errors ("the first" for "I" after a question twice, "ship at", "pass" for
+    "passed", a name in lower case, two address mishearings), its glued "commit-m" for "commit
+    dash m" (both voices), and a lone "period" left after the recognizer wrote the spoken comma
+    itself ("then stir period").
     "Dot dot dot" is not a fixture: the recognizer writes it as one "dot", and it drops words around
     a spoken "em dash" used as a noun ("an em dash between the clauses" → "an M-clauses").
 - **Everyday-use additions (v0.12.0 and later; not live-tested):**
