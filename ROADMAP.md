@@ -215,18 +215,31 @@ then 51 (polish).
 
 **Accuracy and everyday text quality (first; ranked, from market-research.md):**
 
-1. A false start split into its own sentence ("Let's meet at the. Let's meet in the lobby."):
+1. Email layout with no spoken commands (Wispr's Email style; Akshat asked for it): a greeting
+   ("Hi Sam", "Dear Priya") on its own line, a blank line, the body, and a sign-off ("Thanks",
+   "Best regards") with the name on its own lines, at least in email apps and perhaps whenever a
+   dictation opens with a greeting and ends with a sign-off. Rules first, measured on lab clips;
+   paragraph breaks at topic shifts need a local text model and come later.
+2. Local cleanup model for messy speech (Akshat chose it as the main item after email layout):
+   an optional pass by a small local text model (such as Qwen3 1.7B or Llama 3.2 3B, Q4, via
+   llama.cpp) that may only fix punctuation, sentence breaks, capitals, fillers and restarts.
+   A guard compares its words with the input and keeps the rule-based text when it added words
+   or dropped more than fillers and restarts; History keeps the original. First a lab bake-off
+   of two or three models on messy synthetic clips (added latency on the Snapdragon CPU,
+   ready-to-send count), then the app setting. The same model later gives topic-shift
+   paragraphs and selected-text voice edit.
+3. A false start split into its own sentence ("Let's meet at the. Let's meet in the lobby."):
    within one sentence it is handled since `9c1e8da5`, and all 12 synthetic clips came out as
    one sentence; build it only if History or live tests show the split form.
-2. A second engine (Parakeet TDT v2 for speed or Canary 1B v2 for accuracy, ONNX) only once
+4. A second engine (Parakeet TDT v2 for speed or Canary 1B v2 for accuracy, ONNX) only once
    more of Akshat's own gold clips show a clear gain; the comparison's three are too few.
-3. The recognizer's glued "commit-m" for "commit dash m" (lab F109, both voices): the technical
+5. The recognizer's glued "commit-m" for "commit dash m" (lab F109, both voices): the technical
    formatter writes "-m" only from the spoken words.
 
 **Other:**
 
 - Light cleanup preset grouping filler removal, the final period and spoken layout.
-- Selected-text voice edit (needs a local text model, now an approved download).
+- Selected-text voice edit (uses the local cleanup model, accuracy item 2).
 - Dictionary import from a CSV of words or `misspelling,correction` pairs (Wispr's bulk-import
   format), for people switching apps; Superwhisper imports from four rivals.
 

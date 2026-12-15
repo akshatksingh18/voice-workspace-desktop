@@ -48,6 +48,12 @@ comparable with Voice Arena's.
 - Auto Cleanup levels None / Light / Medium / High on the Style tab, with "Undo AI edit" restoring
   the raw words; Styles per app kind; dictionary with starred words, usage ranking and auto-add;
   rich-text snippets; Transforms (AI rewrite of selected text, beta).
+- Email layout (help pages "How to setup Flow Styles" and "Smart Formatting"): in an email app the
+  Email style adds the greeting, sign-off and line breaks by itself, so "Hi Sam … thanks, Akshat"
+  comes out as a laid-out email with no spoken "new paragraph"; on Android it also breaks long
+  dictations into paragraphs at topic shifts. It needs Context Awareness on. This app lays text
+  out only from spoken "new line" / "new paragraph", and its Email style changes only casing and
+  the final mark.
 - Auto-learn dictionary words (help page "Teach Flow your words with the dictionary"; on by
   default, can be turned off): words the user corrects in dictated text are added as vocabulary,
   not as replacement rules (only "Correct a misspelling" entries replace), not every correction
