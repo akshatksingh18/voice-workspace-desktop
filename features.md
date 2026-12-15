@@ -153,47 +153,49 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     full-recording mode re-warmed in 380 and 317 ms, and all five notices fit the overlay. The
     microphone test was not run there (it records room audio), and no real failure was forced.
 
-- **Spoken corrections (v0.12.4 and later; opt-in in v0.12.4, on for new installs on main after
-  it; not live-tested;
-  `audio_toolkit/spoken_repair.rs`, Settings → Advanced → Transcription):** within one recording, a
-  sentence that opens with "Sorry,", "I mean,", "No wait,", "Correction:" or "Actually," replaces
-  the sentence before it when it restates it (two or more words shared at its start and end, at most
-  four changed, ignoring "um" and "uh"; "Actually" only for a number or a negation), "Scratch that."
-  drops the sentence before it ("Scratch that, book the train." replaces it), and "7 pm, sorry,
-  6 pm" swaps the number in place. Wispr-style Backtrack (main after v0.12.4): "Wait," is a cue
-  too and further cues after the first are skipped ("Wait, no, send it to Omar."); "coffee at 2
-  actually 3" and "four actually make it six" swap without commas; a sentence that is only cues
-  and a number ("Actually, wait, 11:30.", "No, 6.") replaces the last number of the sentence
-  before, keeping its unit unless a new one is said; "Never mind." and "Forget that." on their
-  own drop the sentence before when more follows and it was not a question ("Can you send it?
-  Never mind. I found it." stays). A cue inside a
-  sentence ("7pm sorry, let's meet at 6 pm", as the recognizer often writes it) works only for a
-  number or a negation. Since Iteration 35 (`1713a16f`–`bca76df4`) numbers said as words count
-  ("five thousand. No, six thousand." → "six thousand", the recognizer's "eleven: thirty"), a
-  swapped number keeps the old unit ("5 p.m., actually 6" → "6 p.m.", Wispr's own example), a
-  weekday swaps like a number ("Tuesday, actually Wednesday"), and "Scratch that book the train."
-  without the comma replaces the sentence before when both open with the same two words. The
-  lab's 18 correction clips (F41–F58: 13 repairs, 5 look-alikes; synthetic speech) all come out as
-  expected on `bca76df4`; `b173518e` got 26/36 (the comma-less "Scratch that", number words, the
-  lost "pm" and the weekday missed). Any other cue with no comma after it, or a cue before
-  something else, changes nothing. It
-  runs before filler removal on English output. History stores the corrected text, the recording
-  and, when a correction changed something, the words as they were without it (same cleanup
-  otherwise), shown by "Show what you said before Spoken Corrections" ("Show the original text"
-  after v0.12.4); a note keeps them as the
-  dictation's raw text. File transcriptions and retries keep them too. They are stored in a new
-  nullable `uncorrected_text` History column, added without raising the schema version so older
-  builds still open the database. Rust tests cover the lab's C01–C08 (both forms of C02), the
-  recognizer's actual wording of them, other repairs and twelve ordinary sentences that must stay. A
-  hidden copy of the `6b5cefca` ARM64 build, given synthetic C01–C08 speech, returned all eight as
-  expected with the switch on and all eight unchanged with it off. A hidden copy of the `1d89b613`
-  build stored the words said for C01, C03 and an "Um, …" variant (none for C06) and History showed
-  them; the dictation path that saves them is covered only by CI, not a live recording. Playwright
-  checks the switch is saved and History's "Show what you said" button. The Technical & Shortcut
-  Formatting switch is now saved too (it had no save command, so a change lasted only until
-  restart). Each run logs "Spoken Corrections: corrected (or nothing to correct) in N ms", without
-  the text, for the latency check (main after v0.12.4).
-
+- **Spoken corrections** (`audio_toolkit/spoken_repair.rs`, Settings → Advanced → Transcription;
+  English only; opt-in in v0.12.4, on for new installs on main after it; not live-tested).
+  v0.12.4 has the restating cues, "Scratch that" and the in-place "7 pm, sorry, 6 pm"; the rest
+  (Wispr-style Backtrack: "Wait,", follow-on cues, swaps without commas, number-only sentences,
+  "Never mind", number words, units, weekdays) is on main, unreleased. Within one recording,
+  before filler removal:
+  - _Restating:_ a sentence that opens with "Sorry,", "I mean,", "No wait,", "Wait,",
+    "Correction:" or "Actually," replaces the sentence before it when it restates it (two or more
+    words shared at its start and end, at most four changed, ignoring "um" and "uh"; "Actually"
+    only for a number or a negation). Further cues after the first are skipped ("Wait, no, send
+    it to Omar.").
+  - _Dropping:_ "Scratch that." drops the sentence before it, and "Scratch that, book the train."
+    replaces it, as does the recognizer's comma-less "Scratch that book the train." when both
+    sentences open with the same two words. "Never mind." and "Forget that." on their own drop
+    the sentence before when more follows and it was not a question ("Can you send it? Never
+    mind. I found it." stays).
+  - _Swapping a value in place:_ "7 pm, sorry, 6 pm", "coffee at 2 actually 3" and "four actually
+    make it six" swap the number (numbers said as words count: "five thousand", the recognizer's
+    "eleven: thirty"); a swapped number keeps the old unit ("5 p.m., actually 6" → "6 p.m.",
+    Wispr's own example); a weekday swaps the same way ("Tuesday, actually Wednesday"). A
+    sentence that is only cues and a number ("Actually, wait, 11:30.", "No, 6.", "No, six
+    thousand.") replaces the last number of the sentence before, keeping its unit unless a new
+    one is said. A cue inside a sentence ("7pm sorry, let's meet at 6 pm", as the recognizer
+    often writes it) works only for a number or a negation.
+  - _What stays:_ any other cue with no comma after it ("Sorry I missed your call"), a cue before
+    something else, a question before the repair, and look-alikes such as "I actually enjoyed the
+    talk", "Wait for the build", "No, thanks" and "I'll scratch that idea".
+  - _Recovery:_ History stores the corrected text, the recording and, when a correction changed
+    something, the words as they were without it (same cleanup otherwise) in a nullable
+    `uncorrected_text` column, added without raising the schema version so older builds still
+    open the database; History's "Show the original text" button ("Show what you said before
+    Spoken Corrections" in v0.12.4) shows them, a note keeps them as the dictation's raw text, and
+    file transcriptions and retries keep them too. Each run logs "Spoken Corrections: corrected
+    (or nothing to correct) in N ms", without the text.
+  - _Evidence:_ Rust tests cover the lab's C01–C08 (both forms of C02), the recognizer's wording
+    of them and of the F-series clips, other repairs and the look-alikes. Lab F41–F58 (13 repairs,
+    5 look-alikes, synthetic speech): 36/36 on `bca76df4` (26/36 on `b173518e`, before number
+    words, the comma-less "Scratch that", the carried unit and weekdays). Hidden copies of the
+    `6b5cefca` build returned all eight C01–C08 clips as expected with the switch on and unchanged
+    with it off; the `1d89b613` build stored the words said for C01, C03 and an "Um, …" variant
+    (none for C06) and History showed them. The dictation path that saves them is covered only by
+    CI, not a live recording. Playwright checks the switch is saved (as is the Technical &
+    Shortcut Formatting switch, which had no save command before) and History's button.
 - **Dictionary, learning from edits, usage and the Saved filter (on `main` after v0.12.4,
   unreleased; not live-tested):**
   - _Dictionary_ page in the sidebar holds Custom Words and Word Replacements (moved out of

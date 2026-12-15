@@ -18,22 +18,15 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 35 (features: spoken corrections on real recognizer output; `1713a16f`, `881314d3`,
-`bca76df4`, CI green: code quality, Rust tests, Windows ARM64 build).** Unreleased; not
-live-tested; Iteration 36 (polish) is next.
+**Iteration 36 (polish: documentation; no code change).** Iteration 37 (features) is next.
 
-1. Market research: Wispr's Backtrack examples ("5 pm, actually 6" → "6 pm"; "Book Tuesday,
-   actually Wednesday") and its undo from Recent Activity.
-2. The lab gained 18 spoken-correction clips (F41–F58, 13 repairs and 5 look-alikes). On
-   `b173518e` 26/36 came out right: the recognizer writes small numbers as words, drops the comma
-   after "Scratch that" and writes "eleven: thirty"; "5 pm, actually 6" lost its "pm" and
-   weekdays were not swapped.
-3. `spoken_repair.rs`: number words (runs such as "five thousand") count as numbers; a swapped
-   number keeps the old unit; weekdays swap; "Scratch that" without a comma replaces the sentence
-   before when both open with the same two words. `punctuation.rs`: "at eleven: thirty" →
-   "at 11:30" with a time cue. History's Custom Words suggestion uses the first-vowel rule.
-4. Measured on `bca76df4`: correction clips 36/36, formatting 110/116 (the six known misses);
-   all 101 lab outputs identical to `b173518e`; Custom Words 31/36 with 12/12 controls (`881314d3`).
+1. Market research: Wispr's December changelog (iOS Continuous Dictation, Notetaker summaries
+   that separate decisions from discussion) has no dictation-accuracy, punctuation or Backtrack
+   change since Canto-2.
+2. features.md: the Spoken Corrections entry rewritten as current behavior by topic
+   (restating, dropping, swapping, what stays, recovery, evidence), with what v0.12.4 has kept
+   apart from what is only on main.
+3. CI green on main (`bca76df4`: code quality, Rust tests, Windows ARM64 build).
 
 ## Completed iterations
 
@@ -171,6 +164,11 @@ live-tested; Iteration 36 (polish) is next.
 34. **Iteration 34** (features; `b173518e`, CI green): Custom Words count a first vowel as any
     vowel ("Alama" → Ollama, "Ukshut" → Akshat): Custom Words clips 31/36 (was 28) with 12/12
     controls kept; the 101 lab outputs unchanged. Unreleased.
+35. **Iteration 35** (features; `1713a16f`, `881314d3`, `bca76df4`, CI green): Spoken
+    Corrections measured on 18 synthetic speech clips and fixed for the recognizer's output:
+    number words, a carried unit ("5 p.m., actually 6" → "6 p.m."), weekday swaps and a
+    comma-less "Scratch that"; "at eleven: thirty" → "at 11:30". Correction clips 26/36 → 36/36;
+    the 101 lab outputs unchanged. Unreleased.
 
 ## Backlog
 

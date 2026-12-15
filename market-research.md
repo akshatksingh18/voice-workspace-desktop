@@ -59,7 +59,10 @@ comparable with Voice Arena's.
 - Mic handling: ranked microphones (switches to the external one when the lid closes), virtual
   devices (Krisp, NVIDIA Broadcast), an immediate "no sound" warning, closed-lid muffling warning.
 - Hands-free by double-tapping push-to-talk; Mouse Flow (mouse buttons); rebindable cancel and
-  Enter; dark mode; Notetaker (bot-free meetings, Mac Aug, Windows Sep, iOS Nov).
+  Enter; dark mode; Notetaker (bot-free meetings, Mac Aug, Windows Sep, iOS Nov). December
+  changelog: iOS Continuous Dictation (off by default, ends when the app closes) and Notetaker
+  summaries that separate what was decided from what was discussed; no dictation-accuracy,
+  punctuation or Backtrack entries since Canto-2 (Nov 24).
 
 **What went wrong (useful lessons).** Jun–Jul 2026: months of complaints about choppy punctuation,
 missed course corrections and words swapped for ones never said. Wispr's stated causes: an Auto
