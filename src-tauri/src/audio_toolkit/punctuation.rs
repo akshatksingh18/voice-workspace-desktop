@@ -13,6 +13,8 @@
 //!   the day or a meeting. Versions, amounts with a unit or "$", and
 //!   percentages stay; a bare price in a sentence with a day ("closed at
 //!   2.30 on Monday") would still change, so no other cue word is used.
+//! - A time joined to am or pm gets a space, as the recognizer writes "10 am":
+//!   "5:30pm" → "5:30 pm", "10AM" → "10 AM".
 
 use once_cell::sync::Lazy;
 use regex::{Captures, Regex};
@@ -292,6 +294,8 @@ static CUED_TIME: Lazy<Regex> = Lazy::new(|| {
     Regex::new(r"(?i)\b(at|around|until|till|before|after)(\s+)(\d{1,2})\.([0-5]\d)\b")
         .expect("cued time pattern")
 });
+static JOINED_MERIDIEM: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"(?i)\b(\d{1,2})(:[0-5]\d)?(am|pm)\b").expect("joined am/pm pattern"));
 /// Words that show a sentence is about a time of day.
 const TIME_WORDS: &[&str] = &[
     "monday",
@@ -416,17 +420,25 @@ fn fix_clock_times(text: &str) -> String {
         format!("{hour}:{}{}{}", &caps[2], &caps[3], &caps[4])
     });
     let text: &str = suffixed.as_ref();
-    CUED_TIME
+    let cued = CUED_TIME.replace_all(text, |caps: &Captures| {
+        let whole = caps.get(0).expect("match");
+        let about_time = sentence_around(text, whole.start(), whole.end())
+            .split(|c: char| !c.is_alphanumeric())
+            .any(|word| TIME_WORDS.contains(&word.to_lowercase().as_str()));
+        if !about_time || !valid_time(&caps[3], 23) || continues_as_quantity(text, whole.end()) {
+            return whole.as_str().to_string();
+        }
+        format!("{}{}{}:{}", &caps[1], &caps[2], &caps[3], &caps[4])
+    });
+    let text: &str = cued.as_ref();
+    JOINED_MERIDIEM
         .replace_all(text, |caps: &Captures| {
-            let whole = caps.get(0).expect("match");
-            let about_time = sentence_around(text, whole.start(), whole.end())
-                .split(|c: char| !c.is_alphanumeric())
-                .any(|word| TIME_WORDS.contains(&word.to_lowercase().as_str()));
-            if !about_time || !valid_time(&caps[3], 23) || continues_as_quantity(text, whole.end())
-            {
-                return whole.as_str().to_string();
+            let hour = &caps[1];
+            if !valid_time(hour, 12) || hour.parse::<u32>() == Ok(0) {
+                return caps[0].to_string();
             }
-            format!("{}{}{}:{}", &caps[1], &caps[2], &caps[3], &caps[4])
+            let minutes = caps.get(2).map_or("", |m| m.as_str());
+            format!("{hour}{minutes} {}", &caps[3])
         })
         .into_owned()
 }
@@ -572,6 +584,13 @@ mod tests {
             ),
             ("Dinner is at 8.00 PM.", "Dinner is at 8:00 PM."),
             ("Wake me at 6.30 o'clock.", "Wake me at 6:30 o'clock."),
+            (
+                "Let's meet at 5:30pm tomorrow.",
+                "Let's meet at 5:30 pm tomorrow.",
+            ),
+            ("Standup is at 10AM.", "Standup is at 10 AM."),
+            ("Let's meet at 7.15pm.", "Let's meet at 7:15 pm."),
+            ("The 24pm code and 0am stay.", "The 24pm code and 0am stay."),
         ];
         for (input, expected) in cases {
             assert_eq!(fix_english_punctuation(input), expected, "{input}");
