@@ -23,8 +23,8 @@
 //! "..." ("an ellipsis" stays); the recognizer's "well-hyphen known" is
 //! "well-known"; and its "issue m-we" for "issue em dash we" is "issue—we",
 //! but only beside another spoken mark, as "m-commerce" is a word. A layout
-//! command ("new line", "new paragraph", "bullet point") also shows the
-//! dictation speaks its marks, and a comma spoken just before one is kept.
+//! command ("new line", "new paragraph", "bullet point") with two "period"s
+//! also counts, and a comma spoken just before a command is kept.
 
 use once_cell::sync::Lazy;
 use regex::Regex;
@@ -222,7 +222,10 @@ pub fn spoken_marks(text: &str) -> SpokenMarks {
         || weak_marks.len() > 1
         || spoke_hyphen
         || speaks_parentheses(&tokens)
-        || !layout_command_starts(text).is_empty();
+        // "done period new paragraph … tomorrow period"; a lone "period"
+        // beside a command stays a word.
+        || (found.iter().filter(|cue| is_weak(cue)).count() > 1
+            && !layout_command_starts(text).is_empty());
     let mut found = found;
     found.retain(|cue| speaks_marks || !is_weak(cue));
     if found.is_empty() {
@@ -440,7 +443,7 @@ mod tests {
         }
     }
 
-    /// Lab F88 and F89: a layout command shows the dictation speaks its marks.
+    /// Lab F88 and F89: a layout command with two "period"s counts.
     #[test]
     fn marks_beside_layout_commands() {
         let spoken = spoken_marks("Hi Sam comma new line thanks for the update.");
@@ -455,6 +458,7 @@ mod tests {
         for text in [
             "Start a new line of products for the trial period.",
             "Hi Sam, new line thanks.",
+            "First line period new line second line",
         ] {
             assert_eq!(apply_spoken_punctuation(text), text, "{text}");
         }
