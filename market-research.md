@@ -195,6 +195,14 @@ cleanup model, with nothing leaving the machine.
 
 Other open cleanup models (Hugging Face model cards, self-reported, December 2026):
 
+- Spokenly Cleanup 1 (October 2026): a Qwen3-0.6B-Base fine-tune, Apache-2.0 with a NOTICE, that
+  Spokenly runs on Windows and Linux as a 639 MB Q8_0 GGUF on llama.cpp (Core ML on the Mac); off
+  by default, one-time download. It removes fillers and repeats, applies spoken corrections and
+  writes punctuation, capitals and digits without rewording. Its plain prompt (`tone:`, `before:`,
+  `text:` lines, then `out:`) takes the text before the cursor, so it can continue a sentence
+  mid-field; Spokenly quotes about 0.3 s for one or two sentences on a 6-core desktop CPU. Trained
+  mostly on generated sentences with simulated speech errors; no accuracy numbers published. The
+  closest open match to S1-mini, so it is the next model for the lab's gate run.
 - Quill (Quobi): Qwen3.5 fine-tunes at 0.8B, 2B and 4B, Apache-2.0, GGUF Q4_K_M (0.8B is about
   505 MB). Claims fillers, punctuation and capitals, self-corrections, false starts and stutters;
   no numbers published. Measured in the lab behind the same gate and guard (performance.md):
@@ -222,7 +230,8 @@ forasoft.com's Wispr Flow walkthrough, voice-list.com's June 2026 accuracy artic
 Flow". Competitors: usevoicy.com and flit.fyi alternatives guides (each by a competitor), laxis.com
 ("Dictation Commands: The Cross-Platform Cheat Sheet", Sep 2026), roadmap.wisprflow.ai/changelog
 and pricingsaas.com (Wispr's December changes), superwhisper.com/changelog and
-superwhisper.com/blog/s1, Hugging Face model cards of Quobi/Quill, adikuma/mumble-cleanup and
+superwhisper.com/blog/s1, spokenly.app/docs/local-model-cleanup, Hugging Face model cards of
+spokenly/cleanup-1 (and -gguf), Quobi/Quill, adikuma/mumble-cleanup and
 vasanth009/LC-lfm2.5-350m, assemblyai.com/blog/best-llms-dictation-cleanup, GitHub
 READMEs of VoiceInk, OpenWhispr and Handy, GitHub issues adamclark64/figg#94 and
 thirteen37/PopTalk#98. Models: Open ASR Leaderboard summaries (northflank.com, speechdata.ai,

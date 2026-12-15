@@ -480,9 +480,10 @@ signed packaging.
 Spoken Corrections (above) turns "Let's meet at 7 pm. Sorry, let's meet at 6 pm." into
 one corrected sentence before the single paste; the words said are kept for recovery; latency
 is still unmeasured. Editing a previous insertion is a separate target-validated mode. Optional
-LLM cleanup exists but is not configured; the separate local Qwen3-0.6B experiment failed
-time-repair and clause checks, so no local processor is enabled. Design and fixtures live in the
-Voice Workspace documents.
+LLM cleanup exists but is not configured, and no local processor is enabled. The lab chose a
+local design (Superwhisper's S1-mini behind a messy-text gate and a format guard; ROADMAP backlog
+item 1); the gate and guard are in `audio_toolkit/cleanup_gate.rs` but nothing calls them yet.
+Fixtures and measurements live in the lab.
 
 ## Maintenance
 

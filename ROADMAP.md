@@ -18,14 +18,14 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 59 (features, lab only).** Iteration 60 is polish; the S1-mini provider path
-(backlog item 1, second step) follows in Iteration 61.
+**Iteration 60 (polish: no new features).** Iteration 61 (features) is next: Spokenly Cleanup 1
+through the lab's gate run, then the S1-mini (or winning) provider path.
 
-1. CI green on `bc122a7c`.
-2. Quill (Apache-2.0) through the lab's gate and guard on the same app outputs: 0.8B 11/28 and 2B
-   14/28 messy clips exact against S1-mini's 17/28, clean text left alone, and slower (median
-   0.86 s and 1.06 s against ~0.55 s). S1-mini stays the cleanup model. `cleanup_bench.py` and
-   `cleanup_gate.py` now take Quill's raw prompt.
+1. CI green on `5ce00a80`. Market research refreshed: no Wispr release since Canto-2 in late
+   November; Spokenly ships an open cleanup model (Cleanup 1, Qwen3-0.6B-Base, Apache-2.0, 639 MB
+   GGUF on Windows) that takes the text before the cursor, the closest open match to S1-mini.
+2. features.md still called local cleanup a failed experiment; it now names the chosen design and
+   the uncalled gate. todo.md's cleanup item points to backlog item 1.
 
 ## Completed iterations
 
@@ -235,6 +235,8 @@ discussions, competitors, their architecture, new local models), then pick the b
     design as chosen and not built.
 58. **Iteration 58** (features; `dbd67eb3`, CI green): the lab's messy-text gate and format guard
     in Rust (`audio_toolkit/cleanup_gate.rs`) with the lab's cases as unit tests; not called yet.
+59. **Iteration 59** (features, lab only; lab `50feb80`): Quill 0.8B and 2B behind the same gate
+    and guard, 11/28 and 14/28 messy clips exact against S1-mini's 17/28 and slower; S1-mini stays.
 
 ## Backlog
 
@@ -245,7 +247,8 @@ discussions, competitors, their architecture, new local models), then pick the b
    format guard, 17/28 messy clips exact against 7/28 for the rules, with clean text left alone
    and about 0.55 s on the Snapdragon CPU only when the gate fires. The same model later gives
    topic-shift paragraphs and selected-text voice edit. Quill 0.8B and 2B scored lower and
-   slower on the same run (Iteration 59). Steps:
+   slower on the same run (Iteration 59); Spokenly Cleanup 1 (Apache-2.0, 639 MB GGUF) gets that
+   run before the provider step. Steps:
    - Done (`dbd67eb3`): the gate and guard in Rust (`audio_toolkit/cleanup_gate.rs`) with the
      lab's cases as unit tests.
    - A "Local cleanup (S1-mini)" provider path in `actions.rs`: its exact system prompt and the
