@@ -39,7 +39,10 @@ comparable with Voice Arena's.
   "1." lines on Android, rich lists elsewhere). Word dictation instead needs "start numbered list"
   and "exit list"; Voibe claims to infer lists without any cue.
 - Backtrack: "scratch that" / "never mind" drop the abandoned thought; "coffee at 2 actually 3" →
-  "coffee at 3"; restating replaces; ordinary "I actually enjoyed it" stays.
+  "coffee at 3"; restating replaces; ordinary "I actually enjoyed it" stays. Its site adds "5 pm,
+  actually 6" → "6 pm" (the unit carries over) and a review shows "Book Tuesday, actually
+  Wednesday" keeping the day meant; the help page asks users to report Backtrack removing wanted
+  words or ignoring clear corrections, and the AI edit can be undone from Recent Activity.
 - Auto Cleanup levels None / Light / Medium / High on the Style tab, with "Undo AI edit" restoring
   the raw words; Styles per app kind; dictionary with starred words, usage ranking and auto-add;
   rich-text snippets; Transforms (AI rewrite of selected text, beta).
@@ -138,7 +141,8 @@ plus the app's rules already punctuate well; the remaining misses are technical 
 Wispr: wisprflow.ai/post/technical-challenges, wisprflow.ai/whats-new (the changelog),
 wisprflow.ai/research/voice-arena (Dictation Bench, Nov 2026), docs.wisprflow.ai (Smart Formatting &
 Backtrack; Teach Flow your words with the dictionary; Transcription suddenly got worse; How do
-I bulk import dictionary items and snippets), 9to5mac.com (Canto-2, Nov 2026),
+I bulk import dictionary items and snippets), 9to5mac.com (Canto-2, Nov 2026), wisprflow.ai/features
+and diyai.io's Wispr Flow review (Backtrack examples),
 support.microsoft.com (Dictate your documents in Word), getvoibe.com (Smart Formatting
 help), forasoft.com's Wispr Flow walkthrough, voice-list.com's June 2026 accuracy article, Wikipedia
 "Wispr Flow". Competitors: usevoicy.com and flit.fyi alternatives guides (each by a competitor),

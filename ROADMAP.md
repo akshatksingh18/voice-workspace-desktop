@@ -18,18 +18,22 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 34 (features: Custom Words misses; `b173518e`, CI green: code quality, Rust tests,
-Windows ARM64 build).** Unreleased; not live-tested; Iteration 35 (features) is next, then 36
-(polish).
+**Iteration 35 (features: spoken corrections on real recognizer output; `1713a16f`, `881314d3`,
+`bca76df4`, CI green: code quality, Rust tests, Windows ARM64 build).** Unreleased; not
+live-tested; Iteration 36 (polish) is next.
 
-1. Market research: Wispr's dictionary bulk import (1,000 entries, 60 characters a word, a very
-   large dictionary may be skipped), Sarvam's `sounds_like` misheard forms, and name matchers
-   that prefer Double Metaphone to Soundex.
-2. `audio_toolkit/text.rs`: the sound match counts a first vowel as any vowel, so "Alama" becomes
-   Ollama and "Ukshut" Akshat; Rust test cases added with controls ("Call me tomorrow.").
-3. Measured on the `b173518e` build: Custom Words clips 31/36 terms (was 28) with 12/12 controls
-   kept; all 101 lab outputs identical to `1117e393`; formatting 74/80. Rejected: accepting a
-   score equal to the threshold (catches "Quinn" but turns "Terry" into Tauri).
+1. Market research: Wispr's Backtrack examples ("5 pm, actually 6" → "6 pm"; "Book Tuesday,
+   actually Wednesday") and its undo from Recent Activity.
+2. The lab gained 18 spoken-correction clips (F41–F58, 13 repairs and 5 look-alikes). On
+   `b173518e` 26/36 came out right: the recognizer writes small numbers as words, drops the comma
+   after "Scratch that" and writes "eleven: thirty"; "5 pm, actually 6" lost its "pm" and
+   weekdays were not swapped.
+3. `spoken_repair.rs`: number words (runs such as "five thousand") count as numbers; a swapped
+   number keeps the old unit; weekdays swap; "Scratch that" without a comma replaces the sentence
+   before when both open with the same two words. `punctuation.rs`: "at eleven: thirty" →
+   "at 11:30" with a time cue. History's Custom Words suggestion uses the first-vowel rule.
+4. Measured on `bca76df4`: correction clips 36/36, formatting 110/116 (the six known misses);
+   all 101 lab outputs identical to `b173518e`; Custom Words 31/36 with 12/12 controls (`881314d3`).
 
 ## Completed iterations
 
@@ -164,15 +168,18 @@ Windows ARM64 build).** Unreleased; not live-tested; Iteration 35 (features) is 
 33. **Iteration 33** (polish; `1117e393`, CI green): the recognizer's "Kamma" counts like "Kama"
     beside another spoken mark and "semicol and" is the semicolon; formatting clips 74/80; the
     technical formatter entry in features.md rewritten by topic. Unreleased.
+34. **Iteration 34** (features; `b173518e`, CI green): Custom Words count a first vowel as any
+    vowel ("Alama" → Ollama, "Ukshut" → Akshat): Custom Words clips 31/36 (was 28) with 12/12
+    controls kept; the 101 lab outputs unchanged. Unreleased.
 
 ## Backlog
 
 **Accuracy and everyday text quality (first; ranked, from market-research.md):**
 
-1. Misheard forms for Custom Words (Sarvam's `sounds_like`, Wispr's "Correct a misspelling"):
-   offer the History edit's "Add to Custom Words" also as a fix for the exact form heard, so a
-   miss the sound match cannot reach ("Quinn" for Qwen, "Whisper Flow" for Wispr Flow) is fixed
-   from then on; measure that ordinary words stay.
+1. Restarts without a cue (Wispr: "start a thought, scrap it, start over"): a sentence that
+   repeats the previous one's opening words with a different ending, said in one breath, may
+   mean the first was abandoned; measure on synthetic clips how often ordinary repetition would
+   be lost before building anything.
 2. A second engine (Parakeet TDT v2 for speed or Canary 1B v2 for accuracy, ONNX) only once
    more of Akshat's own gold clips show a clear gain; the comparison's three are too few.
 
@@ -194,3 +201,5 @@ Windows ARM64 build).** Unreleased; not live-tested; Iteration 35 (features) is 
 
 - Silent auto-learning from edits in other apps: the app cannot read text after it pastes, and
   learning without a click breaks the opt-in rule.
+- A separate misheard-form list for Custom Words (Sarvam's `sounds_like`): a History edit already
+  offers the exact Word Replacement ("Quinn" → "Qwen") beside "Add to Custom Words".

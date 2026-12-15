@@ -97,7 +97,9 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   Versions, amounts with a unit or "$" and percentages stay; a bare price beside a day word
   ("closed at 2.30 on Monday") would still change. Since `62b0972e` (Iteration 32) a time joined
   to am or pm gets a space ("5:30pm" → "5:30 pm"), as the recognizer already writes "10 am"; on
-  the lab's 24 synthetic number clips (F29–F40) every one now comes out as expected.
+  the lab's 24 synthetic number clips (F29–F40) every one now comes out as expected. The
+  recognizer's word time with a colon ("at eleven: thirty") becomes "11:30" when a time cue
+  comes first or the sentence is about a time, and no unit follows (`1713a16f`).
 - **Spoken punctuation** (`audio_toolkit/spoken_punctuation.rs`, before Spoken Corrections;
   English, always on; main after v0.12.4, CI-tested only): "comma", "period" or "full stop",
   "question mark", "exclamation point" or "exclamation mark", "colon" and "semicolon" become the
@@ -166,7 +168,15 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   own drop the sentence before when more follows and it was not a question ("Can you send it?
   Never mind. I found it." stays). A cue inside a
   sentence ("7pm sorry, let's meet at 6 pm", as the recognizer often writes it) works only for a
-  number or a negation. A cue with no comma after it, or before something else, changes nothing. It
+  number or a negation. Since Iteration 35 (`1713a16f`–`bca76df4`) numbers said as words count
+  ("five thousand. No, six thousand." → "six thousand", the recognizer's "eleven: thirty"), a
+  swapped number keeps the old unit ("5 p.m., actually 6" → "6 p.m.", Wispr's own example), a
+  weekday swaps like a number ("Tuesday, actually Wednesday"), and "Scratch that book the train."
+  without the comma replaces the sentence before when both open with the same two words. The
+  lab's 18 correction clips (F41–F58: 13 repairs, 5 look-alikes; synthetic speech) all come out as
+  expected on `bca76df4`; `b173518e` got 26/36 (the comma-less "Scratch that", number words, the
+  lost "pm" and the weekday missed). Any other cue with no comma after it, or a cue before
+  something else, changes nothing. It
   runs before filler removal on English output. History stores the corrected text, the recording
   and, when a correction changed something, the words as they were without it (same cleanup
   otherwise), shown by "Show what you said before Spoken Corrections" ("Show the original text"
@@ -198,7 +208,8 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     click adds the Word Replacement; nothing is learned silently, and nothing outside History is
     read. When the fix writes a name or term over a mishearing ("readies" → "Redis", "Akshit" →
     "Akshat", "cuba ernets" → "Kubernetes"; one or two words, each capitalized, starting with a
-    letter that sounds like the misheard one, not only a sentence start's capital, not a Custom
+    letter that sounds like the misheard one (a first vowel counts as any vowel, as in Custom
+    Words: "Ukshut" → "Akshat"), not only a sentence start's capital, not a Custom
     Word yet), the prompt also offers "Add “Redis” to Custom Words", which catches the
     recognizer's other spellings too, like Wispr Flow's auto-learned words but only on a click
     (main after v0.12.4; bun and Playwright tests).
