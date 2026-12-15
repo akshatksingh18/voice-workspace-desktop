@@ -18,15 +18,13 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 57 (polish: no new features).** Iteration 58 (features) is next: the gate and guard
-in Rust (backlog item 1, first step).
+**Iteration 58 (features).** Iteration 59 (features) is next: Quill 0.8B through the lab's gate
+run, then the S1-mini provider path; Iteration 60 is polish.
 
-1. CI green on `ea88b89f`. Market research refreshed: no Wispr or Superwhisper release since late
-   November; three more open cleanup models (Quill 0.8B, Apache-2.0, GGUF, the second candidate;
-   mumble-cleanup; LC-lfm2.5, Apple-only); AssemblyAI's cleanup benchmark does not score fillers or
-   self-corrections.
-2. product-framework.md and architecture.md still called local cleanup "not adopted" from the
-   October Qwen3-0.6B test; they now name the measured S1-mini design and that it is not built.
+1. CI green on `6a1ee6d6`.
+2. The lab's gate and guard are ported to Rust: `audio_toolkit/cleanup_gate.rs` (`dbd67eb3`), with
+   the lab's messy, clean, email, time, number and added-word cases as unit tests. Nothing calls it
+   yet, so dictation output is unchanged.
 
 ## Completed iterations
 
@@ -231,6 +229,9 @@ in Rust (backlog item 1, first step).
 56. **Iteration 56** (features, lab only; lab `134409f`): a messy-text gate and a format guard
     around S1-mini: messy clips 17/28 exact (7/28 for the rules), clean text left alone. No app
     code changed.
+57. **Iteration 57** (polish; `6a1ee6d6`, CI green): market research refreshed (Quill 0.8B is the
+    second cleanup candidate); product-framework.md and architecture.md name the measured S1-mini
+    design as chosen and not built.
 
 ## Backlog
 
@@ -242,8 +243,8 @@ in Rust (backlog item 1, first step).
    and about 0.55 s on the Snapdragon CPU only when the gate fires. The same model later gives
    topic-shift paragraphs and selected-text voice edit. Quill 0.8B (Apache-2.0, GGUF) gets the
    same lab run before the provider step. Steps:
-   - Port the gate and guard to Rust (`audio_toolkit/cleanup_gate.rs`) with the lab's cases as
-     unit tests; no model needed, testable on CI.
+   - Done (`dbd67eb3`): the gate and guard in Rust (`audio_toolkit/cleanup_gate.rs`) with the
+     lab's cases as unit tests.
    - A "Local cleanup (S1-mini)" provider path in `actions.rs`: its exact system prompt and the
      control line (`[Styling: semi-formal] [Structure: prose] [Context: general|email]`) sent to a
      loopback llama.cpp server only when the gate fires; the guard's text or, on any error or
