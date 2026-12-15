@@ -237,7 +237,9 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     it on, turn it on now.", "Check the logs, check the metrics") and prose such as "The same
     Sydney, with the same luck." stay. Before building it, the rule was run over 43,164
     sentences from eight public-domain books and the lab's 2,365 saved outputs: with the comma
-    condition it changed none of them (two book sentences without it).
+    condition it changed none of them (two book sentences without it). When the recognizer
+    capitalizes the restart ("Let's meet at the Let's Meet in the lobby"), the repeated words keep
+    the abandoned start's lowercase spelling (`97deb434`; messy clip M05, both voices).
   - _What stays:_ any other cue with no comma after it ("Sorry I missed your call"), a cue before
     something else, a question before the repair, and look-alikes such as "I actually enjoyed the
     talk", "Wait for the build", "No, thanks" and "I'll scratch that idea".

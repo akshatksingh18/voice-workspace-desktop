@@ -18,14 +18,15 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 54 (polish: no new features).** Iteration 55 (features) is next: the false-start
-capital (backlog item 2), then the S1-mini integration design (item 1).
+**Iteration 55 (features: a repaired false start keeps lowercase words).** Iteration 56 (features)
+is next: the S1-mini integration design (backlog item 1), then 57 (polish).
 
-1. CI green on `0ba949aa`. Market research refreshed: nothing new from Wispr in December beyond
-   its research page leading with the Dictation Bench result; reviews describe Superwhisper's local
-   mode as Parakeet plus a local cleanup model, the pairing planned here.
-2. development.md's module map now lists the text stages in `audio_toolkit/` (it listed only audio
-   and VAD), in the order the transcription manager runs them.
+1. Measured first: on the messy clips the recognizer writes "Let's meet at the Let's Meet in the
+   lobby at noon." (seen with spoken corrections off), so the repair left "Let's Meet in the lobby".
+2. `97deb434` (`spoken_repair.rs`): words the restart repeats from the abandoned start take that
+   start's lowercase spelling; words written with a capital there ("I", a name) keep it.
+3. Messy clips 5/28 → 7/28 exact (M05, both voices). The 101 lab outputs identical to `5d4c4adc`;
+   formatting 244/254; medians 1096 / 1170 / 1154 ms. CI green (test, code quality, ARM64 build).
 
 ## Completed iterations
 
@@ -222,6 +223,8 @@ capital (backlog item 2), then the S1-mini integration design (item 1).
     messy synthetic clips: Superwhisper S1-mini 18/28 at about 0.55 s on the Snapdragon CPU, the
     app's rules 5/28, Qwen3-1.7B with a generic prompt 5/28. On clean text S1-mini rewrites number
     and time style, so it needs a gate or format guard. No app code changed.
+54. **Iteration 54** (polish; `266a80f1`, CI green): market research refreshed, development.md's
+    module map lists the text stages. No behavior change.
 
 ## Backlog
 
@@ -236,20 +239,18 @@ capital (backlog item 2), then the S1-mini integration design (item 1).
    keeps the rule-based text if the guard sees added words; History keeps the original. Ship its
    LICENSE and NOTICE and its exact name; the model is a separate download, not in the release zip.
    The same model later gives topic-shift paragraphs and selected-text voice edit.
-2. A repaired false start keeps the restart's capital mid-sentence ("Let's Meet in the lobby."),
-   seen on the messy clips; lower-case the restart's first word when the repair joins it.
-3. A false start split into its own sentence ("Let's meet at the. Let's meet in the lobby."):
+2. A false start split into its own sentence ("Let's meet at the. Let's meet in the lobby."):
    within one sentence it is handled since `9c1e8da5`, and all 12 synthetic clips came out as
    one sentence; build it only if History or live tests show the split form.
-4. A second engine (Parakeet TDT v2 for speed or Canary 1B v2 for accuracy, ONNX) only once
+3. A second engine (Parakeet TDT v2 for speed or Canary 1B v2 for accuracy, ONNX) only once
    more of Akshat's own gold clips show a clear gain; the comparison's three are too few.
-5. The recognizer's "ls-law" for "ls dash la" (lab F122, both voices): the glued flag is a word,
+4. The recognizer's "ls-law" for "ls dash la" (lab F122, both voices): the glued flag is a word,
    so it stays; needs a list of each program's real flags.
 
 **Other:**
 
 - Light cleanup preset grouping filler removal, the final period and spoken layout.
-- Selected-text voice edit (uses the local cleanup model, accuracy item 2).
+- Selected-text voice edit (uses the local cleanup model, accuracy item 1).
 - Dictionary import from a CSV of words or `misspelling,correction` pairs (Wispr's bulk-import
   format), for people switching apps; Superwhisper imports from four rivals.
 
