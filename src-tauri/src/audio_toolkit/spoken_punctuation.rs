@@ -18,13 +18,16 @@
 //! - What stays a word: a word naming the mark ("remove the comma", "a question
 //!   mark", "colon cancer", "an ellipsis", "double question mark", the technical
 //!   formatter's `??`). "Period", "Kama", "Kamma", "dash" and the glued "m-"
-//!   and "-I" are weak:
+//!   and "-I" are weak, except a dictation's last "period":
 //!   they count only when the dictation speaks marks some other way, so "the
 //!   trial period ends" and "m-commerce" stay. Speaking marks means a strong cue,
 //!   two different weak ones ("Hi Sam Kama can you send the report period"), a
 //!   spoken hyphen, quote pair or "open parenthesis … close parenthesis", or two
 //!   weak cues beside a layout command ("done period new paragraph … tomorrow
-//!   period").
+//!   period"). A dictation's last word "period" counts on its own ("Thanks
+//!   for the update period") unless the word before makes it a noun ("the
+//!   grace period", "a busy period", "the Jurassic period", "a two-week
+//!   period"); then the dictation speaks marks.
 //! - Spoken marks win: a spoken "period" keeps the app's question rule from
 //!   turning its sentence into a question, and a comma spoken just before "new
 //!   line" or another layout command is kept by the technical formatter.
@@ -215,12 +218,184 @@ fn capitalize_first(word: &str) -> String {
 }
 
 /// Words the recognizer may capitalize after a sentence break it put where a
-/// comma was spoken ("Hi Omar Kama. The tests"); names are never in it.
+/// comma was spoken ("Hi Omar Kama. The tests", "Sounds good comma. See
+/// you"); names are never in it.
 const LOWER_AFTER_COMMA: &[&str] = &[
     "the", "a", "an", "it", "its", "we", "our", "you", "your", "they", "their", "he", "she",
     "this", "that", "these", "those", "there", "and", "but", "so", "or", "then", "can", "could",
-    "will", "would", "please", "let's", "is", "are", "was",
+    "will", "would", "please", "let's", "is", "are", "was", "see", "talk", "thanks", "thank",
+    "just", "also", "not", "if", "when", "as", "for", "to", "in", "on", "at", "with", "from", "my",
+    "me", "us", "them", "his", "her", "here", "now", "today", "tomorrow", "tonight", "maybe", "do",
+    "does", "did", "have", "has", "had", "should", "might", "must", "what", "how", "why", "where",
+    "who", "which", "all", "some", "yes", "okay", "sure", "send", "call", "let", "make", "take",
+    "get", "go", "check", "keep", "meet", "hope", "speak",
 ];
+
+/// Words before a last "period" that make it a noun ("the grace period").
+const PERIOD_NOUN_BEFORE: &[&str] = &[
+    "trial",
+    "grace",
+    "waiting",
+    "time",
+    "notice",
+    "probation",
+    "probationary",
+    "cooling",
+    "holding",
+    "billing",
+    "reporting",
+    "fiscal",
+    "transition",
+    "transitional",
+    "same",
+    "given",
+    "short",
+    "shorter",
+    "long",
+    "longer",
+    "extended",
+    "brief",
+    "limited",
+    "certain",
+    "set",
+    "specified",
+    "fixed",
+    "agreed",
+    "day",
+    "week",
+    "month",
+    "year",
+    "hour",
+    "minute",
+    "quarter",
+    "semester",
+    "term",
+    "menstrual",
+    "refractory",
+    "incubation",
+    "rest",
+    "test",
+    "testing",
+    "review",
+    "evaluation",
+    "adjustment",
+    "introductory",
+    "initial",
+    "final",
+    "previous",
+    "current",
+    "next",
+    "last",
+    "first",
+    "second",
+    "third",
+    "difficult",
+    "hard",
+    "tough",
+    "busy",
+    "quiet",
+    "slow",
+    "peak",
+    "holiday",
+    "summer",
+    "winter",
+    "spring",
+    "autumn",
+    "historical",
+    "colonial",
+    "early",
+    "late",
+    "later",
+    "earlier",
+    "critical",
+    "sensitive",
+    "free",
+    "warranty",
+    "contract",
+    "rental",
+    "lease",
+    "payment",
+    "pay",
+    "assessment",
+    "observation",
+    "recovery",
+    "training",
+    "honeymoon",
+    "lunch",
+    "class",
+    "study",
+    "exam",
+    "sales",
+    "tax",
+    "election",
+    "campaign",
+    "enrollment",
+    "enrolment",
+    "open",
+    "comment",
+    "appeal",
+    "redemption",
+    "vesting",
+    "cliff",
+    "blackout",
+    "quarantine",
+    "isolation",
+    "settling",
+    "ramp",
+    "onboarding",
+    "return",
+    "refund",
+    "retention",
+    "accounting",
+    "trading",
+    "voting",
+    "filing",
+    "booking",
+    "sampling",
+    "measurement",
+    "survey",
+    "recording",
+    "sleep",
+    "feeding",
+    "growth",
+    "play",
+    "transfer",
+    "renewal",
+    "cycle",
+    "reign",
+    "whole",
+    "entire",
+    "what",
+    "lockout",
+    "dark",
+    "golden",
+    "classical",
+    "modern",
+    "medieval",
+    "ancient",
+    "romantic",
+    "baroque",
+    "formative",
+];
+
+/// The index of a dictation's last word when it is a spoken "period": after
+/// a word that cannot make it a noun ("update period", not "grace period",
+/// "two-week period" or "Jurassic period").
+fn final_spoken_period(tokens: &[&str]) -> Option<usize> {
+    let last = tokens.len().checked_sub(1)?;
+    if last < 2 || core(tokens[last]) != "period" {
+        return None;
+    }
+    let said = tokens[last].trim_end_matches(|c| MARKS.contains(c));
+    let before = tokens[last - 1].trim_end_matches([',', '.']);
+    let word = core(before);
+    let noun = NAMING_BEFORE.contains(&word.as_str())
+        || PERIOD_NOUN_BEFORE.contains(&word.as_str())
+        || word.contains(|c: char| c.is_ascii_digit() || c == '-')
+        || (before.starts_with(char::is_uppercase) && word != "i")
+        || !word.chars().all(|c| c.is_alphabetic() || c == '\'');
+    (said.eq_ignore_ascii_case("period") && !noun).then_some(last)
+}
 
 /// Replaces spoken punctuation words with their marks.
 pub fn apply_spoken_punctuation(text: &str) -> String {
@@ -287,10 +462,12 @@ pub fn spoken_marks(text: &str) -> SpokenMarks {
         at += 1;
     }
 
+    let final_period = final_spoken_period(&tokens);
     let is_weak = |&(at, len, mark): &(usize, usize, char)| {
-        mark == GLUED_DASH
-            || mark == DASH
-            || (len == 1 && WEAK_CUES.contains(&core(tokens[at]).as_str()))
+        Some(at) != final_period
+            && (mark == GLUED_DASH
+                || mark == DASH
+                || (len == 1 && WEAK_CUES.contains(&core(tokens[at]).as_str())))
     };
     let found = paired_quotes(found);
 
@@ -579,7 +756,6 @@ mod tests {
             "Type a period at the end of the line.",
             "The trial period ends on Friday.",
             "Let's extend the trial period.",
-            "Send the report period",
             "Is there a question mark on the form?",
             "Add an exclamation point at the end.",
             "He had colon cancer surgery last year.",
@@ -593,7 +769,6 @@ mod tests {
             "Kama Sutra",
             "Meet Kama at noon.",
             "Meet Kamma at noon.",
-            "Send the report period",
             "He's a quote unquote expert.",
             "Open quote requests close on Friday.",
             "Close quote is the last step.",
@@ -680,6 +855,50 @@ mod tests {
             "He made a mad dash home period.",
             "The dash cam recorded it period.",
             "My co-I and I met period.",
+        ] {
+            assert_eq!(apply_spoken_punctuation(text), text, "{text}");
+        }
+    }
+
+    #[test]
+    fn a_last_spoken_period_counts_alone() {
+        for (heard, written) in [
+            // Lab F111, F112, F114.
+            ("I will be there soon period.", "I will be there soon."),
+            ("I will be there soon, period.", "I will be there soon."),
+            ("Thanks for the update period.", "Thanks for the update."),
+            (
+                "Please review the pull request period.",
+                "Please review the pull request.",
+            ),
+            ("Send the report period", "Send the report."),
+            (
+                "Add a dash of salt, then stir period.",
+                "Add a dash of salt, then stir.",
+            ),
+            // It makes the dictation speak marks: an earlier "period" counts too.
+            (
+                "Thanks for the update period. I will review it tomorrow period.",
+                "Thanks for the update. I will review it tomorrow.",
+            ),
+            // Lab F113: the recognizer's break at a spoken comma.
+            (
+                "Sounds good comma. See you tomorrow period.",
+                "Sounds good, see you tomorrow.",
+            ),
+        ] {
+            assert_eq!(apply_spoken_punctuation(heard), written, "{heard}");
+        }
+        for text in [
+            // Lab F115, F116.
+            "Your trial ends after the grace period.",
+            "We are in a busy period.",
+            "It happened in the Jurassic period.",
+            "Returns are free for a two-week period.",
+            "Fees are due each billing period.",
+            "Refunds take one period.",
+            "It was a 30 day period.",
+            "The trial period ends on Friday.",
         ] {
             assert_eq!(apply_spoken_punctuation(text), text, "{text}");
         }
