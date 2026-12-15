@@ -84,3 +84,6 @@ MIT License; see [LICENSE](LICENSE). The original copyright notice is kept.
 - [ggml](https://github.com/ggml-org/ggml) and transcribe.cpp for on-device
   inference, Whisper by OpenAI, Parakeet by NVIDIA, Silero for voice activity
   detection, and [Tauri](https://tauri.app) for the app framework.
+- The common English word list in `src-tauri/src/audio_toolkit/common_words.txt`
+  comes from [ESDB](https://github.com/en-wl/wordlist) (formerly SCOWL) by Kevin
+  Atkinson; its copyright and permission notice is at the top of that file.

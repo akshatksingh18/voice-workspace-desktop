@@ -1,7 +1,26 @@
 use natural::phonetics::soundex;
 use once_cell::sync::Lazy;
 use regex::Regex;
+use std::collections::HashSet;
 use strsim::levenshtein;
+
+/// Common English words, lowercase with inflections (ESDB size 35; the file's
+/// header holds its source and licence notice).
+static COMMON_WORDS: Lazy<HashSet<&'static str>> = Lazy::new(|| {
+    include_str!("common_words.txt")
+        .lines()
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .collect()
+});
+
+/// Whether a fuzzy match would turn a common English word the recognizer
+/// wrote into a different term ("queen" -> "Qwen"). Such words stay; fixing
+/// only the case ("parakeet" -> "Parakeet") is still allowed, and a Word
+/// Replacement can still rewrite the word on purpose.
+fn rewrites_common_word(word: &str, replacement: &str) -> bool {
+    let key = build_match_key(word);
+    key != build_match_key(replacement) && COMMON_WORDS.contains(key.as_str())
+}
 
 /// Builds an n-gram string by cleaning and concatenating words
 ///
@@ -208,6 +227,9 @@ pub fn apply_custom_words(text: &str, custom_words: &[String], threshold: f64) -
             if let Some((replacement, score)) =
                 find_best_match(&ngram, custom_words, &custom_word_match_keys, threshold)
             {
+                if n == 1 && rewrites_common_word(ngram_words[0], replacement) {
+                    continue;
+                }
                 let is_better = best_match
                     .as_ref()
                     .is_none_or(|(_, _, best_score)| score < *best_score);
@@ -222,14 +244,17 @@ pub fn apply_custom_words(text: &str, custom_words: &[String], threshold: f64) -
             // A loose match must not swallow an ordinary word before a better
             // match for the same term ("a post-Gree SQL" -> "a PostgreSQL").
             let better_suffix = (1..n).any(|offset| {
+                let suffix = &ngram_words[offset..];
                 find_best_match(
-                    &build_ngram(&ngram_words[offset..]),
+                    &build_ngram(suffix),
                     custom_words,
                     &custom_word_match_keys,
                     threshold,
                 )
                 .is_some_and(|(suffix_word, suffix_score)| {
-                    suffix_word == replacement && suffix_score < score
+                    suffix_word == replacement
+                        && suffix_score < score
+                        && !(suffix.len() == 1 && rewrites_common_word(suffix[0], suffix_word))
                 })
             });
             if better_suffix {
@@ -1214,6 +1239,46 @@ mod tests {
             ("We bought new cabinets.", "We bought new cabinets."),
             ("We had Cuban food.", "We had Cuban food."),
             ("Cube nets are cheap.", "Cube nets are cheap."),
+        ] {
+            assert_eq!(apply_custom_words(heard, &words, 0.18), written, "{heard}");
+        }
+    }
+
+    /// The lab's sound-alike controls: a common word the recognizer wrote stays,
+    /// while misheard non-words and case-only fixes still become the term.
+    #[test]
+    fn test_apply_custom_words_leaves_common_words_alone() {
+        let words: Vec<String> = [
+            "Qwen",
+            "Wispr",
+            "Nikhil",
+            "Vercel",
+            "Parakeet",
+            "Kubernetes",
+        ]
+        .iter()
+        .map(|w| w.to_string())
+        .collect();
+        for (heard, written) in [
+            (
+                "She said the queen was in town.",
+                "She said the queen was in town.",
+            ),
+            (
+                "A whisper flowed through the room.",
+                "A whisper flowed through the room.",
+            ),
+            (
+                "Nickel and copper are metals.",
+                "Nickel and copper are metals.",
+            ),
+            ("Ship the preview on Versal.", "Ship the preview on Vercel."),
+            ("Try the Quen model.", "Try the Qwen model."),
+            ("Use parakeet for English.", "Use Parakeet for English."),
+            (
+                "We should review Cuba Ernets.",
+                "We should review Kubernetes.",
+            ),
         ] {
             assert_eq!(apply_custom_words(heard, &words, 0.18), written, "{heard}");
         }
