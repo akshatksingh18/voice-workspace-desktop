@@ -15,7 +15,10 @@
 //!   after a question ("Can you send it? Never mind. I found it." stays).
 //! - "7 pm, sorry, 6 pm" or "coffee at 2 actually 3" inside a sentence swaps
 //!   the number ("5 pm, actually 6" keeps the "pm"), "Tuesday, actually
-//!   Wednesday" swaps the day, and a number said again on its own after a cue ("Actually,
+//!   Wednesday" swaps the day, "flying to Boston, sorry, Denver" or "invite
+//!   Priya, or rather Maya, to the call" swaps a name (a capitalized word in
+//!   mid-sentence, after a lowercase word, with "I mean", "or rather", "no
+//!   wait", "correction" or "sorry" plus a comma), and a number said again on its own after a cue ("Actually,
 //!   wait, 11:30." or "No, 6.") replaces the last number of the sentence
 //!   before (not after a question). Numbers said as words count too ("five
 //!   thousand", the recognizer's "eleven: thirty").
@@ -111,6 +114,16 @@ const DAY: &str = r"(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)
 
 /// "Tuesday, actually Wednesday" or "Tuesday sorry, Wednesday".
 static DAY_REPAIR: Lazy<Regex> = Lazy::new(|| inline_repair(DAY, ""));
+
+/// "to Boston, sorry, Denver" or "invite Priya, or rather Maya, to": a name in
+/// mid-sentence (after a lowercase word), a clear cue, then the name meant.
+/// "Thanks John, sorry I missed it" and "told Maya, sorry, that" stay.
+static NAME_REPAIR: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(
+        r"(?P<before>\b[a-z][\w']*,?\s+)[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\s*(?:,|—|–|\s-)\s*(?i:sorry\s*,|i mean|or rather|no wait|wait no|correction\s*[,:]?)\s*,?\s+(?P<new>[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\b(?P<end>\s*(?:,|—|–|\s-\s?)\s*)?",
+    )
+    .unwrap()
+});
 
 /// A value with its unit, a cue, then the value meant instead.
 fn inline_repair(value: &str, unit: &str) -> Regex {
@@ -453,7 +466,13 @@ fn clause(text: &str) -> &str {
 /// "7 pm, sorry, 6 pm, and …" → "6 pm and …"; "5 pm, actually 6" → "6 pm".
 fn repair_inline(sentence: &str) -> String {
     let swapped = swap_inline(&INLINE_REPAIR, sentence);
-    swap_inline(&DAY_REPAIR, &swapped)
+    let swapped = swap_inline(&DAY_REPAIR, &swapped);
+    NAME_REPAIR
+        .replace_all(&swapped, |caps: &Captures| {
+            let end = if caps.name("end").is_some() { " " } else { "" };
+            format!("{}{}{end}", &caps["before"], &caps["new"])
+        })
+        .into_owned()
 }
 
 fn swap_inline(pattern: &Regex, sentence: &str) -> String {
@@ -729,6 +748,45 @@ mod tests {
             "The same Sydney, with the same luck.",
             "I want to go to I want.",
             "Talk to the team about the team plan.",
+        ] {
+            assert_eq!(apply_spoken_repairs(prose), prose, "{prose}");
+        }
+    }
+
+    #[test]
+    fn names_swap_inline() {
+        for (spoken, written) in [
+            // Lab F100–F103, as the recognizer writes them.
+            (
+                "Send the file to John, I mean Jane, before lunch.",
+                "Send the file to Jane before lunch.",
+            ),
+            (
+                "We are flying to Boston, sorry, Denver on Friday.",
+                "We are flying to Denver on Friday.",
+            ),
+            (
+                "Please invite Priya, or rather Maya, to the call.",
+                "Please invite Maya to the call.",
+            ),
+            (
+                "The launch moves to March, I mean April.",
+                "The launch moves to April.",
+            ),
+            (
+                "We land in New York, no wait, Boston.",
+                "We land in Boston.",
+            ),
+        ] {
+            assert_eq!(apply_spoken_repairs(spoken), written, "{spoken}");
+        }
+        for prose in [
+            // Lab F104, F105.
+            "Thanks John, sorry I missed your call.",
+            "I told Maya, sorry, that the meeting moved.",
+            "We met Sam, sorry Ann could not come.",
+            "Oh no, Joe, you'll feel better by and by.",
+            "Hi Sam, I mean it, thanks.",
         ] {
             assert_eq!(apply_spoken_repairs(prose), prose, "{prose}");
         }
