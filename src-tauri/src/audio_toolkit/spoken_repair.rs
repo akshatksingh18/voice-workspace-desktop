@@ -416,9 +416,15 @@ fn swap_inline(pattern: &Regex, sentence: &str) -> String {
             if !ends_word {
                 return whole.as_str().to_string();
             }
-            // The new value keeps the old unit unless it brings its own.
+            // The new value keeps the old unit unless it brings its own; a
+            // carried "p.m." takes the place of the sentence's period.
             let new = if caps["new_unit"].trim().is_empty() {
-                format!("{}{}", &caps["new"], &caps["old_unit"])
+                let unit = &caps["old_unit"];
+                let unit = match unit.strip_suffix('.') {
+                    Some(bare) if sentence[whole.end()..].starts_with('.') => bare,
+                    _ => unit,
+                };
+                format!("{}{}", &caps["new"], unit)
             } else {
                 caps["new"].to_string()
             };
@@ -606,6 +612,12 @@ mod tests {
             ),
             ("Invite twenty-five. No, thirty.", "Invite thirty."),
             ("Let's meet at 5 pm, actually 6.", "Let's meet at 6 pm."),
+            // The recognizer's output for the lab's F56 clips.
+            ("Let's meet at 5 p.m., actually 6.", "Let's meet at 6 p.m."),
+            (
+                "Let's meet at 5 p.m., actually 6 with the team.",
+                "Let's meet at 6 p.m. with the team.",
+            ),
             (
                 "Book it for Tuesday, actually Wednesday.",
                 "Book it for Wednesday.",
