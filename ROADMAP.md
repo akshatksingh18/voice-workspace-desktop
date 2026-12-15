@@ -18,13 +18,14 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 58 (features).** Iteration 59 (features) is next: Quill 0.8B through the lab's gate
-run, then the S1-mini provider path; Iteration 60 is polish.
+**Iteration 59 (features, lab only).** Iteration 60 is polish; the S1-mini provider path
+(backlog item 1, second step) follows in Iteration 61.
 
-1. CI green on `6a1ee6d6`.
-2. The lab's gate and guard are ported to Rust: `audio_toolkit/cleanup_gate.rs` (`dbd67eb3`), with
-   the lab's messy, clean, email, time, number and added-word cases as unit tests. Nothing calls it
-   yet, so dictation output is unchanged.
+1. CI green on `bc122a7c`.
+2. Quill (Apache-2.0) through the lab's gate and guard on the same app outputs: 0.8B 11/28 and 2B
+   14/28 messy clips exact against S1-mini's 17/28, clean text left alone, and slower (median
+   0.86 s and 1.06 s against ~0.55 s). S1-mini stays the cleanup model. `cleanup_bench.py` and
+   `cleanup_gate.py` now take Quill's raw prompt.
 
 ## Completed iterations
 
@@ -232,6 +233,8 @@ run, then the S1-mini provider path; Iteration 60 is polish.
 57. **Iteration 57** (polish; `6a1ee6d6`, CI green): market research refreshed (Quill 0.8B is the
     second cleanup candidate); product-framework.md and architecture.md name the measured S1-mini
     design as chosen and not built.
+58. **Iteration 58** (features; `dbd67eb3`, CI green): the lab's messy-text gate and format guard
+    in Rust (`audio_toolkit/cleanup_gate.rs`) with the lab's cases as unit tests; not called yet.
 
 ## Backlog
 
@@ -241,8 +244,8 @@ run, then the S1-mini provider path; Iteration 60 is polish.
    Lab-proven design (Iterations 53 and 56): Superwhisper's S1-mini behind a messy-text gate and a
    format guard, 17/28 messy clips exact against 7/28 for the rules, with clean text left alone
    and about 0.55 s on the Snapdragon CPU only when the gate fires. The same model later gives
-   topic-shift paragraphs and selected-text voice edit. Quill 0.8B (Apache-2.0, GGUF) gets the
-   same lab run before the provider step. Steps:
+   topic-shift paragraphs and selected-text voice edit. Quill 0.8B and 2B scored lower and
+   slower on the same run (Iteration 59). Steps:
    - Done (`dbd67eb3`): the gate and guard in Rust (`audio_toolkit/cleanup_gate.rs`) with the
      lab's cases as unit tests.
    - A "Local cleanup (S1-mini)" provider path in `actions.rs`: its exact system prompt and the

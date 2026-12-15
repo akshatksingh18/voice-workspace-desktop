@@ -197,8 +197,10 @@ Other open cleanup models (Hugging Face model cards, self-reported, December 202
 
 - Quill (Quobi): Qwen3.5 fine-tunes at 0.8B, 2B and 4B, Apache-2.0, GGUF Q4_K_M (0.8B is about
   505 MB). Claims fillers, punctuation and capitals, self-corrections, false starts and stutters;
-  no numbers published. It runs on the same llama.cpp server, so it is the natural second
-  candidate for the lab's `cleanup_gate.py` against S1-mini.
+  no numbers published. Measured in the lab behind the same gate and guard (performance.md):
+  0.8B 11/28 and 2B 14/28 messy clips exact against S1-mini's 17/28, and slower on the
+  Snapdragon CPU (median 0.86 s and 1.06 s); the 0.8B is verbatim by design and keeps "um" and
+  spoken corrections.
 - mumble-cleanup: a Qwen2.5-0.5B LoRA, Apache-2.0, with an int8 ONNX build; trained on 688
   synthetic pairs, no results published.
 - LC-lfm2.5-350m: a LiquidAI LFM2.5-350M fine-tune (course corrections 13/16 on its own judged
