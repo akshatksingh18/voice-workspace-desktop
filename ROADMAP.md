@@ -18,22 +18,19 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 52 (features: email layout with no spoken commands).** Iteration 53 (features) is
-next, then 54 (polish).
+**Iteration 53 (features: local cleanup-model bake-off, lab only).** Iteration 54 (polish) is
+next.
 
-1. Measured first: three dictated emails (F125–F127) and a "Good morning everyone … Thank you"
-   (F130) came out as one paragraph on both voices; Wispr's Email style lays them out.
-2. `5d4c4adc` (`audio_toolkit/email_layout.rs`): a dictation that opens with a greeting naming
-   someone ("Hi Sam,", "Dear Priya,", "Hello team,", or "Good morning" alone) and ends with a
-   sign-off ("Thanks, Alex.", "Best regards, Alex.", "Thank you.") becomes greeting line, blank
-   line, body, blank line, sign-off and the name below it. In an email app (Style page on) the
-   greeting alone is enough. Text already laid out by spoken commands, "Hey, that's great",
-   "send it by Friday, thanks" and a greeting with no sign-off elsewhere stay. On with technical
-   formatting. The rule matches none of the 160 saved lab outputs or 17,540 book paragraphs.
-3. Lab F125–F130 (12 clips; F128 and F129 stay): 12/12; formatting 244/254 (the same ten misses).
-   The 101 lab outputs identical to `55abc7b8`, scores unchanged; medians 1076 / 1162 / 1232 ms.
-   CI green. The email-app path (greeting alone) is not driven headless: the lab has no app in
-   front.
+1. Built 14 messy synthetic sentences (M01–M14, two voices = 28 clips: fillers, "Tuesday, no
+   actually Wednesday", false starts, run-ons, an email) and the lab's `cleanup_bench.py`, which
+   runs a model through llama.cpp b13341 on the Snapdragon CPU over the app's own output.
+2. Exact matches on the 28: app alone 5, Superwhisper S1-mini (Q4, 484 MB, its own prompt) 18 at
+   548 ms median (872 ms max), Qwen3-1.7B with a generic prompt 5 (685 ms). S1-mini fixed the
+   correction, the false start, the email layout, list commas, fillers and "gonna".
+3. On the 78 clean synthetic clips S1-mini changed 14 outputs: WER and critical terms unchanged,
+   but ready-to-send fell 64 → 60 of 70 from house-style edits ("6 pm" → "6pm", "ten minutes" → "10
+   minutes", "2000" → "2,000", an added comma). So it needs a gate or a format guard before the app
+   uses it (backlog item 1). Details: lab performance.md. No app code changed.
 
 ## Completed iterations
 
@@ -222,25 +219,32 @@ next, then 54 (polish).
 51. **Iteration 51** (polish; `7efacbce`, CI green): market research (Wispr's Email style,
     Superwhisper's open S1-mini cleanup model), features.md rewrapped, formatter docs. No behavior
     change.
+52. **Iteration 52** (features; `5d4c4adc`, CI green): a dictation that opens with a greeting
+    naming someone and ends with a sign-off is laid out as an email (greeting, body, sign-off and
+    name on their own lines); in an email app the greeting alone is enough. Lab F125–F130 12/12;
+    formatting 244/254; the 101 lab outputs unchanged. Unreleased.
 
 ## Backlog
 
 **Accuracy and everyday text quality (first; ranked, from market-research.md):**
 
-1. Local cleanup model for messy speech (Akshat chose it as the main item after email layout): an
-   optional pass by a small local text model (Superwhisper's open S1-mini, 0.6B, built for this, or
-   Qwen3 1.7B or Llama 3.2 3B, Q4, via llama.cpp; licenses checked first) that may only fix
-   punctuation, sentence breaks, capitals, fillers and restarts. A guard compares its words with the
-   input and keeps the rule-based text when it added words or dropped more than fillers and
-   restarts; History keeps the original. First a lab bake-off of two or three models on messy
-   synthetic clips (added latency on the Snapdragon CPU, ready-to-send count), then the app setting.
+1. Local cleanup model for messy speech (Akshat chose it as the main item after email layout).
+   Bake-off done (Iteration 53): Superwhisper's S1-mini is the candidate (18/28 messy clips versus
+   5/28 for the rules, about 0.55 s on the Snapdragon CPU); a generic Qwen3-1.7B prompt did nothing
+   useful. Next, the app design: an optional setting, off by default and in the test profile, that
+   runs S1-mini through llama.cpp only when the text looks messy (fillers, a correction, a run-on)
+   or for email, then restores the app's own number and time formats ("6 pm", "10", "2000") and
+   keeps the rule-based text if the guard sees added words; History keeps the original. Ship its
+   LICENSE and NOTICE and its exact name; the model is a separate download, not in the release zip.
    The same model later gives topic-shift paragraphs and selected-text voice edit.
-2. A false start split into its own sentence ("Let's meet at the. Let's meet in the lobby."):
+2. A repaired false start keeps the restart's capital mid-sentence ("Let's Meet in the lobby."),
+   seen on the messy clips; lower-case the restart's first word when the repair joins it.
+3. A false start split into its own sentence ("Let's meet at the. Let's meet in the lobby."):
    within one sentence it is handled since `9c1e8da5`, and all 12 synthetic clips came out as
    one sentence; build it only if History or live tests show the split form.
-3. A second engine (Parakeet TDT v2 for speed or Canary 1B v2 for accuracy, ONNX) only once
+4. A second engine (Parakeet TDT v2 for speed or Canary 1B v2 for accuracy, ONNX) only once
    more of Akshat's own gold clips show a clear gain; the comparison's three are too few.
-4. The recognizer's "ls-law" for "ls dash la" (lab F122, both voices): the glued flag is a word,
+5. The recognizer's "ls-law" for "ls dash la" (lab F122, both voices): the glued flag is a word,
    so it stays; needs a list of each program's real flags.
 
 **Other:**

@@ -185,8 +185,11 @@ self-corrections, and numbers, dates and email addresses. Superwhisper reports 9
 accuracy and an 11.6% edit error on 7,519 held-out cases (its own test); reviewers say it is
 English-only and limited to its Message and Mail modes. Commentators on local dictation note that
 one or two sentences give a small model little context, so cleanup prompts should stay narrow.
-This makes S1-mini a candidate for the lab's cleanup bake-off (ROADMAP accuracy item 2) beside
-general small models such as Qwen3 1.7B, once its license allows bundling or a separate download.
+Measured in the lab (Iteration 53, Snapdragon CPU): S1-mini made 18 of 28 messy synthetic clips
+exact against 5 for the app's rules and 5 for Qwen3-1.7B with a generic prompt, at about 0.55 s
+per text; on clean text it rewrites number and time style ("6pm", "10", "2,000"), so it needs a
+gate or a format guard (ROADMAP accuracy item 1). Its license is Apache-2.0 plus keeping its name,
+LICENSE and NOTICE, so a separate download with those files is allowed.
 
 ## Sources
 
