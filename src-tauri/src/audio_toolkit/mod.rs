@@ -1,5 +1,6 @@
 pub mod audio;
 pub mod chunking;
+pub mod cleanup_gate;
 pub mod constants;
 pub mod email_layout;
 pub mod hinglish;
@@ -17,6 +18,7 @@ pub use audio::{
     decode_audio_file, list_output_devices, read_wav_samples, save_wav_file, verify_wav_file,
     CaptureSink, CaptureVad, VadPolicy,
 };
+pub use cleanup_gate::{cleanup_reasons, guard_cleanup, is_unlaid_email};
 pub use email_layout::lay_out_email;
 pub use lang_id::detect_output_language;
 pub use punctuation::{fix_english_punctuation, fix_english_punctuation_keeping_periods};
