@@ -18,16 +18,15 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 40 (features: em dash, ellipsis, hyphen).** Iteration 41 (features) is next,
-then 42 (polish).
+**Iteration 41 (features: spoken layout measured).** Iteration 42 (polish) is next.
 
-1. Measured first: the recognizer writes "em dash" and "m dash" as a glued "m-" ("issue m-we"),
-   "hyphen" as "well-hyphen known", and "ellipsis" as the word.
-2. `e0e59e20`: "ellipsis" writes "..." ("an ellipsis" stays); "well-hyphen known" is
-   "well-known"; "issue m-we" is "issue—we" only beside another spoken mark ("m-commerce" stays).
-3. Lab F81, F82, F84, F85, F87 (10 clips): 10/10; formatting 160/168 (the same eight misses);
-   the 101 lab outputs identical to `1d6196a5`, scores unchanged; medians 1137 / 1249 / 1257 ms.
-   CI green.
+1. Spoken layout had no lab clips: F88–F94 (14 synthetic clips) added; `e0e59e20` lost a spoken
+   comma before "new line" ("Hi Sam,") and kept two "period"s beside "new paragraph" as words.
+2. `81845b25`, `38223d5a`: a comma spoken just before a layout command is kept (the
+   recognizer's own is still dropped); a layout command with two "period"s makes them count,
+   while a lone "First line period new line" stays.
+3. Layout clips 14/14; formatting 174/182 (the same eight misses); the 101 lab outputs identical
+   to `e0e59e20`, scores unchanged; medians 1097 / 1281 / 1282 ms. CI green.
 
 ## Completed iterations
 
@@ -182,6 +181,9 @@ then 42 (polish).
     101 lab outputs unchanged. Unreleased.
 39. **Iteration 39** (polish; `69d3d82c`, CI green): Windows voice typing research, the Spoken
     punctuation entry by topic, spoken marks read in one pass. No behavior change.
+40. **Iteration 40** (features; `e0e59e20`, CI green): "ellipsis" writes "...", the
+    recognizer's "well-hyphen known" and glued "m-" em dash become "well-known" and "—". New
+    clips 10/10, formatting 160/168; the 101 lab outputs unchanged. Unreleased.
 
 ## Backlog
 

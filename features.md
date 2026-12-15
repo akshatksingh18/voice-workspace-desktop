@@ -121,18 +121,21 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     cancer", "double question mark", "comma separated"); "period", "Kama" and "Kamma" count only
     beside another spoken mark (so "extend the trial period" stays), and a "Kama" and a "period"
     count each other ("Hi Sam Kama can you send the report period" → "Hi Sam, can you send the
-    report."); a quote cue without its pair ("a quote unquote expert"). Plain "dash" is not a
-    mark, as in Windows voice typing.
+    report."), as do two "period"s beside a layout command ("done period new paragraph … tomorrow
+    period"; a lone "First line period new line" stays); a quote cue without its pair ("a quote
+    unquote expert"). Plain "dash" is not a mark, as in Windows voice typing.
   - _Spoken marks win:_ a dictation that speaks a "period" skips the app's question rule for it,
-    as Wispr says spoken marks override automatic ones (`1d6196a5`).
-  - _Evidence:_ on the lab's 168 spoken-formatting clips (`check_formatting.py`, synthetic
-    speech) the `e0e59e20` ARM64 build writes 160 as expected, all ten em-dash, ellipsis and
-    hyphen clips included (`1117e393`: 74 of the first 80; `9c1e8da5`: 110 of the first 116,
-    now 112). Left are recognizer word errors ("the first" for
-    "I" after a question twice, "ship at", a name in lower case, two address mishearings) and
-    "dash". "Dot dot dot" is not a fixture: the recognizer writes it as one "dot", and it drops
-    words around a spoken "em dash" used as a noun ("an em dash between the clauses" → "an
-    M-clauses").
+    as Wispr says spoken marks override automatic ones (`1d6196a5`), and a comma spoken just
+    before "new line" or another layout command is kept ("Hi Sam comma new line thanks" → "Hi
+    Sam,", then "Thanks" on the next line; `81845b25`), where the recognizer's own comma there is
+    dropped.
+  - _Evidence:_ on the lab's 182 spoken-formatting clips (`check_formatting.py`, synthetic speech)
+    the `38223d5a` ARM64 build writes 174 as expected, all ten em-dash, ellipsis and hyphen clips
+    and all 14 layout clips included (`1117e393`: 74 of the first 80; `9c1e8da5`: 110 of the first
+    116, now 112). Left are recognizer word errors ("the first" for "I" after a question twice,
+    "ship at", a name in lower case, two address mishearings) and "dash". "Dot dot dot" is not a
+    fixture: the recognizer writes it as one "dot", and it drops words around a spoken "em dash"
+    used as a noun ("an em dash between the clauses" → "an M-clauses").
 - **Everyday-use additions (v0.12.0 and later; not live-tested):**
   - _Word Replacements_ (the Dictionary page since main after v0.12.4, Advanced before;
     `apply_word_replacements` in
@@ -334,8 +337,10 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   the next word gets a capital, list items lose their final period, and a command at the start or
   end adds nothing. "The first bullet point", "a new line of" and similar prose stay as spoken.
   With the Direct typing paste method a line break is typed as Enter. Formatter tests pass in CI
-  (`07b014ca`), and in a hidden copy of that ARM64 build two synthetic text-to-speech clips came
-  out as "Shopping list." with three "- " items, and as two paragraphs with a line break.
+  (`07b014ca`). Lab F88–F94 (14 synthetic clips: a greeting, paragraphs, bullets, three lines,
+  and "a new line of products" and "the first bullet point" kept as prose) all come out as
+  expected on `38223d5a`; before it, a spoken comma before "new line" was lost and two
+  "period"s beside "new paragraph" stayed words.
 - **Spoken numbered lists** (`audio_toolkit/numbered_list.rs`, first step of the technical
   formatter; main after v0.12.4, CI-tested only): markers counting up from one become "1. …"
   lines after the lead-in, which gets a colon, as Wispr Flow documents. "number one … number two"
