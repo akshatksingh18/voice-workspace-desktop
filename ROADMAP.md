@@ -18,18 +18,18 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 43 (features: Mac and iPhone's bare "quote").** Iteration 44 (features) is next,
-then 45 (polish).
+**Iteration 44 (features: a name swapped in mid-sentence).** Iteration 45 (polish) is next.
 
-1. Measured first: none of 43,164 book sentences or the lab's saved outputs has "quote" with a
-   later "end quote"; the recognizer writes the bare cue as a word and "quote unquote" as one
-   token "quote-unquote".
-2. `80ed1a40`: a bare "quote" opens a quote, also as the first word; quotes pair in order (each
-   opening one with the next closing one) and an empty pair ("quote unquote") stays as words.
-3. `e3a6e672`: the final period is added after a closing quote at the end
-   (`read "no parking".`), which the first build left off.
-4. Lab F95–F99 (10 clips): 10/10; formatting 184/192 (the same eight misses); the 101 lab
-   outputs identical to `38223d5a`, scores unchanged; medians 1096 / 1251 / 1280 ms. CI green.
+1. Measured first: Spoken Corrections swapped numbers and weekdays in place, but "flying to
+   Boston, sorry, Denver", "invite Priya, or rather Maya, to the call" and "moves to March, I
+   mean April" came out unchanged.
+2. `5379bff9`: a capitalized word in mid-sentence (after a lowercase word), a clear cue ("I
+   mean", "or rather", "no wait", "correction", "sorry" with a comma) and another capitalized
+   word swap; "Thanks John, sorry I missed your call" stays. Over 43,164 book sentences it
+   changed one, itself a correction.
+3. Lab F100–F105 (12 clips): 12/12 once F104 accepts Zira's "Thanks, John. Sorry …";
+   formatting 196/204 (the same eight misses); the 101 lab outputs identical to `e3a6e672`,
+   scores unchanged; medians 1046 / 1146 / 994 ms. CI green.
 
 ## Completed iterations
 
@@ -193,6 +193,9 @@ then 45 (polish).
     unchanged. Unreleased.
 42. **Iteration 42** (polish; `0b1f549d`, CI green): cross-platform spoken-command research,
     the spoken punctuation module docs by topic. No behavior change.
+43. **Iteration 43** (features; `80ed1a40`, `e3a6e672`, CI green): Mac and iPhone's bare "quote
+    … end quote", quotes paired in order, the final period after a closing quote. New clips
+    10/10, formatting 184/192; the 101 lab outputs unchanged. Unreleased.
 
 ## Backlog
 

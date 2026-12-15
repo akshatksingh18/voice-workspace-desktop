@@ -199,7 +199,12 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   - _Swapping a value in place:_ "7 pm, sorry, 6 pm", "coffee at 2 actually 3" and "four actually
     make it six" swap the number (numbers said as words count: "five thousand", the recognizer's
     "eleven: thirty"); a swapped number keeps the old unit ("5 p.m., actually 6" → "6 p.m.",
-    Wispr's own example); a weekday swaps the same way ("Tuesday, actually Wednesday"). A
+    Wispr's own example); a weekday swaps the same way ("Tuesday, actually Wednesday"), and so
+    does a name or month in mid-sentence (`5379bff9`: "flying to Boston, sorry, Denver",
+    "invite Priya, or rather Maya, to the call", "moves to March, I mean April"; only after a
+    lowercase word, with "I mean", "or rather", "no wait", "correction" or "sorry" plus a comma,
+    so "Thanks John, sorry I missed your call" stays; over the 43,164 book sentences it changed
+    one, itself a correction: "Christianity, or rather Christians"). A
     sentence that is only cues and a number ("Actually, wait, 11:30.", "No, 6.", "No, six
     thousand.") replaces the last number of the sentence before, keeping its unit unless a new
     one is said. A cue inside a sentence ("7pm sorry, let's meet at 6 pm", as the recognizer
