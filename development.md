@@ -61,9 +61,18 @@ Voice Workspace is a cross-platform desktop speech-to-text application built wit
   - `transcription.rs` - Speech-to-text pipeline; `transcription/` holds the live decoders (stream, long-form chunks, early phrases) and `policy.rs`, which picks between them
   - `history.rs` - Transcription history storage
   - `notes.rs` - Notes storage (`notes.db`, search, dictations, Markdown export)
-- `audio_toolkit/` - Low-level audio processing:
+- `audio_toolkit/` - Audio and text processing:
   - `audio/` - Recording sink (VAD, levels, live streaming feed), output devices, WAV I/O
   - `vad/` - Voice Activity Detection (Silero VAD)
+  - `chunking.rs` - Long-form decoding in chunks cut at pauses
+  - Text stages. `managers/transcription.rs` runs word replacements and Custom Words, spoken
+    marks, spoken corrections, filler removal, technical formatting, the final period, English
+    punctuation, email layout, then inline snippets. `text.rs` holds the word, filler, period and
+    snippet steps; `spoken_punctuation.rs` (spoken marks and layout), `spoken_repair.rs`,
+    `technical_formatter.rs` (commands, flags, paths, emails, numbers; calls `numbered_list.rs`),
+    `punctuation.rs` (question marks and clock times without a model) and `email_layout.rs`
+    (greeting, body, sign-off) hold the rest
+  - `lang_id.rs`, `hinglish.rs` - Language identification and the dormant Hindi-script converter
 - `commands/` - Tauri command handlers for frontend communication
 - `cli.rs` - CLI argument definitions (clap derive)
 - `shortcut.rs` - Global keyboard shortcut handling

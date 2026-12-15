@@ -18,19 +18,14 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 53 (features: local cleanup-model bake-off, lab only).** Iteration 54 (polish) is
-next.
+**Iteration 54 (polish: no new features).** Iteration 55 (features) is next: the false-start
+capital (backlog item 2), then the S1-mini integration design (item 1).
 
-1. Built 14 messy synthetic sentences (M01–M14, two voices = 28 clips: fillers, "Tuesday, no
-   actually Wednesday", false starts, run-ons, an email) and the lab's `cleanup_bench.py`, which
-   runs a model through llama.cpp b13341 on the Snapdragon CPU over the app's own output.
-2. Exact matches on the 28: app alone 5, Superwhisper S1-mini (Q4, 484 MB, its own prompt) 18 at
-   548 ms median (872 ms max), Qwen3-1.7B with a generic prompt 5 (685 ms). S1-mini fixed the
-   correction, the false start, the email layout, list commas, fillers and "gonna".
-3. On the 78 clean synthetic clips S1-mini changed 14 outputs: WER and critical terms unchanged,
-   but ready-to-send fell 64 → 60 of 70 from house-style edits ("6 pm" → "6pm", "ten minutes" → "10
-   minutes", "2000" → "2,000", an added comma). So it needs a gate or a format guard before the app
-   uses it (backlog item 1). Details: lab performance.md. No app code changed.
+1. CI green on `0ba949aa`. Market research refreshed: nothing new from Wispr in December beyond
+   its research page leading with the Dictation Bench result; reviews describe Superwhisper's local
+   mode as Parakeet plus a local cleanup model, the pairing planned here.
+2. development.md's module map now lists the text stages in `audio_toolkit/` (it listed only audio
+   and VAD), in the order the transcription manager runs them.
 
 ## Completed iterations
 
@@ -223,6 +218,10 @@ next.
     naming someone and ends with a sign-off is laid out as an email (greeting, body, sign-off and
     name on their own lines); in an email app the greeting alone is enough. Lab F125–F130 12/12;
     formatting 244/254; the 101 lab outputs unchanged. Unreleased.
+53. **Iteration 53** (features, lab only; lab `494f82b`): local cleanup-model bake-off on 28
+    messy synthetic clips: Superwhisper S1-mini 18/28 at about 0.55 s on the Snapdragon CPU, the
+    app's rules 5/28, Qwen3-1.7B with a generic prompt 5/28. On clean text S1-mini rewrites number
+    and time style, so it needs a gate or format guard. No app code changed.
 
 ## Backlog
 

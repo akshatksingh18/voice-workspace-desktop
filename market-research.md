@@ -189,7 +189,9 @@ Measured in the lab (Iteration 53, Snapdragon CPU): S1-mini made 18 of 28 messy 
 exact against 5 for the app's rules and 5 for Qwen3-1.7B with a generic prompt, at about 0.55 s
 per text; on clean text it rewrites number and time style ("6pm", "10", "2,000"), so it needs a
 gate or a format guard (ROADMAP accuracy item 1). Its license is Apache-2.0 plus keeping its name,
-LICENSE and NOTICE, so a separate download with those files is allowed.
+LICENSE and NOTICE, so a separate download with those files is allowed. Reviews of Superwhisper's
+local mode describe the same pairing this app would have: Parakeet recognition, then a local
+cleanup model, with nothing leaving the machine.
 
 ## Sources
 
