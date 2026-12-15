@@ -553,6 +553,21 @@ fn apply_app_style(
     processed: &mut ProcessedTranscription,
 ) {
     let Some(kind) = kind else { return };
+    // In an email app a greeting alone lays the text out as an email.
+    if kind == crate::app_style::AppKind::Email
+        && settings.technical_formatting_enabled
+        && !settings
+            .snippets
+            .iter()
+            .any(|snippet| snippet.text == processed.final_text)
+    {
+        let laid_out = crate::audio_toolkit::lay_out_email(&processed.final_text, true);
+        if laid_out != processed.final_text {
+            info!("Email layout for email");
+            processed.final_text = laid_out.clone();
+            processed.post_processed_text = Some(laid_out);
+        }
+    }
     let style = kind.style(&settings.app_styles);
     if style == crate::settings::DictationStyle::Formal
         || settings

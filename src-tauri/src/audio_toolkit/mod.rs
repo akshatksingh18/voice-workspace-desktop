@@ -1,6 +1,7 @@
 pub mod audio;
 pub mod chunking;
 pub mod constants;
+pub mod email_layout;
 pub mod hinglish;
 pub mod lang_id;
 pub mod numbered_list;
@@ -16,6 +17,7 @@ pub use audio::{
     decode_audio_file, list_output_devices, read_wav_samples, save_wav_file, verify_wav_file,
     CaptureSink, CaptureVad, VadPolicy,
 };
+pub use email_layout::lay_out_email;
 pub use lang_id::detect_output_language;
 pub use punctuation::{fix_english_punctuation, fix_english_punctuation_keeping_periods};
 pub use spoken_punctuation::{apply_spoken_punctuation, spoken_marks, SpokenMarks};

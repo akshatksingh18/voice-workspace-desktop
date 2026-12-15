@@ -1811,10 +1811,16 @@ fn post_process_transcription_text(
         {
             // Questions get "?" and decimal clock times a colon ("3.30" → "3:30").
             let ended = crate::audio_toolkit::ensure_final_period(&formatted);
-            if spoke_period {
+            let punctuated = if spoke_period {
                 crate::audio_toolkit::fix_english_punctuation_keeping_periods(&ended)
             } else {
                 crate::audio_toolkit::fix_english_punctuation(&ended)
+            };
+            // A greeting and a sign-off lay the dictation out as an email.
+            if settings.technical_formatting_enabled {
+                crate::audio_toolkit::lay_out_email(&punctuated, false)
+            } else {
+                punctuated
             }
         } else {
             formatted

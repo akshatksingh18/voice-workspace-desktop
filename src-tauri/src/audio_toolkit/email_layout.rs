@@ -1,0 +1,194 @@
+//! Email layout with no spoken commands, as Wispr Flow's Email style does.
+//!
+//! A dictation that opens with a greeting to someone ("Hi Sam,", "Dear
+//! Priya,", "Hello team,", "Good morning everyone,") and ends with a sign-off
+//! ("Thanks, Alex.", "Best regards, Alex.", "Thank you.") is laid out as an
+//! email: the greeting on its own line, a blank line, the body, a blank line,
+//! the sign-off and the name on the line below it. In an email app (the Style
+//! page sorts the app in front) the greeting alone is enough.
+//!
+//! Text the dictation already laid out ("new line", "new paragraph"), a
+//! greeting with no one named ("Hey, that's great"), a greeting with no body
+//! and a sign-off inside a sentence ("send it by Friday, thanks") stay as
+//! written.
+
+use once_cell::sync::Lazy;
+use regex::Regex;
+
+/// A greeting at the start, the people it names and the text after it.
+static GREETING: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(
+        r"^(?P<greet>Hi|Hello|Hey|Dear|Good (?:morning|afternoon|evening))(?:,?\s+(?P<name>(?:team|all|everyone|everybody|folks|there|[A-Z][\w'’-]*)(?:\s+(?:and\s+)?[A-Z][\w'’-]*){0,2}))?\s*[,.!:]\s+(?P<rest>\S.*)$",
+    )
+    .unwrap()
+});
+
+/// A sign-off ending the dictation, after a sentence or a comma, with the
+/// writer's name when one is said.
+static SIGN_OFF: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(
+        r"^(?P<body>.*?)(?P<before>[.!?,])\s+(?P<sign>(?i:thanks(?: again| so much)?|thank you(?: so much)?|many thanks|best(?: regards| wishes)?|kind regards|warm regards|regards|cheers|sincerely|talk soon|take care))(?:,?\s+(?P<name>[A-Z][\w'’-]*(?:\s+[A-Z][\w'’-]*)?))?(?P<end>[.!]?)$",
+    )
+    .unwrap()
+});
+
+fn capitalize_first(text: &str) -> String {
+    let mut chars = text.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().chain(chars).collect(),
+        None => String::new(),
+    }
+}
+
+/// Lays `text` out as an email when it opens with a greeting and ends with a
+/// sign-off, or (with `greeting_alone`, for an email app) opens with a
+/// greeting; anything else is returned unchanged.
+pub fn lay_out_email(text: &str, greeting_alone: bool) -> String {
+    let trimmed = text.trim();
+    if trimmed.contains('\n') {
+        return text.to_string();
+    }
+    let Some(greeting) = GREETING.captures(trimmed) else {
+        return text.to_string();
+    };
+    let greet = &greeting["greet"];
+    let name = greeting.name("name").map(|m| m.as_str());
+    // "Hey, that's great" greets no one; a "Good morning" is a greeting alone.
+    if name.is_none() && !greet.starts_with("Good") {
+        return text.to_string();
+    }
+    let rest = &greeting["rest"];
+
+    let mut body = rest.to_string();
+    let mut closing: Option<String> = None;
+    if let Some(sign) = SIGN_OFF.captures(rest) {
+        let said = capitalize_first(&sign["sign"]);
+        let signer = sign.name("name").map(|m| m.as_str());
+        let after_comma = &sign["before"] == ",";
+        // A bare "Best" needs a name, and so does a sign-off after a comma
+        // ("send it by Friday, thanks" is one sentence).
+        let bare = signer.is_none() && (said == "Best" || after_comma);
+        if !bare {
+            let before = if after_comma { "." } else { &sign["before"] };
+            body = format!("{}{}", &sign["body"], before);
+            closing = Some(match signer {
+                // "Hi Sam, … Thanks, Sam." thanks the reader.
+                Some(signer) if Some(signer) == name => {
+                    let end = if sign["end"].is_empty() {
+                        "."
+                    } else {
+                        &sign["end"]
+                    };
+                    format!("{said}, {signer}{end}")
+                }
+                Some(signer) => format!("{said},\n{signer}"),
+                None => {
+                    let end = if sign["end"].is_empty() {
+                        "."
+                    } else {
+                        &sign["end"]
+                    };
+                    format!("{said}{end}")
+                }
+            });
+        }
+    }
+    if closing.is_none() && !greeting_alone {
+        return text.to_string();
+    }
+    if body.split_whitespace().count() < 2 {
+        return text.to_string();
+    }
+
+    let mut out = match name {
+        Some(name) => format!("{greet} {name},"),
+        None => format!("{greet},"),
+    };
+    out.push_str("\n\n");
+    out.push_str(&capitalize_first(body.trim()));
+    if let Some(closing) = closing {
+        out.push_str("\n\n");
+        out.push_str(&closing);
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_greeting_and_a_sign_off_make_an_email() {
+        // Lab F125–F127, F130.
+        for (heard, written) in [
+            (
+                "Hi Sam, I wanted to check on the quarterly report. Can you send it by Friday? Thanks, Alex.",
+                "Hi Sam,\n\nI wanted to check on the quarterly report. Can you send it by Friday?\n\nThanks,\nAlex",
+            ),
+            (
+                "Dear Priya, thank you for the quick reply. I will review the contract tomorrow. Best regards, Alex.",
+                "Dear Priya,\n\nThank you for the quick reply. I will review the contract tomorrow.\n\nBest regards,\nAlex",
+            ),
+            (
+                "Hello team, the release is ready for testing. Please report any issues by Monday. Cheers, Alex.",
+                "Hello team,\n\nThe release is ready for testing. Please report any issues by Monday.\n\nCheers,\nAlex",
+            ),
+            (
+                "Good morning, everyone. The meeting moved to Thursday. Thank you.",
+                "Good morning everyone,\n\nThe meeting moved to Thursday.\n\nThank you.",
+            ),
+            (
+                "Good morning everyone. The meeting moved to Thursday. Thank you.",
+                "Good morning everyone,\n\nThe meeting moved to Thursday.\n\nThank you.",
+            ),
+            (
+                "Hi Sam and Priya, the draft is attached. Thanks again, Alex Kim.",
+                "Hi Sam and Priya,\n\nThe draft is attached.\n\nThanks again,\nAlex Kim",
+            ),
+            (
+                "Hi Sam, the draft is attached, thanks, Alex.",
+                "Hi Sam,\n\nThe draft is attached.\n\nThanks,\nAlex",
+            ),
+            (
+                "Hi Sam, the fix is in. Thanks, Sam.",
+                "Hi Sam,\n\nThe fix is in.\n\nThanks, Sam.",
+            ),
+        ] {
+            assert_eq!(lay_out_email(heard, false), written, "{heard}");
+        }
+    }
+
+    #[test]
+    fn other_dictations_stay() {
+        for text in [
+            // Lab F128, F129: no sign-off, or no greeting.
+            "Hi Sam, can you call me when you are free?",
+            "Thanks for the update, the build is green.",
+            "Hey, that's great. Thanks, Sam.",
+            "Hi Sam, can you send it by Friday, thanks.",
+            "Hi Sam, the fix is in. Best.",
+            "Hi Sam, thanks, Alex.",
+            "Dear team\nThe release is ready\nThanks.",
+            "History is the best.",
+            "Hi there.",
+        ] {
+            assert_eq!(lay_out_email(text, false), text, "{text}");
+        }
+    }
+
+    #[test]
+    fn in_an_email_app_the_greeting_is_enough() {
+        assert_eq!(
+            lay_out_email("Hi Sam, can you call me when you are free?", true),
+            "Hi Sam,\n\nCan you call me when you are free?"
+        );
+        assert_eq!(
+            lay_out_email("Hey, that's great.", true),
+            "Hey, that's great."
+        );
+        assert_eq!(
+            lay_out_email("Hi Sam, the draft is attached. Thanks, Alex.", true),
+            "Hi Sam,\n\nThe draft is attached.\n\nThanks,\nAlex"
+        );
+    }
+}
