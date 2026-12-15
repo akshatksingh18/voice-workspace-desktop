@@ -108,11 +108,20 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   naming the mark stays ("remove the comma", "a question mark", "colon cancer", "double question
   mark", "comma separated"), and "period" counts only when the dictation speaks another mark, so
   "extend the trial period" stays. The recognizer's "Kama" and "Kamma" for "comma" count on the
-  same terms as "period"; its "semicol and" is the semicolon (`1117e393`). On the lab's 80
-  spoken-formatting clips (`check_formatting.py`) the `1117e393` ARM64 build writes 74 as
-  expected; left are "Hi Sam Kama … period" (two weak cues, kept as spoken on purpose), the
-  recognizer's "the first am" for "I am", a name it writes in lower case and two address
-  mishearings.
+  same terms as "period"; its "semicol and" is the semicolon (`1117e393`). Since Iteration 38
+  (`e58c7482`, `1d6196a5`): a "Kama" and a "period" count each other ("Hi Sam Kama can you send
+  the report period" → "Hi Sam, can you send the report.", where the dictation's spoken period
+  now also wins over the app's question rule, as Wispr says spoken marks override automatic
+  ones); "open quote … close quote" ("end quote", "unquote") wraps words in straight quotes
+  when both are said ("quote unquote expert" stays); a spoken parenthesis pair lets "period"
+  count, and the technical formatter keeps the space before a parenthesis holding prose ("The
+  fix (see the log)") while "foo (x)" and "getUserDetails ()" still join; a common word the
+  recognizer capitalized after its own break at "Kama." is lowercased. On the lab's 158
+  spoken-formatting clips (`check_formatting.py`) the `1d6196a5` ARM64 build writes 150 as
+  expected (F69–F80 added; the first 116 went from 110 to 112); left are the recognizer's "the
+  first" for "I" after a question (twice), "ship at", a name in lower case, two address
+  mishearings and "dash", which is not a spoken mark here (Wispr does not list it either).
+  "dot dot dot" is not a fixture: the recognizer writes it as one "dot".
 - **Everyday-use additions (v0.12.0 and later; not live-tested):**
   - _Word Replacements_ (the Dictionary page since main after v0.12.4, Advanced before;
     `apply_word_replacements` in

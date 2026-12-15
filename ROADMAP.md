@@ -18,19 +18,22 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 37 (features: false starts without a cue).** Iteration 38 (features) is next, then
-39 (polish).
+**Iteration 38 (features: spoken punctuation on recognizer output).** Iteration 39 (polish) is
+next.
 
-1. Measured first: 10 synthetic clips (F59–F68: 6 false starts such as "Let's meet at the, let's
-   meet in the lobby", 4 repeats said on purpose). The `bca76df4` build kept every false start.
-2. `9c1e8da5` (CI green: Rust tests, Windows ARM64 build, code quality): a sentence whose first
-   two words come again within eight words, right after "the", "to", "of" or a similar word,
-   with no comma before it, keeps only the restart. Run beforehand over 43,164 public-domain book
-   sentences and 2,365 lab outputs: none changed (two book sentences did before the comma
-   condition was added).
-3. Lab: F59–F68 20/20, formatting 130/136 (the six known misses); the 101 lab outputs identical
-   to `bca76df4`, scores unchanged; medians 1070 / 1286 / 1375 ms (the last over three clips,
-   within run-to-run noise).
+1. Measured first: with punctuation and formatting saturated on the 101 lab clips (the six
+   "ready" misses are recognizer word errors), 12 spoken-punctuation clips (F69–F80) covered
+   every mark Wispr lists plus quotes, parentheses, a dash and an ellipsis on `9c1e8da5`.
+   Misses: "Kama" with "period" (two weak cues), quotes, "fix(see the log)" and its period,
+   dash, and "dot dot dot" (written by the recognizer as one "dot", so dropped as a fixture).
+2. `e58c7482`: "Kama" and "period" count each other; "open quote … close quote" writes quotes
+   when both are said; a spoken parenthesis pair lets "period" count; prose parentheses keep
+   their space. `1d6196a5`: a spoken period wins over the question rule (Wispr: spoken marks
+   override automatic ones), and a common word the recognizer capitalized after "Kama." is
+   lowercased. CI green on both (Rust tests, Windows ARM64 build, code quality).
+3. Lab on `1d6196a5`: 150/158 formatting clips (the first 116 from 110 to 112, F01 fixed); left
+   are recognizer word errors and the unbuilt "dash". The 101 lab outputs identical to
+   `9c1e8da5`, scores unchanged; medians 1129 / 1213 / 1246 ms.
 
 ## Completed iterations
 
@@ -175,6 +178,10 @@ discussions, competitors, their architecture, new local models), then pick the b
     the 101 lab outputs unchanged. Unreleased.
 36. **Iteration 36** (polish, docs `d0dd1fe2`): the Spoken Corrections entry in features.md
     rewritten by topic with v0.12.4 kept apart from main; Wispr's December changelog researched.
+37. **Iteration 37** (features; `9c1e8da5`, CI green): a false start with no cue ("Let's meet at
+    the, let's meet in the lobby") keeps only the restart; checked first on 43,164 book
+    sentences and 2,365 lab outputs (none changed); new clips 20/20, the 101 lab outputs
+    unchanged. Unreleased.
 
 ## Backlog
 
@@ -183,7 +190,9 @@ discussions, competitors, their architecture, new local models), then pick the b
 1. A false start split into its own sentence ("Let's meet at the. Let's meet in the lobby."):
    within one sentence it is handled since `9c1e8da5`, and all 12 synthetic clips came out as
    one sentence; build it only if History or live tests show the split form.
-2. A second engine (Parakeet TDT v2 for speed or Canary 1B v2 for accuracy, ONNX) only once
+2. "Dash" as a spoken mark (lab F79; Windows voice typing has it, Wispr does not list it): it
+   must stay a word in "a dash of salt" and "dash cam", so measure a pairing rule first.
+3. A second engine (Parakeet TDT v2 for speed or Canary 1B v2 for accuracy, ONNX) only once
    more of Akshat's own gold clips show a clear gain; the comparison's three are too few.
 
 **Other:**
