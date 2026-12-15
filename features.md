@@ -149,8 +149,8 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     before "new line" or another layout command is kept ("Hi Sam comma new line thanks" → "Hi
     Sam,", then "Thanks" on the next line; `81845b25`), where the recognizer's own comma there is
     dropped.
-  - _Evidence:_ on the lab's 242 spoken-formatting clips (`check_formatting.py`, synthetic speech)
-    the `55abc7b8` ARM64 build writes 232 as expected, all ten em-dash, ellipsis and hyphen clips,
+  - _Evidence:_ on the lab's 254 spoken-formatting clips (`check_formatting.py`, synthetic speech)
+    the `5d4c4adc` ARM64 build writes 244 as expected, all ten em-dash, ellipsis and hyphen clips,
     all 14 layout clips, all ten bare-"quote" clips, both "dash" clips (F79) and all 12
     last-"period" clips (F111–F116, four of them nouns that stay) and all eight mid-dictation
     "period" clips (F117–F120, four nouns that stay) and the glued flags "commit-m", "install-g"
@@ -361,6 +361,16 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   is Windows-only code, compiled by the Windows ARM64 build (`99c5c6b7`); it has not run against
   real apps yet.
 
+- **Email layout** (`audio_toolkit/email_layout.rs`, main after v0.12.4, `5d4c4adc`; not
+  live-tested; on with technical formatting): as Wispr Flow's Email style does, a dictation that
+  opens with a greeting naming someone ("Hi Sam,", "Dear Priya,", "Hello team,", or "Good morning"
+  alone) and ends with a sign-off ("Thanks, Alex.", "Best regards, Alex.", "Thank you.") is laid
+  out as greeting line, blank line, body, blank line and sign-off, with the name on the line below
+  it. In an email app (when the Style page sorts it) the greeting alone is enough. Text already
+  laid out by spoken commands, a greeting naming no one ("Hey, that's great"), a sign-off inside a
+  sentence ("send it by Friday, thanks") and "Hi Sam, … Thanks, Sam." (which thanks the reader,
+  kept on one line) are handled as written. Lab F125–F130 (12 synthetic clips, two that stay):
+  12/12 on the `5d4c4adc` ARM64 build; the email-app path is covered by Rust tests only.
 - **Spoken layout (v0.12.2 and later; not live-tested; part of the technical formatter):**
   "new line", "new paragraph" and "bullet point" (or "new bullet") become a line break, a blank
   line and a "- " list item. The recognizer's commas and periods around the command are dropped,
