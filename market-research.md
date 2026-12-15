@@ -175,6 +175,19 @@ worse (comma F1 from about 0.98 to 0.66, sentence breaks from 1.0 to 0.75–0.8,
 lost) and its casing was unreliable, so it is not adopted. On the lab's clips the recognizers
 plus the app's rules already punctuate well; the remaining misses are technical terms.
 
+## Local cleanup models (for messy speech and email layout)
+
+Superwhisper's S1 family (blog post, Aug 19, 2026): S1-Voice (recognition) and S1-Language run
+in its cloud; S1-mini is a 0.6B text model (484 MB) that runs on the device with no network
+requests and has open weights on Hugging Face. It cleans a recognizer's raw text only: a
+five-step casual-to-formal tone, automatic list and email formatting, fillers and
+self-corrections, and numbers, dates and email addresses. Superwhisper reports 94.8% token
+accuracy and an 11.6% edit error on 7,519 held-out cases (its own test); reviewers say it is
+English-only and limited to its Message and Mail modes. Commentators on local dictation note that
+one or two sentences give a small model little context, so cleanup prompts should stay narrow.
+This makes S1-mini a candidate for the lab's cleanup bake-off (ROADMAP accuracy item 2) beside
+general small models such as Qwen3 1.7B, once its license allows bundling or a separate download.
+
 ## Sources
 
 Wispr: wisprflow.ai/post/technical-challenges, wisprflow.ai/whats-new (the changelog),
@@ -186,7 +199,8 @@ in Word; Use voice typing to talk instead of type on your PC), getvoibe.com (Sma
 forasoft.com's Wispr Flow walkthrough, voice-list.com's June 2026 accuracy article, Wikipedia "Wispr
 Flow". Competitors: usevoicy.com and flit.fyi alternatives guides (each by a competitor), laxis.com
 ("Dictation Commands: The Cross-Platform Cheat Sheet", Sep 2026), roadmap.wisprflow.ai/changelog
-and pricingsaas.com (Wispr's December changes), superwhisper.com/changelog, GitHub
+and pricingsaas.com (Wispr's December changes), superwhisper.com/changelog and
+superwhisper.com/blog/s1, GitHub
 READMEs of VoiceInk, OpenWhispr and Handy, GitHub issues adamclark64/figg#94 and
 thirteen37/PopTalk#98. Models: Open ASR Leaderboard summaries (northflank.com, speechdata.ai,
 pinggy.io), docs.sarvam.ai (Dictate custom vocabulary), ml6.eu (voice AI name matching), NVIDIA NeMo

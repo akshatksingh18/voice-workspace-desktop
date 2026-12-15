@@ -18,23 +18,14 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 50 (features: flags the recognizer glues to a command).** Iteration 51 (polish) is
-next, then 52 (features: email layout).
+**Iteration 51 (polish).** Iteration 52 (features: email layout) is next.
 
-1. Measured first: for "git commit dash m", "npm install dash g", "git push dash f" and "ls dash
-   la" the recognizer wrote "commit-m", "install-g", "push-f" and "ls-law" on both voices (2 of
-   the 10 clips as expected, both from the control F124).
-2. `55abc7b8`: a glued short flag is split off ("git commit-m" → "git commit -m") when its left
-   part is a command-line program ("ls-la") or a subcommand ("commit", "push", "install" and
-   about 25 more) after a program named earlier in the sentence; "a check-in", "plan-b" and a
-   "commit-m" with no program named stay. A product name with an inner capital before a final
-   "period" ends the sentence ("install TypeScript period" → "TypeScript."), where "the Jurassic
-   period" stays. The glued-flag rule matches none of the 43,164 book sentences or the 160 saved
-   lab outputs.
-3. Lab F121–F124 (8 clips) and F109: 7 of the 10 clips as expected; left are the recognizer's
-   "type script" (David) and "ls-law" (both voices). Formatting 232/242, up from 225/234. The 101
-   lab outputs identical to `4609f613`, scores unchanged; medians 1077 / 1127 / 1140 ms. CI
-   green.
+1. Market research: Wispr's Email style lays out greetings, sign-offs and line breaks by itself;
+   Superwhisper's S1-mini, a 0.6B local cleanup model with open weights, added as a bake-off
+   candidate for accuracy item 2. Wispr's changelog has nothing new since its late-November
+   Canto-2 and the December seat prices.
+2. features.md's over-long lines rewrapped; the technical formatter's module docs name glued flags.
+   No behavior change.
 
 ## Completed iterations
 
@@ -217,6 +208,9 @@ next, then 52 (features: email layout).
 49. **Iteration 49** (features; `4609f613`, CI green): a bare spoken "period" before a word that
     opens a clause counts ("update period I will review it"). Formatting 225/234; the 101 lab
     outputs unchanged. Unreleased.
+50. **Iteration 50** (features; `55abc7b8`, CI green): a flag the recognizer glues to its command
+    is split off ("git commit-m" → "git commit -m"); a product name before a final "period" ends
+    the sentence. Formatting 232/242; the 101 lab outputs unchanged. Unreleased.
 
 ## Backlog
 
@@ -227,14 +221,14 @@ next, then 52 (features: email layout).
    "Best regards") with the name on its own lines, at least in email apps and perhaps whenever a
    dictation opens with a greeting and ends with a sign-off. Rules first, measured on lab clips;
    paragraph breaks at topic shifts need a local text model and come later.
-2. Local cleanup model for messy speech (Akshat chose it as the main item after email layout):
-   an optional pass by a small local text model (such as Qwen3 1.7B or Llama 3.2 3B, Q4, via
-   llama.cpp) that may only fix punctuation, sentence breaks, capitals, fillers and restarts.
-   A guard compares its words with the input and keeps the rule-based text when it added words
-   or dropped more than fillers and restarts; History keeps the original. First a lab bake-off
-   of two or three models on messy synthetic clips (added latency on the Snapdragon CPU,
-   ready-to-send count), then the app setting. The same model later gives topic-shift
-   paragraphs and selected-text voice edit.
+2. Local cleanup model for messy speech (Akshat chose it as the main item after email layout): an
+   optional pass by a small local text model (Superwhisper's open S1-mini, 0.6B, built for this, or
+   Qwen3 1.7B or Llama 3.2 3B, Q4, via llama.cpp; licenses checked first) that may only fix
+   punctuation, sentence breaks, capitals, fillers and restarts. A guard compares its words with the
+   input and keeps the rule-based text when it added words or dropped more than fillers and
+   restarts; History keeps the original. First a lab bake-off of two or three models on messy
+   synthetic clips (added latency on the Snapdragon CPU, ready-to-send count), then the app setting.
+   The same model later gives topic-shift paragraphs and selected-text voice edit.
 3. A false start split into its own sentence ("Let's meet at the. Let's meet in the lobby."):
    within one sentence it is handled since `9c1e8da5`, and all 12 synthetic clips came out as
    one sentence; build it only if History or live tests show the split form.

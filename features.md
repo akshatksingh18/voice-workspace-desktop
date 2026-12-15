@@ -61,11 +61,12 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   `technical_formatting_enabled`, on by default, toggle in Settings → Advanced → Transcription):
   - Shortcuts ("left alt space" → Left Alt + Space, "ctrl shift p", "alt f4", "win r", and the
     recognizer's own "Ctrl-Shift-P"), casing commands (`camel case`, `snake case`, `kebab case`,
-    `constant case`, `pascal case`, `dot case`), CLI flags ("double dash flag" → `--flag`,
-    "minus m" → `-m`, and the recognizer's glued "git commit-m" → `git commit -m` once a program
-    such as git, npm or ls is named in the sentence; `55abc7b8`), operators ("fat arrow" → `=>`, "double equals" → `==`, "logical and" →
-    `&&`), domains and file names ("google dot com", "schema dot json"), and developer casing
-    (GitHub, PostgreSQL, REST API, OAuth, JWT, ARM64, NumPy, PyTorch, CI/CD, FastAPI).
+    `constant case`, `pascal case`, `dot case`), CLI flags ("double dash flag" → `--flag`, "minus m"
+    → `-m`, and the recognizer's glued "git commit-m" → `git commit -m` once a program such as git,
+    npm or ls is named in the sentence; `55abc7b8`), operators ("fat arrow" → `=>`, "double equals"
+    → `==`, "logical and" → `&&`), domains and file names ("google dot com", "schema dot json"), and
+    developer casing (GitHub, PostgreSQL, REST API, OAuth, JWT, ARM64, NumPy, PyTorch, CI/CD,
+    FastAPI).
   - Email addresses and web paths (`aceafb57` and later): "priya dot sharma at gmail dot com" →
     priya.sharma@gmail.com, Indian English "at the rate" and "at sign" → @, "ananya underscore k"
     → ananya_k, "example dot com slash docs" → example.com/docs. A plain "at" becomes @ only when
@@ -201,11 +202,11 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     microphone test was not run there (it records room audio), and no real failure was forced.
 
 - **Spoken corrections** (`audio_toolkit/spoken_repair.rs`, Settings → Advanced → Transcription;
-  English only; opt-in in v0.12.4, on for new installs on main after it; not live-tested).
-  v0.12.4 has the restating cues, "Scratch that" and the in-place "7 pm, sorry, 6 pm"; the rest
-  (Wispr-style Backtrack: "Wait,", follow-on cues, swaps without commas, number-only sentences,
-  "Never mind", number words, units, weekdays, false starts) is on main, unreleased. Within one recording,
-  before filler removal:
+  English only; opt-in in v0.12.4, on for new installs on main after it; not live-tested). v0.12.4
+  has the restating cues, "Scratch that" and the in-place "7 pm, sorry, 6 pm"; the rest (Wispr-style
+  Backtrack: "Wait,", follow-on cues, swaps without commas, number-only sentences, "Never mind",
+  number words, units, weekdays, false starts) is on main, unreleased. Within one recording, before
+  filler removal:
   - _Restating:_ a sentence that opens with "Sorry,", "I mean,", "No wait,", "Wait,",
     "Correction:" or "Actually," replaces the sentence before it when it restates it (two or more
     words shared at its start and end, at most four changed, ignoring "um" and "uh"; "Actually"
@@ -247,15 +248,15 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     Spoken Corrections" in v0.12.4) shows them, a note keeps them as the dictation's raw text, and
     file transcriptions and retries keep them too. Each run logs "Spoken Corrections: corrected
     (or nothing to correct) in N ms", without the text.
-  - _Evidence:_ Rust tests cover the lab's C01–C08 (both forms of C02), the recognizer's wording
-    of them and of the F-series clips, other repairs and the look-alikes. Lab F41–F58 (13 repairs,
-    5 look-alikes, synthetic speech): 36/36 on `bca76df4` (26/36 on `b173518e`, before number
-    words, the comma-less "Scratch that", the carried unit and weekdays). F59–F68 (6 false
-    starts, 4 deliberate repeats): 20/20 on `9c1e8da5`, where `bca76df4` kept every false start. Hidden copies of the
-    `6b5cefca` build returned all eight C01–C08 clips as expected with the switch on and unchanged
-    with it off; the `1d89b613` build stored the words said for C01, C03 and an "Um, …" variant
-    (none for C06) and History showed them. The dictation path that saves them is covered only by
-    CI, not a live recording. Playwright checks the switch is saved (as is the Technical &
+  - _Evidence:_ Rust tests cover the lab's C01–C08 (both forms of C02), the recognizer's wording of
+    them and of the F-series clips, other repairs and the look-alikes. Lab F41–F58 (13 repairs, 5
+    look-alikes, synthetic speech): 36/36 on `bca76df4` (26/36 on `b173518e`, before number words,
+    the comma-less "Scratch that", the carried unit and weekdays). F59–F68 (6 false starts, 4
+    deliberate repeats): 20/20 on `9c1e8da5`, where `bca76df4` kept every false start. Hidden copies
+    of the `6b5cefca` build returned all eight C01–C08 clips as expected with the switch on and
+    unchanged with it off; the `1d89b613` build stored the words said for C01, C03 and an "Um, …"
+    variant (none for C06) and History showed them. The dictation path that saves them is covered
+    only by CI, not a live recording. Playwright checks the switch is saved (as is the Technical &
     Shortcut Formatting switch, which had no save command before) and History's button.
 - **Dictionary, learning from edits, usage and the Saved filter (on `main` after v0.12.4,
   unreleased; not live-tested):**
@@ -337,19 +338,19 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     lines without a separator and phrases that already have a rule are skipped and counted.
   - _Use the original text instead_ in History puts back what the app first wrote, undoing edits,
     Spoken Corrections and a style. _Ctrl+F_ focuses History search.
-  - _Style_ page (Wispr Flow's Styles; off by default, Windows only): when dictation stops, the
-    app in front is sorted into personal messages, work messages, email or other (by its
-    executable, and for a browser by the site name in the tab title), and that kind's style is
-    applied before pasting and saving to History: Formal (as written), Casual (no final period),
-    Very casual (also no sentence-start capitals, keeping "I", names in capitals or mixed case,
-    Custom Words and replacement targets) or Excited (the final period becomes "!"). Ellipses and
-    abbreviations such as "p.m." keep their dots. Notes and Snippets are never styled. The
-    window title is never stored, and neither it nor the app name is logged (the log says only
-    "Style: Casual for work messages"); History keeps the program name (see _App name_). _Your own apps and sites_, under the switch, puts an app (its program name, such
-    as `notion`) or a site (a name in the browser tab title, such as `google docs`) into a kind;
-    these come before the built-in lists, and each kind's description lists them. Names are
-    lowercased, a folder and `.exe` dropped, duplicates refused; at most 50 of 60 characters.
-    Only names typed there, or set from History, are saved.
+  - _Style_ page (Wispr Flow's Styles; off by default, Windows only): when dictation stops, the app
+    in front is sorted into personal messages, work messages, email or other (by its executable, and
+    for a browser by the site name in the tab title), and that kind's style is applied before
+    pasting and saving to History: Formal (as written), Casual (no final period), Very casual (also
+    no sentence-start capitals, keeping "I", names in capitals or mixed case, Custom Words and
+    replacement targets) or Excited (the final period becomes "!"). Ellipses and abbreviations such
+    as "p.m." keep their dots. Notes and Snippets are never styled. The window title is never
+    stored, and neither it nor the app name is logged (the log says only "Style: Casual for work
+    messages"); History keeps the program name (see _App name_). _Your own apps and sites_, under
+    the switch, puts an app (its program name, such as `notion`) or a site (a name in the browser
+    tab title, such as `google docs`) into a kind; these come before the built-in lists, and each
+    kind's description lists them. Names are lowercased, a folder and `.exe` dropped, duplicates
+    refused; at most 50 of 60 characters. Only names typed there, or set from History, are saved.
 
   Rust tests (snippet matching, inline snippets, snippet fields and the pipeline, dictionary
   merge, all-time totals and the streak, app kinds, own app assignments, the four styles), a bun
@@ -404,7 +405,8 @@ In v0.11.0 and later, live-tested: personal notes (N1) and their page.
 
 - **Page** (`src/components/notes/`), in the sidebar after History: a list with search, tags and
   Trash, and one note at a time with Dictate, its dictations as transcribed, export, title, tags and
-  Trash. A new note is stored once it has text. Restore and Delete forever (asks first) are in Trash.
+  Trash. A new note is stored once it has text. Restore and Delete forever (asks first) are in
+  Trash.
 - **Store** (`src-tauri/src/managers/notes.rs`): its own `notes.db` in the app data folder, opened
   on first use. Titles, bodies, tags, word-prefix search (FTS5), trash, delete from trash only, and
   Markdown export. A database from a newer version is refused, not changed.
@@ -424,19 +426,19 @@ In v0.11.0 and later, live-tested: personal notes (N1) and their page.
   A folder inside OneDrive makes this a readable backup. A Rust store test and a Playwright check
   pass in CI (`2b03ce4f`); the folder dialog was not driven in a hidden copy (it opens on screen).
 
-Evidence: at `d10908f6` CI passes the Windows ARM64 build, code quality (with
-`noteDraft.test.ts`, 15 autosave and merge checks) and Playwright (`tests/notes.spec.ts`: 8 tests
-of the page in Chromium against a stand-in backend, with screenshots reviewed in both themes),
-and the Rust tests pass at `c5da122f`, whose Rust code is the same. That ARM64 build also ran as a hidden portable copy with made-up notes, driven through
-WebView2's local debugging port: create, title and tags, autosave, leaving mid-edit, search, tag
-filters, a stale save refused and both texts kept, trash, restore, delete forever (Cancel keeps the
-note), paging past 30 notes, and notes surviving a restart; the log held no note text. With the
-microphone (v0.11.0 test copy, paste off): Dictate opens it and Stop transcribes; audio with no
-recognizable speech adds nothing and says so; the shortcut path records, transcribes and skips the
-paste; cancel returns to idle. Synthetic speech from the laptop's speakers never reached its
-microphone. Akshat's live test then passed on the installed v0.11.0 (2026-12-06): a sentence
-dictated into a note, Markdown export, and ordinary dictation still pasting; the dictated sentence
-lacked its final period, which the final-period rule above addresses.
+Evidence: at `d10908f6` CI passes the Windows ARM64 build, code quality (with `noteDraft.test.ts`,
+15 autosave and merge checks) and Playwright (`tests/notes.spec.ts`: 8 tests of the page in Chromium
+against a stand-in backend, with screenshots reviewed in both themes), and the Rust tests pass at
+`c5da122f`, whose Rust code is the same. That ARM64 build also ran as a hidden portable copy with
+made-up notes, driven through WebView2's local debugging port: create, title and tags, autosave,
+leaving mid-edit, search, tag filters, a stale save refused and both texts kept, trash, restore,
+delete forever (Cancel keeps the note), paging past 30 notes, and notes surviving a restart; the log
+held no note text. With the microphone (v0.11.0 test copy, paste off): Dictate opens it and Stop
+transcribes; audio with no recognizable speech adds nothing and says so; the shortcut path records,
+transcribes and skips the paste; cancel returns to idle. Synthetic speech from the laptop's speakers
+never reached its microphone. Akshat's live test then passed on the installed v0.11.0 (2026-12-06):
+a sentence dictated into a note, Markdown export, and ordinary dictation still pasting; the dictated
+sentence lacked its final period, which the final-period rule above addresses.
 
 ## Verification
 

@@ -3,7 +3,8 @@
 //! Converts spoken technical patterns into canonical developer syntax:
 //! - Keyboard shortcuts (e.g. "left alt space" -> "Left Alt + Space", "ctrl c" -> "Ctrl + C")
 //! - Casing commands (e.g. "camel case user id" -> "userId", "snake case api key" -> "api_key")
-//! - CLI flags and arguments (e.g. "double dash rebase" -> "--rebase", "minus m" -> "-m")
+//! - CLI flags and arguments (e.g. "double dash rebase" -> "--rebase", "minus m" -> "-m",
+//!   and the recognizer's glued "git commit-m" -> "git commit -m")
 //! - Technical symbols and operators (e.g. "fat arrow" -> "=>", "double equals" -> "==")
 //! - Web domains & file extensions (e.g. "google dot com" -> "google.com",
 //!   "schema dot json" -> "schema.json")
