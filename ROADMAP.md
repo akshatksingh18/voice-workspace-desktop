@@ -18,13 +18,19 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 48 (polish: consolidation, no new features).** Iteration 49 (features) is next.
+**Iteration 49 (features: a spoken "period" mid-dictation).** Iteration 50 (features) is next,
+then 51 (polish).
 
-1. Market research refreshed: Superwhisper 3.5.2 imports vocabulary and history from Wispr Flow,
-   Aqua Voice, Typeless and Willow Voice; a CSV dictionary import joins the backlog. No
-   December release from VoiceInk, Aqua or Willow turned up.
-2. Spoken punctuation module docs regrouped (marks, the recognizer's spellings, what stays a
-   word, weak cues) after Iterations 46–47 added to them (`0b86c6d6`). No behavior change.
+1. Measured first: "Thanks for the update period I will review it tomorrow" kept "period" as a
+   word on both voices; the recognizer puts no break there.
+2. `4609f613`: a bare "period" before a word that opens a clause ("I", "we", "you", "please",
+   "let's" and about 20 more) counts on its own, with Iteration 47's noun guards ("a busy period
+   for", "the trial period we", "that period we" stay); a capital at a sentence start no longer
+   counts as a name ("Done period we ship" → "Done. We ship"). The rule matches none of the
+   43,164 book sentences or the 160 saved lab outputs.
+3. Lab F117–F120 (8 clips; four nouns that stay): 8/8; formatting 225/234 (the same nine
+   misses). The 101 lab outputs identical to `119dd364`, scores unchanged; medians 1079 / 1233
+   / 1228 ms. CI green.
 
 ## Completed iterations
 
@@ -202,6 +208,8 @@ discussions, competitors, their architecture, new local models), then pick the b
 47. **Iteration 47** (features; `119dd364`, CI green): a dictation's last spoken "period" counts
     on its own unless it is a noun ("the grace period"). Formatting 217/226; the 101 lab outputs
     unchanged. Unreleased.
+48. **Iteration 48** (polish; `0b86c6d6`, CI green): market research (Superwhisper's import from
+    rivals), spoken punctuation module docs regrouped. No behavior change.
 
 ## Backlog
 
@@ -214,8 +222,6 @@ discussions, competitors, their architecture, new local models), then pick the b
    more of Akshat's own gold clips show a clear gain; the comparison's three are too few.
 3. The recognizer's glued "commit-m" for "commit dash m" (lab F109, both voices): the technical
    formatter writes "-m" only from the spoken words.
-4. A spoken "period" in mid-dictation with no other spoken mark ("update period I will review
-   it"): only the last word "period" counts alone since `119dd364`.
 
 **Other:**
 

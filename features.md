@@ -128,27 +128,29 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     beside another spoken mark (so "extend the trial period" stays), and a "Kama" and a "period"
     count each other ("Hi Sam Kama can you send the report period" → "Hi Sam, can you send the
     report."), as do two "period"s beside a layout command ("done period new paragraph … tomorrow
-    period"; a lone "First line period new line" stays). A dictation's last word "period" counts
-    on its own (`119dd364`: "Thanks for the update period" → "Thanks for the update.", which
-    then lets an earlier "period" count too) unless the word before makes it a noun: "the",
-    "a", "busy", "grace", "trial", "billing" and about 160 more, a capitalized word ("the
-    Jurassic period"), a number or a hyphenated one ("a two-week period"). A quote cue without
-    its pair ("a quote
-    unquote expert", "send me a quote") or with nothing inside ("called it quote unquote a
-    success"). "Dash" counts only beside another spoken mark too, and stays a word after "a",
-    "to" or "mad" or before "of", "to", "cam", "by", "the" and the like ("a dash of salt", "had
+    period"; a lone "First line period new line" stays). A dictation's last word "period" counts on
+    its own (`119dd364`: "Thanks for the update period" → "Thanks for the update.", which then lets
+    an earlier "period" count too), and so does a bare "period" before a word that opens a clause
+    (`4609f613`: "Thanks for the update period I will review it tomorrow" → "… update. I will …";
+    "I", "we", "you", "please", "let's" and about 20 more), unless the word before makes it a noun:
+    "the", "a", "busy", "grace", "trial", "billing" and about 160 more, a capitalized word ("the
+    Jurassic period"), a number or a hyphenated one ("a two-week period"). A quote cue without its
+    pair ("a quote unquote expert", "send me a quote") or with nothing inside ("called it quote
+    unquote a success"). "Dash" counts only beside another spoken mark too, and stays a word after
+    "a", "to" or "mad" or before "of", "to", "cam", "by", "the" and the like ("a dash of salt", "had
     to dash to the store", "a mad dash home") or before a short flag ("commit dash m"); of the
-    43,164 book sentences, the five uses before "by", "with", "at", "against" and "themselves"
-    led to those guards, and it now matches none.
+    43,164 book sentences, the five uses before "by", "with", "at", "against" and "themselves" led
+    to those guards, and it now matches none.
   - _Spoken marks win:_ a dictation that speaks a "period" skips the app's question rule for it,
     as Wispr says spoken marks override automatic ones (`1d6196a5`), and a comma spoken just
     before "new line" or another layout command is kept ("Hi Sam comma new line thanks" → "Hi
     Sam,", then "Thanks" on the next line; `81845b25`), where the recognizer's own comma there is
     dropped.
-  - _Evidence:_ on the lab's 226 spoken-formatting clips (`check_formatting.py`, synthetic speech)
-    the `119dd364` ARM64 build writes 217 as expected, all ten em-dash, ellipsis and hyphen clips,
+  - _Evidence:_ on the lab's 234 spoken-formatting clips (`check_formatting.py`, synthetic speech)
+    the `4609f613` ARM64 build writes 225 as expected, all ten em-dash, ellipsis and hyphen clips,
     all 14 layout clips, all ten bare-"quote" clips, both "dash" clips (F79) and all 12
-    last-"period" clips (F111–F116, four of them nouns that stay) included
+    last-"period" clips (F111–F116, four of them nouns that stay) and all eight mid-dictation
+    "period" clips (F117–F120, four nouns that stay) included
     (`1117e393`: 74 of the first 80; `9c1e8da5`: 110 of the first 116, now 112). Left are
     recognizer word errors ("the first" for "I" after a question twice, "ship at", "pass" for
     "passed", a name in lower case, two address mishearings), its glued "commit-m" for "commit
