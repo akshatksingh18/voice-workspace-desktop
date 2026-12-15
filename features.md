@@ -54,7 +54,9 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   this is manual, not learning.
   The sound match treats first letters that sound alike as one (C/K/Q, S/Z, G/J; main after
   v0.12.4), so "Cuba Ernets" now becomes "Kubernetes" without a Word Replacement while
-  "cabinets", "Cuban food" and "Cube nets" stay (Rust tests).
+  "cabinets", "Cuban food" and "Cube nets" stay (Rust tests). A first vowel counts as any vowel
+  (`b173518e`): "Alama" → Ollama and "Ukshut" → Akshat; lab Custom Words clips 31/36 terms with
+  12/12 controls kept; rare look-alikes such as "Alma" can become a listed "Ollama".
 - **Technical & shortcut formatting** (`audio_toolkit/technical_formatter.rs`;
   `technical_formatting_enabled`, on by default, toggle in Settings → Advanced → Transcription):
   - Shortcuts ("left alt space" → Left Alt + Space, "ctrl shift p", "alt f4", "win r", and the

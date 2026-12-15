@@ -6,8 +6,9 @@ phases stay in [todo.md](todo.md); what the app does now and its evidence stay i
 [features.md](features.md). Every third iteration is consolidation and polish only.
 
 Standing limits for the loop: work lands on `main` and CI checks it; no release, install,
-change to Akshat's installed settings, model download, meeting-notes (G2) code or screen control
-without Akshat; local speech only, English only, no Natively code.
+change to Akshat's installed settings, meeting-notes (G2) code or screen control without Akshat
+(model downloads and local testing are approved; models stay out of Git); local speech only,
+English only, no Natively code.
 
 **Priority (Akshat, December 2026): accuracy and everyday text quality first** (recognition,
 sentence punctuation, spoken corrections and small daily-use fixes); interface work comes second.
@@ -17,18 +18,18 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 33 (polish: formatting misses and features.md; `1117e393`, CI green: code quality,
-Rust tests, Windows ARM64 build).** Unreleased; not live-tested; Iteration 34 (features) is next.
+**Iteration 34 (features: Custom Words misses; `b173518e`, CI green: code quality, Rust tests,
+Windows ARM64 build).** Unreleased; not live-tested; Iteration 35 (features) is next, then 36
+(polish).
 
-1. `audio_toolkit/spoken_punctuation.rs`: the recognizer's "Kamma" counts like "Kama" (only
-   beside another spoken mark) and "semicol and" is the semicolon ("semicol" is never English).
-   Rust test cases added; "Meet Kamma at noon." stays.
-2. Measured on the `1117e393` build: 74/80 formatting clips (was 72); all 101 lab outputs
-   identical to `62b0972e`. Left on purpose: "Hi Sam Kama … period" (two weak cues, kept by an
-   existing test), "the first am" (a mishearing of "I am"), "priya" in lower case (the
-   recognizer's) and two address mishearings.
-3. features.md: the technical formatter entry rewritten as current behavior by topic (release
-   history removed); spoken punctuation evidence updated.
+1. Market research: Wispr's dictionary bulk import (1,000 entries, 60 characters a word, a very
+   large dictionary may be skipped), Sarvam's `sounds_like` misheard forms, and name matchers
+   that prefer Double Metaphone to Soundex.
+2. `audio_toolkit/text.rs`: the sound match counts a first vowel as any vowel, so "Alama" becomes
+   Ollama and "Ukshut" Akshat; Rust test cases added with controls ("Call me tomorrow.").
+3. Measured on the `b173518e` build: Custom Words clips 31/36 terms (was 28) with 12/12 controls
+   kept; all 101 lab outputs identical to `1117e393`; formatting 74/80. Rejected: accepting a
+   score equal to the threshold (catches "Quinn" but turns "Terry" into Tauri).
 
 ## Completed iterations
 
@@ -160,21 +161,25 @@ Rust tests, Windows ARM64 build).** Unreleased; not live-tested; Iteration 34 (f
     clips (Parakeet already writes money, percentages, decimals, dates and phone digits); the one
     fix spaces a time from am/pm ("5:30pm" → "5:30 pm"). Two saved recordings gained only that
     space. Unreleased.
+33. **Iteration 33** (polish; `1117e393`, CI green): the recognizer's "Kamma" counts like "Kama"
+    beside another spoken mark and "semicol and" is the semicolon; formatting clips 74/80; the
+    technical formatter entry in features.md rewritten by topic. Unreleased.
 
 ## Backlog
 
 **Accuracy and everyday text quality (first; ranked, from market-research.md):**
 
-1. Custom Words misses left on the lab's clips ("Alama" for Ollama, "vector" for pgvector,
-   "Quinn" for Qwen, "Ukshut" for Akshat, "Whisper Flow"): measure whether a looser match for
-   words outside the common-word list catches them while the 12 controls stay clean.
+1. Misheard forms for Custom Words (Sarvam's `sounds_like`, Wispr's "Correct a misspelling"):
+   offer the History edit's "Add to Custom Words" also as a fix for the exact form heard, so a
+   miss the sound match cannot reach ("Quinn" for Qwen, "Whisper Flow" for Wispr Flow) is fixed
+   from then on; measure that ordinary words stay.
 2. A second engine (Parakeet TDT v2 for speed or Canary 1B v2 for accuracy, ONNX) only once
    more of Akshat's own gold clips show a clear gain; the comparison's three are too few.
 
 **Other:**
 
 - Light cleanup preset grouping filler removal, the final period and spoken layout.
-- Selected-text voice edit (needs a local text model: download approval).
+- Selected-text voice edit (needs a local text model, now an approved download).
 
 - **Phone (Wispr Flow's iPhone keyboard).** Wispr's keyboard now records by itself once Full
   Access is on and its app has the microphone permission (it began by hopping to its app for each

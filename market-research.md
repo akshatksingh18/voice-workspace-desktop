@@ -50,7 +50,9 @@ comparable with Voice Arena's.
   troubleshooting pages put wrong words down to dictionary entries themselves (a blank
   replacement deletes the word, auto-learned entries the user never noticed, two entries that
   differ only in case); none mentions a guard that keeps vocabulary off ordinary words, which
-  this app adds for its fuzzy matching (Iteration 30).
+  this app adds for its fuzzy matching (Iteration 30). Desktop bulk import takes a CSV of words
+  or `misspelling,correction` pairs: 1,000 entries, 3 MB, 60 characters per word; another help
+  page warns that a very large dictionary can be skipped for a dictation.
 - Mic handling: ranked microphones (switches to the external one when the lid closes), virtual
   devices (Krisp, NVIDIA Broadcast), an immediate "no sound" warning, closed-lid muffling warning.
 - Hands-free by double-tapping push-to-talk; Mouse Flow (mouse buttons); rebindable cancel and
@@ -87,6 +89,13 @@ am"); PopTalk ships a rule for "scratch that" / "delete that" as its own phrase 
 local LLMs fumble "<A> no <B> instead" (meaning inverted) and "twelve actually five". Look-alikes
 that must stay: "I'll scratch that idea", "No, thanks", "wait for the build", "actually twenty
 people came".
+
+Misheard forms elsewhere: Sarvam's Dictate API takes a vocabulary of up to 1,000 words, each with
+an optional `sounds_like` list of the spellings its recognizer writes, and says it cannot bring
+back a word recognition dropped; this app's Spoken Corrections play that role, while Custom Words
+guess the misheard form with Soundex plus edit distance (a first vowel counts as any vowel since
+Iteration 34). Name matchers elsewhere prefer Double Metaphone to Soundex for C/K and PH/F
+spellings and weigh first letters more, at the cost of false matches between similar names.
 
 ## Local speech models
 
@@ -128,12 +137,14 @@ plus the app's rules already punctuate well; the remaining misses are technical 
 
 Wispr: wisprflow.ai/post/technical-challenges, wisprflow.ai/whats-new (the changelog),
 wisprflow.ai/research/voice-arena (Dictation Bench, Nov 2026), docs.wisprflow.ai (Smart Formatting &
-Backtrack; Teach Flow your words with the dictionary; Transcription suddenly got worse),
+Backtrack; Teach Flow your words with the dictionary; Transcription suddenly got worse; How do
+I bulk import dictionary items and snippets), 9to5mac.com (Canto-2, Nov 2026),
 support.microsoft.com (Dictate your documents in Word), getvoibe.com (Smart Formatting
 help), forasoft.com's Wispr Flow walkthrough, voice-list.com's June 2026 accuracy article, Wikipedia
 "Wispr Flow". Competitors: usevoicy.com and flit.fyi alternatives guides (each by a competitor),
 GitHub READMEs of VoiceInk, OpenWhispr and Handy, GitHub issues adamclark64/figg#94 and
 thirteen37/PopTalk#98. Models: Open ASR Leaderboard summaries (northflank.com, speechdata.ai,
-pinggy.io), NVIDIA NeMo word-boosting docs, sherpa-onnx hotwords docs, transcribe.cpp
-`docs/prompting.md` (handy-computer/transcribe.cpp on GitHub, 0.6.0), Hugging Face model cards of
-the two punctuation models.
+pinggy.io), docs.sarvam.ai (Dictate custom vocabulary), ml6.eu (voice AI name matching), NVIDIA
+NeMo word-boosting docs, sherpa-onnx hotwords docs, transcribe.cpp `docs/prompting.md`
+(handy-computer/transcribe.cpp on GitHub, 0.6.0), Hugging Face model cards of the two punctuation
+models.
