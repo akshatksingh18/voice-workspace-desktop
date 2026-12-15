@@ -548,12 +548,13 @@ pub fn normalize_transcription_output(text: &str) -> String {
 /// Ends an English sentence the recognizer left open with a period.
 ///
 /// The recognizer drops the final period on some clips. A period is added only
-/// when the text is at least three words and ends in a letter or digit, so short
-/// entries (a name, a search, "Thanks") and endings that look like code, a file,
-/// a link or a shortcut stay as spoken.
+/// when the text is at least three words and ends in a letter or digit (or a
+/// closing quote after one: `read "no parking".`), so short entries (a name, a
+/// search, "Thanks") and endings that look like code, a file, a link or a
+/// shortcut stay as spoken.
 pub fn ensure_final_period(text: &str) -> String {
     let trimmed = text.trim_end();
-    let Some(last) = trimmed.chars().last() else {
+    let Some(last) = trimmed.trim_end_matches('"').chars().last() else {
         return text.to_string();
     };
     if !last.is_alphanumeric() || trimmed.split_whitespace().count() < 3 {
@@ -856,6 +857,11 @@ mod tests {
             "Move the call to Thursday at 3.30."
         );
         assert_eq!(ensure_final_period("Pick option 2 "), "Pick option 2.");
+        // Lab F96: a spoken quote at the end.
+        assert_eq!(
+            ensure_final_period("The sign read \"no parking\""),
+            "The sign read \"no parking\"."
+        );
         assert_eq!(
             ensure_final_period(
                 "Shopping list.
@@ -875,6 +881,8 @@ mod tests {
             "Is it ready?",
             "That works!",
             "Send it to (Ravi)",
+            "She said \"fine.\"",
+            "Reply \"got it\".",
             "Thanks",
             "Kubernetes cluster",
             "Please open readme.md",
