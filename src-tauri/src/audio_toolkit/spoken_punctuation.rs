@@ -11,9 +11,14 @@
 //!   for "semicolon", "well-hyphen known" for "well hyphen known", and a glued
 //!   "m-" ("issue m-we") for "em dash"; a common word it capitalized after its
 //!   own break at "Kama." is lowercased again.
+//! - A bare "dash" between two words ("passed dash we") and the recognizer's
+//!   glued "tomorrow-I" for "tomorrow dash I" write an em dash ("passed—we").
+//!   Not after "a", "to" or "mad" ("a dash of salt", "had to dash"), not
+//!   before "of", "to", "cam" or a short flag ("commit dash m").
 //! - What stays a word: a word naming the mark ("remove the comma", "a question
 //!   mark", "colon cancer", "an ellipsis", "double question mark", the technical
-//!   formatter's `??`). "Period", "Kama", "Kamma" and the glued "m-" are weak:
+//!   formatter's `??`). "Period", "Kama", "Kamma", "dash" and the glued "m-"
+//!   and "-I" are weak:
 //!   they count only when the dictation speaks marks some other way, so "the
 //!   trial period ends" and "m-commerce" stay. Speaking marks means a strong cue,
 //!   two different weak ones ("Hi Sam Kama can you send the report period"), a
@@ -27,7 +32,7 @@
 use once_cell::sync::Lazy;
 use regex::Regex;
 
-use super::technical_formatter::layout_command_starts;
+use super::technical_formatter::{is_short_flag, layout_command_starts};
 
 const MARKS: &str = ",.;:!?";
 
@@ -43,12 +48,46 @@ fn is_glued_dash(token: &str) -> bool {
         && chars.next().is_some_and(|c| c.is_ascii_lowercase())
 }
 
+/// A spoken "dash" or the recognizer's glued "-I": an em dash between words.
+fn dash_at(tokens: &[&str], at: usize) -> bool {
+    let token = tokens[at];
+    let before = core(tokens[at - 1]);
+    if token == "dash" {
+        let Some(next) = tokens.get(at + 1) else {
+            return false;
+        };
+        let after = core(next);
+        return !tokens[at - 1].ends_with(|c| MARKS.contains(c))
+            && !NAMING_BEFORE.contains(&before.as_str())
+            && !DASH_VERB_OR_NOUN_BEFORE.contains(&before.as_str())
+            && !DASH_NOUN_AFTER.contains(&after.as_str())
+            && after.starts_with(|c: char| c.is_ascii_alphabetic())
+            && !is_short_flag(&after);
+    }
+    // "tomorrow-I am" as the recognizer writes "tomorrow dash I am".
+    let bare = token.trim_end_matches(|c| MARKS.contains(c));
+    bare.strip_suffix("-I")
+        .is_some_and(|word| word.len() > 2 && word.chars().all(|c| c.is_ascii_lowercase()))
+}
+
+/// Words before "dash" that make it a verb or a noun: "had to dash", "a mad dash".
+const DASH_VERB_OR_NOUN_BEFORE: &[&str] = &[
+    "to", "mad", "quick", "little", "double", "dash", "will", "can", "must", "should", "and",
+];
+
+/// Words after "dash" that make it a noun or a verb, or a CLI flag.
+const DASH_NOUN_AFTER: &[&str] = &[
+    "of", "to", "cam", "cams", "board", "boards", "for", "off", "into", "out", "away", "back",
+    "home", "across", "through", "dash", "case", "and", "or",
+];
+
 /// Internal marks: spoken quotes (both written as a straight quote),
 /// "ellipsis" (written "...") and the recognizer's glued "m-" for "em dash".
 const OPEN_QUOTE: char = '\u{201C}';
 const CLOSE_QUOTE: char = '\u{201D}';
 const ELLIPSIS: char = '\u{2026}';
 const GLUED_DASH: char = '\u{2014}';
+const DASH: char = '\u{2015}';
 
 /// Spoken cues and their marks, longest first.
 const CUES: &[(&[&str], char)] = &[
@@ -187,6 +226,11 @@ pub fn spoken_marks(text: &str) -> SpokenMarks {
         }
     }
     while at < tokens.len() {
+        if dash_at(&tokens, at) {
+            found.push((at, 1, DASH));
+            at += 1;
+            continue;
+        }
         if is_glued_dash(tokens[at]) && !NAMING_BEFORE.contains(&core(tokens[at - 1]).as_str()) {
             found.push((at, 1, GLUED_DASH));
             at += 1;
@@ -212,7 +256,9 @@ pub fn spoken_marks(text: &str) -> SpokenMarks {
     }
 
     let is_weak = |&(at, len, mark): &(usize, usize, char)| {
-        mark == GLUED_DASH || (len == 1 && WEAK_CUES.contains(&core(tokens[at]).as_str()))
+        mark == GLUED_DASH
+            || mark == DASH
+            || (len == 1 && WEAK_CUES.contains(&core(tokens[at]).as_str()))
     };
     let found = paired_quotes(found);
 
@@ -248,6 +294,8 @@ pub fn spoken_marks(text: &str) -> SpokenMarks {
     let mut capitalize = false;
     let mut open_quote = false;
     let mut lower_next = false;
+    // After a spoken "dash", the next word joins the dash: "passed—we".
+    let mut glue_next = false;
     let mut cues = found.into_iter().peekable();
     let mut index = 0;
     while index < tokens.len() {
@@ -273,6 +321,20 @@ pub fn spoken_marks(text: &str) -> SpokenMarks {
                             last.push_str(trailing);
                         }
                     }
+                    continue;
+                }
+                if mark == DASH {
+                    if tokens[at] == "dash" {
+                        if let Some(last) = out.last_mut() {
+                            last.truncate(last.trim_end_matches(|c| MARKS.contains(c)).len());
+                            last.push('—');
+                            glue_next = true;
+                        }
+                    } else {
+                        out.push(tokens[at].replacen("-I", "—I", 1));
+                    }
+                    capitalize = false;
+                    lower_next = false;
                     continue;
                 }
                 if mark == GLUED_DASH {
@@ -311,11 +373,16 @@ pub fn spoken_marks(text: &str) -> SpokenMarks {
             token.to_string()
         };
         lower_next = false;
-        out.push(if open_quote {
+        let word = if open_quote {
             format!("\"{word}")
         } else {
             word
-        });
+        };
+        match out.last_mut() {
+            Some(last) if glue_next => last.push_str(&word),
+            _ => out.push(word),
+        }
+        glue_next = false;
         capitalize = false;
         open_quote = false;
         index += 1;
@@ -546,6 +613,23 @@ mod tests {
                 "Use a well-known name.",
             ),
             ("Use a well-hyphen known name.", "Use a well-known name."),
+            // Lab F79, F106, F107: a bare "dash", and the glued "-I".
+            (
+                "It is a well-known issue dash we fixed it period.",
+                "It is a well-known issue—we fixed it.",
+            ),
+            (
+                "The build passed dash we can ship it today period.",
+                "The build passed—we can ship it today.",
+            ),
+            (
+                "Call me tomorrow-I am busy tonight period.",
+                "Call me tomorrow—I am busy tonight.",
+            ),
+            (
+                "Hi Sam comma the build passed dash we ship today.",
+                "Hi Sam, the build passed—we ship today.",
+            ),
         ] {
             assert_eq!(apply_spoken_punctuation(heard), written, "{heard}");
         }
@@ -555,6 +639,15 @@ mod tests {
             "We grew m-commerce sales.",
             "The m-learning app works period.",
             "Add a hyphen here.",
+            // A lone "dash", and the guards: lab F108–F110.
+            "The build passed dash we can ship it today.",
+            "Hi Sam, I had to dash to the store period.",
+            "Add a dash of salt, then stir period.",
+            "Run git commit dash m and push period.",
+            "Read it dash dash verbose period.",
+            "He made a mad dash home period.",
+            "The dash cam recorded it period.",
+            "My co-I and I met period.",
         ] {
             assert_eq!(apply_spoken_punctuation(text), text, "{text}");
         }

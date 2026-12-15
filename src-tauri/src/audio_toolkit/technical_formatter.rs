@@ -758,7 +758,7 @@ const NUMBER_WORDS: &[&str] = &[
 
 /// Whether `flag` can be a short option: one or two letters that are not a word, or a longer
 /// cluster no English word could be ("xvf").
-fn is_short_flag(flag: &str) -> bool {
+pub(crate) fn is_short_flag(flag: &str) -> bool {
     let lower = flag.to_ascii_lowercase();
     if lower.len() <= 2 {
         return !ENGLISH_STOP_WORDS.contains(&lower.as_str());
