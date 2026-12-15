@@ -18,8 +18,33 @@
 //! never English. A spoken "period" also keeps the app's question rule from
 //! turning its sentence into a question, and a common word the recognizer
 //! capitalized after its own break at "Kama." is lowercased again.
+//!
+//! Marks Windows voice typing has beyond Wispr's list: "ellipsis" writes
+//! "..." ("an ellipsis" stays); the recognizer's "well-hyphen known" is
+//! "well-known"; and its "issue m-we" for "issue em dash we" is "issue—we",
+//! but only beside another spoken mark, as "m-commerce" is a word.
+
+use once_cell::sync::Lazy;
+use regex::Regex;
 
 const MARKS: &str = ",.;:!?";
+
+/// Internal marks for "ellipsis" (written "...") and the recognizer's glued
+/// "m-" for a spoken em dash.
+const ELLIPSIS: char = '\u{2026}';
+const GLUED_DASH: char = '\u{2014}';
+
+/// The recognizer's "well-hyphen known" for "well hyphen known".
+static GLUED_HYPHEN: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"(?i)\b([a-z]+)-hyphen\s+([a-z])").unwrap());
+
+/// "m-we" as the recognizer writes "em dash we".
+fn is_glued_dash(token: &str) -> bool {
+    let mut chars = token.chars();
+    matches!(chars.next(), Some('m' | 'M'))
+        && chars.next() == Some('-')
+        && chars.next().is_some_and(|c| c.is_ascii_lowercase())
+}
 
 /// Internal marks for spoken quotes; both are written as a straight quote.
 const OPEN_QUOTE: char = '\u{201C}';
@@ -44,6 +69,7 @@ const CUES: &[(&[&str], char)] = &[
     (&["semicolon"], ';'),
     (&["semicol"], ';'),
     (&["colon"], ':'),
+    (&["ellipsis"], ELLIPSIS),
     (&["comma"], ','),
     (&["period"], '.'),
     (&["kama"], ','),
@@ -131,12 +157,21 @@ pub fn apply_spoken_punctuation(text: &str) -> String {
 /// The text with its spoken marks, and whether one of them is a "period" or
 /// "full stop" (the pipeline then skips its question rule).
 pub fn spoken_marks(text: &str) -> (String, bool) {
+    let joined = GLUED_HYPHEN.replace_all(text, "${1}-${2}");
+    // A spoken hyphen shows the dictation speaks its marks.
+    let spoke_hyphen = joined != text;
+    let text = joined.as_ref();
     let tokens: Vec<&str> = text.split_whitespace().collect();
 
     // A cue never opens the dictation: there is nothing to attach it to.
     let mut found: Vec<(usize, usize, char)> = Vec::new();
     let mut at = 1;
     while at < tokens.len() {
+        if is_glued_dash(tokens[at]) && !NAMING_BEFORE.contains(&core(tokens[at - 1]).as_str()) {
+            found.push((at, 1, GLUED_DASH));
+            at += 1;
+            continue;
+        }
         if let Some((len, mark)) = cue_at(&tokens, at) {
             let before = core(tokens[at - 1]);
             let after = tokens.get(at + len).map(|t| core(t)).unwrap_or_default();
@@ -149,8 +184,8 @@ pub fn spoken_marks(text: &str) -> (String, bool) {
         at += 1;
     }
 
-    let is_weak = |&(at, len, _): &(usize, usize, char)| {
-        len == 1 && WEAK_CUES.contains(&core(tokens[at]).as_str())
+    let is_weak = |&(at, len, mark): &(usize, usize, char)| {
+        mark == GLUED_DASH || (len == 1 && WEAK_CUES.contains(&core(tokens[at]).as_str()))
     };
     // Quotes only in pairs: an opening one before a closing one.
     let found: Vec<(usize, usize, char)> = found
@@ -171,6 +206,7 @@ pub fn spoken_marks(text: &str) -> (String, bool) {
         .collect();
     let speaks_marks = found.iter().any(|cue| !is_weak(cue))
         || weak_marks.len() > 1
+        || spoke_hyphen
         || speaks_parentheses(&tokens);
     let mut found = found;
     found.retain(|cue| speaks_marks || !is_weak(cue));
@@ -210,11 +246,25 @@ pub fn spoken_marks(text: &str) -> (String, bool) {
                     }
                     continue;
                 }
+                if mark == GLUED_DASH {
+                    // "issue m-we" → "issue—we".
+                    if let Some(last) = out.last_mut() {
+                        last.push('—');
+                        last.push_str(&tokens[at][2..]);
+                    }
+                    capitalize = false;
+                    lower_next = false;
+                    continue;
+                }
                 if let Some(last) = out.last_mut() {
                     // The spoken mark replaces the recognizer's own.
                     let kept = last.trim_end_matches(|c| MARKS.contains(c)).len();
                     last.truncate(kept);
-                    last.push(mark);
+                    if mark == ELLIPSIS {
+                        last.push_str("...");
+                    } else {
+                        last.push(mark);
+                    }
                 }
                 capitalize = matches!(mark, '.' | '?' | '!');
                 // "Kama." with the recognizer's own sentence break.
@@ -358,6 +408,41 @@ mod tests {
             "He's a quote unquote expert.",
             "Open quote requests close on Friday.",
             "Close quote is the last step.",
+        ] {
+            assert_eq!(apply_spoken_punctuation(text), text, "{text}");
+        }
+    }
+
+    /// Lab F81–F87, as the recognizer writes them.
+    #[test]
+    fn dashes_hyphens_and_ellipses() {
+        for (heard, written) in [
+            (
+                "It is a known issue m-we fixed it period.",
+                "It is a known issue—we fixed it.",
+            ),
+            (
+                "I was thinking ellipsis maybe not period.",
+                "I was thinking... maybe not.",
+            ),
+            (
+                "I was thinking ellipsis, maybe not period.",
+                "I was thinking... maybe not.",
+            ),
+            (
+                "Use a well-hyphen known name period.",
+                "Use a well-known name.",
+            ),
+            ("Use a well-hyphen known name.", "Use a well-known name."),
+        ] {
+            assert_eq!(apply_spoken_punctuation(heard), written, "{heard}");
+        }
+        for text in [
+            "The essay used an ellipsis to cut the quote.",
+            "Remove the ellipsis.",
+            "We grew m-commerce sales.",
+            "The m-learning app works period.",
+            "Add a hyphen here.",
         ] {
             assert_eq!(apply_spoken_punctuation(text), text, "{text}");
         }
