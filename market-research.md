@@ -43,6 +43,8 @@ comparable with Voice Arena's.
   actually 6" → "6 pm" (the unit carries over) and a review shows "Book Tuesday, actually
   Wednesday" keeping the day meant; the help page asks users to report Backtrack removing wanted
   words or ignoring clear corrections, and the AI edit can be undone from Recent Activity.
+  Wispr's site also claims "start a thought, scrap it, start over" works with no cue word; its
+  LLM pass decides, so there is no published rule to compare.
 - Auto Cleanup levels None / Light / Medium / High on the Style tab, with "Undo AI edit" restoring
   the raw words; Styles per app kind; dictionary with starred words, usage ranking and auto-add;
   rich-text snippets; Transforms (AI rewrite of selected text, beta).

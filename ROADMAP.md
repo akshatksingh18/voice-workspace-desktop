@@ -18,15 +18,19 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 36 (polish: documentation; no code change).** Iteration 37 (features) is next.
+**Iteration 37 (features: false starts without a cue).** Iteration 38 (features) is next, then
+39 (polish).
 
-1. Market research: Wispr's December changelog (iOS Continuous Dictation, Notetaker summaries
-   that separate decisions from discussion) has no dictation-accuracy, punctuation or Backtrack
-   change since Canto-2.
-2. features.md: the Spoken Corrections entry rewritten as current behavior by topic
-   (restating, dropping, swapping, what stays, recovery, evidence), with what v0.12.4 has kept
-   apart from what is only on main.
-3. CI green on main (`bca76df4`: code quality, Rust tests, Windows ARM64 build).
+1. Measured first: 10 synthetic clips (F59–F68: 6 false starts such as "Let's meet at the, let's
+   meet in the lobby", 4 repeats said on purpose). The `bca76df4` build kept every false start.
+2. `9c1e8da5` (CI green: Rust tests, Windows ARM64 build, code quality): a sentence whose first
+   two words come again within eight words, right after "the", "to", "of" or a similar word,
+   with no comma before it, keeps only the restart. Run beforehand over 43,164 public-domain book
+   sentences and 2,365 lab outputs: none changed (two book sentences did before the comma
+   condition was added).
+3. Lab: F59–F68 20/20, formatting 130/136 (the six known misses); the 101 lab outputs identical
+   to `bca76df4`, scores unchanged; medians 1070 / 1286 / 1375 ms (the last over three clips,
+   within run-to-run noise).
 
 ## Completed iterations
 
@@ -169,15 +173,16 @@ discussions, competitors, their architecture, new local models), then pick the b
     number words, a carried unit ("5 p.m., actually 6" → "6 p.m."), weekday swaps and a
     comma-less "Scratch that"; "at eleven: thirty" → "at 11:30". Correction clips 26/36 → 36/36;
     the 101 lab outputs unchanged. Unreleased.
+36. **Iteration 36** (polish, docs `d0dd1fe2`): the Spoken Corrections entry in features.md
+    rewritten by topic with v0.12.4 kept apart from main; Wispr's December changelog researched.
 
 ## Backlog
 
 **Accuracy and everyday text quality (first; ranked, from market-research.md):**
 
-1. Restarts without a cue (Wispr: "start a thought, scrap it, start over"): a sentence that
-   repeats the previous one's opening words with a different ending, said in one breath, may
-   mean the first was abandoned; measure on synthetic clips how often ordinary repetition would
-   be lost before building anything.
+1. A false start split into its own sentence ("Let's meet at the. Let's meet in the lobby."):
+   within one sentence it is handled since `9c1e8da5`, and all 12 synthetic clips came out as
+   one sentence; build it only if History or live tests show the split form.
 2. A second engine (Parakeet TDT v2 for speed or Canary 1B v2 for accuracy, ONNX) only once
    more of Akshat's own gold clips show a clear gain; the comparison's three are too few.
 

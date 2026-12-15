@@ -157,7 +157,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   English only; opt-in in v0.12.4, on for new installs on main after it; not live-tested).
   v0.12.4 has the restating cues, "Scratch that" and the in-place "7 pm, sorry, 6 pm"; the rest
   (Wispr-style Backtrack: "Wait,", follow-on cues, swaps without commas, number-only sentences,
-  "Never mind", number words, units, weekdays) is on main, unreleased. Within one recording,
+  "Never mind", number words, units, weekdays, false starts) is on main, unreleased. Within one recording,
   before filler removal:
   - _Restating:_ a sentence that opens with "Sorry,", "I mean,", "No wait,", "Wait,",
     "Correction:" or "Actually," replaces the sentence before it when it restates it (two or more
@@ -177,6 +177,14 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     thousand.") replaces the last number of the sentence before, keeping its unit unless a new
     one is said. A cue inside a sentence ("7pm sorry, let's meet at 6 pm", as the recognizer
     often writes it) works only for a number or a negation.
+  - _False starts without a cue_ (`9c1e8da5`): "Let's meet at the, let's meet in the lobby."
+    and "I want to, I want to ship it today." keep only the restart: the sentence's first two
+    words come again within eight words, right after a word that cannot end a thought ("the",
+    "to", "of", "with", …), and no comma comes before that word. Repeats said on purpose ("Turn
+    it on, turn it on now.", "Check the logs, check the metrics") and prose such as "The same
+    Sydney, with the same luck." stay. Before building it, the rule was run over 43,164
+    sentences from eight public-domain books and the lab's 2,365 saved outputs: with the comma
+    condition it changed none of them (two book sentences without it).
   - _What stays:_ any other cue with no comma after it ("Sorry I missed your call"), a cue before
     something else, a question before the repair, and look-alikes such as "I actually enjoyed the
     talk", "Wait for the build", "No, thanks" and "I'll scratch that idea".
@@ -190,7 +198,8 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   - _Evidence:_ Rust tests cover the lab's C01–C08 (both forms of C02), the recognizer's wording
     of them and of the F-series clips, other repairs and the look-alikes. Lab F41–F58 (13 repairs,
     5 look-alikes, synthetic speech): 36/36 on `bca76df4` (26/36 on `b173518e`, before number
-    words, the comma-less "Scratch that", the carried unit and weekdays). Hidden copies of the
+    words, the comma-less "Scratch that", the carried unit and weekdays). F59–F68 (6 false
+    starts, 4 deliberate repeats): 20/20 on `9c1e8da5`, where `bca76df4` kept every false start. Hidden copies of the
     `6b5cefca` build returned all eight C01–C08 clips as expected with the switch on and unchanged
     with it off; the `1d89b613` build stored the words said for C01, C03 and an "Um, …" variant
     (none for C06) and History showed them. The dictation path that saves them is covered only by
