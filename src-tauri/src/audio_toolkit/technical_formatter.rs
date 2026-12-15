@@ -105,7 +105,10 @@ const LAYOUT_NOUN_CUES: &[&str] = &[
     "first", "second", "third", "fourth", "fifth", "last", "next", "final", "previous", "new",
 ];
 
-static PAREN_ATTACH: Lazy<Regex> = Lazy::new(|| Regex::new(r"(\b[a-zA-Z0-9_]+)\s+\(").unwrap());
+/// A call such as "getUserDetails ()" or "foo (x)" loses the space before its
+/// parenthesis; prose such as "the fix (see the log)" keeps it.
+static PAREN_ATTACH: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"(\b[a-zA-Z0-9_]+)\s+\(([^\s()]*\))").unwrap());
 
 static CODE_SYMBOLS: Lazy<Vec<(Regex, &'static str)>> = Lazy::new(|| {
     vec![
@@ -913,7 +916,7 @@ pub fn format_spoken_parens(text: &str) -> String {
     for (pattern, replacement) in CLEAN_PAREN_SPACES.iter() {
         formatted = pattern.replace_all(&formatted, *replacement).to_string();
     }
-    formatted = PAREN_ATTACH.replace_all(&formatted, "$1(").to_string();
+    formatted = PAREN_ATTACH.replace_all(&formatted, "$1($2").to_string();
     formatted
 }
 
@@ -1193,6 +1196,17 @@ mod tests {
                 "Function camel case get user details open paren close paren"
             ),
             "Function getUserDetails()"
+        );
+        assert_eq!(
+            apply_technical_formatting("Call foo open paren x close paren now."),
+            "Call foo(x) now."
+        );
+        // Lab F75: a remark in parentheses keeps its space.
+        assert_eq!(
+            apply_technical_formatting(
+                "The fix open parenthesis see the log close parenthesis is ready."
+            ),
+            "The fix (see the log) is ready."
         );
         assert_eq!(
             apply_technical_formatting("Set snake case auth token to null."),

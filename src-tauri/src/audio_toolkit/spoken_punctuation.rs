@@ -1,6 +1,8 @@
 //! Spoken punctuation words, as Wispr Flow documents them: "comma", "period"
 //! or "full stop", "question mark", "exclamation point" or "exclamation mark",
-//! "colon" and "semicolon" become the mark. English only.
+//! "colon" and "semicolon" become the mark. English only. "Open quote … close
+//! quote" (or "end quote", "unquote") wraps the words between in straight
+//! quotes when both are said.
 //!
 //! The recognizer writes these as words, sometimes with its own marks around
 //! them ("milk, comma, eggs"); those give way to the spoken mark. A word that
@@ -8,14 +10,30 @@
 //! cancer", "double question mark" (the technical formatter's `??`). "Period"
 //! counts only when the dictation also speaks another mark, so "the trial
 //! period ends" and "extend the trial period" stay. The recognizer often
-//! writes "comma" as "Kama" or "Kamma"; those count on the same terms. It
-//! sometimes writes "semicolon" as "semicol and", which is never English.
+//! writes "comma" as "Kama" or "Kamma"; those count on the same terms, and a
+//! "Kama" and a "period" in one dictation count each other ("Hi Sam Kama can
+//! you send the report period"). A spoken quote pair or "open parenthesis …
+//! close parenthesis" (written by the technical formatter) counts as speaking
+//! marks too. It sometimes writes "semicolon" as "semicol and", which is
+//! never English.
 
 const MARKS: &str = ",.;:!?";
+
+/// Internal marks for spoken quotes; both are written as a straight quote.
+const OPEN_QUOTE: char = '\u{201C}';
+const CLOSE_QUOTE: char = '\u{201D}';
 
 /// Spoken cues and their marks, longest first.
 const CUES: &[(&[&str], char)] = &[
     (&["question", "mark"], '?'),
+    (&["open", "quote"], OPEN_QUOTE),
+    (&["open", "quotes"], OPEN_QUOTE),
+    (&["begin", "quote"], OPEN_QUOTE),
+    (&["close", "quote"], CLOSE_QUOTE),
+    (&["close", "quotes"], CLOSE_QUOTE),
+    (&["end", "quote"], CLOSE_QUOTE),
+    (&["end", "quotes"], CLOSE_QUOTE),
+    (&["unquote"], CLOSE_QUOTE),
     (&["exclamation", "point"], '!'),
     (&["exclamation", "mark"], '!'),
     (&["full", "stop"], '.'),
@@ -118,7 +136,27 @@ pub fn apply_spoken_punctuation(text: &str) -> String {
     let is_weak = |&(at, len, _): &(usize, usize, char)| {
         len == 1 && WEAK_CUES.contains(&core(tokens[at]).as_str())
     };
-    let speaks_marks = found.iter().any(|cue| !is_weak(cue));
+    // Quotes only in pairs: an opening one before a closing one.
+    let found: Vec<(usize, usize, char)> = found
+        .iter()
+        .enumerate()
+        .filter(|&(index, cue)| match cue.2 {
+            OPEN_QUOTE => found[index..].iter().any(|later| later.2 == CLOSE_QUOTE),
+            CLOSE_QUOTE => found[..index].iter().any(|earlier| earlier.2 == OPEN_QUOTE),
+            _ => true,
+        })
+        .map(|(_, cue)| *cue)
+        .collect();
+
+    let weak_marks: std::collections::BTreeSet<char> = found
+        .iter()
+        .filter(|cue| is_weak(cue))
+        .map(|cue| cue.2)
+        .collect();
+    let speaks_marks = found.iter().any(|cue| !is_weak(cue))
+        || weak_marks.len() > 1
+        || speaks_parentheses(&tokens);
+    let mut found = found;
     found.retain(|cue| speaks_marks || !is_weak(cue));
     if found.is_empty() {
         return text.to_string();
@@ -126,12 +164,34 @@ pub fn apply_spoken_punctuation(text: &str) -> String {
 
     let mut out: Vec<String> = Vec::with_capacity(tokens.len());
     let mut capitalize = false;
+    let mut open_quote = false;
     let mut cues = found.into_iter().peekable();
     let mut index = 0;
     while index < tokens.len() {
         if let Some(&(at, len, mark)) = cues.peek() {
             if at == index {
                 cues.next();
+                index += len;
+                if mark == OPEN_QUOTE {
+                    open_quote = true;
+                    // "Open quote fine" at a sentence start: "Fine".
+                    capitalize |= tokens[at].starts_with(char::is_uppercase);
+                    continue;
+                }
+                if mark == CLOSE_QUOTE {
+                    if let Some(last) = out.last_mut() {
+                        // "it close quote." keeps the recognizer's period
+                        // after the quote unless a mark is already there.
+                        let ends_marked = last.ends_with(|c| MARKS.contains(c));
+                        last.push('"');
+                        let said = tokens[at + len - 1];
+                        let trailing = &said[said.trim_end_matches(|c| MARKS.contains(c)).len()..];
+                        if !ends_marked {
+                            last.push_str(trailing);
+                        }
+                    }
+                    continue;
+                }
                 if let Some(last) = out.last_mut() {
                     // The spoken mark replaces the recognizer's own.
                     let kept = last.trim_end_matches(|c| MARKS.contains(c)).len();
@@ -139,20 +199,37 @@ pub fn apply_spoken_punctuation(text: &str) -> String {
                     last.push(mark);
                 }
                 capitalize = matches!(mark, '.' | '?' | '!');
-                index += len;
                 continue;
             }
         }
         let token = tokens[index];
-        out.push(if capitalize {
+        let word = if capitalize {
             capitalize_first(token)
         } else {
             token.to_string()
+        };
+        out.push(if open_quote {
+            format!("\"{word}")
+        } else {
+            word
         });
         capitalize = false;
+        open_quote = false;
         index += 1;
     }
     out.join(" ")
+}
+
+/// Whether "open paren(thesis)" is said and later closed.
+fn speaks_parentheses(tokens: &[&str]) -> bool {
+    let words: Vec<String> = tokens.iter().map(|token| core(token)).collect();
+    let is_paren = |word: &str| matches!(word, "paren" | "parenthesis" | "parentheses");
+    let said = |verb: &str| {
+        words
+            .windows(2)
+            .position(|pair| pair[0] == verb && is_paren(&pair[1]))
+    };
+    matches!((said("open"), said("close")), (Some(open), Some(close)) if open < close)
 }
 
 #[cfg(test)]
@@ -198,6 +275,29 @@ mod tests {
             ),
             ("Ship it full stop", "Ship it."),
             ("Wait semi colon then go.", "Wait; then go."),
+            // Lab F01 and F69: a "Kama" and a "period" count each other.
+            (
+                "Hi Sam Kama can you send the report period?",
+                "Hi Sam, can you send the report.",
+            ),
+            (
+                "Hi Omar Kama the build passed period.",
+                "Hi Omar, the build passed.",
+            ),
+            // Lab F74, F75 (parentheses are the technical formatter's).
+            (
+                "She said open quote ship it close quote and left period.",
+                "She said \"ship it\" and left.",
+            ),
+            ("Reply open quote got it close quote.", "Reply \"got it\"."),
+            (
+                "He called it quote unquote done, end quote. Open quote fine, end quote.",
+                "He called it quote unquote done, end quote. \"Fine,\"",
+            ),
+            (
+                "The fix open parenthesis see the log close parenthesis is ready period.",
+                "The fix open parenthesis see the log close parenthesis is ready.",
+            ),
         ] {
             assert_eq!(apply_spoken_punctuation(heard), written, "{heard}");
         }
@@ -224,7 +324,10 @@ mod tests {
             "Kama Sutra",
             "Meet Kama at noon.",
             "Meet Kamma at noon.",
-            "Hi Sam Kama can you send the report period",
+            "Send the report period",
+            "He's a quote unquote expert.",
+            "Open quote requests close on Friday.",
+            "Close quote is the last step.",
         ] {
             assert_eq!(apply_spoken_punctuation(text), text, "{text}");
         }
