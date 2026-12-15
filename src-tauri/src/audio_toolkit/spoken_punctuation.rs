@@ -8,7 +8,8 @@
 //! cancer", "double question mark" (the technical formatter's `??`). "Period"
 //! counts only when the dictation also speaks another mark, so "the trial
 //! period ends" and "extend the trial period" stay. The recognizer often
-//! writes "comma" as "Kama"; that counts on the same terms.
+//! writes "comma" as "Kama" or "Kamma"; those count on the same terms. It
+//! sometimes writes "semicolon" as "semicol and", which is never English.
 
 const MARKS: &str = ",.;:!?";
 
@@ -19,16 +20,19 @@ const CUES: &[(&[&str], char)] = &[
     (&["exclamation", "mark"], '!'),
     (&["full", "stop"], '.'),
     (&["semi", "colon"], ';'),
+    (&["semicol", "and"], ';'),
     (&["semicolon"], ';'),
+    (&["semicol"], ';'),
     (&["colon"], ':'),
     (&["comma"], ','),
     (&["period"], '.'),
     (&["kama"], ','),
+    (&["kamma"], ','),
 ];
 
 /// Cues that count only beside another spoken mark: they are ordinary words
-/// too ("the trial period", the name Kama).
-const WEAK_CUES: &[&str] = &["period", "kama"];
+/// too ("the trial period", the names Kama and Kamma).
+const WEAK_CUES: &[&str] = &["period", "kama", "kamma"];
 
 /// Words before a cue that make it the name of the mark.
 const NAMING_BEFORE: &[&str] = &[
@@ -183,6 +187,11 @@ mod tests {
             ),
             ("Thanks comma Priya exclamation mark.", "Thanks, Priya!"),
             ("Thanks Kama Priya exclamation mark.", "Thanks, Priya!"),
+            ("Thanks, Kamma Priya exclamation mark.", "Thanks, Priya!"),
+            (
+                "It works semicol and the tests are green period.",
+                "It works; the tests are green.",
+            ),
             (
                 "Can you call me back question mark I am free after 5 period?",
                 "Can you call me back? I am free after 5.",
@@ -214,6 +223,7 @@ mod tests {
             "Comma is my favourite mark.",
             "Kama Sutra",
             "Meet Kama at noon.",
+            "Meet Kamma at noon.",
             "Hi Sam Kama can you send the report period",
         ] {
             assert_eq!(apply_spoken_punctuation(text), text, "{text}");
