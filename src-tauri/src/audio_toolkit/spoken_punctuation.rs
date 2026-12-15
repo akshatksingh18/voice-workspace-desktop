@@ -820,6 +820,11 @@ mod tests {
                 "Use a well-known name.",
             ),
             ("Use a well-hyphen known name.", "Use a well-known name."),
+            // "m-learning" stays; the last "period" counts alone.
+            (
+                "The m-learning app works period.",
+                "The m-learning app works.",
+            ),
             // Lab F79, F106, F107: a bare "dash", and the glued "-I".
             (
                 "It is a well-known issue dash we fixed it period.",
@@ -844,7 +849,6 @@ mod tests {
             "The essay used an ellipsis to cut the quote.",
             "Remove the ellipsis.",
             "We grew m-commerce sales.",
-            "The m-learning app works period.",
             "Add a hyphen here.",
             // A lone "dash", and the guards: lab F108–F110.
             "The build passed dash we can ship it today.",
