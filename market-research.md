@@ -63,8 +63,11 @@ comparable with Voice Arena's.
 - Hands-free by double-tapping push-to-talk; Mouse Flow (mouse buttons); rebindable cancel and
   Enter; dark mode; Notetaker (bot-free meetings, Mac Aug, Windows Sep, iOS Nov). December
   changelog: iOS Continuous Dictation (off by default, ends when the app closes) and Notetaker
-  summaries that separate what was decided from what was discussed; no dictation-accuracy,
-  punctuation or Backtrack entries since Canto-2 (Nov 24).
+  summaries that separate what was decided from what was discussed; Dec 3, a Cloud Sync control
+  for whether transcripts and audio are stored on Wispr's servers (this app stores nothing off
+  the device); Dec 1 (PricingSaaS), MCP and app connectors added to Pro and the Growth seat split
+  into $18 Limited and $26 Full; no dictation-accuracy, punctuation or Backtrack entries since
+  Canto-2 (Nov 24).
 
 **What went wrong (useful lessons).** Jun–Jul 2026: months of complaints about choppy punctuation,
 missed course corrections and words swapped for ones never said. Wispr's stated causes: an Auto
@@ -102,15 +105,19 @@ Across six built-in dictation tools (Mac, iPhone, Windows voice typing, Word Dic
 Docs, Gboard; Laxis cheat sheet, Sep 2026), only "period", "comma", "question mark" and "new
 line" are on every list and "new paragraph" on five; capital-letter and delete commands differ
 everywhere ("caps on", "cap", "capitalize …"; "scratch that", "delete that", "delete …").
-Mac and iPhone open a quote with a bare "quote", which this app leaves as a word ("a quote
-unquote expert"). Lab F88–F94 cover this app's layout commands (`38223d5a`).
+Mac and iPhone open a quote with a bare "quote"; this app does too since `e3a6e672`, pairing it
+with the next "end quote" and leaving "a quote unquote expert" as words. Lab F88–F94 cover this
+app's layout commands (`38223d5a`).
 
 Self-correction elsewhere: VoiceInk turns "The call is at nine. Actually, wait, eleven thirty."
 into "The call is at 11:30."; FluidVoice reaches back across a sentence ("Sorry, I meant 9:30
 am"); PopTalk ships a rule for "scratch that" / "delete that" as its own phrase and found that
 local LLMs fumble "<A> no <B> instead" (meaning inverted) and "twelve actually five". Look-alikes
 that must stay: "I'll scratch that idea", "No, thanks", "wait for the build", "actually twenty
-people came".
+people came". None of these documents a rule for a name swapped mid-sentence ("flying to Boston,
+sorry, Denver"); Wispr says only that the correction stays when the speaker changes their mind,
+and its LLM decides. This app's narrow rule for it (`5379bff9`) leaves a bare "no" out, because
+"Oh no, Joe" is ordinary speech.
 
 Misheard forms elsewhere: Sarvam's Dictate API takes a vocabulary of up to 1,000 words, each with
 an optional `sounds_like` list of the spellings its recognizer writes, and says it cannot bring
@@ -165,7 +172,8 @@ and diyai.io's Wispr Flow review (Backtrack examples), support.microsoft.com (Di
 in Word; Use voice typing to talk instead of type on your PC), getvoibe.com (Smart Formatting help),
 forasoft.com's Wispr Flow walkthrough, voice-list.com's June 2026 accuracy article, Wikipedia "Wispr
 Flow". Competitors: usevoicy.com and flit.fyi alternatives guides (each by a competitor), laxis.com
-("Dictation Commands: The Cross-Platform Cheat Sheet", Sep 2026), GitHub
+("Dictation Commands: The Cross-Platform Cheat Sheet", Sep 2026), roadmap.wisprflow.ai/changelog
+and pricingsaas.com (Wispr's December changes), GitHub
 READMEs of VoiceInk, OpenWhispr and Handy, GitHub issues adamclark64/figg#94 and
 thirteen37/PopTalk#98. Models: Open ASR Leaderboard summaries (northflank.com, speechdata.ai,
 pinggy.io), docs.sarvam.ai (Dictate custom vocabulary), ml6.eu (voice AI name matching), NVIDIA NeMo

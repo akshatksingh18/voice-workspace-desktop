@@ -5,7 +5,8 @@
 //! - Casing commands (e.g. "camel case user id" -> "userId", "snake case api key" -> "api_key")
 //! - CLI flags and arguments (e.g. "double dash rebase" -> "--rebase", "minus m" -> "-m")
 //! - Technical symbols and operators (e.g. "fat arrow" -> "=>", "double equals" -> "==")
-//! - Web domains & file extensions (e.g. "google dot com" -> "google.com", "schema dot json" -> "schema.json")
+//! - Web domains & file extensions (e.g. "google dot com" -> "google.com",
+//!   "schema dot json" -> "schema.json")
 //! - Email addresses and web paths (e.g. "priya at gmail dot com" -> "priya@gmail.com",
 //!   "example dot com slash docs" -> "example.com/docs")
 //! - Technical terminology capitalization (e.g. "github" -> "GitHub", "oauth" -> "OAuth")

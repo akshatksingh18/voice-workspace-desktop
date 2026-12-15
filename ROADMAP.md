@@ -18,18 +18,14 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 44 (features: a name swapped in mid-sentence).** Iteration 45 (polish) is next.
+**Iteration 45 (polish: consolidation, no new features).** Iteration 46 (features) is next.
 
-1. Measured first: Spoken Corrections swapped numbers and weekdays in place, but "flying to
-   Boston, sorry, Denver", "invite Priya, or rather Maya, to the call" and "moves to March, I
-   mean April" came out unchanged.
-2. `5379bff9`: a capitalized word in mid-sentence (after a lowercase word), a clear cue ("I
-   mean", "or rather", "no wait", "correction", "sorry" with a comma) and another capitalized
-   word swap; "Thanks John, sorry I missed your call" stays. Over 43,164 book sentences it
-   changed one, itself a correction.
-3. Lab F100–F105 (12 clips): 12/12 once F104 accepts Zira's "Thanks, John. Sorry …";
-   formatting 196/204 (the same eight misses); the 101 lab outputs identical to `e3a6e672`,
-   scores unchanged; medians 1046 / 1146 / 994 ms. CI green.
+1. Market research refreshed: Wispr's December changelog (a Cloud Sync control for stored
+   transcripts and audio; MCP connectors on Pro) brings no dictation-accuracy, punctuation or
+   Backtrack change; no app documents a rule for names swapped mid-sentence. The stale line
+   saying this app leaves a bare "quote" as a word is corrected.
+2. Spoken repair module docs rewritten into one bullet per kind of repair, and a long
+   technical-formatter doc line wrapped. No behavior change.
 
 ## Completed iterations
 
@@ -196,6 +192,9 @@ discussions, competitors, their architecture, new local models), then pick the b
 43. **Iteration 43** (features; `80ed1a40`, `e3a6e672`, CI green): Mac and iPhone's bare "quote
     … end quote", quotes paired in order, the final period after a closing quote. New clips
     10/10, formatting 184/192; the 101 lab outputs unchanged. Unreleased.
+44. **Iteration 44** (features; `5379bff9`, CI green): a name or month swapped in mid-sentence
+    ("flying to Boston, sorry, Denver"). New clips 12/12, formatting 196/204; the 101 lab outputs
+    unchanged; one of 43,164 book sentences changed, itself a correction. Unreleased.
 
 ## Backlog
 

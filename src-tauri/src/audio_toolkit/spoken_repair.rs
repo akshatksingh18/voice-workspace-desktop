@@ -10,18 +10,21 @@
 //!   number or a negation, because it so often just starts a sentence.
 //! - "Scratch that." on its own removes the sentence before it, and "Scratch
 //!   that, book the train." replaces it, as does "Scratch that book the
-//!   train." without the comma when it opens like the sentence. "Never mind." and "Forget that." on
-//!   their own remove it too, but only with more said after them and not
-//!   after a question ("Can you send it? Never mind. I found it." stays).
-//! - "7 pm, sorry, 6 pm" or "coffee at 2 actually 3" inside a sentence swaps
-//!   the number ("5 pm, actually 6" keeps the "pm"), "Tuesday, actually
-//!   Wednesday" swaps the day, "flying to Boston, sorry, Denver" or "invite
-//!   Priya, or rather Maya, to the call" swaps a name (a capitalized word in
-//!   mid-sentence, after a lowercase word, with "I mean", "or rather", "no
-//!   wait", "correction" or "sorry" plus a comma), and a number said again on its own after a cue ("Actually,
-//!   wait, 11:30." or "No, 6.") replaces the last number of the sentence
-//!   before (not after a question). Numbers said as words count too ("five
-//!   thousand", the recognizer's "eleven: thirty").
+//!   train." without the comma when it opens like the sentence. "Never mind."
+//!   and "Forget that." on their own remove it too, but only with more said
+//!   after them and not after a question ("Can you send it? Never mind. I
+//!   found it." stays).
+//! - Inside a sentence, a value and the value meant swap in place: a number
+//!   ("7 pm, sorry, 6 pm", "coffee at 2 actually 3"; "5 pm, actually 6" keeps
+//!   the "pm"), a weekday ("Tuesday, actually Wednesday") or a name ("flying
+//!   to Boston, sorry, Denver", "invite Priya, or rather Maya, to the call").
+//!   A name is a capitalized word after a lowercase one, and only "I mean",
+//!   "or rather", "no wait", "correction" and "sorry" with a comma swap it,
+//!   so "Thanks John, sorry I missed it" stays.
+//! - A number said again on its own after a cue ("Actually, wait, 11:30." or
+//!   "No, 6.") replaces the last number of the sentence before (not after a
+//!   question). Numbers said as words count too ("five thousand", the
+//!   recognizer's "eleven: thirty").
 //! - A false start with no cue, "Let's meet at the, let's meet in the lobby."
 //!   or "I want to, I want to ship it today.", keeps only the restart: the
 //!   sentence's first two words come again within eight words, right after a
@@ -463,7 +466,8 @@ fn clause(text: &str) -> &str {
     text.split(',').next().unwrap_or(text)
 }
 
-/// "7 pm, sorry, 6 pm, and …" → "6 pm and …"; "5 pm, actually 6" → "6 pm".
+/// "7 pm, sorry, 6 pm, and …" → "6 pm and …"; "5 pm, actually 6" → "6 pm";
+/// then weekdays, then names ("to Boston, sorry, Denver" → "to Denver").
 fn repair_inline(sentence: &str) -> String {
     let swapped = swap_inline(&INLINE_REPAIR, sentence);
     let swapped = swap_inline(&DAY_REPAIR, &swapped);
