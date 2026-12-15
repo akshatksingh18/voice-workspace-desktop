@@ -193,9 +193,13 @@ repair need independent tests. OpenWhispr's pinned prompt/failure fallback is a 
 validated drop-in. A small local text-model/Windows runtime test is approved from official
 GitHub/Hugging Face. No inference server or cleanup is configured in Handy; keep the experiment
 separate and default cleanup off unless speed/meaning/fallback gates independently pass.
-The tested Qwen3-0.6B Q8 configuration failed explicit time repairs and clause preservation;
-therefore no Handy adapter/cleanup activation follows. Benchmark helper lifecycle/inputs are
-owned by the lab's `scripts/benchmark-cleanup.ps1` and `setup.md`; it is not a production background service.
+The generic Qwen3-0.6B Q8 configuration failed explicit time repairs and clause preservation.
+Superwhisper's S1-mini behind a messy-text gate and a format guard passed the lab's messy and
+clean checks and is the chosen design (ROADMAP accuracy item 1: gate and guard in
+`audio_toolkit/`, a dedicated provider path in `actions.rs`, an app-managed loopback llama.cpp
+server, opt-in download, off by default); none of it is built yet. Benchmark helpers
+(`scripts/benchmark-cleanup.ps1`, `cleanup_bench.py`, `cleanup_gate.py`) live in the lab and are
+not production services.
 
 The converter remains recoverable code, not an active product requirement: its script fixtures
 passed, but the user's live Hindi result failed meaning/translation expectations. Reintroducing

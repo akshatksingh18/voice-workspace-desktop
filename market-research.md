@@ -193,6 +193,21 @@ LICENSE and NOTICE, so a separate download with those files is allowed. Reviews 
 local mode describe the same pairing this app would have: Parakeet recognition, then a local
 cleanup model, with nothing leaving the machine.
 
+Other open cleanup models (Hugging Face model cards, self-reported, December 2026):
+
+- Quill (Quobi): Qwen3.5 fine-tunes at 0.8B, 2B and 4B, Apache-2.0, GGUF Q4_K_M (0.8B is about
+  505 MB). Claims fillers, punctuation and capitals, self-corrections, false starts and stutters;
+  no numbers published. It runs on the same llama.cpp server, so it is the natural second
+  candidate for the lab's `cleanup_gate.py` against S1-mini.
+- mumble-cleanup: a Qwen2.5-0.5B LoRA, Apache-2.0, with an int8 ONNX build; trained on 688
+  synthetic pairs, no results published.
+- LC-lfm2.5-350m: a LiquidAI LFM2.5-350M fine-tune (course corrections 13/16 on its own judged
+  set) under the lfm-open license and only as an MLX (Apple) build, so not usable here as is.
+
+AssemblyAI's Voice Standard Bench has a dictation-cleanup task (synthetic set; exact match, WER,
+punctuation, capitals, commands; Oct 2026), but it does not score filler removal or
+self-corrections, so it cannot rank models for messy speech.
+
 ## Sources
 
 Wispr: wisprflow.ai/post/technical-challenges, wisprflow.ai/whats-new (the changelog),
@@ -205,7 +220,8 @@ forasoft.com's Wispr Flow walkthrough, voice-list.com's June 2026 accuracy artic
 Flow". Competitors: usevoicy.com and flit.fyi alternatives guides (each by a competitor), laxis.com
 ("Dictation Commands: The Cross-Platform Cheat Sheet", Sep 2026), roadmap.wisprflow.ai/changelog
 and pricingsaas.com (Wispr's December changes), superwhisper.com/changelog and
-superwhisper.com/blog/s1, GitHub
+superwhisper.com/blog/s1, Hugging Face model cards of Quobi/Quill, adikuma/mumble-cleanup and
+vasanth009/LC-lfm2.5-350m, assemblyai.com/blog/best-llms-dictation-cleanup, GitHub
 READMEs of VoiceInk, OpenWhispr and Handy, GitHub issues adamclark64/figg#94 and
 thirteen37/PopTalk#98. Models: Open ASR Leaderboard summaries (northflank.com, speechdata.ai,
 pinggy.io), docs.sarvam.ai (Dictate custom vocabulary), ml6.eu (voice AI name matching), NVIDIA NeMo

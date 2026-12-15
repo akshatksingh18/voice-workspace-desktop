@@ -18,21 +18,15 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 56 (features: cleanup gate and format guard, lab).** Iteration 57 (polish) is next,
-then 58 (features): the gate and guard in Rust (backlog item 1, first step).
+**Iteration 57 (polish: no new features).** Iteration 58 (features) is next: the gate and guard
+in Rust (backlog item 1, first step).
 
-1. The app already has an LLM post-processing path (`actions.rs`), including a "Custom"
-   OpenAI-compatible provider with an editable local URL; it sends the prompt and text as one
-   message, while S1-mini needs its exact system prompt and a control line, so it needs its own
-   provider path.
-2. Lab `cleanup_gate.py`: a gate sends text to S1-mini only when it looks messy (a filler, a
-   correction cue, a repeated phrase, "gonna", a 12-word sentence with no inner punctuation, a
-   greeting with a sign-off), and a guard puts back the app's time and number style and keeps the
-   app's text when the model added a word.
-3. Messy clips: app alone 7/28, S1-mini on everything 18/28, gate and guard 17/28. Clean synthetic
-   clips changed: 14/78 → 2/78 (only "um" removed from E04, whose fixture keeps it). The gate fires
-   on 6 of 78 clean texts. A greeting alone as the email cue turned a casual message into an email,
-   so the email context needs a sign-off too. Details: lab performance.md.
+1. CI green on `ea88b89f`. Market research refreshed: no Wispr or Superwhisper release since late
+   November; three more open cleanup models (Quill 0.8B, Apache-2.0, GGUF, the second candidate;
+   mumble-cleanup; LC-lfm2.5, Apple-only); AssemblyAI's cleanup benchmark does not score fillers or
+   self-corrections.
+2. product-framework.md and architecture.md still called local cleanup "not adopted" from the
+   October Qwen3-0.6B test; they now name the measured S1-mini design and that it is not built.
 
 ## Completed iterations
 
@@ -234,6 +228,9 @@ then 58 (features): the gate and guard in Rust (backlog item 1, first step).
 55. **Iteration 55** (features; `97deb434`, CI green): a repaired false start keeps the abandoned
     start's lowercase words when the recognizer capitalizes the restart ("Let's Meet in the
     lobby"). Messy clips 5/28 → 7/28; the 101 lab outputs unchanged. Unreleased.
+56. **Iteration 56** (features, lab only; lab `134409f`): a messy-text gate and a format guard
+    around S1-mini: messy clips 17/28 exact (7/28 for the rules), clean text left alone. No app
+    code changed.
 
 ## Backlog
 
@@ -243,7 +240,8 @@ then 58 (features): the gate and guard in Rust (backlog item 1, first step).
    Lab-proven design (Iterations 53 and 56): Superwhisper's S1-mini behind a messy-text gate and a
    format guard, 17/28 messy clips exact against 7/28 for the rules, with clean text left alone
    and about 0.55 s on the Snapdragon CPU only when the gate fires. The same model later gives
-   topic-shift paragraphs and selected-text voice edit. Steps:
+   topic-shift paragraphs and selected-text voice edit. Quill 0.8B (Apache-2.0, GGUF) gets the
+   same lab run before the provider step. Steps:
    - Port the gate and guard to Rust (`audio_toolkit/cleanup_gate.rs`) with the lab's cases as
      unit tests; no model needed, testable on CI.
    - A "Local cleanup (S1-mini)" provider path in `actions.rs`: its exact system prompt and the
