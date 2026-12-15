@@ -62,7 +62,8 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   - Shortcuts ("left alt space" → Left Alt + Space, "ctrl shift p", "alt f4", "win r", and the
     recognizer's own "Ctrl-Shift-P"), casing commands (`camel case`, `snake case`, `kebab case`,
     `constant case`, `pascal case`, `dot case`), CLI flags ("double dash flag" → `--flag`,
-    "minus m" → `-m`), operators ("fat arrow" → `=>`, "double equals" → `==`, "logical and" →
+    "minus m" → `-m`, and the recognizer's glued "git commit-m" → `git commit -m` once a program
+    such as git, npm or ls is named in the sentence; `55abc7b8`), operators ("fat arrow" → `=>`, "double equals" → `==`, "logical and" →
     `&&`), domains and file names ("google dot com", "schema dot json"), and developer casing
     (GitHub, PostgreSQL, REST API, OAuth, JWT, ARM64, NumPy, PyTorch, CI/CD, FastAPI).
   - Email addresses and web paths (`aceafb57` and later): "priya dot sharma at gmail dot com" →
@@ -134,7 +135,8 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     (`4609f613`: "Thanks for the update period I will review it tomorrow" → "… update. I will …";
     "I", "we", "you", "please", "let's" and about 20 more), unless the word before makes it a noun:
     "the", "a", "busy", "grace", "trial", "billing" and about 160 more, a capitalized word ("the
-    Jurassic period"), a number or a hyphenated one ("a two-week period"). A quote cue without its
+    Jurassic period", but not a product name with an inner capital such as "TypeScript";
+    `55abc7b8`), a number or a hyphenated one ("a two-week period"). A quote cue without its
     pair ("a quote unquote expert", "send me a quote") or with nothing inside ("called it quote
     unquote a success"). "Dash" counts only beside another spoken mark too, and stays a word after
     "a", "to" or "mad" or before "of", "to", "cam", "by", "the" and the like ("a dash of salt", "had
@@ -146,15 +148,16 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     before "new line" or another layout command is kept ("Hi Sam comma new line thanks" → "Hi
     Sam,", then "Thanks" on the next line; `81845b25`), where the recognizer's own comma there is
     dropped.
-  - _Evidence:_ on the lab's 234 spoken-formatting clips (`check_formatting.py`, synthetic speech)
-    the `4609f613` ARM64 build writes 225 as expected, all ten em-dash, ellipsis and hyphen clips,
+  - _Evidence:_ on the lab's 242 spoken-formatting clips (`check_formatting.py`, synthetic speech)
+    the `55abc7b8` ARM64 build writes 232 as expected, all ten em-dash, ellipsis and hyphen clips,
     all 14 layout clips, all ten bare-"quote" clips, both "dash" clips (F79) and all 12
     last-"period" clips (F111–F116, four of them nouns that stay) and all eight mid-dictation
-    "period" clips (F117–F120, four nouns that stay) included
+    "period" clips (F117–F120, four nouns that stay) and the glued flags "commit-m", "install-g"
+    and "push-f" (F109, F121, F123) included
     (`1117e393`: 74 of the first 80; `9c1e8da5`: 110 of the first 116, now 112). Left are
     recognizer word errors ("the first" for "I" after a question twice, "ship at", "pass" for
-    "passed", a name in lower case, two address mishearings), its glued "commit-m" for "commit
-    dash m" (both voices).
+    "passed", a name in lower case, two address mishearings, "type script", and "ls-law" for "ls
+    dash la" on both voices).
     "Dot dot dot" is not a fixture: the recognizer writes it as one "dot", and it drops words around
     a spoken "em dash" used as a noun ("an em dash between the clauses" → "an M-clauses").
 - **Everyday-use additions (v0.12.0 and later; not live-tested):**

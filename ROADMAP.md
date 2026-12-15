@@ -18,19 +18,23 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 49 (features: a spoken "period" mid-dictation).** Iteration 50 (features) is next,
-then 51 (polish).
+**Iteration 50 (features: flags the recognizer glues to a command).** Iteration 51 (polish) is
+next, then 52 (features: email layout).
 
-1. Measured first: "Thanks for the update period I will review it tomorrow" kept "period" as a
-   word on both voices; the recognizer puts no break there.
-2. `4609f613`: a bare "period" before a word that opens a clause ("I", "we", "you", "please",
-   "let's" and about 20 more) counts on its own, with Iteration 47's noun guards ("a busy period
-   for", "the trial period we", "that period we" stay); a capital at a sentence start no longer
-   counts as a name ("Done period we ship" → "Done. We ship"). The rule matches none of the
-   43,164 book sentences or the 160 saved lab outputs.
-3. Lab F117–F120 (8 clips; four nouns that stay): 8/8; formatting 225/234 (the same nine
-   misses). The 101 lab outputs identical to `119dd364`, scores unchanged; medians 1079 / 1233
-   / 1228 ms. CI green.
+1. Measured first: for "git commit dash m", "npm install dash g", "git push dash f" and "ls dash
+   la" the recognizer wrote "commit-m", "install-g", "push-f" and "ls-law" on both voices (2 of
+   the 10 clips as expected, both from the control F124).
+2. `55abc7b8`: a glued short flag is split off ("git commit-m" → "git commit -m") when its left
+   part is a command-line program ("ls-la") or a subcommand ("commit", "push", "install" and
+   about 25 more) after a program named earlier in the sentence; "a check-in", "plan-b" and a
+   "commit-m" with no program named stay. A product name with an inner capital before a final
+   "period" ends the sentence ("install TypeScript period" → "TypeScript."), where "the Jurassic
+   period" stays. The glued-flag rule matches none of the 43,164 book sentences or the 160 saved
+   lab outputs.
+3. Lab F121–F124 (8 clips) and F109: 7 of the 10 clips as expected; left are the recognizer's
+   "type script" (David) and "ls-law" (both voices). Formatting 232/242, up from 225/234. The 101
+   lab outputs identical to `4609f613`, scores unchanged; medians 1077 / 1127 / 1140 ms. CI
+   green.
 
 ## Completed iterations
 
@@ -210,6 +214,9 @@ then 51 (polish).
     unchanged. Unreleased.
 48. **Iteration 48** (polish; `0b86c6d6`, CI green): market research (Superwhisper's import from
     rivals), spoken punctuation module docs regrouped. No behavior change.
+49. **Iteration 49** (features; `4609f613`, CI green): a bare spoken "period" before a word that
+    opens a clause counts ("update period I will review it"). Formatting 225/234; the 101 lab
+    outputs unchanged. Unreleased.
 
 ## Backlog
 
@@ -233,8 +240,8 @@ then 51 (polish).
    one sentence; build it only if History or live tests show the split form.
 4. A second engine (Parakeet TDT v2 for speed or Canary 1B v2 for accuracy, ONNX) only once
    more of Akshat's own gold clips show a clear gain; the comparison's three are too few.
-5. The recognizer's glued "commit-m" for "commit dash m" (lab F109, both voices): the technical
-   formatter writes "-m" only from the spoken words.
+5. The recognizer's "ls-law" for "ls dash la" (lab F122, both voices): the glued flag is a word,
+   so it stays; needs a list of each program's real flags.
 
 **Other:**
 
