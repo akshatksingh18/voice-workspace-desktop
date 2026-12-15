@@ -79,8 +79,9 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     lab's synthetic address clips (F21–F28) come out 14/16 as expected (misses are mishearings).
     No live test.
 - **Final period** (`ensure_final_period` in `audio_toolkit/text.rs`; v0.11.1 and later):
-  English text of at least three words that ends in a letter or digit gets a period, unless its
-  last word looks like code, a file, a link, a flag or a shortcut. Unit tests pass in CI at
+  English text of at least three words that ends in a letter or digit (or a closing quote after
+  one, `read "no parking".`; `e3a6e672`) gets a period, unless its last word looks like code, a
+  file, a link, a flag or a shortcut. Unit tests pass in CI at
   `06402781`; on the ARM64 CI build of `a792e976` the synthetic clips that lacked one (14 of 16)
   now end with a period, the two ending in `--release` stay as spoken and the other 43 clips are
   unchanged. Not live-tested.
@@ -102,16 +103,18 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   comes first or the sentence is about a time, and no unit follows (`1713a16f`).
 - **Spoken punctuation** (`audio_toolkit/spoken_punctuation.rs`, before Spoken Corrections;
   English, always on; main after v0.12.4, CI-tested only):
-  - _Marks:_ "comma", "period" or "full stop", "question mark", "exclamation point" or
-    "exclamation mark", "colon" and "semicolon" become the mark, replacing the recognizer's own
-    mark beside them, and a sentence mark capitalizes the next word, as Wispr Flow documents
-    ("Thanks comma Priya exclamation mark" → "Thanks, Priya!"). "Open quote … close quote" ("open
-    quotes", "begin quote"; "end quote", "unquote") wraps the words between in straight quotes
-    when both are said. Parentheses are the technical formatter's ("open parenthesis" … "close
-    parenthesis"); a parenthesis holding prose keeps its space ("The fix (see the log)") while
-    "foo (x)" and "getUserDetails ()" join. Beyond Wispr's list, from Windows voice typing
-    (`e0e59e20`): "ellipsis" writes "..." ("I was thinking ellipsis maybe not" → "I was
-    thinking... maybe not"; "an ellipsis" stays).
+  - _Marks:_ "comma", "period" or "full stop", "question mark", "exclamation point" or "exclamation
+    mark", "colon" and "semicolon" become the mark, replacing the recognizer's own mark beside them,
+    and a sentence mark capitalizes the next word, as Wispr Flow documents ("Thanks comma Priya
+    exclamation mark" → "Thanks, Priya!"). "Open quote … close quote" ("open quotes", "begin quote",
+    and Mac and iPhone's bare "quote" since `80ed1a40`; "end quote", "unquote") wraps the words
+    between in straight quotes when both are said, each opening quote with the next closing one
+    ("Quote we ship on Friday end quote said the manager" → ""We ship on Friday" said the
+    manager."). Parentheses are the technical formatter's ("open parenthesis" … "close
+    parenthesis"); a parenthesis holding prose keeps its space ("The fix (see the log)") while "foo
+    (x)" and "getUserDetails ()" join. Beyond Wispr's list, from Windows voice typing (`e0e59e20`):
+    "ellipsis" writes "..." ("I was thinking ellipsis maybe not" → "I was thinking... maybe not";
+    "an ellipsis" stays).
   - _The recognizer's spellings:_ "Kama" and "Kamma" for "comma", "semicol and" for the
     semicolon (`1117e393`); "well-hyphen known" for "well hyphen known" ("well-known"); "issue
     m-we" for "issue em dash we" ("issue—we", only beside another spoken mark, since
@@ -123,19 +126,20 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     count each other ("Hi Sam Kama can you send the report period" → "Hi Sam, can you send the
     report."), as do two "period"s beside a layout command ("done period new paragraph … tomorrow
     period"; a lone "First line period new line" stays); a quote cue without its pair ("a quote
-    unquote expert"). Plain "dash" is not a mark, as in Windows voice typing.
+    unquote expert", "send me a quote") or with nothing inside ("called it quote unquote a
+    success"). Plain "dash" is not a mark, as in Windows voice typing.
   - _Spoken marks win:_ a dictation that speaks a "period" skips the app's question rule for it,
     as Wispr says spoken marks override automatic ones (`1d6196a5`), and a comma spoken just
     before "new line" or another layout command is kept ("Hi Sam comma new line thanks" → "Hi
     Sam,", then "Thanks" on the next line; `81845b25`), where the recognizer's own comma there is
     dropped.
-  - _Evidence:_ on the lab's 182 spoken-formatting clips (`check_formatting.py`, synthetic speech)
-    the `38223d5a` ARM64 build writes 174 as expected, all ten em-dash, ellipsis and hyphen clips
-    and all 14 layout clips included (`1117e393`: 74 of the first 80; `9c1e8da5`: 110 of the first
-    116, now 112). Left are recognizer word errors ("the first" for "I" after a question twice,
-    "ship at", a name in lower case, two address mishearings) and "dash". "Dot dot dot" is not a
-    fixture: the recognizer writes it as one "dot", and it drops words around a spoken "em dash"
-    used as a noun ("an em dash between the clauses" → "an M-clauses").
+  - _Evidence:_ on the lab's 192 spoken-formatting clips (`check_formatting.py`, synthetic speech)
+    the `e3a6e672` ARM64 build writes 184 as expected, all ten em-dash, ellipsis and hyphen clips,
+    all 14 layout clips and all ten bare-"quote" clips included (`1117e393`: 74 of the first 80;
+    `9c1e8da5`: 110 of the first 116, now 112). Left are recognizer word errors ("the first" for "I"
+    after a question twice, "ship at", a name in lower case, two address mishearings) and "dash".
+    "Dot dot dot" is not a fixture: the recognizer writes it as one "dot", and it drops words around
+    a spoken "em dash" used as a noun ("an em dash between the clauses" → "an M-clauses").
 - **Everyday-use additions (v0.12.0 and later; not live-tested):**
   - _Word Replacements_ (the Dictionary page since main after v0.12.4, Advanced before;
     `apply_word_replacements` in
