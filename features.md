@@ -55,35 +55,27 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   The sound match treats first letters that sound alike as one (C/K/Q, S/Z, G/J; main after
   v0.12.4), so "Cuba Ernets" now becomes "Kubernetes" without a Word Replacement while
   "cabinets", "Cuban food" and "Cube nets" stay (Rust tests).
-- **Technical & shortcut formatting normalizer** (`technical_formatting_enabled`, on by default
-  with UI toggle in Settings → Advanced → Transcription): automatically detects and formats
-  spoken keyboard shortcuts (e.g. "continue with left alt space" → "continue with Left Alt + Space",
-  "ctrl c", "ctrl shift p", "alt f4", "win r"), identifier casing commands (`camel case`,
-  `snake case`, `kebab case`, `constant case`, `pascal case`, `dot case`), CLI flags
-  (`double dash flag` → `--flag`, `minus m` → `-m`), code operators (`fat arrow` → `=>`,
-  `double equals` → `==`, `logical and` → `&&`, `std::fs`), web/file extensions (`.com`,
-  `.json`, `.ts`), and canonical developer casing for pervasive terms (`GitHub`, `PostgreSQL`,
-  `REST API`, `OAuth`, `JWT`, `ARM64`). Main after v0.12.4 adds the recognizers' spellings
-  from the lab comparison: "NumberPy" → NumPy, "CI slash CD" → CI/CD, PyTorch, and "the Fast API
-  service" → FastAPI ("a fast API" and a sentence-opening "Fast API" stay).
-  Since `aceafb57` (Iteration 31) spoken email addresses and web paths are written too: "priya
-  dot sharma at gmail dot com" → priya.sharma@gmail.com, Indian English "at the rate" and "at
-  sign" → @, "ananya underscore k" → ananya_k, "example dot com slash docs" →
-  example.com/docs. A plain "at" becomes @ only when the name is joined, is not a common English
-  word (the list Custom Words uses) or follows an email cue ("contact sales at …"), so "look at
-  google.com", "meet the team at acme.com" and "contact us at …" stay prose, and an address
-  followed by a path is a web address. On the lab's 16 synthetic address clips (F21–F28 in
-  `formatting.txt`) the `36b8c060` ARM64 build writes 14 as expected (5 before); both misses are
-  mishearings ("charma", "doc"). CI-tested and synthetic only; not live-tested.
-  Everyday words need a cue before they become a shortcut ("press option 2", "command plus a"), so
-  "option 2", "Windows 8", "a new line", "ten minus five" and "snake case for the column names" stay
-  prose. Unit tests in `src-tauri/src/audio_toolkit/technical_formatter.rs` cover each conversion, a
-  list of prose sentences and the lab's fixtures; the prose rules are in v0.10.2
-  and later. The formatter has a synthetic-speech run (lab `performance.md`) but no live test. That
-  run found shortcuts the recognizer joins itself ("Ctrl-Shift-P", "CtrlShift-P") left as they
-  were; the fix is in v0.11.0.
-  Known leftovers: "greater than or equal to" becomes ">=", and
-  bracket words convert even in prose ("close bracket shelving").
+- **Technical & shortcut formatting** (`audio_toolkit/technical_formatter.rs`;
+  `technical_formatting_enabled`, on by default, toggle in Settings → Advanced → Transcription):
+  - Shortcuts ("left alt space" → Left Alt + Space, "ctrl shift p", "alt f4", "win r", and the
+    recognizer's own "Ctrl-Shift-P"), casing commands (`camel case`, `snake case`, `kebab case`,
+    `constant case`, `pascal case`, `dot case`), CLI flags ("double dash flag" → `--flag`,
+    "minus m" → `-m`), operators ("fat arrow" → `=>`, "double equals" → `==`, "logical and" →
+    `&&`), domains and file names ("google dot com", "schema dot json"), and developer casing
+    (GitHub, PostgreSQL, REST API, OAuth, JWT, ARM64, NumPy, PyTorch, CI/CD, FastAPI).
+  - Email addresses and web paths (`aceafb57` and later): "priya dot sharma at gmail dot com" →
+    priya.sharma@gmail.com, Indian English "at the rate" and "at sign" → @, "ananya underscore k"
+    → ananya_k, "example dot com slash docs" → example.com/docs. A plain "at" becomes @ only when
+    the name is joined, is not a common English word (the list Custom Words uses) or follows an
+    email cue ("contact sales at …"); "look at google.com", "meet the team at acme.com",
+    "contact us at …" and an address followed by a path stay as written.
+  - Prose stays: everyday words need a cue before they become a shortcut ("press option 2"), so
+    "option 2", "Windows 8", "a new line", "ten minus five", "a fast API" and "snake case for the
+    column names" are left alone. Known leftovers: "greater than or equal to" becomes `>=`, and
+    bracket words convert even in prose ("close bracket shelving").
+  - Evidence: Rust unit tests cover each conversion, prose sentences and the lab's fixtures; the
+    lab's synthetic address clips (F21–F28) come out 14/16 as expected (misses are mishearings).
+    No live test.
 - **Final period** (`ensure_final_period` in `audio_toolkit/text.rs`; v0.11.1 and later):
   English text of at least three words that ends in a letter or digit gets a period, unless its
   last word looks like code, a file, a link, a flag or a shortcut. Unit tests pass in CI at
@@ -111,11 +103,12 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   word, as Wispr Flow documents ("Thanks comma Priya exclamation mark" → "Thanks, Priya!"). A word
   naming the mark stays ("remove the comma", "a question mark", "colon cancer", "double question
   mark", "comma separated"), and "period" counts only when the dictation speaks another mark, so
-  "extend the trial period" stays. The recognizer often writes "comma" as "Kama", which now
-  counts on the same terms as "period" (after the measured build; CI-tested only). On the lab's
-  spoken-formatting clips (`check_formatting.py`) the `3bef962a` ARM64 build writes 34 of 40 as
-  expected (`6e0c67d9`: 14); the misses are three "Kama"s, two recognizer mishearings ("semicol
-  and", "the first am") and a name written in lower case.
+  "extend the trial period" stays. The recognizer's "Kama" and "Kamma" for "comma" count on the
+  same terms as "period"; its "semicol and" is the semicolon (`1117e393`). On the lab's 80
+  spoken-formatting clips (`check_formatting.py`) the `1117e393` ARM64 build writes 74 as
+  expected; left are "Hi Sam Kama … period" (two weak cues, kept as spoken on purpose), the
+  recognizer's "the first am" for "I am", a name it writes in lower case and two address
+  mishearings.
 - **Everyday-use additions (v0.12.0 and later; not live-tested):**
   - _Word Replacements_ (the Dictionary page since main after v0.12.4, Advanced before;
     `apply_word_replacements` in

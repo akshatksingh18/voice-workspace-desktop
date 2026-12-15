@@ -17,21 +17,18 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 32 (features: spoken numbers check; `62b0972e`, CI green: code quality, Rust tests,
-Windows ARM64 build).** Unreleased; not live-tested; Iteration 33 (polish) is next.
+**Iteration 33 (polish: formatting misses and features.md; `1117e393`, CI green: code quality,
+Rust tests, Windows ARM64 build).** Unreleased; not live-tested; Iteration 34 (features) is next.
 
-1. Measured first: 12 synthetic fixtures F29–F40 in the lab's `formatting.txt` (times, money,
-   percentages, decimals, dates, a ten-digit phone number, rupees, and "one question" as a
-   control). Parakeet already wrote them in written form: "$25", "12%", "350 units", "2.5
-   kilograms", "$1.2 million", "9876543210", "500 rupees", "15 January"; "one question" stayed.
-2. The one inconsistency fixed: `audio_toolkit/punctuation.rs` spaces a time from am or pm
-   ("5:30pm" → "5:30 pm"), as the recognizer writes "10 am"; hours above 12 and 0 stay. Rust
-   test cases in `clock_times_get_a_colon`.
-3. Measured on the `62b0972e` build: all 24 number clips as expected (72/80 formatting clips; the
-   other 56 unchanged); of the 101 lab outputs, 99 identical and two of Akshat's saved recordings
-   gained only that space.
-4. Research: market-research.md records Parakeet's number writing; Wispr's help pages document
-   no number formatting.
+1. `audio_toolkit/spoken_punctuation.rs`: the recognizer's "Kamma" counts like "Kama" (only
+   beside another spoken mark) and "semicol and" is the semicolon ("semicol" is never English).
+   Rust test cases added; "Meet Kamma at noon." stays.
+2. Measured on the `1117e393` build: 74/80 formatting clips (was 72); all 101 lab outputs
+   identical to `62b0972e`. Left on purpose: "Hi Sam Kama … period" (two weak cues, kept by an
+   existing test), "the first am" (a mishearing of "I am"), "priya" in lower case (the
+   recognizer's) and two address mishearings.
+3. features.md: the technical formatter entry rewritten as current behavior by topic (release
+   history removed); spoken punctuation evidence updated.
 
 ## Completed iterations
 
@@ -159,14 +156,18 @@ Windows ARM64 build).** Unreleased; not live-tested; Iteration 33 (polish) is ne
     dot com slash docs") are written in the technical formatter; a plain "at" after a common
     word with no email cue stays prose. Address clips 5/16 → 14/16; nothing else changed.
     Unreleased.
+32. **Iteration 32** (features; `62b0972e`, CI green): spoken numbers measured on 24 synthetic
+    clips (Parakeet already writes money, percentages, decimals, dates and phone digits); the one
+    fix spaces a time from am/pm ("5:30pm" → "5:30 pm"). Two saved recordings gained only that
+    space. Unreleased.
 
 ## Backlog
 
 **Accuracy and everyday text quality (first; ranked, from market-research.md):**
 
-1. Iteration 33 (polish): the formatting clips' remaining misses ("comma" heard as "Kama" with no
-   other spoken mark, "semicol and", "the first am", "priya" lowercase after a comma) and a
-   size and drift check of features.md's formatter sections.
+1. Custom Words misses left on the lab's clips ("Alama" for Ollama, "vector" for pgvector,
+   "Quinn" for Qwen, "Ukshut" for Akshat, "Whisper Flow"): measure whether a looser match for
+   words outside the common-word list catches them while the 12 controls stay clean.
 2. A second engine (Parakeet TDT v2 for speed or Canary 1B v2 for accuracy, ONNX) only once
    more of Akshat's own gold clips show a clear gain; the comparison's three are too few.
 
