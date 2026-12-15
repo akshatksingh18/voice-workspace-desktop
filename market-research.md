@@ -98,6 +98,12 @@ Spoken punctuation elsewhere: Windows 11 voice typing (Win+H) lists "period" / "
 paragraph"; there is no plain "dash", and the page does not say whether a spoken mark overrides
 its automatic punctuation. This app now has the quotes, parentheses, "hyphen", "em dash" and
 "ellipsis" (`e0e59e20`); "dot dot dot" is not reliable, as the recognizer writes one "dot".
+Across six built-in dictation tools (Mac, iPhone, Windows voice typing, Word Dictate, Google
+Docs, Gboard; Laxis cheat sheet, Sep 2026), only "period", "comma", "question mark" and "new
+line" are on every list and "new paragraph" on five; capital-letter and delete commands differ
+everywhere ("caps on", "cap", "capitalize …"; "scratch that", "delete that", "delete …").
+Mac and iPhone open a quote with a bare "quote", which this app leaves as a word ("a quote
+unquote expert"). Lab F88–F94 cover this app's layout commands (`38223d5a`).
 
 Self-correction elsewhere: VoiceInk turns "The call is at nine. Actually, wait, eleven thirty."
 into "The call is at 11:30."; FluidVoice reaches back across a sentence ("Sorry, I meant 9:30
@@ -158,7 +164,8 @@ bulk import dictionary items and snippets), 9to5mac.com (Canto-2, Nov 2026), wis
 and diyai.io's Wispr Flow review (Backtrack examples), support.microsoft.com (Dictate your documents
 in Word; Use voice typing to talk instead of type on your PC), getvoibe.com (Smart Formatting help),
 forasoft.com's Wispr Flow walkthrough, voice-list.com's June 2026 accuracy article, Wikipedia "Wispr
-Flow". Competitors: usevoicy.com and flit.fyi alternatives guides (each by a competitor), GitHub
+Flow". Competitors: usevoicy.com and flit.fyi alternatives guides (each by a competitor), laxis.com
+("Dictation Commands: The Cross-Platform Cheat Sheet", Sep 2026), GitHub
 READMEs of VoiceInk, OpenWhispr and Handy, GitHub issues adamclark64/figg#94 and
 thirteen37/PopTalk#98. Models: Open ASR Leaderboard summaries (northflank.com, speechdata.ai,
 pinggy.io), docs.sarvam.ai (Dictate custom vocabulary), ml6.eu (voice AI name matching), NVIDIA NeMo

@@ -18,15 +18,15 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 41 (features: spoken layout measured).** Iteration 42 (polish) is next.
+**Iteration 42 (polish: no behavior change).** Iteration 43 (features) is next.
 
-1. Spoken layout had no lab clips: F88–F94 (14 synthetic clips) added; `e0e59e20` lost a spoken
-   comma before "new line" ("Hi Sam,") and kept two "period"s beside "new paragraph" as words.
-2. `81845b25`, `38223d5a`: a comma spoken just before a layout command is kept (the
-   recognizer's own is still dropped); a layout command with two "period"s makes them count,
-   while a lone "First line period new line" stays.
-3. Layout clips 14/14; formatting 174/182 (the same eight misses); the 101 lab outputs identical
-   to `e0e59e20`, scores unchanged; medians 1097 / 1281 / 1282 ms. CI green.
+1. Market research: Wispr's December changelog checked again (iOS Continuous Dictation,
+   Notetaker folders and summaries; nothing on dictation); a cross-platform comparison of six
+   built-in dictation tools' spoken commands (only "period", "comma", "question mark" and "new
+   line" are on every list).
+2. Code: `spoken_punctuation.rs` module docs rewritten by topic (marks, the recognizer's
+   spellings, what stays a word, spoken marks win); its internal mark constants grouped.
+3. Backlog: Mac and iPhone's bare "quote … end quote" added, to be measured first.
 
 ## Completed iterations
 
@@ -184,6 +184,10 @@ discussions, competitors, their architecture, new local models), then pick the b
 40. **Iteration 40** (features; `e0e59e20`, CI green): "ellipsis" writes "...", the
     recognizer's "well-hyphen known" and glued "m-" em dash become "well-known" and "—". New
     clips 10/10, formatting 160/168; the 101 lab outputs unchanged. Unreleased.
+41. **Iteration 41** (features; `81845b25`, `38223d5a`, CI green): spoken layout measured for
+    the first time (F88–F94); a comma spoken before "new line" is kept and two "period"s beside
+    a layout command count. Layout clips 14/14, formatting 174/182; the 101 lab outputs
+    unchanged. Unreleased.
 
 ## Backlog
 
@@ -192,7 +196,10 @@ discussions, competitors, their architecture, new local models), then pick the b
 1. A false start split into its own sentence ("Let's meet at the. Let's meet in the lobby."):
    within one sentence it is handled since `9c1e8da5`, and all 12 synthetic clips came out as
    one sentence; build it only if History or live tests show the split form.
-2. A second engine (Parakeet TDT v2 for speed or Canary 1B v2 for accuracy, ONNX) only once
+2. Mac and iPhone's "quote … end quote" (a bare "quote" opening the quote; Laxis cheat sheet):
+   this app needs "open quote" and leaves "a quote unquote expert" alone; measure how often a
+   bare "quote" is prose before building it.
+3. A second engine (Parakeet TDT v2 for speed or Canary 1B v2 for accuracy, ONNX) only once
    more of Akshat's own gold clips show a clear gain; the comparison's three are too few.
 
 **Other:**

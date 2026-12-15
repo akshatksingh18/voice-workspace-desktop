@@ -1,30 +1,27 @@
-//! Spoken punctuation words, as Wispr Flow documents them: "comma", "period"
-//! or "full stop", "question mark", "exclamation point" or "exclamation mark",
-//! "colon" and "semicolon" become the mark. English only. "Open quote … close
-//! quote" (or "end quote", "unquote") wraps the words between in straight
-//! quotes when both are said.
+//! Spoken punctuation, English only.
 //!
-//! The recognizer writes these as words, sometimes with its own marks around
-//! them ("milk, comma, eggs"); those give way to the spoken mark. A word that
-//! names the mark stays: "remove the comma", "a question mark", "colon
-//! cancer", "double question mark" (the technical formatter's `??`). "Period"
-//! counts only when the dictation also speaks another mark, so "the trial
-//! period ends" and "extend the trial period" stay. The recognizer often
-//! writes "comma" as "Kama" or "Kamma"; those count on the same terms, and a
-//! "Kama" and a "period" in one dictation count each other ("Hi Sam Kama can
-//! you send the report period"). A spoken quote pair or "open parenthesis …
-//! close parenthesis" (written by the technical formatter) counts as speaking
-//! marks too. It sometimes writes "semicolon" as "semicol and", which is
-//! never English. A spoken "period" also keeps the app's question rule from
-//! turning its sentence into a question, and a common word the recognizer
-//! capitalized after its own break at "Kama." is lowercased again.
-//!
-//! Marks Windows voice typing has beyond Wispr's list: "ellipsis" writes
-//! "..." ("an ellipsis" stays); the recognizer's "well-hyphen known" is
-//! "well-known"; and its "issue m-we" for "issue em dash we" is "issue—we",
-//! but only beside another spoken mark, as "m-commerce" is a word. A layout
-//! command ("new line", "new paragraph", "bullet point") with two "period"s
-//! also counts, and a comma spoken just before a command is kept.
+//! - Marks: "comma", "period" or "full stop", "question mark", "exclamation
+//!   point" or "exclamation mark", "colon" and "semicolon" (Wispr Flow's list),
+//!   plus "ellipsis" ("...") from Windows voice typing. "Open quote … close
+//!   quote" (or "end quote", "unquote") wraps the words between in straight
+//!   quotes when both are said. A spoken mark replaces the recognizer's own
+//!   beside it ("milk, comma, eggs").
+//! - The recognizer's spellings: "Kama" or "Kamma" for "comma", "semicol and"
+//!   for "semicolon", "well-hyphen known" for "well hyphen known", and a glued
+//!   "m-" ("issue m-we") for "em dash"; a common word it capitalized after its
+//!   own break at "Kama." is lowercased again.
+//! - What stays a word: a word naming the mark ("remove the comma", "a question
+//!   mark", "colon cancer", "an ellipsis", "double question mark", the technical
+//!   formatter's `??`). "Period", "Kama", "Kamma" and the glued "m-" are weak:
+//!   they count only when the dictation speaks marks some other way, so "the
+//!   trial period ends" and "m-commerce" stay. Speaking marks means a strong cue,
+//!   two different weak ones ("Hi Sam Kama can you send the report period"), a
+//!   spoken hyphen, quote pair or "open parenthesis … close parenthesis", or two
+//!   weak cues beside a layout command ("done period new paragraph … tomorrow
+//!   period").
+//! - Spoken marks win: a spoken "period" keeps the app's question rule from
+//!   turning its sentence into a question, and a comma spoken just before "new
+//!   line" or another layout command is kept by the technical formatter.
 
 use once_cell::sync::Lazy;
 use regex::Regex;
@@ -32,11 +29,6 @@ use regex::Regex;
 use super::technical_formatter::layout_command_starts;
 
 const MARKS: &str = ",.;:!?";
-
-/// Internal marks for "ellipsis" (written "...") and the recognizer's glued
-/// "m-" for a spoken em dash.
-const ELLIPSIS: char = '\u{2026}';
-const GLUED_DASH: char = '\u{2014}';
 
 /// The recognizer's "well-hyphen known" for "well hyphen known".
 static GLUED_HYPHEN: Lazy<Regex> =
@@ -50,9 +42,12 @@ fn is_glued_dash(token: &str) -> bool {
         && chars.next().is_some_and(|c| c.is_ascii_lowercase())
 }
 
-/// Internal marks for spoken quotes; both are written as a straight quote.
+/// Internal marks: spoken quotes (both written as a straight quote),
+/// "ellipsis" (written "...") and the recognizer's glued "m-" for "em dash".
 const OPEN_QUOTE: char = '\u{201C}';
 const CLOSE_QUOTE: char = '\u{201D}';
+const ELLIPSIS: char = '\u{2026}';
+const GLUED_DASH: char = '\u{2014}';
 
 /// Spoken cues and their marks, longest first.
 const CUES: &[(&[&str], char)] = &[
