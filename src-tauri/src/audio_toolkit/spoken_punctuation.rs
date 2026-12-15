@@ -850,8 +850,14 @@ mod tests {
             "Remove the ellipsis.",
             "We grew m-commerce sales.",
             "Add a hyphen here.",
-            // A lone "dash", and the guards: lab F108–F110.
+            // A lone "dash" with no other spoken mark.
             "The build passed dash we can ship it today.",
+        ] {
+            assert_eq!(apply_spoken_punctuation(text), text, "{text}");
+        }
+        // The guards keep "dash" a word even beside a spoken mark (the last
+        // "period"): lab F108–F110.
+        for text in [
             "Hi Sam, I had to dash to the store period.",
             "Add a dash of salt, then stir period.",
             "Run git commit dash m and push period.",
@@ -860,7 +866,8 @@ mod tests {
             "The dash cam recorded it period.",
             "My co-I and I met period.",
         ] {
-            assert_eq!(apply_spoken_punctuation(text), text, "{text}");
+            let written = text.replace(" period.", ".");
+            assert_eq!(apply_spoken_punctuation(text), written, "{text}");
         }
     }
 
