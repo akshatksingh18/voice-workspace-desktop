@@ -96,8 +96,8 @@ Spoken punctuation elsewhere: Windows 11 voice typing (Win+H) lists "period" / "
 "close quotes", single quotes, "open" / "left parentheses" and "close" / "right parentheses",
 "hyphen", "minus sign", "n-dash", "m-dash", "ellipsis" / "dot dot dot", "new line" and "new
 paragraph"; there is no plain "dash", and the page does not say whether a spoken mark overrides
-its automatic punctuation. This app now has the quotes and parentheses; "em dash" and
-"ellipsis" are the unambiguous cues it lacks.
+its automatic punctuation. This app now has the quotes, parentheses, "hyphen", "em dash" and
+"ellipsis" (`e0e59e20`); "dot dot dot" is not reliable, as the recognizer writes one "dot".
 
 Self-correction elsewhere: VoiceInk turns "The call is at nine. Actually, wait, eleven thirty."
 into "The call is at 11:30."; FluidVoice reaches back across a sentence ("Sorry, I meant 9:30

@@ -18,15 +18,16 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 39 (polish: no behavior change).** Iteration 40 (features) is next.
+**Iteration 40 (features: em dash, ellipsis, hyphen).** Iteration 41 (features) is next,
+then 42 (polish).
 
-1. Market research: Windows 11 voice typing's spoken punctuation list (quotes, parentheses,
-   "hyphen", "m-dash", "ellipsis"; no plain "dash"); the Sources paragraph rewrapped.
-2. features.md: the Spoken punctuation entry rewritten by topic (marks, the recognizer's
-   spellings, what stays a word, spoken marks win, evidence).
-3. Code: the pipeline reads the spoken marks and whether a period was spoken in one pass
-   (`spoken_marks`) instead of two.
-4. Backlog: "dash" replaced by "em dash" and "ellipsis", the cues Windows uses.
+1. Measured first: the recognizer writes "em dash" and "m dash" as a glued "m-" ("issue m-we"),
+   "hyphen" as "well-hyphen known", and "ellipsis" as the word.
+2. `e0e59e20`: "ellipsis" writes "..." ("an ellipsis" stays); "well-hyphen known" is
+   "well-known"; "issue m-we" is "issue—we" only beside another spoken mark ("m-commerce" stays).
+3. Lab F81, F82, F84, F85, F87 (10 clips): 10/10; formatting 160/168 (the same eight misses);
+   the 101 lab outputs identical to `1d6196a5`, scores unchanged; medians 1137 / 1249 / 1257 ms.
+   CI green.
 
 ## Completed iterations
 
@@ -179,6 +180,8 @@ discussions, competitors, their architecture, new local models), then pick the b
     recognizer output: "Kama" with "period", spoken quotes, prose parentheses, a spoken period
     over the question rule, lowercase after a stray "Kama." break. Formatting clips 150/158; the
     101 lab outputs unchanged. Unreleased.
+39. **Iteration 39** (polish; `69d3d82c`, CI green): Windows voice typing research, the Spoken
+    punctuation entry by topic, spoken marks read in one pass. No behavior change.
 
 ## Backlog
 
@@ -187,10 +190,7 @@ discussions, competitors, their architecture, new local models), then pick the b
 1. A false start split into its own sentence ("Let's meet at the. Let's meet in the lobby."):
    within one sentence it is handled since `9c1e8da5`, and all 12 synthetic clips came out as
    one sentence; build it only if History or live tests show the split form.
-2. "Em dash" and "ellipsis" as spoken marks (Windows voice typing has both, Wispr lists
-   neither; lab F79's plain "dash" stays a word, as in Windows, since "a dash of salt" and "dash
-   cam" need it); check first how the recognizer writes them.
-3. A second engine (Parakeet TDT v2 for speed or Canary 1B v2 for accuracy, ONNX) only once
+2. A second engine (Parakeet TDT v2 for speed or Canary 1B v2 for accuracy, ONNX) only once
    more of Akshat's own gold clips show a clear gain; the comparison's three are too few.
 
 **Other:**

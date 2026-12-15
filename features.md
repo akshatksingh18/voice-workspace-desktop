@@ -109,9 +109,13 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     quotes", "begin quote"; "end quote", "unquote") wraps the words between in straight quotes
     when both are said. Parentheses are the technical formatter's ("open parenthesis" … "close
     parenthesis"); a parenthesis holding prose keeps its space ("The fix (see the log)") while
-    "foo (x)" and "getUserDetails ()" join.
+    "foo (x)" and "getUserDetails ()" join. Beyond Wispr's list, from Windows voice typing
+    (`e0e59e20`): "ellipsis" writes "..." ("I was thinking ellipsis maybe not" → "I was
+    thinking... maybe not"; "an ellipsis" stays).
   - _The recognizer's spellings:_ "Kama" and "Kamma" for "comma", "semicol and" for the
-    semicolon (`1117e393`). A common word it capitalized after its own break at "Kama." is
+    semicolon (`1117e393`); "well-hyphen known" for "well hyphen known" ("well-known"); "issue
+    m-we" for "issue em dash we" ("issue—we", only beside another spoken mark, since
+    "m-commerce" is a word). A common word it capitalized after its own break at "Kama." is
     lowercased ("Hi Omar Kama. The tests" → "Hi Omar, the tests"; names stay).
   - _What stays a word:_ a word naming the mark ("remove the comma", "a question mark", "colon
     cancer", "double question mark", "comma separated"); "period", "Kama" and "Kamma" count only
@@ -121,11 +125,14 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     mark, as in Windows voice typing.
   - _Spoken marks win:_ a dictation that speaks a "period" skips the app's question rule for it,
     as Wispr says spoken marks override automatic ones (`1d6196a5`).
-  - _Evidence:_ on the lab's 158 spoken-formatting clips (`check_formatting.py`, synthetic
-    speech) the `1d6196a5` ARM64 build writes 150 as expected (`1117e393`: 74 of the first 80;
-    `9c1e8da5`: 110 of the first 116, now 112). Left are recognizer word errors ("the first" for
+  - _Evidence:_ on the lab's 168 spoken-formatting clips (`check_formatting.py`, synthetic
+    speech) the `e0e59e20` ARM64 build writes 160 as expected, all ten em-dash, ellipsis and
+    hyphen clips included (`1117e393`: 74 of the first 80; `9c1e8da5`: 110 of the first 116,
+    now 112). Left are recognizer word errors ("the first" for
     "I" after a question twice, "ship at", a name in lower case, two address mishearings) and
-    "dash". "Dot dot dot" is not a fixture: the recognizer writes it as one "dot".
+    "dash". "Dot dot dot" is not a fixture: the recognizer writes it as one "dot", and it drops
+    words around a spoken "em dash" used as a noun ("an em dash between the clauses" → "an
+    M-clauses").
 - **Everyday-use additions (v0.12.0 and later; not live-tested):**
   - _Word Replacements_ (the Dictionary page since main after v0.12.4, Advanced before;
     `apply_word_replacements` in
