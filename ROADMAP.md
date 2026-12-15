@@ -26,8 +26,8 @@ then 45 (polish).
    token "quote-unquote".
 2. `80ed1a40`: a bare "quote" opens a quote, also as the first word; quotes pair in order (each
    opening one with the next closing one) and an empty pair ("quote unquote") stays as words.
-3. `e3a6e672`: the final period is added after a closing quote at the end (`read "no
-   parking".`), which the first build left off.
+3. `e3a6e672`: the final period is added after a closing quote at the end
+   (`read "no parking".`), which the first build left off.
 4. Lab F95–F99 (10 clips): 10/10; formatting 184/192 (the same eight misses); the 101 lab
    outputs identical to `38223d5a`, scores unchanged; medians 1096 / 1251 / 1280 ms. CI green.
 
