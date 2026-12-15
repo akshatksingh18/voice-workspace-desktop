@@ -17,21 +17,22 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 29 (features: Custom Words in the recognizer; `382f7805`, `111d0f7f`, CI green:
-code quality, Rust tests, Windows ARM64 build).** Unreleased; not live-tested; Iteration 30
-(polish) is next. From the backlog's top item and market-research.md (transcribe.cpp 0.6.0 added
-phrase boosting to Parakeet's decoder):
+**Iteration 30 (polish: fuzzy Custom Words leave common words alone; `acd979c3`, CI green:
+code quality, Rust tests, Windows ARM64 build).** Unreleased; not live-tested; Iteration 31
+(features) is next. From Iteration 29's measurement (6 of 12 sound-alike controls rewritten):
 
-1. `transcribe-cpp` 0.4.0 → 0.6.0: Custom Words now reach Parakeet's decoder as vocabulary
-   (the app already sent them to any model that takes them). Fuzzy correction still runs after
-   the boost and is skipped only for models that read the words as a prompt (Whisper); Rust test
-   `fuzzy_correction_runs_after_a_decoder_boost`.
-2. Measured on the `111d0f7f` ARM64 build (lab performance.md): the 101 lab clips score as
-   before (97 outputs identical, 4 differ by one word or mark), medians slightly faster. On 44
-   Custom Words clips (16 terms, 12 control clips of ordinary sound-alike words) the boost alone
-   wrote 16/36 terms and changed no control; with fuzzy correction after it, 29/36 terms as
-   before, but 6/12 controls became a Custom Word ("queen" → Qwen, "whisper" → Wispr, "Nickel"
-   → Nikhil), the same as without the boost.
+1. `audio_toolkit/text.rs`: fuzzy matching no longer turns a single common English word into a
+   different Custom Word ("queen" stays, not Qwen); case-only fixes ("parakeet" → Parakeet) and
+   misheard non-words ("Versal" → Vercel) still apply, and multi-word matches are unchanged. The
+   list is ESDB (formerly SCOWL) size 35, American, 38,673 words with inflections, in
+   `common_words.txt` with its permission notice; README credits it. Rust test
+   `test_apply_custom_words_leaves_common_words_alone`.
+2. Measured on the `acd979c3` build: the 101 lab outputs identical to `111d0f7f`; Custom Words
+   clips 28/36 terms and 12/12 controls left alone (was 29/36 and 6/12). The term lost: "Whisper
+   Flow" no longer becomes "Wispr Flow" when only "Wispr" is listed (listing "Wispr Flow" would
+   match the two words).
+3. market-research.md: Wispr's troubleshooting pages blame wrong words on dictionary entries and
+   name no guard for ordinary words.
 
 ## Completed iterations
 
@@ -146,16 +147,20 @@ phrase boosting to Parakeet's decoder):
     History, a name or term written over a mishearing is offered as "Add “X” to Custom Words"
     beside the Word Replacement (`learnFromEdit.ts` `suggestCustomWords`; Bun and Playwright
     tests). Unreleased.
+29. **Iteration 29** (features; `382f7805`, `111d0f7f`, CI green: code quality, Rust tests, ARM64
+    build): `transcribe-cpp` 0.6.0 sends Custom Words into Parakeet's decoder as phrase boosting,
+    with fuzzy matching still after it (skipped only for Whisper's prompt). The 101 lab clips
+    scored as before; the boost alone wrote 16/36 Custom Words terms and changed no control.
+    Unreleased.
 
 ## Backlog
 
 **Accuracy and everyday text quality (first; ranked, from market-research.md):**
 
-1. Iteration 30 (polish): fuzzy Custom Words correction turns ordinary words into a sound-alike
-   term ("queen" → Qwen; 6 of 12 lab controls). Where the decoder boost ran, the recognizer has
-   already weighed the term against the audio, so fuzzy correction should leave a common English
-   word alone (needs a small, permissively licensed word list) and keep fixing non-words
-   ("Versal" → Vercel, "Supa Base" → Supabase).
+1. Spoken email addresses ("priya at example dot com" → priya@example.com) and web paths
+   ("example dot com slash docs"), as Wispr's Smart Formatting writes them; the technical
+   formatter already writes domains ("google dot com" → google.com). Must leave "at" in ordinary
+   sentences alone.
 2. A second engine (Parakeet TDT v2 for speed or Canary 1B v2 for accuracy, ONNX) only once
    more of Akshat's own gold clips show a clear gain; the comparison's three are too few.
 

@@ -43,7 +43,11 @@ comparable with Voice Arena's.
 - Auto-learn dictionary words (help page "Teach Flow your words with the dictionary"; on by
   default, can be turned off): words the user corrects in dictated text are added as vocabulary,
   not as replacement rules (only "Correct a misspelling" entries replace), not every correction
-  counts, learned words are announced in batches, and a deleted word is never re-added.
+  counts, learned words are announced in batches, and a deleted word is never re-added. Its
+  troubleshooting pages put wrong words down to dictionary entries themselves (a blank
+  replacement deletes the word, auto-learned entries the user never noticed, two entries that
+  differ only in case); none mentions a guard that keeps vocabulary off ordinary words, which
+  this app adds for its fuzzy matching (Iteration 30).
 - Mic handling: ranked microphones (switches to the external one when the lid closes), virtual
   devices (Krisp, NVIDIA Broadcast), an immediate "no sound" warning, closed-lid muffling warning.
 - Hands-free by double-tapping push-to-talk; Mouse Flow (mouse buttons); rebindable cancel and
@@ -118,7 +122,8 @@ plus the app's rules already punctuate well; the remaining misses are technical 
 
 Wispr: wisprflow.ai/post/technical-challenges, wisprflow.ai/whats-new (the changelog),
 wisprflow.ai/research/voice-arena (Dictation Bench, Nov 2026), docs.wisprflow.ai (Smart Formatting &
-Backtrack; Teach Flow your words with the dictionary), support.microsoft.com (Dictate your documents in Word), getvoibe.com (Smart Formatting
+Backtrack; Teach Flow your words with the dictionary; Transcription suddenly got worse),
+support.microsoft.com (Dictate your documents in Word), getvoibe.com (Smart Formatting
 help), forasoft.com's Wispr Flow walkthrough, voice-list.com's June 2026 accuracy article, Wikipedia
 "Wispr Flow". Competitors: usevoicy.com and flit.fyi alternatives guides (each by a competitor),
 GitHub READMEs of VoiceInk, OpenWhispr and Handy, GitHub issues adamclark64/figg#94 and

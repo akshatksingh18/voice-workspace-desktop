@@ -45,7 +45,10 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   and early-phrase runs, not the live stream), then fuzzy matching after recognition fixes what
   the boost missed; it is skipped only for models that take the words as a prompt (Whisper). Lab,
   `111d0f7f`: boost alone 16/36 terms and no control word changed; with fuzzy matching 29/36, but
-  6/12 sound-alike ordinary words became a term ("queen" → Qwen), as before. A prefix fix keeps
+  6/12 sound-alike ordinary words became a term ("queen" → Qwen), as before. Since `acd979c3`
+  fuzzy matching leaves a single common English word alone (ESDB size 35 list in
+  `audio_toolkit/common_words.txt`) but still fixes its case and misheard non-words: 28/36 terms
+  and 12/12 controls kept (lab performance.md). A prefix fix keeps
   ordinary preceding words when a better suffix match exists ("a post-Gree SQL" → "a
   PostgreSQL"). The test profile seeds PostgreSQL, Kubernetes and REST API at threshold 0.18;
   this is manual, not learning.
