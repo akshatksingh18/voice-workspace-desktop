@@ -90,9 +90,13 @@ Parakeet Unified EN 0.6B (GGUF, streaming-capable); the lab measured Whisper Tur
 commas but taking 3.2 s, too slow for dictation.
 
 Decoder biasing: transducer models (Parakeet TDT included) can boost hotwords during beam search
-(NeMo phrase boosting since 2.5; sherpa-onnx hotwords with modified beam search). This app's Custom
-Words are fuzzy matching after recognition instead; decoder boosting would need support in the
-recognizer library.
+(NeMo phrase boosting since 2.5; sherpa-onnx hotwords with modified beam search). transcribe.cpp
+0.6.0 (December 2026) added it to Parakeet's greedy TDT/RNN-T decoders: the terms form an
+Aho-Corasick automaton over tokens, and once the model begins a term each further piece earns a
++3.0 logit bonus (the lowest that kept the recall gains without changing unrelated speech); it
+never decides whether a word is written, so it cannot invent speech, no terms means bit-exact
+output, and streaming and CTC heads ignore it. This app sends Custom Words there since Iteration
+29 and keeps fuzzy matching after it (lab results in features.md).
 
 Measured on this laptop (lab performance.md, December 2026): Parakeet TDT v2 and v3 and Canary
 1B v2 (int8 ONNX) against the app's Parakeet Unified Q8 on 70 synthetic clips and three of
@@ -119,5 +123,6 @@ help), forasoft.com's Wispr Flow walkthrough, voice-list.com's June 2026 accurac
 "Wispr Flow". Competitors: usevoicy.com and flit.fyi alternatives guides (each by a competitor),
 GitHub READMEs of VoiceInk, OpenWhispr and Handy, GitHub issues adamclark64/figg#94 and
 thirteen37/PopTalk#98. Models: Open ASR Leaderboard summaries (northflank.com, speechdata.ai,
-pinggy.io), NVIDIA NeMo word-boosting docs, sherpa-onnx hotwords docs, Hugging Face model cards of
+pinggy.io), NVIDIA NeMo word-boosting docs, sherpa-onnx hotwords docs, transcribe.cpp
+`docs/prompting.md` (handy-computer/transcribe.cpp on GitHub, 0.6.0), Hugging Face model cards of
 the two punctuation models.

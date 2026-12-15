@@ -40,9 +40,15 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   cancels like the other live decoders (a phrase decoding at that moment is stopped by restarting
   the engine worker, so the next dictation reloads the model). INFO logs `early_chunks` counts and
   audio/decode milliseconds, no content. Possible side effect: a cut mid-sentence can add a period.
-- **Custom Words** stay post-ASR fuzzy matching on Parakeet. A prefix fix keeps ordinary preceding
-  words when a better suffix match exists ("a post-Gree SQL" → "a PostgreSQL"). The test profile
-  seeds PostgreSQL, Kubernetes and REST API at threshold 0.18; this is manual, not learning.
+- **Custom Words** reach Parakeet's decoder as vocabulary (`transcribe-cpp` 0.6.0 phrase
+  boosting: once the model starts a term, its further pieces gain a fixed bonus; full-recording
+  and early-phrase runs, not the live stream), then fuzzy matching after recognition fixes what
+  the boost missed; it is skipped only for models that take the words as a prompt (Whisper). Lab,
+  `111d0f7f`: boost alone 16/36 terms and no control word changed; with fuzzy matching 29/36, but
+  6/12 sound-alike ordinary words became a term ("queen" → Qwen), as before. A prefix fix keeps
+  ordinary preceding words when a better suffix match exists ("a post-Gree SQL" → "a
+  PostgreSQL"). The test profile seeds PostgreSQL, Kubernetes and REST API at threshold 0.18;
+  this is manual, not learning.
   The sound match treats first letters that sound alike as one (C/K/Q, S/Z, G/J; main after
   v0.12.4), so "Cuba Ernets" now becomes "Kubernetes" without a Word Replacement while
   "cabinets", "Cuban food" and "Cube nets" stay (Rust tests).

@@ -17,16 +17,21 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 28 (features: Custom Words from History fixes; `4f9b2d03`, CI green: code quality,
-Playwright).** Unreleased; not live-tested; Iteration 29 (features) is next, 30 is polish. From
-market-research.md (Wispr's auto-learn adds corrected words as vocabulary, not replacement
-rules) and the backlog's top item (Redis heard as "readies", Akshat's name heard several ways):
+**Iteration 29 (features: Custom Words in the recognizer; `382f7805`, `111d0f7f`, CI green:
+code quality, Rust tests, Windows ARM64 build).** Unreleased; not live-tested; Iteration 30
+(polish) is next. From the backlog's top item and market-research.md (transcribe.cpp 0.6.0 added
+phrase boosting to Parakeet's decoder):
 
-1. `history/learnFromEdit.ts` `suggestCustomWords`: after an edit in History, a name or term
-   written over a mishearing (each word capitalized, a first letter that sounds like the misheard
-   one, not only a sentence start, not known yet) is offered as "Add “X” to Custom Words" beside
-   the Word Replacement; only a click adds it. Bun tests (4 offers, 6 refusals) and a Playwright
-   test.
+1. `transcribe-cpp` 0.4.0 → 0.6.0: Custom Words now reach Parakeet's decoder as vocabulary
+   (the app already sent them to any model that takes them). Fuzzy correction still runs after
+   the boost and is skipped only for models that read the words as a prompt (Whisper); Rust test
+   `fuzzy_correction_runs_after_a_decoder_boost`.
+2. Measured on the `111d0f7f` ARM64 build (lab performance.md): the 101 lab clips score as
+   before (97 outputs identical, 4 differ by one word or mark), medians slightly faster. On 44
+   Custom Words clips (16 terms, 12 control clips of ordinary sound-alike words) the boost alone
+   wrote 16/36 terms and changed no control; with fuzzy correction after it, 29/36 terms as
+   before, but 6/12 controls became a Custom Word ("queen" → Qwen, "whisper" → Wispr, "Nickel"
+   → Nikhil), the same as without the boost.
 
 ## Completed iterations
 
@@ -137,12 +142,20 @@ rules) and the backlog's top item (Redis heard as "readies", Akshat's name heard
     ARM64 build changed none of the lab's 101 outputs and wrote 34/40 spoken-formatting clips as
     expected (was 14/40); "Kama" now counts as a comma beside another spoken mark. The lab gained
     `formatting.txt` and `check_formatting.py`. Unreleased.
+28. **Iteration 28** (features; `4f9b2d03`, CI green: code quality, Playwright): after an edit in
+    History, a name or term written over a mishearing is offered as "Add “X” to Custom Words"
+    beside the Word Replacement (`learnFromEdit.ts` `suggestCustomWords`; Bun and Playwright
+    tests). Unreleased.
 
 ## Backlog
 
 **Accuracy and everyday text quality (first; ranked, from market-research.md):**
 
-1. Decoder hotword boosting for Custom Words, if the recognizer library can support it.
+1. Iteration 30 (polish): fuzzy Custom Words correction turns ordinary words into a sound-alike
+   term ("queen" → Qwen; 6 of 12 lab controls). Where the decoder boost ran, the recognizer has
+   already weighed the term against the audio, so fuzzy correction should leave a common English
+   word alone (needs a small, permissively licensed word list) and keep fixing non-words
+   ("Versal" → Vercel, "Supa Base" → Supabase).
 2. A second engine (Parakeet TDT v2 for speed or Canary 1B v2 for accuracy, ONNX) only once
    more of Akshat's own gold clips show a clear gain; the comparison's three are too few.
 
