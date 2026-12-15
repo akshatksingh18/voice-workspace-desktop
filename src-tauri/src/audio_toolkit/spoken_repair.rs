@@ -9,13 +9,15 @@
 //!   words that differ are short. "Actually" also needs the change to be a
 //!   number or a negation, because it so often just starts a sentence.
 //! - "Scratch that." on its own removes the sentence before it, and "Scratch
-//!   that, book the train." replaces it. "Never mind." and "Forget that." on
+//!   that, book the train." replaces it, as does "Scratch that book the
+//!   train." without the comma when it restates the sentence. "Never mind." and "Forget that." on
 //!   their own remove it too, but only with more said after them and not
 //!   after a question ("Can you send it? Never mind. I found it." stays).
 //! - "7 pm, sorry, 6 pm" or "coffee at 2 actually 3" inside a sentence swaps
 //!   the number, and a number said again on its own after a cue ("Actually,
 //!   wait, 11:30." or "No, 6.") replaces the last number of the sentence
-//!   before (not after a question).
+//!   before (not after a question). Numbers said as words count too ("five
+//!   thousand", the recognizer's "eleven: thirty").
 //!
 //! A cue without punctuation after it ("Sorry I missed it"), one inside a
 //! sentence ("She said sorry, …") or a sentence about something else stays as
@@ -87,8 +89,10 @@ const NUMBER_WORDS: &[&str] = &[
 /// Most words that may differ between a sentence and its restatement.
 const MAX_CHANGED_WORDS: usize = 4;
 
-/// A number with an optional unit, then a cue, then the number meant instead:
-const NUMBER: &str = r"(?:\d[\d:.,]*\d|\d|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)";
+/// A number with an optional unit, then a cue, then the number meant instead.
+/// Number words may run together ("five thousand", "twenty-five", and the
+/// recognizer's "eleven: thirty" for a time).
+const NUMBER: &str = r"(?:\d[\d:.,]*\d|\d|(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million)\b(?:(?:\s+|-|:\s*)(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million)\b)*)";
 const UNIT: &str = r"(?:\s*(?:a\.m\.|p\.m\.|am|pm)|\s+(?:o'clock|percent|minutes?|hours?|days?|weeks?|months?|years?|dollars?|items?|people))?%?";
 
 /// "7 pm, sorry, 6 pm," or "7 pm—sorry, 6 pm—", and without commas for the
@@ -146,6 +150,16 @@ pub fn apply_spoken_repairs(text: &str) -> String {
             (Some(previous), Some((cue @ (Cue::Strong | Cue::Weak), rest)))
                 if restates(previous, rest, cue) =>
             {
+                *kept.last_mut().unwrap() = capitalize_first(rest);
+            }
+            // "Scratch that book the train." as the recognizer writes it,
+            // without the comma: only a restatement ("Scratch that book off
+            // the list." stays).
+            (Some(previous), None)
+                if unpunctuated_drop(&sentence)
+                    .is_some_and(|rest| restates(previous, rest, Cue::Strong)) =>
+            {
+                let rest = unpunctuated_drop(&sentence).unwrap_or_default();
                 *kept.last_mut().unwrap() = capitalize_first(rest);
             }
             _ => kept.push(sentence),
@@ -220,6 +234,17 @@ fn match_cue(sentence: &str) -> Option<(Cue, &str)> {
         }
     }
     None
+}
+
+/// The text after a drop cue that has no punctuation after it: "Scratch that
+/// book the train." → "book the train."
+fn unpunctuated_drop(sentence: &str) -> Option<&str> {
+    DROP_CUES.iter().find_map(|word| {
+        let head = sentence.get(..word.len())?;
+        let after = &sentence[word.len()..];
+        (head.eq_ignore_ascii_case(word) && after.starts_with(char::is_whitespace))
+            .then(|| after.trim_start())
+    })
 }
 
 /// The text after a cue, without the punctuation and any further cues:
@@ -537,6 +562,24 @@ mod tests {
                 "Send it to Priya. Wait, no, send it to Omar.",
                 "Send it to Omar.",
             ),
+            // The recognizer's output for the lab's F42, F46 and F50 clips.
+            (
+                "Book the flight for Monday. Scratch that book the train for Tuesday.",
+                "Book the train for Tuesday.",
+            ),
+            (
+                "The call is at nine. Actually, wait, eleven: thirty.",
+                "The call is at eleven: thirty.",
+            ),
+            (
+                "The budget is five thousand. No, six thousand.",
+                "The budget is six thousand.",
+            ),
+            (
+                "We need 6, sorry, sixteen chairs.",
+                "We need sixteen chairs.",
+            ),
+            ("Invite twenty-five. No, thirty.", "Invite thirty."),
         ] {
             assert_eq!(apply_spoken_repairs(spoken), written, "{spoken}");
         }
@@ -556,7 +599,6 @@ mod tests {
             "Version 3.30 shipped. Sorry for the delay.",
             "I was busy sorry, I was out all day.",
             "It is actually, quite good.",
-            "We need 6, sorry, sixteen chairs.",
             "We had 2 actually.",
             "I'll scratch that idea from the list.",
             "We expected 10. Actually twenty people came.",
@@ -571,6 +613,10 @@ mod tests {
             "Room 2 is actually 3 floors up.",
             "It costs 5 dollars. Actually, that's cheap.",
             "Forget that movie. Let's watch something else.",
+            "Buy the book. Scratch that book off the list.",
+            "Add the book to the list. Scratch that book off the list.",
+            "We have twenty-five seats. No, thanks.",
+            "Order seventeen. Wait for the build.",
         ] {
             assert_eq!(apply_spoken_repairs(prose), prose, "{prose}");
         }

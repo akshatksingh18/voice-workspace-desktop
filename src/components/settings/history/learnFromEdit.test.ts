@@ -91,6 +91,10 @@ assert.deepEqual(
   suggestCustomWords("Push it to github", "Push it to GitHub", []),
   ["GitHub"],
 );
+assert.deepEqual(
+  suggestCustomWords("Ask Ukshut to run alama", "Ask Akshat to run Ollama", []),
+  ["Akshat", "Ollama"],
+);
 
 // Lowercase words, other-sounding swaps, sentence starts, long phrases and
 // words already known are not offered.

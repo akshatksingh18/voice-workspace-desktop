@@ -123,8 +123,17 @@ export function suggestReplacements(
 }
 
 // First letters that sound alike, as the app's Custom Words matching treats
-// them ("Cuba Ernets" → Kubernetes).
-const SAME_SOUND: Record<string, string> = { k: "c", q: "c", z: "s", j: "g" };
+// them ("Cuba Ernets" → Kubernetes, "Ukshut" → Akshat).
+const SAME_SOUND: Record<string, string> = {
+  k: "c",
+  q: "c",
+  z: "s",
+  j: "g",
+  e: "a",
+  i: "a",
+  o: "a",
+  u: "a",
+};
 const firstSound = (word: string) => {
   const letter = word.charAt(0).toLowerCase();
   return SAME_SOUND[letter] ?? letter;

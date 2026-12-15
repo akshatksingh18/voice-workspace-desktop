@@ -296,6 +296,62 @@ static CUED_TIME: Lazy<Regex> = Lazy::new(|| {
 });
 static JOINED_MERIDIEM: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"(?i)\b(\d{1,2})(:[0-5]\d)?(am|pm)\b").expect("joined am/pm pattern"));
+/// An hour and minutes said as words with the recognizer's colon between them
+/// ("eleven: thirty"): the colon shows it is a time.
+static WORD_TIME: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(
+        r"(?i)\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve):\s*(oh\s+(?:one|two|three|four|five|six|seven|eight|nine)|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|(?:twenty|thirty|forty|fifty)(?:[\s-](?:one|two|three|four|five|six|seven|eight|nine)\b)?)\b",
+    )
+    .expect("word time pattern")
+});
+const DIGIT_WORDS: &[&str] = &[
+    "zero",
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "ten",
+    "eleven",
+    "twelve",
+    "thirteen",
+    "fourteen",
+    "fifteen",
+    "sixteen",
+    "seventeen",
+    "eighteen",
+    "nineteen",
+];
+const TENS_WORDS: &[&str] = &["twenty", "thirty", "forty", "fifty"];
+/// Words right before a time ("at eleven: thirty").
+const TIME_CUES: &[&str] = &[
+    "at", "around", "until", "till", "before", "after", "by", "from",
+];
+
+/// The value of a number said in words up to fifty-nine ("oh five", "thirty
+/// five", "twenty-one").
+fn word_value(words: &str) -> Option<u32> {
+    let lower = words.to_lowercase();
+    let mut total = 0;
+    for word in lower.split(|c: char| c.is_whitespace() || c == '-') {
+        if word.is_empty() || word == "oh" {
+            continue;
+        }
+        if let Some(value) = DIGIT_WORDS.iter().position(|w| *w == word) {
+            total += value as u32;
+        } else if let Some(value) = TENS_WORDS.iter().position(|w| *w == word) {
+            total += 20 + 10 * value as u32;
+        } else {
+            return None;
+        }
+    }
+    Some(total)
+}
+
 /// Words that show a sentence is about a time of day.
 const TIME_WORDS: &[&str] = &[
     "monday",
@@ -408,6 +464,26 @@ fn valid_time(hour: &str, max_hour: u32) -> bool {
 /// Writes "3.30 pm" as "3:30 pm", and "at 3.30" as "at 3:30" when the
 /// sentence is about a time of day.
 fn fix_clock_times(text: &str) -> String {
+    let worded = WORD_TIME.replace_all(text, |caps: &Captures| {
+        let whole = caps.get(0).expect("match");
+        let cued = text[..whole.start()]
+            .split_whitespace()
+            .next_back()
+            .is_some_and(|word| TIME_CUES.contains(&plain(word).as_str()));
+        let about_time = cued
+            || sentence_around(text, whole.start(), whole.end())
+                .split(|c: char| !c.is_alphanumeric())
+                .any(|word| TIME_WORDS.contains(&word.to_lowercase().as_str()));
+        match (word_value(&caps[1]), word_value(&caps[2])) {
+            (Some(hour), Some(minutes))
+                if about_time && !continues_as_quantity(text, whole.end()) =>
+            {
+                format!("{hour}:{minutes:02}")
+            }
+            _ => whole.as_str().to_string(),
+        }
+    });
+    let text: &str = worded.as_ref();
     let suffixed = SUFFIXED_TIME.replace_all(text, |caps: &Captures| {
         let whole = caps.get(0).expect("match");
         let hour = &caps[1];
@@ -591,6 +667,18 @@ mod tests {
             ("Standup is at 10AM.", "Standup is at 10 AM."),
             ("Let's meet at 7.15pm.", "Let's meet at 7:15 pm."),
             ("The 24pm code and 0am stay.", "The 24pm code and 0am stay."),
+            ("The call is at eleven: thirty.", "The call is at 11:30."),
+            ("Lunch at twelve: oh five today.", "Lunch at 12:05 today."),
+            ("We start at nine: forty-five.", "We start at 9:45."),
+            ("Steps: one, two, three.", "Steps: one, two, three."),
+            (
+                "Phase one: twenty people joined.",
+                "Phase one: twenty people joined.",
+            ),
+            (
+                "Call at two: thirty minutes max.",
+                "Call at two: thirty minutes max.",
+            ),
         ];
         for (input, expected) in cases {
             assert_eq!(fix_english_punctuation(input), expected, "{input}");
