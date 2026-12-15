@@ -26,9 +26,9 @@
 //!   weak cues beside a layout command ("done period new paragraph … tomorrow
 //!   period"), or a "period" that ends the dictation or comes before a word
 //!   opening a clause ("I", "we", "please", …), after a word that cannot make
-//!   it a noun ("Thanks for the update period I will review it", but not "the
-//!   grace period", "a busy period", "the Jurassic period" or "a two-week
-//!   period").
+//!   it a noun ("Thanks for the update period I will review it", "install
+//!   TypeScript period", but not "the grace period", "a busy period", "the
+//!   Jurassic period" or "a two-week period").
 //! - Spoken marks win: a spoken "period" keeps the app's question rule from
 //!   turning its sentence into a question, and a comma spoken just before "new
 //!   line" or another layout command is kept by the technical formatter.
@@ -408,12 +408,15 @@ fn period_counts_alone(tokens: &[&str], at: usize) -> bool {
     };
     let before = tokens[at - 1].trim_end_matches([',', '.']);
     let word = core(before);
-    // A capital at a sentence start is not a name ("Done period we ship").
+    // A capital at a sentence start is not a name ("Done period we ship"),
+    // nor is a product name with an inner capital ("TypeScript period").
     let opens_sentence = at == 1 || tokens[at - 2].ends_with(['.', '?', '!']);
+    let product =
+        before.chars().skip(1).any(char::is_uppercase) && before.chars().any(char::is_lowercase);
     let noun = NAMING_BEFORE.contains(&word.as_str())
         || PERIOD_NOUN_BEFORE.contains(&word.as_str())
         || word.contains(|c: char| c.is_ascii_digit() || c == '-')
-        || (before.starts_with(char::is_uppercase) && word != "i" && !opens_sentence)
+        || (before.starts_with(char::is_uppercase) && word != "i" && !opens_sentence && !product)
         || !word.chars().all(|c| c.is_alphabetic() || c == '\'');
     placed && !noun
 }
@@ -923,6 +926,12 @@ mod tests {
                 "The tests pass. We can merge now.",
             ),
             ("Done period we ship today.", "Done. We ship today."),
+            // Lab F121: a product name is no era ("the Jurassic period").
+            (
+                "Run npm install-g TypeScript period.",
+                "Run npm install-g TypeScript.",
+            ),
+            ("I prefer GitHub period", "I prefer GitHub."),
             // Lab F113: the recognizer's break at a spoken comma.
             (
                 "Sounds good comma. See you tomorrow period.",
@@ -941,6 +950,7 @@ mod tests {
             "Period.",
             "We are in a busy period.",
             "It happened in the Jurassic period.",
+            "It dates from the USA period.",
             "Returns are free for a two-week period.",
             "Fees are due each billing period.",
             "Refunds take one period.",

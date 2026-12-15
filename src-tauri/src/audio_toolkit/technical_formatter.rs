@@ -47,6 +47,51 @@ static CLI_DOUBLE_DASH_REGEX: Lazy<Regex> =
 static CLI_SINGLE_DASH_REGEX: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"(?i)\b(?:minus|dash)\s+([a-zA-Z]{1,4})\b").unwrap());
 
+/// A flag the recognizer glued to its command: "git commit-m", "npm install-g".
+static GLUED_FLAG_REGEX: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"\b([A-Za-z]{2,})-([a-zA-Z]{1,3})\b").unwrap());
+
+/// Command-line programs whose name earlier in a sentence makes a glued
+/// "commit-m" a command and a flag.
+const CLI_TOOLS: &[&str] = &[
+    "git", "npm", "npx", "pnpm", "yarn", "pip", "pip3", "cargo", "docker", "kubectl", "gh", "ls",
+    "grep", "rg", "curl", "wget", "ssh", "scp", "tar", "rm", "cp", "mv", "mkdir", "chmod",
+    "python", "python3", "node", "brew", "sudo", "rustc", "uv",
+];
+
+/// Subcommands a glued flag follows ("push-f", "install-g").
+const CLI_SUBCOMMANDS: &[&str] = &[
+    "commit",
+    "push",
+    "pull",
+    "fetch",
+    "checkout",
+    "switch",
+    "branch",
+    "merge",
+    "rebase",
+    "log",
+    "diff",
+    "add",
+    "reset",
+    "stash",
+    "clone",
+    "install",
+    "uninstall",
+    "run",
+    "build",
+    "test",
+    "exec",
+    "init",
+    "publish",
+    "update",
+    "upgrade",
+    "remove",
+    "status",
+    "show",
+    "tag",
+];
+
 static WEB_AND_EXT_REGEX: Lazy<Regex> = Lazy::new(|| {
     Regex::new(
         r"(?i)\b([a-zA-Z0-9_-]+)\s+(?:dot|\.)\s*(com|org|net|io|dev|ai|app|ts|js|rs|json|md|env|toml|yaml|yml|py|html|css|sql)\b",
@@ -766,8 +811,50 @@ pub(crate) fn is_short_flag(flag: &str) -> bool {
     !lower.contains(['a', 'e', 'i', 'o', 'u', 'y'])
 }
 
+/// Splits a flag the recognizer glued to its command ("git commit-m" ->
+/// "git commit -m") when a command-line program is named earlier in the
+/// sentence; "a check-in" and "plan-b" stay.
+fn split_glued_flags(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut last_end = 0;
+    for caps in GLUED_FLAG_REGEX.captures_iter(text) {
+        let whole = caps.get(0).unwrap();
+        let command = caps[1].to_ascii_lowercase();
+        let flag = &caps[2];
+        let joined = |at: Option<char>| at == Some('-');
+        if joined(text[..whole.start()].chars().last())
+            || joined(text[whole.end()..].chars().next())
+            || !is_short_flag(flag)
+        {
+            continue;
+        }
+        let sentence_start = text[..whole.start()]
+            .rfind(['.', '?', '!', '\n'])
+            .map_or(0, |i| i + 1);
+        let tool_named = text[sentence_start..whole.start()]
+            .split_whitespace()
+            .map(|w| {
+                w.trim_matches(|c: char| !c.is_alphanumeric())
+                    .to_ascii_lowercase()
+            })
+            .any(|w| CLI_TOOLS.contains(&w.as_str()));
+        let is_command = CLI_TOOLS.contains(&command.as_str())
+            || (CLI_SUBCOMMANDS.contains(&command.as_str()) && tool_named);
+        if !is_command {
+            continue;
+        }
+        out.push_str(&text[last_end..caps.get(1).unwrap().end()]);
+        out.push_str(" -");
+        out.push_str(flag);
+        last_end = whole.end();
+    }
+    out.push_str(&text[last_end..]);
+    out
+}
+
 pub fn format_cli_flags(text: &str) -> String {
-    let text = CLI_DOUBLE_DASH_REGEX.replace_all(text, "--$1");
+    let text = split_glued_flags(text);
+    let text = CLI_DOUBLE_DASH_REGEX.replace_all(&text, "--$1");
 
     let mut result = String::with_capacity(text.len());
     let mut last_end = 0;
@@ -1280,6 +1367,39 @@ mod tests {
             apply_technical_formatting("Git pull double dash rebase."),
             "Git pull --rebase."
         );
+    }
+
+    #[test]
+    fn glued_flags_are_split_off() {
+        // Lab F109, F121, F123: the recognizer glues a spoken flag to its command.
+        for (heard, written) in [
+            ("Run git commit-m and push.", "Run git commit -m and push."),
+            (
+                "Run npm install-g TypeScript.",
+                "Run npm install -g TypeScript.",
+            ),
+            (
+                "Use git push-f only on your own branch.",
+                "Use git push -f only on your own branch.",
+            ),
+            (
+                "Type ls-la to list the files.",
+                "Type ls -la to list the files.",
+            ),
+            ("Git add-p, then commit.", "Git add -p, then commit."),
+        ] {
+            assert_eq!(apply_technical_formatting(heard), written, "{heard}");
+        }
+        for text in [
+            // Lab F124, and glued words with no program named.
+            "We set up a check-in with the team.",
+            "Always commit-m messages in English.",
+            "We need a plan-b. Git is fine.",
+            "Run the T-shirt build-x test.",
+            "Use git, then push-on.",
+        ] {
+            assert_eq!(apply_technical_formatting(text), text, "{text}");
+        }
     }
 
     #[test]
