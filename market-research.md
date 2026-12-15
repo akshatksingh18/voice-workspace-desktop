@@ -120,6 +120,12 @@ sorry, Denver"); Wispr says only that the correction stays when the speaker chan
 and its LLM decides. This app's narrow rule for it (`5379bff9`) leaves a bare "no" out, because
 "Oh no, Joe" is ordinary speech.
 
+Switching apps: Superwhisper 3.5.2 (changelog entry dated Dec 3, 2026) imports vocabulary and
+dictation history from Wispr Flow, Aqua Voice, Typeless and Willow Voice. This app's Dictionary
+import reads only its own JSON file, so a switching user types their words again; a CSV of words
+or `misspelling,correction` pairs, the format Wispr's own bulk import takes, would cover the common
+case (backlog candidate).
+
 Misheard forms elsewhere: Sarvam's Dictate API takes a vocabulary of up to 1,000 words, each with
 an optional `sounds_like` list of the spellings its recognizer writes, and says it cannot bring
 back a word recognition dropped; this app's Spoken Corrections play that role, while Custom Words
@@ -174,7 +180,7 @@ in Word; Use voice typing to talk instead of type on your PC), getvoibe.com (Sma
 forasoft.com's Wispr Flow walkthrough, voice-list.com's June 2026 accuracy article, Wikipedia "Wispr
 Flow". Competitors: usevoicy.com and flit.fyi alternatives guides (each by a competitor), laxis.com
 ("Dictation Commands: The Cross-Platform Cheat Sheet", Sep 2026), roadmap.wisprflow.ai/changelog
-and pricingsaas.com (Wispr's December changes), GitHub
+and pricingsaas.com (Wispr's December changes), superwhisper.com/changelog, GitHub
 READMEs of VoiceInk, OpenWhispr and Handy, GitHub issues adamclark64/figg#94 and
 thirteen37/PopTalk#98. Models: Open ASR Leaderboard summaries (northflank.com, speechdata.ai,
 pinggy.io), docs.sarvam.ai (Dictate custom vocabulary), ml6.eu (voice AI name matching), NVIDIA NeMo

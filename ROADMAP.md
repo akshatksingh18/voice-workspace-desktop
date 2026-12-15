@@ -224,6 +224,8 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 - Light cleanup preset grouping filler removal, the final period and spoken layout.
 - Selected-text voice edit (needs a local text model, now an approved download).
+- Dictionary import from a CSV of words or `misspelling,correction` pairs (Wispr's bulk-import
+  format), for people switching apps; Superwhisper imports from four rivals.
 
 - **Phone (Wispr Flow's iPhone keyboard).** Wispr's keyboard now records by itself once Full
   Access is on and its app has the microphone permission (it began by hopping to its app for each

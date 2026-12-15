@@ -2,32 +2,31 @@
 //!
 //! - Marks: "comma", "period" or "full stop", "question mark", "exclamation
 //!   point" or "exclamation mark", "colon" and "semicolon" (Wispr Flow's list),
-//!   plus "ellipsis" ("...") from Windows voice typing. "Open quote … close
+//!   plus "ellipsis" ("...") from Windows voice typing and a bare "dash"
+//!   between two words ("passed dash we" → "passed—we"). "Open quote … close
 //!   quote" (or "quote", "begin quote" … "end quote", "unquote") wraps the
 //!   words between in straight quotes when both are said; an empty pair
 //!   ("quote unquote") stays. A spoken mark replaces the recognizer's own
 //!   beside it ("milk, comma, eggs").
 //! - The recognizer's spellings: "Kama" or "Kamma" for "comma", "semicol and"
-//!   for "semicolon", "well-hyphen known" for "well hyphen known", and a glued
-//!   "m-" ("issue m-we") for "em dash"; a common word it capitalized after its
-//!   own break at "Kama." is lowercased again.
-//! - A bare "dash" between two words ("passed dash we") and the recognizer's
-//!   glued "tomorrow-I" for "tomorrow dash I" write an em dash ("passed—we").
-//!   Not after "a", "to" or "mad" ("a dash of salt", "had to dash"), not
-//!   before "of", "to", "cam" or a short flag ("commit dash m").
+//!   for "semicolon", "well-hyphen known" for "well hyphen known", a glued
+//!   "m-" ("issue m-we") for "em dash" and "tomorrow-I" for "tomorrow dash I";
+//!   a common word it capitalized after its own break at "Kama." is lowercased
+//!   again.
 //! - What stays a word: a word naming the mark ("remove the comma", "a question
 //!   mark", "colon cancer", "an ellipsis", "double question mark", the technical
-//!   formatter's `??`). "Period", "Kama", "Kamma", "dash" and the glued "m-"
-//!   and "-I" are weak, except a dictation's last "period":
-//!   they count only when the dictation speaks marks some other way, so "the
-//!   trial period ends" and "m-commerce" stay. Speaking marks means a strong cue,
-//!   two different weak ones ("Hi Sam Kama can you send the report period"), a
-//!   spoken hyphen, quote pair or "open parenthesis … close parenthesis", or two
+//!   formatter's `??`), and "dash" after "a", "to" or "mad" or before "of",
+//!   "to", "cam" or a short flag ("a dash of salt", "had to dash", "commit
+//!   dash m").
+//! - Weak cues: "period", "Kama", "Kamma", "dash" and the glued "m-" and "-I"
+//!   count only when the dictation speaks marks some other way, so "the trial
+//!   period ends" and "m-commerce" stay. Speaking marks means a strong cue, two
+//!   different weak ones ("Hi Sam Kama can you send the report period"), a
+//!   spoken hyphen, quote pair or "open parenthesis … close parenthesis", two
 //!   weak cues beside a layout command ("done period new paragraph … tomorrow
-//!   period"). A dictation's last word "period" counts on its own ("Thanks
-//!   for the update period") unless the word before makes it a noun ("the
-//!   grace period", "a busy period", "the Jurassic period", "a two-week
-//!   period"); then the dictation speaks marks.
+//!   period"), or a last word "period" after a word that cannot make it a noun
+//!   ("Thanks for the update period", but not "the grace period", "a busy
+//!   period", "the Jurassic period" or "a two-week period").
 //! - Spoken marks win: a spoken "period" keeps the app's question rule from
 //!   turning its sentence into a question, and a comma spoken just before "new
 //!   line" or another layout command is kept by the technical formatter.
