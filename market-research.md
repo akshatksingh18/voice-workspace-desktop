@@ -91,6 +91,14 @@ and run the fixture benchmark before each release.
 | Handy (MIT, our origin)      | Mac, Win, Linux        | Local Whisper, Parakeet; Silero VAD                                    | Optional LLM                           | Transcription hook; reliable paste                                               |
 | Windows Voice Access / Win+H | Windows 11             | On-device (Voice Access)                                               | AI cleanup on Copilot+ PCs             | Free, full voice control                                                         |
 
+Spoken punctuation elsewhere: Windows 11 voice typing (Win+H) lists "period" / "full stop",
+"comma", "colon", "semicolon", "question mark", "exclamation mark" / "point", "open quotes" /
+"close quotes", single quotes, "open" / "left parentheses" and "close" / "right parentheses",
+"hyphen", "minus sign", "n-dash", "m-dash", "ellipsis" / "dot dot dot", "new line" and "new
+paragraph"; there is no plain "dash", and the page does not say whether a spoken mark overrides
+its automatic punctuation. This app now has the quotes and parentheses; "em dash" and
+"ellipsis" are the unambiguous cues it lacks.
+
 Self-correction elsewhere: VoiceInk turns "The call is at nine. Actually, wait, eleven thirty."
 into "The call is at 11:30."; FluidVoice reaches back across a sentence ("Sorry, I meant 9:30
 am"); PopTalk ships a rule for "scratch that" / "delete that" as its own phrase and found that
@@ -145,15 +153,15 @@ plus the app's rules already punctuate well; the remaining misses are technical 
 
 Wispr: wisprflow.ai/post/technical-challenges, wisprflow.ai/whats-new (the changelog),
 wisprflow.ai/research/voice-arena (Dictation Bench, Nov 2026), docs.wisprflow.ai (Smart Formatting &
-Backtrack; Teach Flow your words with the dictionary; Transcription suddenly got worse; How do
-I bulk import dictionary items and snippets), 9to5mac.com (Canto-2, Nov 2026), wisprflow.ai/features
-and diyai.io's Wispr Flow review (Backtrack examples),
-support.microsoft.com (Dictate your documents in Word), getvoibe.com (Smart Formatting
-help), forasoft.com's Wispr Flow walkthrough, voice-list.com's June 2026 accuracy article, Wikipedia
-"Wispr Flow". Competitors: usevoicy.com and flit.fyi alternatives guides (each by a competitor),
-GitHub READMEs of VoiceInk, OpenWhispr and Handy, GitHub issues adamclark64/figg#94 and
+Backtrack; Teach Flow your words with the dictionary; Transcription suddenly got worse; How do I
+bulk import dictionary items and snippets), 9to5mac.com (Canto-2, Nov 2026), wisprflow.ai/features
+and diyai.io's Wispr Flow review (Backtrack examples), support.microsoft.com (Dictate your documents
+in Word; Use voice typing to talk instead of type on your PC), getvoibe.com (Smart Formatting help),
+forasoft.com's Wispr Flow walkthrough, voice-list.com's June 2026 accuracy article, Wikipedia "Wispr
+Flow". Competitors: usevoicy.com and flit.fyi alternatives guides (each by a competitor), GitHub
+READMEs of VoiceInk, OpenWhispr and Handy, GitHub issues adamclark64/figg#94 and
 thirteen37/PopTalk#98. Models: Open ASR Leaderboard summaries (northflank.com, speechdata.ai,
-pinggy.io), docs.sarvam.ai (Dictate custom vocabulary), ml6.eu (voice AI name matching), NVIDIA
-NeMo word-boosting docs, sherpa-onnx hotwords docs, transcribe.cpp `docs/prompting.md`
+pinggy.io), docs.sarvam.ai (Dictate custom vocabulary), ml6.eu (voice AI name matching), NVIDIA NeMo
+word-boosting docs, sherpa-onnx hotwords docs, transcribe.cpp `docs/prompting.md`
 (handy-computer/transcribe.cpp on GitHub, 0.6.0), Hugging Face model cards of the two punctuation
 models.

@@ -128,14 +128,9 @@ pub fn apply_spoken_punctuation(text: &str) -> String {
     spoken_marks(text).0
 }
 
-/// Whether the dictation speaks a sentence-ending "period" or "full stop"
-/// that `apply_spoken_punctuation` writes.
-pub fn speaks_a_period(text: &str) -> bool {
-    spoken_marks(text).1
-}
-
-/// The text with its spoken marks, and whether one of them is a period.
-fn spoken_marks(text: &str) -> (String, bool) {
+/// The text with its spoken marks, and whether one of them is a "period" or
+/// "full stop" (the pipeline then skips its question rule).
+pub fn spoken_marks(text: &str) -> (String, bool) {
     let tokens: Vec<&str> = text.split_whitespace().collect();
 
     // A cue never opens the dictation: there is nothing to attach it to.
@@ -370,6 +365,7 @@ mod tests {
 
     #[test]
     fn a_spoken_period_is_reported() {
+        let speaks_a_period = |text: &str| spoken_marks(text).1;
         assert!(speaks_a_period(
             "Hi Sam Kama can you send the report period?"
         ));

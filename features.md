@@ -101,27 +101,31 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   recognizer's word time with a colon ("at eleven: thirty") becomes "11:30" when a time cue
   comes first or the sentence is about a time, and no unit follows (`1713a16f`).
 - **Spoken punctuation** (`audio_toolkit/spoken_punctuation.rs`, before Spoken Corrections;
-  English, always on; main after v0.12.4, CI-tested only): "comma", "period" or "full stop",
-  "question mark", "exclamation point" or "exclamation mark", "colon" and "semicolon" become the
-  mark, replacing the recognizer's own mark beside them, and a sentence mark capitalizes the next
-  word, as Wispr Flow documents ("Thanks comma Priya exclamation mark" → "Thanks, Priya!"). A word
-  naming the mark stays ("remove the comma", "a question mark", "colon cancer", "double question
-  mark", "comma separated"), and "period" counts only when the dictation speaks another mark, so
-  "extend the trial period" stays. The recognizer's "Kama" and "Kamma" for "comma" count on the
-  same terms as "period"; its "semicol and" is the semicolon (`1117e393`). Since Iteration 38
-  (`e58c7482`, `1d6196a5`): a "Kama" and a "period" count each other ("Hi Sam Kama can you send
-  the report period" → "Hi Sam, can you send the report.", where the dictation's spoken period
-  now also wins over the app's question rule, as Wispr says spoken marks override automatic
-  ones); "open quote … close quote" ("end quote", "unquote") wraps words in straight quotes
-  when both are said ("quote unquote expert" stays); a spoken parenthesis pair lets "period"
-  count, and the technical formatter keeps the space before a parenthesis holding prose ("The
-  fix (see the log)") while "foo (x)" and "getUserDetails ()" still join; a common word the
-  recognizer capitalized after its own break at "Kama." is lowercased. On the lab's 158
-  spoken-formatting clips (`check_formatting.py`) the `1d6196a5` ARM64 build writes 150 as
-  expected (F69–F80 added; the first 116 went from 110 to 112); left are the recognizer's "the
-  first" for "I" after a question (twice), "ship at", a name in lower case, two address
-  mishearings and "dash", which is not a spoken mark here (Wispr does not list it either).
-  "dot dot dot" is not a fixture: the recognizer writes it as one "dot".
+  English, always on; main after v0.12.4, CI-tested only):
+  - _Marks:_ "comma", "period" or "full stop", "question mark", "exclamation point" or
+    "exclamation mark", "colon" and "semicolon" become the mark, replacing the recognizer's own
+    mark beside them, and a sentence mark capitalizes the next word, as Wispr Flow documents
+    ("Thanks comma Priya exclamation mark" → "Thanks, Priya!"). "Open quote … close quote" ("open
+    quotes", "begin quote"; "end quote", "unquote") wraps the words between in straight quotes
+    when both are said. Parentheses are the technical formatter's ("open parenthesis" … "close
+    parenthesis"); a parenthesis holding prose keeps its space ("The fix (see the log)") while
+    "foo (x)" and "getUserDetails ()" join.
+  - _The recognizer's spellings:_ "Kama" and "Kamma" for "comma", "semicol and" for the
+    semicolon (`1117e393`). A common word it capitalized after its own break at "Kama." is
+    lowercased ("Hi Omar Kama. The tests" → "Hi Omar, the tests"; names stay).
+  - _What stays a word:_ a word naming the mark ("remove the comma", "a question mark", "colon
+    cancer", "double question mark", "comma separated"); "period", "Kama" and "Kamma" count only
+    beside another spoken mark (so "extend the trial period" stays), and a "Kama" and a "period"
+    count each other ("Hi Sam Kama can you send the report period" → "Hi Sam, can you send the
+    report."); a quote cue without its pair ("a quote unquote expert"). Plain "dash" is not a
+    mark, as in Windows voice typing.
+  - _Spoken marks win:_ a dictation that speaks a "period" skips the app's question rule for it,
+    as Wispr says spoken marks override automatic ones (`1d6196a5`).
+  - _Evidence:_ on the lab's 158 spoken-formatting clips (`check_formatting.py`, synthetic
+    speech) the `1d6196a5` ARM64 build writes 150 as expected (`1117e393`: 74 of the first 80;
+    `9c1e8da5`: 110 of the first 116, now 112). Left are recognizer word errors ("the first" for
+    "I" after a question twice, "ship at", a name in lower case, two address mishearings) and
+    "dash". "Dot dot dot" is not a fixture: the recognizer writes it as one "dot".
 - **Everyday-use additions (v0.12.0 and later; not live-tested):**
   - _Word Replacements_ (the Dictionary page since main after v0.12.4, Advanced before;
     `apply_word_replacements` in

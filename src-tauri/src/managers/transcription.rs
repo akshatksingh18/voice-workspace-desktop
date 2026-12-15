@@ -1749,15 +1749,13 @@ fn post_process_transcription_text(
         // Spoken punctuation ("comma", "question mark") before spoken
         // repairs, which read the sentences it makes. English only. A spoken
         // "period" later keeps its sentence from becoming a question.
-        let mut spoke_period = false;
-        let corrected = if output_language
+        let (corrected, spoke_period) = if output_language
             .language()
             .is_some_and(|language| language.starts_with("en"))
         {
-            spoke_period = crate::audio_toolkit::speaks_a_period(&corrected);
-            crate::audio_toolkit::apply_spoken_punctuation(&corrected)
+            crate::audio_toolkit::spoken_marks(&corrected)
         } else {
-            corrected
+            (corrected, false)
         };
 
         // Explicit spoken repairs ("7 pm. Sorry, 6 pm.") before filler

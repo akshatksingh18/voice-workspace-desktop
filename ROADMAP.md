@@ -18,22 +18,15 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 38 (features: spoken punctuation on recognizer output).** Iteration 39 (polish) is
-next.
+**Iteration 39 (polish: no behavior change).** Iteration 40 (features) is next.
 
-1. Measured first: with punctuation and formatting saturated on the 101 lab clips (the six
-   "ready" misses are recognizer word errors), 12 spoken-punctuation clips (F69–F80) covered
-   every mark Wispr lists plus quotes, parentheses, a dash and an ellipsis on `9c1e8da5`.
-   Misses: "Kama" with "period" (two weak cues), quotes, "fix(see the log)" and its period,
-   dash, and "dot dot dot" (written by the recognizer as one "dot", so dropped as a fixture).
-2. `e58c7482`: "Kama" and "period" count each other; "open quote … close quote" writes quotes
-   when both are said; a spoken parenthesis pair lets "period" count; prose parentheses keep
-   their space. `1d6196a5`: a spoken period wins over the question rule (Wispr: spoken marks
-   override automatic ones), and a common word the recognizer capitalized after "Kama." is
-   lowercased. CI green on both (Rust tests, Windows ARM64 build, code quality).
-3. Lab on `1d6196a5`: 150/158 formatting clips (the first 116 from 110 to 112, F01 fixed); left
-   are recognizer word errors and the unbuilt "dash". The 101 lab outputs identical to
-   `9c1e8da5`, scores unchanged; medians 1129 / 1213 / 1246 ms.
+1. Market research: Windows 11 voice typing's spoken punctuation list (quotes, parentheses,
+   "hyphen", "m-dash", "ellipsis"; no plain "dash"); the Sources paragraph rewrapped.
+2. features.md: the Spoken punctuation entry rewritten by topic (marks, the recognizer's
+   spellings, what stays a word, spoken marks win, evidence).
+3. Code: the pipeline reads the spoken marks and whether a period was spoken in one pass
+   (`spoken_marks`) instead of two.
+4. Backlog: "dash" replaced by "em dash" and "ellipsis", the cues Windows uses.
 
 ## Completed iterations
 
@@ -182,6 +175,10 @@ next.
     the, let's meet in the lobby") keeps only the restart; checked first on 43,164 book
     sentences and 2,365 lab outputs (none changed); new clips 20/20, the 101 lab outputs
     unchanged. Unreleased.
+38. **Iteration 38** (features; `e58c7482`, `1d6196a5`, CI green): spoken punctuation on
+    recognizer output: "Kama" with "period", spoken quotes, prose parentheses, a spoken period
+    over the question rule, lowercase after a stray "Kama." break. Formatting clips 150/158; the
+    101 lab outputs unchanged. Unreleased.
 
 ## Backlog
 
@@ -190,8 +187,9 @@ next.
 1. A false start split into its own sentence ("Let's meet at the. Let's meet in the lobby."):
    within one sentence it is handled since `9c1e8da5`, and all 12 synthetic clips came out as
    one sentence; build it only if History or live tests show the split form.
-2. "Dash" as a spoken mark (lab F79; Windows voice typing has it, Wispr does not list it): it
-   must stay a word in "a dash of salt" and "dash cam", so measure a pairing rule first.
+2. "Em dash" and "ellipsis" as spoken marks (Windows voice typing has both, Wispr lists
+   neither; lab F79's plain "dash" stays a word, as in Windows, since "a dash of salt" and "dash
+   cam" need it); check first how the recognizer writes them.
 3. A second engine (Parakeet TDT v2 for speed or Canary 1B v2 for accuracy, ONNX) only once
    more of Akshat's own gold clips show a clear gain; the comparison's three are too few.
 
