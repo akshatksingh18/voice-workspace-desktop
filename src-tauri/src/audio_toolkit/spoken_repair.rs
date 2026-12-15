@@ -10,11 +10,12 @@
 //!   number or a negation, because it so often just starts a sentence.
 //! - "Scratch that." on its own removes the sentence before it, and "Scratch
 //!   that, book the train." replaces it, as does "Scratch that book the
-//!   train." without the comma when it restates the sentence. "Never mind." and "Forget that." on
+//!   train." without the comma when it opens like the sentence. "Never mind." and "Forget that." on
 //!   their own remove it too, but only with more said after them and not
 //!   after a question ("Can you send it? Never mind. I found it." stays).
 //! - "7 pm, sorry, 6 pm" or "coffee at 2 actually 3" inside a sentence swaps
-//!   the number, and a number said again on its own after a cue ("Actually,
+//!   the number ("5 pm, actually 6" keeps the "pm"), "Tuesday, actually
+//!   Wednesday" swaps the day, and a number said again on its own after a cue ("Actually,
 //!   wait, 11:30." or "No, 6.") replaces the last number of the sentence
 //!   before (not after a question). Numbers said as words count too ("five
 //!   thousand", the recognizer's "eleven: thirty").
@@ -97,14 +98,22 @@ const UNIT: &str = r"(?:\s*(?:a\.m\.|p\.m\.|am|pm)|\s+(?:o'clock|percent|minutes
 
 /// "7 pm, sorry, 6 pm," or "7 pm—sorry, 6 pm—", and without commas for the
 /// clearer cues: "at 2 actually 3", "four actually make it six".
-static INLINE_REPAIR: Lazy<Regex> = Lazy::new(|| {
-    let (number, unit) = (NUMBER, UNIT);
+static INLINE_REPAIR: Lazy<Regex> = Lazy::new(|| inline_repair(NUMBER, UNIT));
+
+/// The days of the week, which a repair swaps like numbers.
+const DAY: &str = r"(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b";
+
+/// "Tuesday, actually Wednesday" or "Tuesday sorry, Wednesday".
+static DAY_REPAIR: Lazy<Regex> = Lazy::new(|| inline_repair(DAY, ""));
+
+/// A value with its unit, a cue, then the value meant instead.
+fn inline_repair(value: &str, unit: &str) -> Regex {
     let clear = r"(?:actually\s*,?\s+)?(?:make (?:it|that)|sorry|i mean|or rather|wait)|actually";
     Regex::new(&format!(
-        r"(?i)\b{number}{unit}(?:\s*(?:,|—|–|\s-)\s*(?:{clear}|no|rather)|\s+(?:{clear}))\s*,?\s+(?P<new>{number}{unit})(?P<end>\s*(?:,|—|–|\s-\s?)\s*)?"
+        r"(?i)\b{value}(?P<old_unit>{unit})(?:\s*(?:,|—|–|\s-)\s*(?:{clear}|no|rather)|\s+(?:{clear}))\s*,?\s+(?P<new>{value}(?P<new_unit>{unit}))(?P<end>\s*(?:,|—|–|\s-\s?)\s*)?"
     ))
     .unwrap()
-});
+}
 
 /// A sentence that is only cues and a number: "Actually, wait, 11:30." or
 /// "No, 6 pm."
@@ -153,11 +162,10 @@ pub fn apply_spoken_repairs(text: &str) -> String {
                 *kept.last_mut().unwrap() = capitalize_first(rest);
             }
             // "Scratch that book the train." as the recognizer writes it,
-            // without the comma: only a restatement ("Scratch that book off
-            // the list." stays).
+            // without the comma: only when the rest opens like the sentence
+            // before ("Scratch that book off the list." stays).
             (Some(previous), None)
-                if unpunctuated_drop(&sentence)
-                    .is_some_and(|rest| restates(previous, rest, Cue::Strong)) =>
+                if unpunctuated_drop(&sentence).is_some_and(|rest| opens_alike(previous, rest)) =>
             {
                 let rest = unpunctuated_drop(&sentence).unwrap_or_default();
                 *kept.last_mut().unwrap() = capitalize_first(rest);
@@ -245,6 +253,13 @@ fn unpunctuated_drop(sentence: &str) -> Option<&str> {
         (head.eq_ignore_ascii_case(word) && after.starts_with(char::is_whitespace))
             .then(|| after.trim_start())
     })
+}
+
+/// Whether two sentences open with the same two words ("Book the flight" and
+/// "book the train").
+fn opens_alike(previous: &str, repair: &str) -> bool {
+    let (old, new) = (words(previous), words(repair));
+    old.len() >= 2 && new.len() >= 2 && old[..2] == new[..2]
 }
 
 /// The text after a cue, without the punctuation and any further cues:
@@ -385,9 +400,14 @@ fn clause(text: &str) -> &str {
     text.split(',').next().unwrap_or(text)
 }
 
-/// "7 pm, sorry, 6 pm, and …" → "6 pm and …".
+/// "7 pm, sorry, 6 pm, and …" → "6 pm and …"; "5 pm, actually 6" → "6 pm".
 fn repair_inline(sentence: &str) -> String {
-    INLINE_REPAIR
+    let swapped = swap_inline(&INLINE_REPAIR, sentence);
+    swap_inline(&DAY_REPAIR, &swapped)
+}
+
+fn swap_inline(pattern: &Regex, sentence: &str) -> String {
+    pattern
         .replace_all(sentence, |caps: &Captures| {
             let whole = caps.get(0).unwrap();
             // "six" must not be the start of "sixteen".
@@ -396,10 +416,15 @@ fn repair_inline(sentence: &str) -> String {
             if !ends_word {
                 return whole.as_str().to_string();
             }
-            let new = &caps["new"];
+            // The new value keeps the old unit unless it brings its own.
+            let new = if caps["new_unit"].trim().is_empty() {
+                format!("{}{}", &caps["new"], &caps["old_unit"])
+            } else {
+                caps["new"].to_string()
+            };
             match caps.name("end") {
                 Some(_) => format!("{new} "),
-                None => new.to_string(),
+                None => new,
             }
         })
         .into_owned()
@@ -580,6 +605,15 @@ mod tests {
                 "We need sixteen chairs.",
             ),
             ("Invite twenty-five. No, thirty.", "Invite thirty."),
+            ("Let's meet at 5 pm, actually 6.", "Let's meet at 6 pm."),
+            (
+                "Book it for Tuesday, actually Wednesday.",
+                "Book it for Wednesday.",
+            ),
+            (
+                "Move standup to Monday sorry, Tuesday, and tell the team.",
+                "Move standup to Tuesday and tell the team.",
+            ),
         ] {
             assert_eq!(apply_spoken_repairs(spoken), written, "{spoken}");
         }
@@ -617,6 +651,8 @@ mod tests {
             "Add the book to the list. Scratch that book off the list.",
             "We have twenty-five seats. No, thanks.",
             "Order seventeen. Wait for the build.",
+            "Tuesday actually works for me.",
+            "I work Monday and Tuesday, actually.",
         ] {
             assert_eq!(apply_spoken_repairs(prose), prose, "{prose}");
         }
