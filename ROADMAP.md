@@ -18,19 +18,13 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 47 (features: a last spoken "period").** Iteration 48 (polish) is next.
+**Iteration 48 (polish: consolidation, no new features).** Iteration 49 (features) is next.
 
-1. Measured first: a dictation ending in a spoken "period" with no other spoken mark kept it as
-   a word in six of eight clips ("Thanks for the update period."), the most common way to end a
-   dictation; a common word after a spoken comma kept the recognizer's capital ("good, See").
-2. `119dd364`: a dictation's last word "period" counts on its own unless the word before makes
-   it a noun ("the grace period", "a busy period", "the Jurassic period", "a two-week period";
-   about 170 words, capitals, numbers, hyphens), and the list of words lowercased after a
-   spoken comma grew to about 90. Wispr says unclear cases favour the mark. `73afc061`,
-   `8379c42f`: older tests updated where a final "period" now counts. CI green.
-3. Lab F111–F116 (12 clips; four nouns that stay): 12/12, and F110 (Zira) now passes;
-   formatting 217/226, up from 204/214. No saved lab output ends in the word "period"; the 101
-   lab outputs identical to `96f515eb`, scores unchanged; medians 1227 / 1217 / 1140 ms.
+1. Market research refreshed: Superwhisper 3.5.2 imports vocabulary and history from Wispr Flow,
+   Aqua Voice, Typeless and Willow Voice; a CSV dictionary import joins the backlog. No
+   December release from VoiceInk, Aqua or Willow turned up.
+2. Spoken punctuation module docs regrouped (marks, the recognizer's spellings, what stays a
+   word, weak cues) after Iterations 46–47 added to them (`0b86c6d6`). No behavior change.
 
 ## Completed iterations
 
@@ -204,6 +198,9 @@ discussions, competitors, their architecture, new local models), then pick the b
     December changes, spoken repair module docs by kind of repair. No behavior change.
 46. **Iteration 46** (features; `96f515eb`, CI green): a bare spoken "dash" between words, or the
     recognizer's glued "-I", writes an em dash. Formatting 204/214; the 101 lab outputs
+    unchanged. Unreleased.
+47. **Iteration 47** (features; `119dd364`, CI green): a dictation's last spoken "period" counts
+    on its own unless it is a noun ("the grace period"). Formatting 217/226; the 101 lab outputs
     unchanged. Unreleased.
 
 ## Backlog
