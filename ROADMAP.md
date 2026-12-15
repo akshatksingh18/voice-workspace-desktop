@@ -18,18 +18,19 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 46 (features: a spoken "dash").** Iteration 47 (features) is next, then 48 (polish).
+**Iteration 47 (features: a last spoken "period").** Iteration 48 (polish) is next.
 
-1. Measured first: F79 ("well-known issue dash we fixed it period") was a standing miss; the
-   recognizer keeps a bare "dash" as a word or glues it ("tomorrow-I"), and the "period" then
-   stays a word too.
-2. `76912cd6`, `96f515eb`: a bare "dash" between words, or the glued "-I", writes an em dash
-   ("passed—we"), counting only beside another spoken mark and staying a word in "a dash of
-   salt", "had to dash", "a mad dash home" and before a short flag ("commit dash m"). Of the
-   43,164 book sentences, five verb uses shaped the guards; none matches now.
-3. Lab F106–F110 (10 clips) plus F79: formatting 204/214, up from 196/204; F79 and F107 pass on
-   both voices. The 101 lab outputs identical to `5379bff9`, scores unchanged (medians 1146 /
-   1400 / 1140 ms under other load). CI green.
+1. Measured first: a dictation ending in a spoken "period" with no other spoken mark kept it as
+   a word in six of eight clips ("Thanks for the update period."), the most common way to end a
+   dictation; a common word after a spoken comma kept the recognizer's capital ("good, See").
+2. `119dd364`: a dictation's last word "period" counts on its own unless the word before makes
+   it a noun ("the grace period", "a busy period", "the Jurassic period", "a two-week period";
+   about 170 words, capitals, numbers, hyphens), and the list of words lowercased after a
+   spoken comma grew to about 90. Wispr says unclear cases favour the mark. `73afc061`,
+   `8379c42f`: older tests updated where a final "period" now counts. CI green.
+3. Lab F111–F116 (12 clips; four nouns that stay): 12/12, and F110 (Zira) now passes;
+   formatting 217/226, up from 204/214. No saved lab output ends in the word "period"; the 101
+   lab outputs identical to `96f515eb`, scores unchanged; medians 1227 / 1217 / 1140 ms.
 
 ## Completed iterations
 
@@ -201,6 +202,9 @@ discussions, competitors, their architecture, new local models), then pick the b
     unchanged; one of 43,164 book sentences changed, itself a correction. Unreleased.
 45. **Iteration 45** (polish; `f026f0e9`, CI green): market research refreshed with Wispr's
     December changes, spoken repair module docs by kind of repair. No behavior change.
+46. **Iteration 46** (features; `96f515eb`, CI green): a bare spoken "dash" between words, or the
+    recognizer's glued "-I", writes an em dash. Formatting 204/214; the 101 lab outputs
+    unchanged. Unreleased.
 
 ## Backlog
 
@@ -213,8 +217,8 @@ discussions, competitors, their architecture, new local models), then pick the b
    more of Akshat's own gold clips show a clear gain; the comparison's three are too few.
 3. The recognizer's glued "commit-m" for "commit dash m" (lab F109, both voices): the technical
    formatter writes "-m" only from the spoken words.
-4. A lone final "period" left after the recognizer wrote a spoken "comma" itself ("salt, then
-   stir period", lab F110 on Zira): the spoken comma no longer shows, so "period" counts alone.
+4. A spoken "period" in mid-dictation with no other spoken mark ("update period I will review
+   it"): only the last word "period" counts alone since `119dd364`.
 
 **Other:**
 

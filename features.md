@@ -121,13 +121,19 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     semicolon (`1117e393`); "well-hyphen known" for "well hyphen known" ("well-known"); "issue
     m-we" for "issue em dash we" ("issue—we", only beside another spoken mark, since
     "m-commerce" is a word). A common word it capitalized after its own break at "Kama." is
-    lowercased ("Hi Omar Kama. The tests" → "Hi Omar, the tests"; names stay).
+    lowercased ("Hi Omar Kama. The tests" → "Hi Omar, the tests"; "Sounds good comma. See you"
+    → "Sounds good, see you" since `119dd364`; names stay).
   - _What stays a word:_ a word naming the mark ("remove the comma", "a question mark", "colon
     cancer", "double question mark", "comma separated"); "period", "Kama" and "Kamma" count only
     beside another spoken mark (so "extend the trial period" stays), and a "Kama" and a "period"
     count each other ("Hi Sam Kama can you send the report period" → "Hi Sam, can you send the
     report."), as do two "period"s beside a layout command ("done period new paragraph … tomorrow
-    period"; a lone "First line period new line" stays); a quote cue without its pair ("a quote
+    period"; a lone "First line period new line" stays). A dictation's last word "period" counts
+    on its own (`119dd364`: "Thanks for the update period" → "Thanks for the update.", which
+    then lets an earlier "period" count too) unless the word before makes it a noun: "the",
+    "a", "busy", "grace", "trial", "billing" and about 160 more, a capitalized word ("the
+    Jurassic period"), a number or a hyphenated one ("a two-week period"). A quote cue without
+    its pair ("a quote
     unquote expert", "send me a quote") or with nothing inside ("called it quote unquote a
     success"). "Dash" counts only beside another spoken mark too, and stays a word after "a",
     "to" or "mad" or before "of", "to", "cam", "by", "the" and the like ("a dash of salt", "had
@@ -139,14 +145,14 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     before "new line" or another layout command is kept ("Hi Sam comma new line thanks" → "Hi
     Sam,", then "Thanks" on the next line; `81845b25`), where the recognizer's own comma there is
     dropped.
-  - _Evidence:_ on the lab's 214 spoken-formatting clips (`check_formatting.py`, synthetic speech)
-    the `96f515eb` ARM64 build writes 204 as expected, all ten em-dash, ellipsis and hyphen clips,
-    all 14 layout clips, all ten bare-"quote" clips and both "dash" clips (F79) included
+  - _Evidence:_ on the lab's 226 spoken-formatting clips (`check_formatting.py`, synthetic speech)
+    the `119dd364` ARM64 build writes 217 as expected, all ten em-dash, ellipsis and hyphen clips,
+    all 14 layout clips, all ten bare-"quote" clips, both "dash" clips (F79) and all 12
+    last-"period" clips (F111–F116, four of them nouns that stay) included
     (`1117e393`: 74 of the first 80; `9c1e8da5`: 110 of the first 116, now 112). Left are
     recognizer word errors ("the first" for "I" after a question twice, "ship at", "pass" for
     "passed", a name in lower case, two address mishearings), its glued "commit-m" for "commit
-    dash m" (both voices), and a lone "period" left after the recognizer wrote the spoken comma
-    itself ("then stir period").
+    dash m" (both voices).
     "Dot dot dot" is not a fixture: the recognizer writes it as one "dot", and it drops words around
     a spoken "em dash" used as a noun ("an em dash between the clauses" → "an M-clauses").
 - **Everyday-use additions (v0.12.0 and later; not live-tested):**
