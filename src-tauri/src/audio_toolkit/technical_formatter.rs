@@ -6,6 +6,8 @@
 //! - CLI flags and arguments (e.g. "double dash rebase" -> "--rebase", "minus m" -> "-m")
 //! - Technical symbols and operators (e.g. "fat arrow" -> "=>", "double equals" -> "==")
 //! - Web domains & file extensions (e.g. "google dot com" -> "google.com", "schema dot json" -> "schema.json")
+//! - Email addresses and web paths (e.g. "priya at gmail dot com" -> "priya@gmail.com",
+//!   "example dot com slash docs" -> "example.com/docs")
 //! - Technical terminology capitalization (e.g. "github" -> "GitHub", "oauth" -> "OAuth")
 //! - Spoken punctuation & layout (e.g. "new line" -> "\n", "new paragraph", "bullet point" -> "- ",
 //!   "open paren" -> "(")
@@ -48,6 +50,40 @@ static WEB_AND_EXT_REGEX: Lazy<Regex> = Lazy::new(|| {
     Regex::new(
         r"(?i)\b([a-zA-Z0-9_-]+)\s+(?:dot|\.)\s*(com|org|net|io|dev|ai|app|ts|js|rs|json|md|env|toml|yaml|yml|py|html|css|sql)\b",
     )
+    .unwrap()
+});
+
+/// Top-level domains the email and web-path rules accept.
+const ADDRESS_TLDS: &str = "com|org|net|io|dev|ai|app|edu|gov|co|in|us|uk|me|info|biz|tech|xyz";
+
+/// A spoken email address: "priya dot sharma at gmail dot com", Indian English
+/// "nikhil at the rate gmail dot com", "sam at sign acme dot io". Parts the
+/// recognizer already joined ("priya.sharma", "gmail.com") match too.
+static SPOKEN_EMAIL: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(&format!(
+        r"(?i)\b([a-z0-9]+(?:(?:\s+(?:dot|underscore|dash|hyphen)\s+|[._-])[a-z0-9]+)*)\s+(at\s+the\s+rate(?:\s+of)?|at\s+sign|at)\s+([a-z0-9-]+(?:(?:\s+dot\s+|\.)[a-z0-9-]+)*(?:\s+dot\s+|\.)(?:{ADDRESS_TLDS}))\b"
+    ))
+    .unwrap()
+});
+
+/// Words just before an address that say it is an email ("email sales at
+/// acme dot com", "contact support at ...").
+const EMAIL_CUES: &[&str] = &[
+    "email", "e-mail", "emails", "emailed", "mail", "address", "contact", "cc", "bcc", "write",
+];
+
+/// Words that are never an email's name part, even after a cue ("contact us
+/// at acme dot com" stays a sentence).
+const NOT_EMAIL_NAMES: &[&str] = &[
+    "me", "us", "you", "him", "her", "them", "it", "this", "that", "here", "there", "home", "work",
+    "everyone", "all", "one", "the", "a", "an",
+];
+
+/// A web address followed by spoken path parts: "example.com slash docs".
+static SPOKEN_PATH: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(&format!(
+        r"(?i)\b([a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:{ADDRESS_TLDS})(?:/[a-z0-9_-]+)*)\s+slash\s+([a-z0-9_-]+)"
+    ))
     .unwrap()
 });
 
@@ -797,6 +833,67 @@ pub fn format_web_and_ext(text: &str) -> String {
         .to_string()
 }
 
+/// Joins spoken address parts: "priya dot sharma" -> "priya.sharma",
+/// "ananya underscore k" -> "ananya_k", lowercased.
+fn join_address(spoken: &str) -> String {
+    spoken
+        .split_whitespace()
+        .map(|word| match word.to_ascii_lowercase().as_str() {
+            "dot" => ".".to_string(),
+            "underscore" => "_".to_string(),
+            "dash" | "hyphen" => "-".to_string(),
+            other => other.to_string(),
+        })
+        .collect()
+}
+
+fn has_email_cue(before: &str) -> bool {
+    before.split_whitespace().rev().take(3).any(|word| {
+        let word = word
+            .trim_matches(|c: char| !c.is_alphanumeric())
+            .to_ascii_lowercase();
+        EMAIL_CUES.contains(&word.as_str())
+    })
+}
+
+/// Writes spoken email addresses. "at the rate" and "at sign" always mean @;
+/// a plain "at" does when the name part is joined ("priya dot sharma"), is not
+/// a common English word ("priya"), or follows an email cue ("contact sales").
+/// So "look at google dot com" and "meet the team at acme dot com" stay prose.
+pub fn format_spoken_emails(text: &str) -> String {
+    SPOKEN_EMAIL
+        .replace_all(text, |caps: &Captures| {
+            let name = &caps[1];
+            let lower = name.to_ascii_lowercase();
+            let explicit = !caps[2].eq_ignore_ascii_case("at");
+            let joined = name.contains(['.', '_', '-']) || name.split_whitespace().count() > 1;
+            let start = caps.get(0).map_or(0, |m| m.start());
+            let is_email = explicit
+                || joined
+                || (!NOT_EMAIL_NAMES.contains(&lower.as_str())
+                    && (!super::text::is_common_word(&lower) || has_email_cue(&text[..start])));
+            if is_email {
+                format!("{}@{}", join_address(name), join_address(&caps[3]))
+            } else {
+                caps[0].to_string()
+            }
+        })
+        .into_owned()
+}
+
+/// Joins spoken path parts onto a web address: "example.com slash docs slash
+/// setup" -> "example.com/docs/setup".
+pub fn format_spoken_paths(text: &str) -> String {
+    let mut current = text.to_string();
+    loop {
+        let next = SPOKEN_PATH.replace_all(&current, "${1}/${2}").into_owned();
+        if next == current {
+            return current;
+        }
+        current = next;
+    }
+}
+
 pub fn format_spoken_parens(text: &str) -> String {
     let mut formatted = text.to_string();
     for (pattern, replacement) in SPOKEN_PARENS.iter() {
@@ -981,6 +1078,8 @@ pub fn apply_technical_formatting(text: &str) -> String {
     let text = format_symbols(&text);
     let text = format_web_and_ext(&text);
     let text = format_technical_terms(&text);
+    let text = format_spoken_emails(&text);
+    let text = format_spoken_paths(&text);
     FAST_API.replace_all(&text, "${1}FastAPI").into_owned()
 }
 
@@ -1168,6 +1267,64 @@ mod tests {
             apply_technical_formatting("Edit index dot ts or app dot py."),
             "Edit index.ts or app.py."
         );
+    }
+
+    #[test]
+    fn spoken_emails_and_paths() {
+        for (input, expected) in [
+            (
+                "My email is priya dot sharma at gmail dot com.",
+                "My email is priya.sharma@gmail.com.",
+            ),
+            (
+                "My email is priya.sharma at gmail.com",
+                "My email is priya.sharma@gmail.com",
+            ),
+            (
+                "Send it to Priya at gmail dot com.",
+                "Send it to priya@gmail.com.",
+            ),
+            (
+                "Send it to nickel at the rate gmail dot com",
+                "Send it to nickel@gmail.com",
+            ),
+            ("Ping sam at sign acme dot io.", "Ping sam@acme.io."),
+            (
+                "Contact sales at acme dot io for a quote.",
+                "Contact sales@acme.io for a quote.",
+            ),
+            (
+                "Write to ananya underscore k at outlook dot com",
+                "Write to ananya_k@outlook.com",
+            ),
+            ("Email me at work dot com", "Email me at work.com"),
+            (
+                "Mail ops at mail dot acme dot co dot uk",
+                "Mail ops@mail.acme.co.uk",
+            ),
+            (
+                "The docs are at example dot com slash docs slash setup.",
+                "The docs are at example.com/docs/setup.",
+            ),
+            ("Open github dot com slash vercel", "Open GitHub.com/vercel"),
+        ] {
+            assert_eq!(apply_technical_formatting(input), expected, "{input}");
+        }
+    }
+
+    #[test]
+    fn at_and_slash_stay_in_prose() {
+        for prose in [
+            "Look at google.com for the answer.",
+            "Meet the team at acme.com today.",
+            "Contact us at acme.com today.",
+            "We met at the office at noon.",
+            "Charge it at the rate of five percent.",
+            "Use and slash or sparingly.",
+            "I looked at it yesterday.",
+        ] {
+            assert_eq!(apply_technical_formatting(prose), prose);
+        }
     }
 
     #[test]

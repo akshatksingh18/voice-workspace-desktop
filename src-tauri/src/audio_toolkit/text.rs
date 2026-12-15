@@ -13,6 +13,11 @@ static COMMON_WORDS: Lazy<HashSet<&'static str>> = Lazy::new(|| {
         .collect()
 });
 
+/// Whether a lowercase word is a common English word.
+pub(crate) fn is_common_word(word: &str) -> bool {
+    COMMON_WORDS.contains(word)
+}
+
 /// Whether a fuzzy match would turn a common English word the recognizer
 /// wrote into a different term ("queen" -> "Qwen"). Such words stay; fixing
 /// only the case ("parakeet" -> "Parakeet") is still allowed, and a Word
