@@ -18,15 +18,21 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 55 (features: a repaired false start keeps lowercase words).** Iteration 56 (features)
-is next: the S1-mini integration design (backlog item 1), then 57 (polish).
+**Iteration 56 (features: cleanup gate and format guard, lab).** Iteration 57 (polish) is next,
+then 58 (features): the gate and guard in Rust (backlog item 1, first step).
 
-1. Measured first: on the messy clips the recognizer writes "Let's meet at the Let's Meet in the
-   lobby at noon." (seen with spoken corrections off), so the repair left "Let's Meet in the lobby".
-2. `97deb434` (`spoken_repair.rs`): words the restart repeats from the abandoned start take that
-   start's lowercase spelling; words written with a capital there ("I", a name) keep it.
-3. Messy clips 5/28 → 7/28 exact (M05, both voices). The 101 lab outputs identical to `5d4c4adc`;
-   formatting 244/254; medians 1096 / 1170 / 1154 ms. CI green (test, code quality, ARM64 build).
+1. The app already has an LLM post-processing path (`actions.rs`), including a "Custom"
+   OpenAI-compatible provider with an editable local URL; it sends the prompt and text as one
+   message, while S1-mini needs its exact system prompt and a control line, so it needs its own
+   provider path.
+2. Lab `cleanup_gate.py`: a gate sends text to S1-mini only when it looks messy (a filler, a
+   correction cue, a repeated phrase, "gonna", a 12-word sentence with no inner punctuation, a
+   greeting with a sign-off), and a guard puts back the app's time and number style and keeps the
+   app's text when the model added a word.
+3. Messy clips: app alone 7/28, S1-mini on everything 18/28, gate and guard 17/28. Clean synthetic
+   clips changed: 14/78 → 2/78 (only "um" removed from E04, whose fixture keeps it). The gate fires
+   on 6 of 78 clean texts. A greeting alone as the email cue turned a casual message into an email,
+   so the email context needs a sign-off too. Details: lab performance.md.
 
 ## Completed iterations
 
@@ -225,20 +231,28 @@ is next: the S1-mini integration design (backlog item 1), then 57 (polish).
     and time style, so it needs a gate or format guard. No app code changed.
 54. **Iteration 54** (polish; `266a80f1`, CI green): market research refreshed, development.md's
     module map lists the text stages. No behavior change.
+55. **Iteration 55** (features; `97deb434`, CI green): a repaired false start keeps the abandoned
+    start's lowercase words when the recognizer capitalizes the restart ("Let's Meet in the
+    lobby"). Messy clips 5/28 → 7/28; the 101 lab outputs unchanged. Unreleased.
 
 ## Backlog
 
 **Accuracy and everyday text quality (first; ranked, from market-research.md):**
 
 1. Local cleanup model for messy speech (Akshat chose it as the main item after email layout).
-   Bake-off done (Iteration 53): Superwhisper's S1-mini is the candidate (18/28 messy clips versus
-   5/28 for the rules, about 0.55 s on the Snapdragon CPU); a generic Qwen3-1.7B prompt did nothing
-   useful. Next, the app design: an optional setting, off by default and in the test profile, that
-   runs S1-mini through llama.cpp only when the text looks messy (fillers, a correction, a run-on)
-   or for email, then restores the app's own number and time formats ("6 pm", "10", "2000") and
-   keeps the rule-based text if the guard sees added words; History keeps the original. Ship its
-   LICENSE and NOTICE and its exact name; the model is a separate download, not in the release zip.
-   The same model later gives topic-shift paragraphs and selected-text voice edit.
+   Lab-proven design (Iterations 53 and 56): Superwhisper's S1-mini behind a messy-text gate and a
+   format guard, 17/28 messy clips exact against 7/28 for the rules, with clean text left alone
+   and about 0.55 s on the Snapdragon CPU only when the gate fires. The same model later gives
+   topic-shift paragraphs and selected-text voice edit. Steps:
+   - Port the gate and guard to Rust (`audio_toolkit/cleanup_gate.rs`) with the lab's cases as
+     unit tests; no model needed, testable on CI.
+   - A "Local cleanup (S1-mini)" provider path in `actions.rs`: its exact system prompt and the
+     control line (`[Styling: semi-formal] [Structure: prose] [Context: general|email]`) sent to a
+     loopback llama.cpp server only when the gate fires; the guard's text or, on any error or
+     after 1.5 s, the app's own text. History already keeps both.
+   - Runtime: the app starts and stops that server itself; llama.cpp and the model are an opt-in
+     download into `Data/` (with S1-mini's LICENSE and NOTICE and its exact name), never in the
+     release zip. Off by default and in the test profile.
 2. A false start split into its own sentence ("Let's meet at the. Let's meet in the lobby."):
    within one sentence it is handled since `9c1e8da5`, and all 12 synthetic clips came out as
    one sentence; build it only if History or live tests show the split form.
