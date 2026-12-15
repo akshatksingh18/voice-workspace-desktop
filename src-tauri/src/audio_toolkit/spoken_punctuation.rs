@@ -22,10 +22,14 @@
 //! Marks Windows voice typing has beyond Wispr's list: "ellipsis" writes
 //! "..." ("an ellipsis" stays); the recognizer's "well-hyphen known" is
 //! "well-known"; and its "issue m-we" for "issue em dash we" is "issue—we",
-//! but only beside another spoken mark, as "m-commerce" is a word.
+//! but only beside another spoken mark, as "m-commerce" is a word. A layout
+//! command ("new line", "new paragraph", "bullet point") also shows the
+//! dictation speaks its marks, and a comma spoken just before one is kept.
 
 use once_cell::sync::Lazy;
 use regex::Regex;
+
+use super::technical_formatter::layout_command_starts;
 
 const MARKS: &str = ",.;:!?";
 
@@ -151,12 +155,22 @@ const LOWER_AFTER_COMMA: &[&str] = &[
 
 /// Replaces spoken punctuation words with their marks.
 pub fn apply_spoken_punctuation(text: &str) -> String {
-    spoken_marks(text).0
+    spoken_marks(text).text
 }
 
-/// The text with its spoken marks, and whether one of them is a "period" or
-/// "full stop" (the pipeline then skips its question rule).
-pub fn spoken_marks(text: &str) -> (String, bool) {
+/// A dictation with its spoken marks written.
+pub struct SpokenMarks {
+    pub text: String,
+    /// A "period" or "full stop" was spoken: the pipeline skips its question
+    /// rule.
+    pub period: bool,
+    /// A spoken comma or semicolon comes just before "new line" or another
+    /// layout command: the technical formatter keeps it.
+    pub comma_before_layout: bool,
+}
+
+/// The text with its spoken marks written.
+pub fn spoken_marks(text: &str) -> SpokenMarks {
     let joined = GLUED_HYPHEN.replace_all(text, "${1}-${2}");
     // A spoken hyphen shows the dictation speaks its marks.
     let spoke_hyphen = joined != text;
@@ -207,13 +221,22 @@ pub fn spoken_marks(text: &str) -> (String, bool) {
     let speaks_marks = found.iter().any(|cue| !is_weak(cue))
         || weak_marks.len() > 1
         || spoke_hyphen
-        || speaks_parentheses(&tokens);
+        || speaks_parentheses(&tokens)
+        || !layout_command_starts(text).is_empty();
     let mut found = found;
     found.retain(|cue| speaks_marks || !is_weak(cue));
     if found.is_empty() {
-        return (text.to_string(), false);
+        return SpokenMarks {
+            text: text.to_string(),
+            period: false,
+            comma_before_layout: false,
+        };
     }
     let spoke_period = found.iter().any(|cue| cue.2 == '.');
+    let comma_before_layout = found.iter().any(|&(at, len, mark)| {
+        matches!(mark, ',' | ';')
+            && layout_command_starts(&tokens[at + len..].join(" ")).first() == Some(&0)
+    });
 
     let mut out: Vec<String> = Vec::with_capacity(tokens.len());
     let mut capitalize = false;
@@ -291,7 +314,11 @@ pub fn spoken_marks(text: &str) -> (String, bool) {
         open_quote = false;
         index += 1;
     }
-    (out.join(" "), spoke_period)
+    SpokenMarks {
+        text: out.join(" "),
+        period: spoke_period,
+        comma_before_layout,
+    }
 }
 
 /// Whether "open paren(thesis)" is said and later closed.
@@ -413,6 +440,27 @@ mod tests {
         }
     }
 
+    /// Lab F88 and F89: a layout command shows the dictation speaks its marks.
+    #[test]
+    fn marks_beside_layout_commands() {
+        let spoken = spoken_marks("Hi Sam comma new line thanks for the update.");
+        assert_eq!(spoken.text, "Hi Sam, new line thanks for the update.");
+        assert!(spoken.comma_before_layout);
+        assert_eq!(
+            apply_spoken_punctuation(
+                "The first part is done period new paragraph the second part starts tomorrow period."
+            ),
+            "The first part is done. New paragraph the second part starts tomorrow."
+        );
+        for text in [
+            "Start a new line of products for the trial period.",
+            "Hi Sam, new line thanks.",
+        ] {
+            assert_eq!(apply_spoken_punctuation(text), text, "{text}");
+        }
+        assert!(!spoken_marks("Hi Sam, new line thanks.").comma_before_layout);
+    }
+
     /// Lab F81–F87, as the recognizer writes them.
     #[test]
     fn dashes_hyphens_and_ellipses() {
@@ -450,7 +498,7 @@ mod tests {
 
     #[test]
     fn a_spoken_period_is_reported() {
-        let speaks_a_period = |text: &str| spoken_marks(text).1;
+        let speaks_a_period = |text: &str| spoken_marks(text).period;
         assert!(speaks_a_period(
             "Hi Sam Kama can you send the report period?"
         ));

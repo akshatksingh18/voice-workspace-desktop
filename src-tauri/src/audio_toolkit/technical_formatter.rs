@@ -1017,10 +1017,30 @@ fn push_after_layout(out: &mut String, segment: &str, capital_owed: &mut bool) {
     }
 }
 
+/// Where the spoken layout commands start, leaving out prose such as "a new
+/// line of products".
+pub(crate) fn layout_command_starts(text: &str) -> Vec<usize> {
+    SPOKEN_LAYOUT
+        .captures_iter(text)
+        .filter_map(|caps| {
+            let (whole, command) = (caps.get(0).unwrap(), caps.get(1).unwrap());
+            let layout = Layout::from_spoken(command.as_str());
+            let previous = previous_word(text, command.start());
+            (!layout.is_prose(&previous, &next_word(text, whole.end()))).then_some(command.start())
+        })
+        .collect()
+}
+
 /// Turns the spoken commands "new line", "new paragraph" and "bullet point" (or
 /// "new bullet") into a line break, a blank line and a "- " list item. Never
 /// leaves a break or an empty item at the start or end.
 pub fn format_layout(text: &str) -> String {
+    format_layout_with(text, false)
+}
+
+/// As [`format_layout`]; `keep_commas` keeps a comma or semicolon before a
+/// command, as when it was spoken ("Hi Sam comma new line" → "Hi Sam,").
+fn format_layout_with(text: &str, keep_commas: bool) -> String {
     let mut out = String::with_capacity(text.len());
     let mut last_end = 0;
     let mut capital_owed = false;
@@ -1031,7 +1051,12 @@ pub fn format_layout(text: &str) -> String {
         if layout.is_prose(&previous, &next_word(text, whole.end())) {
             continue;
         }
-        push_after_layout(&mut out, &text[last_end..whole.start()], &mut capital_owed);
+        let before = if keep_commas {
+            command.start()
+        } else {
+            whole.start()
+        };
+        push_after_layout(&mut out, &text[last_end..before], &mut capital_owed);
         layout.push_to(&mut out);
         capital_owed = true;
         last_end = whole.end();
@@ -1083,8 +1108,14 @@ static FAST_API: Lazy<Regex> =
 
 /// Applies all technical and shortcut normalizations to transcription text.
 pub fn apply_technical_formatting(text: &str) -> String {
+    apply_technical_formatting_with(text, false)
+}
+
+/// As [`apply_technical_formatting`]; `keep_layout_commas` keeps a spoken
+/// comma before "new line" and the other layout commands.
+pub fn apply_technical_formatting_with(text: &str, keep_layout_commas: bool) -> String {
     let text = super::numbered_list::format_numbered_list(text);
-    let text = format_layout(&text);
+    let text = format_layout_with(&text, keep_layout_commas);
     let text = format_casing_commands(&text);
     let text = format_spoken_parens(&text);
     let text = format_shortcuts(&text);
@@ -1442,6 +1473,22 @@ mod tests {
         ] {
             assert_eq!(format_layout(spoken), written, "{spoken}");
         }
+    }
+
+    #[test]
+    fn a_spoken_comma_before_a_layout_command_stays() {
+        assert_eq!(
+            apply_technical_formatting_with("Hi Sam, new line thanks for the update.", true),
+            "Hi Sam,\nThanks for the update."
+        );
+        assert_eq!(
+            apply_technical_formatting_with("Hi Sam, new line thanks for the update.", false),
+            "Hi Sam\nThanks for the update."
+        );
+        assert_eq!(
+            layout_command_starts("Hi new line there. Start a new line of cars."),
+            vec![3]
+        );
     }
 
     #[test]

@@ -18,9 +18,9 @@ pub use audio::{
 };
 pub use lang_id::detect_output_language;
 pub use punctuation::{fix_english_punctuation, fix_english_punctuation_keeping_periods};
-pub use spoken_punctuation::{apply_spoken_punctuation, spoken_marks};
+pub use spoken_punctuation::{apply_spoken_punctuation, spoken_marks, SpokenMarks};
 pub use spoken_repair::apply_spoken_repairs;
-pub use technical_formatter::apply_technical_formatting;
+pub use technical_formatter::{apply_technical_formatting, apply_technical_formatting_with};
 pub use text::{
     apply_custom_words, apply_word_replacements, cue_can_be_inline, cue_key, ensure_final_period,
     expand_inline_snippets, fill_snippet_fields, match_snippet, normalize_transcription_output,
