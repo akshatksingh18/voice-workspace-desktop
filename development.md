@@ -71,7 +71,9 @@ Voice Workspace is a cross-platform desktop speech-to-text application built wit
   text; `runtime.rs` runs one meeting (a capture thread per source, one transcriber behind
   dictation, blocks saved as they change and sent as `MeetingUpdate` events).
   `diarize.rs` is the lab's `--diarize-file` check (speaker turns from a Sortformer GGUF, offline
-  and live, no text), not yet used by meetings. `commands/meetings.rs` holds the start, pause, stop, history and rename commands
+  and live, no text) and the live diarizer a meeting runs on system audio when
+  `models/diarizer/<GGUF>` exists; `speakers.rs` picks each final "Others" utterance's speaker
+  from its turns and `blocks.rs` relabels it. `commands/meetings.rs` holds the start, pause, stop, history and rename commands
 - `audio_toolkit/` - Audio and text processing:
   - `audio/` - Recording sink (VAD, levels, live streaming feed), output devices, WAV I/O
   - `vad/` - Voice Activity Detection (Silero VAD)

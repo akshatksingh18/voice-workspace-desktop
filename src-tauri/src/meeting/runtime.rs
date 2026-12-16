@@ -3,6 +3,10 @@
 //! the dictation engine, behind dictation, saving each block as it changes
 //! and sending it to the window. One meeting runs at a time; stopping
 //! finishes the transcripts already queued, then closes the meeting record.
+//!
+//! With the diarizer model installed, system audio also goes to a live
+//! diarizer, and each final "Others" utterance moves to "Speaker N" once the
+//! diarizer's turns cover it (about ten seconds later).
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -18,12 +22,15 @@ use tauri::{AppHandle, Manager};
 use tauri_specta::Event;
 
 use super::blocks::{BlockChange, BlockEngine, Source};
+use super::diarize::{self, Live};
 use super::segmenter::{Segmenter, UtteranceAudio};
 use super::session::{run_job, Job, JobOutcome, JobQueue, Transcriber};
+use super::speakers::{Heard, Waiting};
 use super::system_audio::{CaptureEvent, LevelMeter, TARGET_RATE};
 use crate::audio_toolkit::VoiceActivityDetector;
 use crate::managers::audio::create_detector;
 use crate::managers::meetings::{Gap, Meeting};
+use crate::managers::model::ModelManager;
 use crate::managers::notes::NotesStore;
 use crate::managers::transcription::TranscriptionManager;
 use crate::settings::{get_settings, VadBackend};
@@ -234,9 +241,20 @@ impl MeetingManager {
             Condvar::new(),
         ));
         let started = Instant::now();
+        // Speakers in system audio, when the diarizer model is installed.
+        let mut live = sources
+            .contains(&Source::System)
+            .then(|| self.app.state::<Arc<ModelManager>>().models_dir())
+            .map(|dir| diarize::model_path(&dir))
+            .filter(|path| path.is_file())
+            .map(diarize::start_live);
         let feeders = captures
             .into_iter()
             .map(|(source, capture, receiver)| {
+                let diarizer = match (source, &live) {
+                    (Source::System, Some(live)) => Some(live.audio.clone()),
+                    _ => None,
+                };
                 let feed = Feed {
                     app: self.app.clone(),
                     meeting_id: meeting.id,
@@ -246,6 +264,7 @@ impl MeetingManager {
                     shared: shared.clone(),
                     gaps: gaps.clone(),
                     started,
+                    diarizer,
                 };
                 thread::Builder::new()
                     .name(format!("meeting-feed-{source:?}"))
@@ -254,6 +273,12 @@ impl MeetingManager {
             })
             .collect();
         let worker = {
+            // Only the system feed holds the audio sender now, so the stream
+            // ends when that feed does.
+            let (heard, diarizer) = match live.take() {
+                Some(Live { heard, thread, .. }) => (Some(heard), Some(thread)),
+                None => (None, None),
+            };
             let work = Work {
                 app: self.app.clone(),
                 meeting_id: meeting.id,
@@ -261,6 +286,8 @@ impl MeetingManager {
                 gaps,
                 transcription,
                 notes,
+                heard,
+                diarizer,
             };
             thread::Builder::new()
                 .name("meeting-transcriber".into())
@@ -314,6 +341,8 @@ struct Feed {
     shared: SharedQueue,
     gaps: Arc<Mutex<Vec<Gap>>>,
     started: Instant,
+    /// The live diarizer's audio, for system audio when it runs.
+    diarizer: Option<mpsc::Sender<Vec<f32>>>,
 }
 
 impl Feed {
@@ -354,6 +383,15 @@ impl Feed {
                             self.meeting_id,
                             MeetingUpdateKind::Level { source, level },
                         );
+                    }
+                    if let Some(diarizer) = &self.diarizer {
+                        // Silence while paused keeps both clocks together.
+                        let audio = if paused {
+                            vec![0.0; chunk.len()]
+                        } else {
+                            chunk.clone()
+                        };
+                        let _ = diarizer.send(audio);
                     }
                     if paused {
                         // Nothing is heard, but the clock keeps time.
@@ -424,18 +462,42 @@ struct Work {
     gaps: Arc<Mutex<Vec<Gap>>>,
     transcription: Arc<TranscriptionManager>,
     notes: Arc<NotesStore>,
+    /// What the live diarizer has heard, and its thread.
+    heard: Option<Arc<Mutex<Heard>>>,
+    diarizer: Option<JoinHandle<()>>,
+}
+
+/// What the worker does next.
+enum Next {
+    Job(Job),
+    /// Nothing queued for a while: a moment to label speakers.
+    Idle,
+    /// Capture has ended and the queue is empty.
+    Done,
 }
 
 impl Work {
-    fn run(self) -> Option<Meeting> {
+    fn run(mut self) -> Option<Meeting> {
         let engine = Engine(self.transcription.clone());
         let mut blocks = BlockEngine::new();
-        while let Some(job) = self.next_job() {
+        let mut waiting = Waiting::default();
+        loop {
+            let job = match self.next_job() {
+                Next::Job(job) => job,
+                Next::Idle => {
+                    self.label(&mut waiting, &mut blocks);
+                    continue;
+                }
+                Next::Done => break,
+            };
             // Dictation goes first: wait out a recording and its transcription.
             while crate::tray::dictation_in_progress(&self.app) {
                 thread::sleep(DICTATION_POLL);
             }
             let (source, start_ms, end_ms) = (job.source, job.audio.start_ms, job.audio.end_ms);
+            if source == Source::System && job.audio.is_final && self.heard.is_some() {
+                waiting.add(job.audio.id, start_ms, end_ms);
+            }
             let outcome = catch_unwind(AssertUnwindSafe(|| run_job(job, &mut blocks, &engine)))
                 .unwrap_or_else(|_| JobOutcome {
                     changes: Vec::new(),
@@ -452,6 +514,13 @@ impl Work {
                 lock(&self.gaps).push(gap.clone());
                 emit(&self.app, self.meeting_id, MeetingUpdateKind::Gap { gap });
             }
+            self.label(&mut waiting, &mut blocks);
+        }
+        // The diarizer flushes once system capture has ended; its last turns
+        // label what is left before the blocks close.
+        if let Some(diarizer) = self.diarizer.take() {
+            let _ = diarizer.join();
+            self.label(&mut waiting, &mut blocks);
         }
         self.apply(blocks.stop());
         self.transcription.set_meeting_active(false);
@@ -477,22 +546,38 @@ impl Work {
         }
     }
 
-    /// The next utterance, or `None` once capture has ended and the queue is
-    /// empty.
-    fn next_job(&self) -> Option<Job> {
+    /// The next utterance; `Idle` when none came within the poll.
+    fn next_job(&self) -> Next {
         let (shared, wake) = &*self.shared;
         let mut shared = lock(shared);
-        loop {
-            if let Some(job) = shared.queue.pop() {
-                return Some(job);
-            }
-            if shared.feeding == 0 {
-                return None;
-            }
-            shared = wake
-                .wait_timeout(shared, WORKER_POLL)
-                .map(|(guard, _)| guard)
-                .unwrap_or_else(|poisoned| poisoned.into_inner().0);
+        if let Some(job) = shared.queue.pop() {
+            return Next::Job(job);
+        }
+        if shared.feeding == 0 {
+            return Next::Done;
+        }
+        shared = wake
+            .wait_timeout(shared, WORKER_POLL)
+            .map(|(guard, _)| guard)
+            .unwrap_or_else(|poisoned| poisoned.into_inner().0);
+        match shared.queue.pop() {
+            Some(job) => Next::Job(job),
+            None if shared.feeding == 0 => Next::Done,
+            None => Next::Idle,
+        }
+    }
+
+    /// Moves the utterances the diarizer has covered to their speakers.
+    fn label(&self, waiting: &mut Waiting, blocks: &mut BlockEngine) {
+        let Some(heard) = &self.heard else {
+            return;
+        };
+        if waiting.is_empty() {
+            return;
+        }
+        let labelled = waiting.label(&lock(heard));
+        for (utterance, speaker_key) in labelled {
+            self.apply(blocks.relabel(Source::System, utterance, &speaker_key));
         }
     }
 

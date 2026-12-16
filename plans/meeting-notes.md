@@ -5,8 +5,9 @@
 block engine, the meeting tables, Windows capture of system audio and the microphone with level
 meters, utterance cutting, live transcription into saved blocks and the meeting commands
 (`src-tauri/src/meeting/`, `managers/meetings.rs`, `commands/meetings.rs`; development.md) and
-the Meetings page ([features.md](../features.md#meetings)). Not built: diarization in meetings
-(the lab's `--diarize-file` check exists to measure it). Akshat asked for phases 2 and 3 to be
+the Meetings page ([features.md](../features.md#meetings)), and live speakers in system audio
+when the diarizer model is installed by hand. Not built: a way to download that model in the app,
+and the diarization checks below on real calls. Akshat asked for phases 2 and 3 to be
 built alongside G1 dictation acceptance (December 2026; ROADMAP's current batch); their live
 gates still need him ([todo.md](../todo.md)). As each phase lands, move what is built into
 [features.md](../features.md) and the design into [architecture.md](../architecture.md); retire
@@ -78,7 +79,13 @@ diarization, the two sources alone give "You" and "Others". Diarization is an ad
 that splits system audio into speakers. The first candidate is the streaming Sortformer diarizer
 in transcribe-cpp 0.6 (`DiarizeStream`), already a dependency, so it needs no new crate;
 sherpa-onnx (a new dependency) is the fallback. Either is chosen only after measuring real
-multi-person calls on each laptop, and ships only if it beats plain "Others" on those calls. Within one meeting a speaker number
+multi-person calls on each laptop, and ships only if it beats plain "Others" on those calls.
+On synthetic two- to four-voice calls on the Snapdragon laptop's CPU it did (the lab's
+performance.md); the low-latency preset is slower than real time there, so meetings use the
+HighLatency stream: text shows as "Others" at once, and each final utterance moves to the
+speaker who talks most in it once the turns cover it, about ten seconds later (the block splits
+around it, or joins that speaker's previous block). With the model missing or failing, system
+audio stays "Others". Within one meeting a speaker number
 means "same voice in this call", never identity. Expect weaker results above three or four
 remote voices and in cross-talk: that is a limit of capturing without a bot, so "Unknown
 speaker, click to name" is a first-class path, not an error.

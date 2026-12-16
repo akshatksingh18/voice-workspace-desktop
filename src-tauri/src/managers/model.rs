@@ -2165,6 +2165,11 @@ impl ModelManager {
         let _ = self.app_handle.emit("models-updated", ());
     }
 
+    /// The folder speech models download into.
+    pub fn models_dir(&self) -> PathBuf {
+        self.models_dir.clone()
+    }
+
     pub fn get_model_path(&self, model_id: &str) -> Result<PathBuf> {
         let model_info = self
             .get_model_info(model_id)

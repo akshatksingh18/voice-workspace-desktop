@@ -202,6 +202,119 @@ impl BlockEngine {
             .collect()
     }
 
+    /// Gives one utterance its speaker once diarization knows it. The
+    /// utterance leaves its block, which splits around it when other words
+    /// share it, and joins the block before it when that is the same speaker
+    /// and close enough; otherwise it becomes a block of its own. Block ids
+    /// already sent keep their place. Returns what changed.
+    pub fn relabel(
+        &mut self,
+        source: Source,
+        utterance: u64,
+        speaker_key: &str,
+    ) -> Vec<BlockChange> {
+        let Some(&index) = self.placed.get(&(source, utterance)) else {
+            return Vec::new();
+        };
+        if self.entries[index].speaker_key == speaker_key {
+            return Vec::new();
+        }
+        let entry = &mut self.entries[index];
+        let Some(position) = entry
+            .parts
+            .iter()
+            .position(|p| p.source == source && p.id == utterance)
+        else {
+            return Vec::new();
+        };
+        let old_key = entry.speaker_key.clone();
+        let closed = entry.closed;
+        let after = entry.parts.split_off(position + 1);
+        let part = entry.parts.pop().expect("the part is at `position`");
+        let before = std::mem::take(&mut entry.parts);
+
+        let mut changes = Vec::new();
+        // (speaker key, parts, closed) for the blocks that replace this one.
+        let mut pieces: Vec<(String, Vec<Part>, bool)> = Vec::new();
+        let mut part = Some(part);
+        if before.is_empty() {
+            let joins = part
+                .as_ref()
+                .and_then(|p| self.joinable_before(index, p, speaker_key));
+            if let (Some(previous), Some(moved)) = (joins, joins.and_then(|_| part.take())) {
+                self.entries[previous].parts.push(moved);
+                changes.push(self.upsert(previous));
+            }
+        } else {
+            pieces.push((old_key.clone(), before, true));
+        }
+        if let Some(part) = part {
+            pieces.push((
+                speaker_key.to_string(),
+                vec![part],
+                closed || !after.is_empty(),
+            ));
+        }
+        if !after.is_empty() {
+            pieces.push((old_key, after, closed));
+        }
+
+        let mut pieces = pieces.into_iter();
+        match pieces.next() {
+            Some((key, parts, closed)) => {
+                let entry = &mut self.entries[index];
+                entry.speaker_key = key;
+                entry.parts = parts;
+                entry.closed = closed;
+                changes.push(self.upsert(index));
+            }
+            None => {
+                self.entries[index].retracted = true;
+                self.version += 1;
+                changes.push(BlockChange::Retract {
+                    id: self.entries[index].id,
+                    version: self.version,
+                });
+            }
+        }
+        for (offset, (key, parts, closed)) in pieces.enumerate() {
+            self.next_id += 1;
+            let at = index + 1 + offset;
+            self.entries.insert(
+                at,
+                Entry {
+                    id: self.next_id,
+                    source,
+                    speaker_key: key,
+                    parts,
+                    closed,
+                    retracted: false,
+                },
+            );
+            changes.push(self.upsert(at));
+        }
+        self.placed = self
+            .entries
+            .iter()
+            .enumerate()
+            .filter(|(_, entry)| !entry.retracted)
+            .flat_map(|(i, entry)| entry.parts.iter().map(move |p| ((p.source, p.id), i)))
+            .collect();
+        changes
+    }
+
+    /// The block just before `index` if `part`, now spoken by `speaker_key`,
+    /// continues it.
+    fn joinable_before(&self, index: usize, part: &Part, speaker_key: &str) -> Option<usize> {
+        let previous = self.entries[..index].iter().rposition(|e| !e.retracted)?;
+        let entry = &self.entries[previous];
+        let continues = entry.source == part.source
+            && entry.speaker_key == speaker_key
+            && part.start_ms <= entry.block().end_ms + SILENCE_GAP_MS
+            && entry.words() < MAX_BLOCK_WORDS;
+        continues.then_some(previous)
+    }
+
     fn update(&mut self, index: usize, utterance: Utterance) -> Vec<BlockChange> {
         let entry = &mut self.entries[index];
         let Some(part) = entry
@@ -444,6 +557,83 @@ mod tests {
         record(stopped);
         assert!(versions.windows(2).all(|w| w[0] < w[1]));
         assert!(engine.blocks().iter().all(|b| b.is_final));
+    }
+
+    fn others(engine: &mut BlockEngine, id: u64, text: &str, start: u64, end: u64) {
+        engine.apply(said(Source::System, id, text, start, end, true));
+    }
+
+    #[test]
+    fn diarization_splits_others_into_speakers_as_labels_arrive() {
+        let mut engine = BlockEngine::new();
+        others(&mut engine, 1, "Hi all.", 0, 800);
+        others(&mut engine, 2, "Hello.", 1_200, 1_800);
+        others(&mut engine, 3, "Shall we start?", 2_200, 3_000);
+        others(&mut engine, 4, "Yes.", 3_400, 3_800);
+        assert_eq!(
+            engine.blocks().len(),
+            1,
+            "one Others block before any label"
+        );
+
+        let first = engine.relabel(Source::System, 1, "speaker-1");
+        assert!(matches!(&first[0], BlockChange::Upsert { block, .. } if block.id == 1));
+        engine.relabel(Source::System, 2, "speaker-2");
+        engine.relabel(Source::System, 3, "speaker-1");
+        engine.relabel(Source::System, 4, "speaker-2");
+        assert_eq!(
+            texts(&engine)
+                .into_iter()
+                .map(|(key, text, _)| (key, text))
+                .collect::<Vec<_>>(),
+            vec![
+                ("speaker-1".into(), "Hi all.".into()),
+                ("speaker-2".into(), "Hello.".into()),
+                ("speaker-1".into(), "Shall we start?".into()),
+                ("speaker-2".into(), "Yes.".into()),
+            ]
+        );
+        assert_eq!(engine.blocks()[0].id, 1, "the first block keeps its id");
+    }
+
+    #[test]
+    fn the_same_speaker_merges_back_into_one_block() {
+        let mut engine = BlockEngine::new();
+        others(&mut engine, 1, "First.", 0, 800);
+        others(&mut engine, 2, "Second.", 1_000, 1_800);
+        engine.relabel(Source::System, 1, "speaker-1");
+        let changes = engine.relabel(Source::System, 2, "speaker-1");
+        assert!(
+            changes
+                .iter()
+                .any(|c| matches!(c, BlockChange::Retract { .. })),
+            "the emptied block is retracted"
+        );
+        assert_eq!(
+            texts(&engine),
+            vec![("speaker-1".into(), "First. Second.".into(), true)]
+        );
+        // Words that arrive later, still unlabelled, start an Others block.
+        others(&mut engine, 3, "Third.", 2_000, 2_500);
+        assert_eq!(engine.blocks().len(), 2);
+        assert!(engine.relabel(Source::System, 1, "speaker-1").is_empty());
+    }
+
+    #[test]
+    fn a_label_in_the_middle_splits_the_block_and_later_versions_still_land() {
+        let mut engine = BlockEngine::new();
+        others(&mut engine, 1, "One.", 0, 500);
+        engine.apply(said(Source::System, 2, "Two", 700, 1_000, false));
+        others(&mut engine, 3, "Three.", 1_200, 1_500);
+        engine.relabel(Source::System, 2, "speaker-3");
+        let keys: Vec<String> = engine.blocks().into_iter().map(|b| b.speaker_key).collect();
+        assert_eq!(keys, vec!["others", "speaker-3", "others"]);
+        engine.apply(said(Source::System, 2, "Two, then.", 700, 1_100, true));
+        assert_eq!(engine.blocks()[1].text, "Two, then.");
+        let ids: Vec<u64> = engine.blocks().into_iter().map(|b| b.id).collect();
+        let mut unique = ids.clone();
+        unique.dedup();
+        assert_eq!(ids, unique, "every block has its own id");
     }
 
     #[test]
