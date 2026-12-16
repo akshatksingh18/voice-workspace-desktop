@@ -173,7 +173,10 @@ speeds only. Measured in the lab (performance.md, Iteration 67): Nano runs in th
 as a custom model, about 45% faster than Parakeet on the Snapdragon CPU with equal or slightly
 better words, but it writes spoken punctuation itself, so only 215 of 254 formatting clips passed
 (Parakeet 244); after Iteration 68's rules for its written forms 239 pass, the rest being its own
-recognition errors. It gets no Custom Words decoder boost. Tether's TranscribePsy2
+recognition errors. It gets no Custom Words decoder boost. Handy's model catalog 0.5.0 (Dec 7)
+added both Cohere models; on its own benchmark Nano's English error is 4.05% against Parakeet
+Unified's 3.99% at about 1.35× its CPU speed, and its English picks stay Parakeet Unified (best,
+fast) and Qwen3-ASR 1.7B (accurate). This app lists Nano from that catalog since Iteration 70. Tether's TranscribePsy2
 (627M, 25 European languages; 254M, 8) gives only projected leaderboard places so far.
 
 ## Punctuation models (the lab's main measured gap)

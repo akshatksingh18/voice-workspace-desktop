@@ -18,15 +18,18 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 69 (polish; `49790e96`).** Iteration 70 (features) can offer Nano as a model choice
-for a live test (backlog accuracy item 3).
+**Iteration 70 (features; `454169f5`).** Iteration 71 (features) is next; Iteration 72 is
+polish.
 
-1. CI green on `27d0781b` and `9b0fe770`. The Rust job now drops the runner's Microsoft apt
-   source, whose 403 failed it once in Iteration 68.
-2. Consolidation: the lab's scripts doc says when a formatting fixture may list an alternate (a
-   standard written form only, never a wrong word or a dropped mark); features.md's formatting
-   evidence names the latest build and Nano's count. Market research was refreshed in
-   Iteration 68's audit (no newer Wispr Flow or Nano changes).
+1. CI green on `49790e96` and `e37b57df`.
+2. Market research: upstream's model catalog 0.5.0 (Dec 7) adds Cohere Transcribe 2 and Nano;
+   its English picks stay Parakeet Unified (best and fast) and Qwen3-ASR 1.7B (accurate). No
+   newer Wispr Flow dictation changes.
+3. Cohere Transcribe 2 Nano is in the model list (backlog accuracy item 3): the catalog entry and
+   results from that package, pinned to the revision the lab measured, and its `cohere_v2`
+   architecture as compatible. English picks unchanged, so it is a manual choice. On the ARM64
+   build its file shows as the downloaded catalog model, and the formatting check gives
+   239/254, the same 254 texts as Iteration 68.
 
 ## Completed iterations
 
@@ -269,6 +272,9 @@ for a live test (backlog accuracy item 3).
     program, "at eleven thirty" without a colon as 11:30) and nine fixture alternates for its
     standard written forms: Nano 239/254 (215 before), Parakeet unchanged at 244; Nano's own
     remaining misses are recognition errors.
+69. **Iteration 69** (polish; `49790e96`, `e37b57df`): the Rust CI job drops the runner's
+    Microsoft apt source; the lab's rule for formatting-fixture alternates; features.md's
+    formatting evidence names the latest build.
 
 ## Backlog
 
@@ -304,8 +310,8 @@ for a live test (backlog accuracy item 3).
    greetings before "new line" without a comma, emails and web addresses its own way), so 215 of
    254 formatting clips pass against Parakeet's 244, and Custom Words get no decoder boost (29/36
    terms against 31/36). Iteration 68's rules and fixture alternates raised it to 239/254; its
-   remaining own misses are recognition errors. Next: offer it as a model choice (a pinned,
-   checksum-verified download like Local Cleanup's) for a live test with Akshat's speech, which
+   remaining own misses are recognition errors. Done (`454169f5`): it is in the model list,
+   pinned to the measured revision. Left: a live test with Akshat's speech (after G1), which
    decides whether its speed outweighs Parakeet's Custom Words boost and the few formatting
    clips. Parakeet TDT v2 and Canary 1B v2 (ONNX) stay behind it.
 4. The recognizer's "ls-law" for "ls dash la" (lab F122, both voices): the glued flag is a word,

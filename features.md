@@ -57,6 +57,16 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   "cabinets", "Cuban food" and "Cube nets" stay (Rust tests). A first vowel counts as any vowel
   (`b173518e`): "Alama" → Ollama and "Ukshut" → Akshat; lab Custom Words clips 31/36 terms with
   12/12 controls kept; rare look-alikes such as "Alma" can become a listed "Ollama".
+- **Cohere Transcribe 2 Nano in the model list** (`454169f5`; CI- and bench-tested, not
+  live-tested): the bundled catalog offers it (catalog entry and benchmark results from
+  `@handy-computer/models` 0.5.0), downloaded from Hugging Face at the pinned revision `e964315c`
+  like every catalog model, 503 MB at Q8_0; its `cohere_v2` architecture counts as compatible.
+  English picks are unchanged (Parakeet Recommended and Faster), so it is a manual choice for a
+  live test. Lab (performance.md): about 45% faster than Parakeet on the Snapdragon CPU with
+  equal words, 239/254 formatting clips against 244, and Custom Words by fuzzy matching only (no
+  decoder boost). A Nano file earlier dropped into `Data/models` now counts as this catalog entry,
+  so its old custom id is no longer offered and a selection of it falls back to the first
+  downloaded model.
 - **Technical & shortcut formatting** (`audio_toolkit/technical_formatter.rs`;
   `technical_formatting_enabled`, on by default, toggle in Settings → Advanced → Transcription):
   - Shortcuts ("left alt space" → Left Alt + Space, "ctrl shift p", "alt f4", "win r", and the
