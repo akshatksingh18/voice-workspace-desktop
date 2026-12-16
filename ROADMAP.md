@@ -6,9 +6,13 @@ phases stay in [todo.md](todo.md); what the app does now and its evidence stay i
 [features.md](features.md). Every third iteration is consolidation and polish only.
 
 Standing limits for the loop: work lands on `main` and CI checks it; no release, install,
-change to Akshat's installed settings, meeting-notes (G2) code or screen control without Akshat
-(model downloads and local testing are approved; models stay out of Git); local speech only,
-English only, no Natively code.
+change to Akshat's installed settings or screen control without Akshat (model downloads and local
+testing are approved; models stay out of Git); local speech only, English only, no Natively code.
+Akshat approved meeting-transcript (G2) code alongside G1 in December 2026. Any new screen or
+page gets a mockup and Akshat's pick before it is built, and a crate that is not already in
+`Cargo.lock` needs his OK. **Batch each run:** build several items, commit each with its tests and
+docs, and push once at the end of the run so CI checks them together; only a fix for a broken
+`main` goes alone.
 
 **Priority (Akshat, December 2026): accuracy and everyday text quality first** (recognition,
 sentence punctuation, spoken corrections and small daily-use fixes); interface work comes second.
@@ -18,16 +22,29 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 88 (features; `694da749`, CI green: Rust tests, ARM64 build).** Iteration 89
-(features) is next; Iteration 90 is polish.
+**Gap-closing and live-meeting batch (Akshat, December 2026), from Iteration 89.** Iterations
+89 and 90 are features, 91 polish, and so on. Close the Wispr Flow gaps and build live meeting
+transcripts together, in this order within each run:
 
-1. Email layout for an email said without pauses: a greeting with one name and no comma, a
-   named sign-off with no mark before it, and a run-on question inside the body split off.
-2. Messy clip M07 passes on both voices: the first 14 fixtures 17/28 (as many as the cleanup
-   model), all 38/52; formatting unchanged (Parakeet 247/254, Nano 244/254).
-3. Left: M26 ("went well the client wants"), M19-Zira ("option B it's"), list commas (M08), a
-   recognizer error (M04, M14) and fillers (M01, M02, M10; filler removal is off in the test
-   profile).
+1. **Live meeting transcripts** ([plans/meeting-notes.md](plans/meeting-notes.md)): the block
+   engine and the `meetings`/`blocks` tables with search; Windows system-audio capture beside the
+   microphone (cpal's WASAPI loopback; cpal is already in `Cargo.lock`) on one session timebase
+   with level meters; live transcription of both sources into "You"/"Others" blocks; then the
+   Meetings page (mockup first). Diarization after that, from a lab comparison on synthetic
+   multi-voice calls.
+2. **Cleanup on by default, ready to flip:** a Light preset (filler removal, final period, spoken
+   layout, Local Cleanup when downloaded) beside Raw; the default changes only after Akshat's
+   live test.
+3. **Selected-text voice edit:** a lab comparison of small local instruction models on synthetic
+   edit commands (the cleanup model cannot follow instructions), then a separate shortcut that
+   reads the selection, previews the change and replaces it with undo (mockup first).
+4. **Mac:** a macOS build in CI (public repository, unsigned), then Styles' foreground app on
+   macOS. Physical Mac tests stay deferred.
+5. **Style by tone:** per-kind tone through the cleanup model only if the lab shows no change of
+   meaning.
+
+Not in this batch: other languages (English only stays Akshat's decision) and the iPhone app (its
+own project).
 
 ## Completed iterations
 
@@ -326,6 +343,10 @@ discussions, competitors, their architecture, new local models), then pick the b
     "when you get a chance also …". New messy fixtures 15/24 → 21/24; formatting unchanged.
 87. **Iteration 87** (polish; `1b3cb9d6`, CI green): the run-on rules share one ending check and
     one capitalization helper.
+88. **Iteration 88** (features; `694da749`, CI green): an email said without pauses is laid out
+    (unmarked greeting, named sign-off, a run-on question in the body split off); M07 passes on
+    both voices, all messy fixtures 38/52, formatting unchanged. Left: M26, M19-Zira, list commas
+    (M08), recognizer errors (M04, M14) and fillers (M01, M02, M10).
 
 ## Backlog
 

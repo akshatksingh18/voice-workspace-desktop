@@ -1,8 +1,9 @@
 # Plan: personal notes and bot-free meeting notes
 
 **Status:** Accepted plan. Phase 1 (notes) is released and passed its gate
-([features.md](../features.md)); nothing else is built. Akshat asked for phase 1 before G1
-dictation acceptance; phase 2 still starts after it ([todo.md](../todo.md)). As each phase lands, move what is built into
+([features.md](../features.md)); nothing else is built. Akshat asked for phases 2 and 3 to be
+built alongside G1 dictation acceptance (December 2026; ROADMAP's current batch); their live
+gates still need him ([todo.md](../todo.md)). As each phase lands, move what is built into
 [features.md](../features.md) and the design into [architecture.md](../architecture.md); retire
 this file when phase 4 is done or dropped.
 
@@ -101,8 +102,9 @@ and the editable title above. History lists meetings newest first with search, b
 
 ## Phases and gates
 
-Each phase starts only when the previous gate passes; builds and tests run on GitHub Actions,
-and live microphone tests need Akshat.
+Phases are built in order; phases 2 and 3 may be built before phase 2's live gate passes (Akshat,
+December 2026), but neither counts as done until its gate does. Builds and tests run on GitHub
+Actions, and live microphone tests need Akshat.
 
 1. **Notes (N1).** Inbox, autosave, migrations + FTS5, explicit dictate-to-note, Markdown export.
    _Gate:_ CI green; Akshat's live test; no dictation regression.
