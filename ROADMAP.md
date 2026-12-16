@@ -18,22 +18,18 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 65 (features).** Iteration 66 (polish) is next: no new features; refresh the
-market research, check the Local Cleanup panel and wording, and tidy the documents.
+**Iteration 66 (polish).** Iteration 67 (features) is next: measure Cohere Transcribe 2 Nano
+in the lab (laptop CPU speed, word errors and punctuation against Parakeet; backlog accuracy
+item 3); Iteration 69 is polish.
 
-1. CI green on `abe3e767`.
-2. Local Cleanup Files (`0f355dbc`, `abef9130`; CI green: Rust tests, code quality, Playwright
-   and the Windows ARM64 build): a row under Advanced → Experimental that downloads llama.cpp
-   b13341's CPU build for the laptop's chip and Spokenly Cleanup 1 (Q8) with its LICENSE and
-   NOTICE into `Data/local-cleanup/` only on a click (655 MB on ARM64), each pinned to a URL,
-   size and SHA-256, with progress, Cancel and Remove; the zip is unpacked by Windows' own
-   `tar.exe`, and the server starts afterwards when the setting is on. Nothing is in the release
-   zip. A Playwright test checks that nothing downloads until the click.
-3. Checked by hand: every pinned file matched its size and hash, the zip unpacks
-   `llama-server.exe` at its root (the same binary the lab tested), and a bench copy holding
-   exactly that layout ran 106 clips with 0 failed: 17/28 messy exact, 0/78 clean
-   texts changed, 535 ms median when sent (n=23); 106 of 106 texts matched
-   Iteration 64's. The click-through download itself is not run on the laptop (no UI driving).
+1. CI green on `d78fc747`.
+2. Market research: Cohere Transcribe 2 and its 450M Nano (Dec 7; Apache-2.0, offline, vendor
+   English 5.2–5.8% WER, GGUF for transcribe.cpp) and Tether's TranscribePsy2; Wispr's
+   December changes were already recorded.
+3. The Playwright screenshot now scrolls to the Local Cleanup Files row (`f895bd66`); checked:
+   the row sits under the Local Cleanup toggle with a compact Download button.
+4. A download the user cancels ends without a red error (`3cd0c35f`; CI green: code quality
+   and Playwright).
 
 ## Completed iterations
 
@@ -261,6 +257,10 @@ market research, check the Local Cleanup panel and wording, and tidy the documen
     server from `Data/local-cleanup/` (free loopback port, random API key, no web page or
     network; a Windows job object ends it if the app dies). End to end: 17/28 messy exact, 0/78
     clean changed, 465 ms median when sent; no server left running.
+65. **Iteration 65** (features; `0f355dbc`, `abef9130`, CI green): Local Cleanup Files, the
+    opt-in download of llama.cpp b13341 and Spokenly Cleanup 1 with its LICENSE and NOTICE,
+    each pinned to a URL, size and SHA-256, with progress, Cancel and Remove. Every pin matched
+    by hand, and a bench copy holding that layout gave the same 106 texts as Iteration 64.
 
 ## Backlog
 

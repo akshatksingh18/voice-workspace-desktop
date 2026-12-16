@@ -416,7 +416,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   and x64): llama.cpp b13341's CPU build from its GitHub release and the model with its LICENSE
   and NOTICE from Hugging Face, about 655 MB, each pinned to a URL, size and SHA-256 and renamed
   into place only when both match; the zip is unpacked with Windows' own `tar.exe`. It shows
-  progress, can be cancelled, and Remove deletes the folder. Nothing is in the release zip. A
+  progress, can be cancelled (quietly, with no error message), and Remove deletes the folder. Nothing is in the release zip. A
   hand check of the pinned files and a bench copy holding exactly that layout passed (17/28
   messy exact, 0/78 clean changed); the click-through download is Playwright-tested only.
   The format guard puts numbers and times back in the app's style and
