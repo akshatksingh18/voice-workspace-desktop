@@ -29,7 +29,7 @@ longer tracks Handy's code or downloads anything from Handy's servers.
   the last dictation again, and one that dictates into a "Quick notes" note.
 - Optional AI cleanup through a provider you configure, and an experimental
   Local Cleanup that sends messy dictation to a local llama.cpp server the
-  app runs from files in its data folder; both off by default.
+  app runs from files it downloads only when you ask; both off by default.
 
 The interface is English only. There is no self-updater: new versions are
 built on GitHub Actions and installed by hand.

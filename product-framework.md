@@ -91,8 +91,8 @@ superseded times or changed almost nothing; purpose-built cleanup models behind 
 gate and a format guard made 17 of 28 messy lab clips exact (7 for the rules alone) and left
 clean text alone. Spokenly Cleanup 1 is the chosen model (it ties Superwhisper's S1-mini and
 rewrites far less clean text); it is built as the experimental Local Cleanup setting, off by
-default; the app runs its server from files placed in its data folder, and the opt-in download
-is not built (ROADMAP accuracy item 1; the lab's performance.md).
+default; the app downloads llama.cpp and the model only when asked and runs the server itself
+(ROADMAP accuracy item 1; the lab's performance.md).
 Do not hardcode the test sentence or equate normal completion with semantic safety.
 
 Spoken self-correction is a requested behavior, now built as Spoken Corrections (on for new installs after v0.12.4)
@@ -254,7 +254,7 @@ secure text fields and keyboard-extension microphone limits must be respected.
 
 Retain Parakeet/full-recording/vocabulary after the user-reported technical/punctuation pass.
 Broaden fixtures; local cleanup is measured (Spokenly Cleanup 1 with a gate and guard is the chosen design,
-built as experimental Local Cleanup without its runtime; the lab's performance.md);
+built as experimental Local Cleanup with an opt-in download; the lab's performance.md);
 same-recording spoken self-correction is built as an opt-in deterministic rule (features.md),
 preserving speed and raw recovery, and is not yet live-tested. Then build notes + manual meeting
 capture. Add explicit editing/cleanup, correction learning and grounded summaries in small tested

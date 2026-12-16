@@ -79,6 +79,9 @@ Voice Workspace is a cross-platform desktop speech-to-text application built wit
   llama.cpp server's `/completion` and returns the guarded answer or nothing
 - `local_cleanup_server.rs` - Runs that server from `Data/local-cleanup/` (free port, random API
   key, a Windows job object), or falls back to one started by hand on `127.0.0.1:8189`
+- `local_cleanup_install.rs` - The opt-in download of llama.cpp and the model into
+  `Data/local-cleanup/` (pinned URLs, sizes and SHA-256; Windows `tar.exe` unpacks), with
+  progress, cancel and remove
 - `commands/` - Tauri command handlers for frontend communication
 - `cli.rs` - CLI argument definitions (clap derive)
 - `shortcut.rs` - Global keyboard shortcut handling

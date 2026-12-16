@@ -411,8 +411,15 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   passed in the environment, no web page, slot monitor, logs or network access, started when the
   setting is on and stopped when it goes off or the app quits; on Windows a job object also ends
   it if the app crashes. The model loads in about 2 s; a dictation before that keeps its text.
-  Without those files it uses a server started by hand on `127.0.0.1:8189`. The app does not
-  download either file yet. The format guard puts numbers and times back in the app's style and
+  Without those files it uses a server started by hand on `127.0.0.1:8189`. The **Local Cleanup
+  Files** row below it downloads them only on a click (`local_cleanup_install.rs`, Windows ARM64
+  and x64): llama.cpp b13341's CPU build from its GitHub release and the model with its LICENSE
+  and NOTICE from Hugging Face, about 655 MB, each pinned to a URL, size and SHA-256 and renamed
+  into place only when both match; the zip is unpacked with Windows' own `tar.exe`. It shows
+  progress, can be cancelled, and Remove deletes the folder. Nothing is in the release zip. A
+  hand check of the pinned files and a bench copy holding exactly that layout passed (17/28
+  messy exact, 0/78 clean changed); the click-through download is Playwright-tested only.
+  The format guard puts numbers and times back in the app's style and
   keeps the app's text when the answer adds a word the speaker never said or lowercases a name;
   any error, a cut-off answer or 1.5 s also keeps it, and History keeps the recognized text. It
   is skipped with AI cleanup or Roman Hinglish on and for laid-out text, and logs carry no text.
@@ -499,7 +506,7 @@ one corrected sentence before the single paste; the words said are kept for reco
 is still unmeasured. Editing a previous insertion is a separate target-validated mode. Optional
 LLM cleanup exists but is not configured. Local Cleanup (above; Spokenly Cleanup 1 behind a
 messy-text gate and a format guard) is built but off by default; the app runs its server when
-llama.cpp and the model are in its data folder, and the opt-in download is ROADMAP backlog item 1.
+llama.cpp and the model are in its data folder, which it downloads only when asked.
 Fixtures and measurements live in the lab.
 
 ## Maintenance

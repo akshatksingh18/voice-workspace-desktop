@@ -18,18 +18,22 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 64 (features).** Iteration 65 (features) is next: the opt-in download of llama.cpp
-and the model (backlog item 1, last step); Iteration 66 is polish.
+**Iteration 65 (features).** Iteration 66 (polish) is next: no new features; refresh the
+market research, check the Local Cleanup panel and wording, and tidy the documents.
 
-1. CI green on `91f5616a`.
-2. The app runs Local Cleanup's server itself (`b9e217dd`; CI green: Rust tests, code quality,
-   Playwright and the Windows ARM64 build): from `Data/local-cleanup/` on a free loopback port
-   with a random API key in the environment, no web page, slot monitor, logs or network access;
-   started with the setting, stopped when it goes off or the app quits, and on Windows ended by
-   a job object if the app dies. Without the files it still uses a server on port 8189.
-3. End to end on a bench copy holding the files: 17/28 messy clips exact, 0/78 clean
-   texts changed, 0 failed rows; 465 ms median when sent. No server was left running, and
-   force-killing the app ended its server.
+1. CI green on `abe3e767`.
+2. Local Cleanup Files (`0f355dbc`, `abef9130`; CI green: Rust tests, code quality, Playwright
+   and the Windows ARM64 build): a row under Advanced → Experimental that downloads llama.cpp
+   b13341's CPU build for the laptop's chip and Spokenly Cleanup 1 (Q8) with its LICENSE and
+   NOTICE into `Data/local-cleanup/` only on a click (655 MB on ARM64), each pinned to a URL,
+   size and SHA-256, with progress, Cancel and Remove; the zip is unpacked by Windows' own
+   `tar.exe`, and the server starts afterwards when the setting is on. Nothing is in the release
+   zip. A Playwright test checks that nothing downloads until the click.
+3. Checked by hand: every pinned file matched its size and hash, the zip unpacks
+   `llama-server.exe` at its root (the same binary the lab tested), and a bench copy holding
+   exactly that layout ran 106 clips with 0 failed: 17/28 messy exact, 0/78 clean
+   texts changed, 535 ms median when sent (n=23); 106 of 106 texts matched
+   Iteration 64's. The click-through download itself is not run on the laptop (no UI driving).
 
 ## Completed iterations
 
@@ -253,6 +257,10 @@ and the model (backlog item 1, last step); Iteration 66 is polish.
 63. **Iteration 63** (polish; `91f5616a`): market research (Herald and Halo cleanup models, none
     ahead of Spokenly; llama.cpp v1.0.0's server hardening); READMEs and the lab's testing guide
     name Local Cleanup and keep it off for G1.
+64. **Iteration 64** (features; `b9e217dd`, CI green): the app runs Local Cleanup's llama.cpp
+    server from `Data/local-cleanup/` (free loopback port, random API key, no web page or
+    network; a Windows job object ends it if the app dies). End to end: 17/28 messy exact, 0/78
+    clean changed, 465 ms median when sent; no server left running.
 
 ## Backlog
 
@@ -273,9 +281,11 @@ and the model (backlog item 1, last step); Iteration 66 is polish.
      lowercased name. End to end: 17/28 messy, 0/78 clean changed, 466 ms median when sent.
    - Done (`b9e217dd`): the app starts and stops that server itself from `Data/local-cleanup/`
      (free loopback port, random API key, ended by a job object if the app dies).
-   - Download: llama.cpp and the model as an opt-in, checksum-verified download into
+   - Done (`0f355dbc`): the opt-in, checksum-verified download of llama.cpp and the model into
      `Data/local-cleanup/` (with its LICENSE and NOTICE, named "Spokenly Cleanup 1 by Spokenly"),
      never in the release zip. Off by default and in the test profile.
+   - Left: a live test with Akshat's speech (after G1), which decides whether it leaves
+     Experimental.
 2. A false start split into its own sentence ("Let's meet at the. Let's meet in the lobby."):
    within one sentence it is handled since `9c1e8da5`, and all 12 synthetic clips came out as
    one sentence; build it only if History or live tests show the split form.

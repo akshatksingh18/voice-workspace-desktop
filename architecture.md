@@ -199,8 +199,8 @@ far fewer clean-text rewrites) behind a messy-text gate and a format guard passe
 and clean checks and is the chosen design (ROADMAP accuracy item 1: gate and guard in
 `audio_toolkit/`, a dedicated provider path in `actions.rs`, an app-managed loopback llama.cpp
 server, opt-in download, off by default). The gate, guard, provider path and app-managed server
-are built as the experimental Local Cleanup setting; the server needs llama.cpp and the model
-already in `Data/local-cleanup/`, and the opt-in download is not built yet. Benchmark helpers
+and the opt-in, checksum-pinned download into `Data/local-cleanup/` are built as the
+experimental Local Cleanup setting; nothing is in the release zip. Benchmark helpers
 (`scripts/benchmark-cleanup.ps1`, `cleanup_bench.py`, `cleanup_gate.py`) live in the lab and are
 not production services.
 
