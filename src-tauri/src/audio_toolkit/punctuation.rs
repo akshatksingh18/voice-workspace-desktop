@@ -51,8 +51,9 @@ use regex::{Captures, Regex};
 
 /// Applies all the fixes; English text only.
 pub fn fix_english_punctuation(text: &str) -> String {
-    let clauses =
-        comma_after_condition(&split_run_ons(&split_at_otherwise(&fix_clock_times(text))));
+    let sentences = split_run_ons(&split_at_otherwise(&fix_clock_times(text)));
+    let sentences = split_question_run_ons(&split_phrase_run_ons(&sentences));
+    let clauses = comma_after_condition(&sentences);
     comma_before_but(&mark_questions(&clauses))
 }
 
@@ -645,6 +646,167 @@ fn split_run_ons_once(text: &str) -> String {
             let mut chars = next.chars();
             let first = chars.next().unwrap().to_uppercase();
             format!("{}. {first}{}", prev.as_str(), chars.as_str())
+        })
+        .into_owned()
+}
+
+// ------------------------------------------------- run-ons around questions
+
+/// "… because I'm sick can we move it to Friday?": a question run on after a
+/// statement.
+static QUESTION_AFTER_STATEMENT: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(concat!(
+        r"\b(?P<prev>[A-Za-z'’]+) (?P<next>(?i:can|could|should|would|will|do|did|are|shall)",
+        r" (?i:we|you|I|they) (?P<after>[A-Za-z'’]+) [A-Za-z])"
+    ))
+    .expect("question after statement pattern")
+});
+
+/// Words before an inverted "can we" that keep it inside the sentence ("I
+/// wonder how can we", "and so would you").
+const KEEPS_QUESTION: &[&str] = &[
+    "and", "but", "or", "so", "until", "since", "because", "if", "when", "what", "how", "why",
+    "where", "who", "whether", "that", "which", "than", "as", "nor", "though", "wonder", "ask",
+    "asked", "know", "see", "tell", "say", "not", "would", "could", "should", "will", "can", "do",
+    "did", "must", "might", "may",
+];
+
+/// Auxiliaries that open a question before its subject.
+const QUESTION_OPENINGS: &[&str] = &[
+    "do", "does", "did", "can", "could", "would", "will", "are", "is", "should", "have", "has",
+];
+const QUESTION_SUBJECTS: &[&str] = &["you", "we", "i", "they", "he", "she", "it"];
+
+/// The end mark of the sentence that goes on at byte `at`, with its byte: the
+/// first "?" or "!", or a period before a space or the end ("a.m." goes on).
+fn sentence_end_mark(text: &str, at: usize) -> Option<(usize, char)> {
+    let mut chars = text[at..].char_indices().peekable();
+    while let Some((i, c)) = chars.next() {
+        match c {
+            '?' | '!' => return Some((at + i, c)),
+            '\n' => return None,
+            '.' if chars.peek().is_none_or(|(_, next)| next.is_whitespace()) => {
+                return Some((at + i, c))
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+fn capitalized(text: &str) -> String {
+    let mut chars = text.chars();
+    match chars.next() {
+        Some(first) => format!("{}{}", first.to_uppercase(), chars.as_str()),
+        None => String::new(),
+    }
+}
+
+/// Splits a question from the statement it runs on from, either way round:
+/// "I can't make it today because I'm sick can we move it to Friday?" →
+/// "… sick. Can we move it to Friday?", and "Do you want to grab lunch
+/// tomorrow I'm free after 12?" → "… tomorrow? I'm free after 12." Only in a
+/// sentence the recognizer already ended with "?" and with no comma before.
+fn split_question_run_ons(text: &str) -> String {
+    let mut text = split_question_after_statement(text);
+    for _ in 0..4 {
+        match statement_after_question(&text) {
+            Some(next) => text = next,
+            None => break,
+        }
+    }
+    text
+}
+
+fn split_question_after_statement(text: &str) -> String {
+    QUESTION_AFTER_STATEMENT
+        .replace_all(text, |caps: &Captures| {
+            let whole = caps.get(0).unwrap();
+            let prev = caps.name("prev").unwrap();
+            let before = &text[sentence_start(text, whole.start())..prev.end()];
+            let words: Vec<&str> = before.split_whitespace().collect();
+            let opening = words.first().map(|w| plain(w)).unwrap_or_default();
+            let asks = sentence_end_mark(text, whole.end()).is_some_and(|(_, c)| c == '?');
+            let splits = asks
+                && words.len() >= 3
+                && SUBJECT_OPENINGS.contains(&opening.as_str())
+                && !before.contains([',', ';', ':'])
+                && !prev.as_str().starts_with(char::is_uppercase)
+                && !KEEPS_QUESTION.contains(&plain(prev.as_str()).as_str())
+                && plain(&caps["after"]) != "not";
+            if splits {
+                format!("{}. {}", prev.as_str(), capitalized(&caps["next"]))
+            } else {
+                whole.as_str().to_string()
+            }
+        })
+        .into_owned()
+}
+
+fn statement_after_question(text: &str) -> Option<String> {
+    RUN_ON.captures_iter(text).find_map(|caps| {
+        let whole = caps.get(0).unwrap();
+        let prev = caps.name("prev").unwrap();
+        let next = caps.name("next").unwrap();
+        let before = &text[sentence_start(text, whole.start())..prev.end()];
+        let words: Vec<&str> = before.split_whitespace().collect();
+        let (end, mark) = sentence_end_mark(text, whole.end())?;
+        let splits = mark == '?'
+            && words.len() >= 3
+            && QUESTION_OPENINGS.contains(&plain(words[0]).as_str())
+            && QUESTION_SUBJECTS.contains(&plain(words[1]).as_str())
+            && ENDS_A_THOUGHT.contains(&plain(prev.as_str()).as_str())
+            && !before.contains([',', ';', ':'])
+            && !LINKS_BEFORE.contains(&plain(words[words.len() - 2]).as_str())
+            && next.as_str() != "what do you think";
+        splits.then(|| {
+            format!(
+                "{}? {}{}.{}",
+                &text[..prev.end()],
+                capitalized(next.as_str()),
+                &text[next.end()..end],
+                &text[end + 1..]
+            )
+        })
+    })
+}
+
+// ------------------------------------------------------ phrases that end one
+
+/// "Thanks for your help I really appreciate it." → "… help. I really …".
+static THANKS_RUN_ON: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(concat!(
+        r"(?P<lead>^|[.!?]\s+)(?P<thanks>(?i:thanks|thank you)(?i: so much| very much| a lot)?",
+        r" for\b[^,;:.!?\n]*?) (?P<next>I really|I appreciate|I owe|I(?:'|’)ll|I(?:'|’)m|I hope",
+        r"|it means|that means|it was|that was|this was|you(?:'|’)re)\b"
+    ))
+    .expect("thanks run-on pattern")
+});
+
+/// "… when you get a chance also check the test." → "… chance. Also check …".
+static CHANCE_RUN_ON: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(concat!(
+        r"(?i)\b(?P<chance>when you (?:get|have) a (?:chance|minute|moment|second|sec))",
+        r" (?P<next>also|please|thanks|thank you|let me|I(?:'|’)ll|I(?:'|’)m|I|we|it(?:'|’)s",
+        r"|there(?:'|’)s)\b"
+    ))
+    .expect("chance run-on pattern")
+});
+
+/// Starts a new sentence after a thanks or "when you get a chance" that a
+/// new clause runs on from.
+fn split_phrase_run_ons(text: &str) -> String {
+    let thanked = THANKS_RUN_ON.replace_all(text, |caps: &Captures| {
+        format!(
+            "{}{}. {}",
+            &caps["lead"],
+            &caps["thanks"],
+            capitalized(&caps["next"])
+        )
+    });
+    CHANCE_RUN_ON
+        .replace_all(&thanked, |caps: &Captures| {
+            format!("{}. {}", &caps["chance"], capitalized(&caps["next"]))
         })
         .into_owned()
 }
@@ -1259,6 +1421,57 @@ mod tests {
             ),
         ] {
             assert_eq!(fix_english_punctuation(text), expected, "{text}");
+        }
+    }
+
+    #[test]
+    fn a_question_and_a_statement_run_on_split() {
+        for (text, expected) in [
+            (
+                "I can't make it today because I'm sick can we move it to Friday?",
+                "I can't make it today because I'm sick. Can we move it to Friday?",
+            ),
+            (
+                "Do you want to grab lunch tomorrow I'm free after 12?",
+                "Do you want to grab lunch tomorrow? I'm free after 12.",
+            ),
+            (
+                "Are you coming home it's late?",
+                "Are you coming home? It's late.",
+            ),
+            (
+                "Thanks for your help I really appreciate it.",
+                "Thanks for your help. I really appreciate it.",
+            ),
+            (
+                "Thank you so much for the call it was great.",
+                "Thank you so much for the call. It was great.",
+            ),
+            (
+                "Please review the pull request when you get a chance also check the failing test.",
+                "Please review the pull request when you get a chance. Also check the failing test.",
+            ),
+        ] {
+            assert_eq!(fix_english_punctuation(text), expected, "{text}");
+        }
+    }
+
+    #[test]
+    fn questions_and_thanks_that_do_not_run_on_stay() {
+        for text in [
+            // No "?" from the recognizer, a comma, a link word or a tag.
+            "We should check how can we fix it.",
+            "I'm sick, can we move it to Friday?",
+            "I wonder how can we fix it?",
+            "You will give me your hand will you not?",
+            "Miss Bennet do you know who I am?",
+            "Do you know when I'm free?",
+            "Can you check if it's ready?",
+            "Thanks for the help I got.",
+            "Thanks, I really appreciate it.",
+            "Call me when you get a chance to talk.",
+        ] {
+            assert_eq!(fix_english_punctuation(text), text, "{text}");
         }
     }
 
