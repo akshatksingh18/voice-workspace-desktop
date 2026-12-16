@@ -18,17 +18,15 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 86 (features; `d2808409`, `29f1610e`, CI green: Rust tests, ARM64 build).**
-Iteration 87 (polish) is next.
+**Iteration 87 (polish; `1b3cb9d6`, CI green: Rust tests).** Iteration 88 (features) is next;
+Iteration 90 is polish.
 
-1. Market research: no Wispr Flow change since Iteration 79's check (Canto-2, the Growth-plan
-   split and meeting folders are already in market-research.md).
-2. Punctuation: a question and a statement that run on are split either way round ("… sick can
-   we move it to Friday?", "Do you want … tomorrow I'm free after 12"), and so are "Thanks for …
-   I really appreciate it" and "when you get a chance also …".
-3. New messy fixtures 21/24 (from 15/24); the first 14 stay 15/28; formatting unchanged
-   (Parakeet 247/254, Nano 244/254). Left: M26 ("went well the client wants") and M19-Zira
-   ("option B it's").
+1. CI green on `09507002`.
+2. The run-on and question-run-on rules share one check for a clause that ends a thought and
+   one capitalization helper (no change in behavior; Rust tests unchanged and green).
+3. Messy clips left: M26 ("went well the client wants"), M19-Zira ("option B it's") and the
+   first 14 fixtures' misses, which need filler removal (off in the test profile), list commas
+   or the cleanup model.
 
 ## Completed iterations
 
@@ -322,6 +320,9 @@ Iteration 87 (polish) is next.
 85. **Iteration 85** (features; `cdde7476`, CI green): twelve new messy fixtures (M15–M26);
     Spoken Corrections take "wait no", a new value's own "$" and a mid-sentence "scratch that"
     that starts the sentence over. New fixtures 9/24 → 15/24.
+86. **Iteration 86** (features; `d2808409`, `29f1610e`, CI green): a question and a statement
+    that run on are split either way round, as are "Thanks for … I really appreciate it" and
+    "when you get a chance also …". New messy fixtures 15/24 → 21/24; formatting unchanged.
 
 ## Backlog
 
