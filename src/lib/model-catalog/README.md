@@ -5,7 +5,10 @@ TypeScript sources of `@handy-computer/models` 0.2.2, copied from
 (`packages/models/src/`) so the app no longer depends on the npm package. The
 only local change: `index.ts` reads the app's own catalog at
 `src-tauri/src/catalog/catalog.json`, which the Rust side compiles in too, so
-both sides share one copy. Edit these files here; nothing syncs them.
+both sides share one copy. Edit these files here; nothing syncs them. The
+catalog's Cohere Transcribe 2 Nano entry and its results were copied by hand
+from the package's 0.5.0 `catalog.json` (same pinned revision and Q8_0
+SHA-256 as the file the lab measured); the rest of the catalog is unchanged.
 
 The package is published under the MIT License:
 

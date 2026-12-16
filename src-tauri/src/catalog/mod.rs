@@ -415,6 +415,27 @@ mod tests {
         }
     }
 
+    /// Cohere Transcribe 2 Nano, added from `@handy-computer/models` 0.5.0:
+    /// offered at the revision and Q8_0 file the lab measured.
+    #[test]
+    fn cohere_transcribe_2_nano_is_offered_at_its_pin() {
+        let desc = CATALOG
+            .iter()
+            .find(|d| {
+                d.id == "handy-computer/cohere-transcribe-2.0-nano-gguf/cohere-transcribe-2.0-nano-Q8_0.gguf"
+            })
+            .expect("Nano is offered");
+        assert!(matches!(
+            &desc.source,
+            ModelSource::HuggingFace { revision, .. }
+                if revision == "e964315c3683c5c767418452ccce0819f455ac11"
+        ));
+        assert_eq!(desc.caps.architecture.as_deref(), Some("cohere_v2"));
+        let q8 = desc.files.iter().find(|f| f.quant == "Q8_0").expect("Q8_0");
+        assert_eq!(q8.size_bytes, 527_797_280);
+        assert!(!desc.recommended, "Parakeet stays the onboarding pick");
+    }
+
     #[test]
     fn scores_are_normalised_0_to_1() {
         for d in CATALOG.iter() {

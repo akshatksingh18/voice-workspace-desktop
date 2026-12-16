@@ -189,6 +189,46 @@
       }
     },
     {
+      "id": "cohere-transcribe-2.0-nano",
+      "name": "Cohere Transcribe 2 Nano",
+      "description": "Fast, accurate dictation in 14 languages on any hardware",
+      "repository": "handy-computer/cohere-transcribe-2.0-nano-gguf",
+      "revision": "e964315c3683c5c767418452ccce0819f455ac11",
+      "previousRevisions": [],
+      "license": "apache-2.0",
+      "family": "cohere_v2",
+      "parameters": "456M",
+      "languages": [
+        "en",
+        "fr",
+        "de",
+        "it",
+        "es",
+        "pt",
+        "el",
+        "nl",
+        "pl",
+        "zh",
+        "ja",
+        "ko",
+        "vi",
+        "ar"
+      ],
+      "capabilities": {"streaming": false, "translate": false, "languageDetection": true, "timestamps": true},
+      "quant": "Q8_0",
+      "role": "asr",
+      "curated": true,
+      "minEngine": "0.6.0",
+      "files": {
+        "BF16": {"filename": "cohere-transcribe-2.0-nano-BF16.gguf", "size": 941902880, "sha256": "990033e5cfc4c819748a7e639e7febd901fa07e29708828a89d638411eb814c8"},
+        "F16": {"filename": "cohere-transcribe-2.0-nano-F16.gguf", "size": 941902880, "sha256": "05349ae07c7278173f733ee443a6f8e094e13ed2172c63ff4ec7e652696011aa"},
+        "Q8_0": {"filename": "cohere-transcribe-2.0-nano-Q8_0.gguf", "size": 527797280, "sha256": "2afb16bce03e75f2c25aefc3dbc0eaba8734a98a6ddb3bba50147d6b6fcbcd89"},
+        "Q6_K": {"filename": "cohere-transcribe-2.0-nano-Q6_K.gguf", "size": 420820000, "sha256": "367ab6e7dabc0e9c439281fa65565fc47a81080bb8c7cbaafd754d6e8fd2ffaf"},
+        "Q5_K_M": {"filename": "cohere-transcribe-2.0-nano-Q5_K_M.gguf", "size": 385788960, "sha256": "b4777c482d026ef4f9b9df26692e41abf0a214cf4324ebbee86756e97c16286f"},
+        "Q4_K_M": {"filename": "cohere-transcribe-2.0-nano-Q4_K_M.gguf", "size": 334728224, "sha256": "96685bb54510d43e6cd7c729d02931a232466721cc4de3cec5d5d4f3438bcf81"}
+      }
+    },
+    {
       "id": "whisper-medium",
       "name": "Whisper Medium",
       "description": "Broadest language support, but may run a bit slow",
@@ -3303,6 +3343,25 @@
         "zh": {"error": 11.18, "ciLower": 10.19}
       },
       "performance": {"accelerated": 8.095, "cpu": 4.31}
+    },
+    "cohere-transcribe-2.0-nano": {
+      "accuracy": {
+        "ar": {"error": 10.42, "ciLower": 9.16},
+        "de": {"error": 4.4, "ciLower": 3.93},
+        "el": {"error": 8.07, "ciLower": 7.43},
+        "en": {"error": 4.05, "ciLower": 3.62},
+        "es": {"error": 3.31, "ciLower": 2.96},
+        "fr": {"error": 4.86, "ciLower": 4.4},
+        "it": {"error": 2.25, "ciLower": 1.95},
+        "ja": {"error": 4.57, "ciLower": 4.1},
+        "ko": {"error": 4.77, "ciLower": 3.81},
+        "nl": {"error": 5.38, "ciLower": 4.64},
+        "pl": {"error": 6.34, "ciLower": 5.77},
+        "pt": {"error": 4.16, "ciLower": 3.71},
+        "vi": {"error": 6.71, "ciLower": 5.69},
+        "zh": {"error": 10.04, "ciLower": 9.13}
+      },
+      "performance": {"accelerated": 31.34, "cpu": 18.925}
     },
     "whisper-medium": {
       "accuracy": {
