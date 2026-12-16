@@ -78,7 +78,8 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     "take ten minus x and y" stays; `52061cd1`), operators ("fat arrow" → `=>`, "double equals"
     → `==`, "logical and" → `&&`), domains and file names ("google dot com", "schema dot json"), and
     developer casing (GitHub, PostgreSQL, REST API, OAuth, JWT, ARM64, NumPy, PyTorch, CI/CD,
-    FastAPI).
+    FastAPI), including names written as two words ("type script", "java script", "git hub";
+    "which type script" stays; `073074a0`).
   - Email addresses and web paths (`aceafb57` and later): "priya dot sharma at gmail dot com" →
     priya.sharma@gmail.com, Indian English "at the rate" and "at sign" → @, "ananya underscore k"
     → ananya_k, "example dot com slash docs" → example.com/docs. A plain "at" becomes @ only when

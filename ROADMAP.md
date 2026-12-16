@@ -18,16 +18,14 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 79 (features; `87aa1e7c`, CI green).** Iteration 80 (features) is next; Iteration 81
-is polish.
+**Iteration 80 (features; `073074a0`, CI green).** Iteration 81 (polish) is next.
 
-1. CI green on `dafe33b5`; Rust tests green on `87aa1e7c`.
-2. Market research: Wispr Flow's Dec 8 meeting folders and Nov 27 summaries in another language
-   added (meeting-side; nothing new for dictation accuracy or punctuation).
-3. The recognizer's comma after a greeting line ("Hi Sam," before "new line") now stays, as Nano
-   writes a spoken "comma" itself; no comma is added when none was written (lab F91). Nano
-   formatting 239/254 → 241/254 (F88 on both voices); Parakeet 243/254 and messy clips 15/28
-   unchanged. A first version that always added the comma broke F91 and was narrowed.
+1. CI green on `7688071c`; Rust tests green on `073074a0`.
+2. Market research: no Wispr Flow change since Iteration 79's check.
+3. Names the recognizer writes as two words ("type script", "java script", "git hub", "git
+   lab") get their developer casing; after a word that picks a kind ("which type script") they
+   stay. Formatting Parakeet 243/254 → 244/254 and Nano 241/254 → 242/254 (F121); messy clips
+   15/28 unchanged; no book sentence has these pairs.
 4. Still waiting for Akshat: slimming features.md (46.4 KB against 20 KB) and the lab's setup.md
    (18.5 KB against 15 KB) as area cleanups; architecture.md's source-review date stays.
 
@@ -305,6 +303,9 @@ is polish.
     unchanged.
 78. **Iteration 78** (polish; `928ca840`, lab `c651e65`): one `sentence_start` helper for the
     punctuation rules, and the lab's `check_messy.py` in place of the hand-run messy-clip loop.
+79. **Iteration 79** (features; `87aa1e7c`, CI green): the recognizer's comma after a greeting
+    line before "new line" stays ("Hi Sam,"); none is added when none was written. Nano
+    formatting 239/254 → 241/254 (F88); Parakeet and messy clips unchanged.
 
 ## Backlog
 
