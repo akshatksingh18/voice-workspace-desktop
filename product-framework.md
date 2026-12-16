@@ -18,6 +18,8 @@ see the source-linked review named under Research conclusions in architecture.md
 - One app: this repository (started from Handy) carries dictation, notes and meeting notes;
   evaluate the best ideas from multiple projects (decisions D1–D6 in architecture.md).
 - The Granola alternative's requirements carry over as plans/meeting-notes.md; its code does not.
+- Meeting notes should mix Granola and Wispr Flow's Notetaker; which parts of each is still to be
+  decided, from the products' public behavior only (clean-room rule in plans/meeting-notes.md).
 - Requirements and architecture live here; source copies, test setup and measurements live in the
   lab repository `../voice-workspace/`.
 - Text/Markdown documentation, no Canvas; GitHub source recovery (the repository is public by Akshat's choice).
