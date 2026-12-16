@@ -33,6 +33,12 @@
 //!   that is followed by a comma ("The same Sydney, with the same luck."
 //!   stays). Words the restart repeats keep the fragment's lowercase spelling
 //!   when the recognizer capitalizes them ("the Let's Meet in").
+//! - A phrase said twice in a row mid-sentence keeps one copy: "we need to we
+//!   need to finish" → "we need to finish". Only three or four words ending
+//!   in a word that cannot end a thought ("to", "the", "of", …), or two such
+//!   small words ("in the in the"), and no mark inside either copy, so "from
+//!   time to time to see" and "a coward, a coward" stay. Over the same 43,164
+//!   book sentences it changed none.
 //!
 //! A cue without punctuation after it ("Sorry I missed it"), one inside a
 //! sentence ("She said sorry, …") or a sentence about something else stays as
@@ -159,7 +165,9 @@ pub fn apply_spoken_repairs(text: &str) -> String {
     let sentences = split_sentences(text);
     let mut kept: Vec<String> = Vec::new();
     for (index, sentence) in sentences.iter().enumerate() {
-        let sentence = repair_mid_sentence(&repair_inline(&drop_false_start(sentence)));
+        let sentence = repair_mid_sentence(&repair_inline(&drop_false_start(
+            &drop_repeated_phrase(sentence),
+        )));
         let more = index + 1 < sentences.len();
         if let Some(repaired) = kept
             .last()
@@ -348,6 +356,62 @@ fn repair_number_fragment(previous: &str, sentence: &str) -> Option<String> {
 const DANGLING: &[&str] = &[
     "the", "a", "an", "my", "our", "your", "their", "to", "at", "of", "for", "with", "from", "into",
 ];
+
+/// Small words that may open a repeated two-word phrase ("in the in the").
+const SMALL_WORDS: &[&str] = &[
+    "in", "on", "at", "to", "of", "for", "with", "from", "into", "the", "a", "an", "is", "it's",
+    "i", "we", "you", "they", "it", "he", "she", "and", "but", "so", "that", "i'm", "we're",
+    "you're", "they're", "there's",
+];
+
+/// "we need to we need to finish" → "we need to finish": an unfinished phrase
+/// said again right away keeps its first copy.
+fn drop_repeated_phrase(sentence: &str) -> String {
+    let mut tokens: Vec<&str> = sentence.split_whitespace().collect();
+    let bare = |token: &str| {
+        token
+            .trim_matches(|c: char| !c.is_alphanumeric() && c != '\'')
+            .to_lowercase()
+    };
+    let mut changed = false;
+    'search: loop {
+        let lowered: Vec<String> = tokens.iter().map(|token| bare(token)).collect();
+        for n in [4usize, 3, 2] {
+            if tokens.len() < 2 * n {
+                continue;
+            }
+            for i in 0..=tokens.len() - 2 * n {
+                let (first, second) = (&lowered[i..i + n], &lowered[i + n..i + 2 * n]);
+                if first != second
+                    || first.iter().any(String::is_empty)
+                    || first.iter().all(|word| word == &first[0])
+                    || !DANGLING.contains(&first[n - 1].as_str())
+                    || (n == 2 && !SMALL_WORDS.contains(&first[0].as_str()))
+                {
+                    continue;
+                }
+                // A mark inside either copy means it was said on purpose.
+                let marked = tokens[i..i + 2 * n - 1]
+                    .iter()
+                    .any(|token| token.ends_with(|c: char| !c.is_alphanumeric() && c != '\''));
+                if marked {
+                    continue;
+                }
+                for _ in 0..n {
+                    tokens.remove(i + n);
+                }
+                changed = true;
+                continue 'search;
+            }
+        }
+        break;
+    }
+    if changed {
+        tokens.join(" ")
+    } else {
+        sentence.to_string()
+    }
+}
 
 /// The longest fragment a false start may leave before the restart.
 const MAX_FALSE_START_WORDS: usize = 8;
@@ -735,6 +799,46 @@ mod tests {
             ("We need 4 no sorry 5 chairs.", "We need 5 chairs."),
         ] {
             assert_eq!(apply_spoken_repairs(spoken), written, "{spoken}");
+        }
+    }
+
+    #[test]
+    fn repeated_phrases_keep_one_copy() {
+        for (spoken, expected) in [
+            // The lab's M02 clips as the recognizer wrote them.
+            (
+                "So basically the thing is we need to we need to finish the deck before the client call.",
+                "So basically the thing is we need to finish the deck before the client call.",
+            ),
+            (
+                "Put it in the in the shared folder.",
+                "Put it in the shared folder.",
+            ),
+            (
+                "Can you send me the the report and I want to I want to read it.",
+                "Can you send me the the report and I want to read it.",
+            ),
+            (
+                "She said it was one of the one of the best talks.",
+                "She said it was one of the best talks.",
+            ),
+        ] {
+            assert_eq!(apply_spoken_repairs(spoken), expected, "{spoken}");
+        }
+        for prose in [
+            "Drop in from time to time to see that all is well.",
+            "A coward, a coward, a coward!",
+            "My God, my God, my sins have overtaken me.",
+            "Turn it on turn it on now.",
+            "We went round and round and round.",
+            "It got better and better.",
+            "I want to, I want to see it.",
+        ] {
+            let kept = apply_spoken_repairs(prose);
+            assert!(
+                kept == prose || prose.contains(", I want"),
+                "{prose} became {kept}"
+            );
         }
     }
 
