@@ -9,16 +9,16 @@
 //! address, and no text is logged. In the lab this made 17 of 28 messy
 //! synthetic clips exact (7 for the rules alone) and changed no clean text.
 //!
-//! Until the app starts the server itself, it is started by hand:
-//! `llama-server -m cleanup-1-q8_0.gguf --host 127.0.0.1 --port 8189`.
+//! `crate::local_cleanup_server` runs the server when llama.cpp and the model
+//! are in `Data/local-cleanup/`; otherwise one started by hand on port 8189 is
+//! used (`llama-server -m cleanup-1-q8_0.gguf --host 127.0.0.1 --port 8189`).
 
 use crate::audio_toolkit::{cleanup_reasons, guard_cleanup};
+use crate::local_cleanup_server::{endpoint, Endpoint};
 use log::{debug, warn};
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
 
-/// The loopback port the cleanup server listens on.
-pub const LOCAL_CLEANUP_PORT: u16 = 8189;
 const TIMEOUT: Duration = Duration::from_millis(1500);
 
 /// Spokenly Cleanup 1's documented plain prompt: `text:` then `out:`.
@@ -57,9 +57,14 @@ pub async fn clean_up(text: &str) -> Option<String> {
         "temperature": 0,
         "n_predict": (words * 3).clamp(64, 1024),
     });
-    let reply = client
-        .post(format!("http://127.0.0.1:{LOCAL_CLEANUP_PORT}/completion"))
-        .json(&body)
+    let Endpoint { port, key } = endpoint();
+    let mut request = client
+        .post(format!("http://127.0.0.1:{port}/completion"))
+        .json(&body);
+    if let Some(key) = key {
+        request = request.bearer_auth(key);
+    }
+    let reply = request
         .send()
         .await
         .and_then(|response| response.error_for_status());

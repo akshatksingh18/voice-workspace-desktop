@@ -1515,6 +1515,7 @@ pub fn change_local_cleanup_setting(app: AppHandle, enabled: bool) -> Result<(),
     let mut settings = settings::get_settings(&app);
     settings.local_cleanup_enabled = enabled;
     settings::write_settings(&app, settings);
+    crate::local_cleanup_server::sync(&app);
     Ok(())
 }
 

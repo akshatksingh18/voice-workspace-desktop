@@ -738,7 +738,7 @@
       },
       "localCleanup": {
         "title": "Local Cleanup",
-        "description": "Messy dictation (um, you know, a phrase said twice, a long run-on) is cleaned by Spokenly Cleanup 1 running on this computer; clean dictation is left alone. Needs its llama.cpp server on 127.0.0.1:8189. If it is not running, answers late or changes your words, your text is pasted as recognized. History keeps both."
+        "description": "Messy dictation (um, you know, a phrase said twice, a long run-on) is cleaned by Spokenly Cleanup 1 running on this computer; clean dictation is left alone. The app runs it from its local-cleanup data folder when llama.cpp and the model are there; otherwise it uses a llama.cpp server on 127.0.0.1:8189. If the server is not running, answers late or changes your words, your text is pasted as recognized. History keeps both."
       },
       "spokenCorrections": {
         "title": "Spoken Corrections",

@@ -15,6 +15,7 @@ mod helpers;
 mod input;
 mod llm_client;
 mod local_cleanup;
+mod local_cleanup_server;
 mod managers;
 mod memory;
 mod overlay;
@@ -370,6 +371,9 @@ fn initialize_core_logic(app_handle: &AppHandle) {
 
     // Create the recording overlay window (hidden by default)
     utils::create_recording_overlay(app_handle);
+
+    // Start Local Cleanup's server when the setting is on and it is installed.
+    local_cleanup_server::sync(app_handle);
 }
 
 #[tauri::command]
@@ -601,12 +605,19 @@ fn run_headless_transcription(app: &AppHandle, args: &CliArgs) -> i32 {
     // Local Cleanup, as a dictation would run it, timed on its own.
     let mut cleanup_ms = None;
     if get_settings(app).local_cleanup_enabled {
+        // Start the app's own server if it is installed and wait for the
+        // model, so the timing below is the cleanup alone.
+        crate::local_cleanup_server::sync(app);
+        tauri::async_runtime::block_on(crate::local_cleanup_server::wait_ready(
+            std::time::Duration::from_secs(30),
+        ));
         let t = Instant::now();
         if let Some(cleaned) = tauri::async_runtime::block_on(crate::local_cleanup::clean_up(&text))
         {
             text = cleaned;
         }
         cleanup_ms = Some(t.elapsed().as_millis() as u64);
+        crate::local_cleanup_server::stop();
     }
     let best_ms = times_ms.iter().copied().min().unwrap_or(0);
     let rtf = if best_ms > 0 {
@@ -1210,6 +1221,8 @@ pub fn run(cli_args: CliArgs) {
             }
             show_main_window(app);
         }
+        // The cleanup server holds the model's memory; end it with the app.
+        tauri::RunEvent::Exit => local_cleanup_server::stop(),
         // No transcription teardown on exit: transcribe.cpp runs only in the
         // worker process, which exits by itself as soon as this process's end
         // of its stdin closes, even if it is hung. Waiting on an unload here
