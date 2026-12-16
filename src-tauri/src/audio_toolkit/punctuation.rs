@@ -35,13 +35,16 @@
 //!   otherwise he" and "think otherwise" stay.
 //! - A run-on after a word that ends a thought starts a new sentence: "I'm
 //!   gonna be late there's a lot of traffic" → "late. There's a lot". Only
-//!   after a word such as "late", "today", "done" or "home", before "there's"
-//!   (or "there is/are/was/were"), "it's", "I'm", "I'll", "I've", "we're",
-//!   "we'll", "they're" or "that's", in a sentence that opens with a subject
-//!   pronoun, has no comma yet and has three or more words before it; not
-//!   right after "and", "at", "until", … ("and home it's"). It changes none
-//!   of 43,157 sentences in the same books. "At that time there was" and "I'm
-//!   sure there's" stay.
+//!   after a word such as "late", "today", "done", "home", "good" or a
+//!   weekday, before "there's" (or "there is/are/was/were"), "it's", "I'm",
+//!   "I'll", "I've", "we're", "we'll", "they're", "that's", "I think" and a
+//!   pronoun, or a closing "what do you think", in a sentence that opens with
+//!   a subject pronoun (or "The", "My", … when the word is "good", "fine",
+//!   "ready", …), has no comma yet and has three or more words before it; not
+//!   right after "and", "until", … ("and soon there was"). It changes none of
+//!   43,157 sentences in the same books. "At that time there was", "I'm sure
+//!   there's", "I'm feeling good I think." and "So in the end what do you
+//!   think?" stay.
 
 use once_cell::sync::Lazy;
 use regex::{Captures, Regex};
@@ -533,7 +536,8 @@ fn split_at_otherwise(text: &str) -> String {
 static RUN_ON: Lazy<Regex> = Lazy::new(|| {
     Regex::new(concat!(
         r"(?P<prev>[A-Za-z]+) (?P<next>there(?:'s|’s| is| are| was| were)|it(?:'s|’s)",
-        r"|I(?:'m|’m|'ll|’ll|'ve|’ve)|we(?:'re|’re|'ll|’ll)|they(?:'re|’re)|that(?:'s|’s))\b"
+        r"|I(?:'m|’m|'ll|’ll|'ve|’ve)|we(?:'re|’re|'ll|’ll)|they(?:'re|’re)|that(?:'s|’s)",
+        r"|I think (?:we|it|you|they|that|he|she|I|there)|what do you think)\b"
     ))
     .expect("run-on pattern")
 });
@@ -563,7 +567,24 @@ const ENDS_A_THOUGHT: &[&str] = &[
     "awake",
     "away",
     "back",
+    "good",
+    "fine",
+    "great",
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday",
+    "saturday",
+    "sunday",
 ];
+
+/// Ending words that also end a clause whose subject is a noun ("The
+/// results look good"); time words do not ("The day before yesterday").
+const ENDS_A_DESCRIPTION: &[&str] = &["good", "fine", "great", "ready", "done", "busy"];
+
+/// Determiners that open a noun subject.
+const NOUN_OPENINGS: &[&str] = &["the", "this", "my", "our", "your", "his", "her", "their"];
 
 /// Openings of a sentence whose first clause has its own subject.
 const SUBJECT_OPENINGS: &[&str] = &[
@@ -573,12 +594,25 @@ const SUBJECT_OPENINGS: &[&str] = &[
 
 /// Words before the ending word that keep the next clause attached.
 const LINKS_BEFORE: &[&str] = &[
-    "and", "but", "or", "so", "until", "since", "because", "if", "when", "from", "by", "at", "in",
-    "on", "before", "after", "for", "of",
+    "and", "but", "or", "so", "until", "since", "because", "if", "when",
 ];
 
-/// Starts a new sentence where a clause runs on after a word that ends one.
+/// Starts a new sentence where a clause runs on after a word that ends one,
+/// again on the result, so a later run-on sees the sentence the earlier
+/// split started.
 fn split_run_ons(text: &str) -> String {
+    let mut text = text.to_string();
+    for _ in 0..4 {
+        let next = split_run_ons_once(&text);
+        if next == text {
+            break;
+        }
+        text = next;
+    }
+    text
+}
+
+fn split_run_ons_once(text: &str) -> String {
     RUN_ON
         .replace_all(text, |caps: &Captures| {
             let whole = caps.get(0).unwrap();
@@ -588,15 +622,26 @@ fn split_run_ons(text: &str) -> String {
                 .map_or(0, |i| i + 1);
             let before = &text[sentence_start..prev.end()];
             let words: Vec<&str> = before.split_whitespace().collect();
-            let runs_on = ENDS_A_THOUGHT.contains(&plain(prev.as_str()).as_str())
+            let ending = plain(prev.as_str());
+            let next = &caps["next"];
+            // "what do you think" only as the sentence's last words.
+            let ends_sentence = text[whole.end()..]
+                .chars()
+                .next()
+                .is_none_or(|c| matches!(c, '.' | '?' | '!' | '\n'));
+            let opening = words.first().map(|w| plain(w)).unwrap_or_default();
+            let has_subject = SUBJECT_OPENINGS.contains(&opening.as_str())
+                || (NOUN_OPENINGS.contains(&opening.as_str())
+                    && ENDS_A_DESCRIPTION.contains(&ending.as_str()));
+            let runs_on = ENDS_A_THOUGHT.contains(&ending.as_str())
                 && !before.contains([',', ';', ':'])
                 && words.len() >= 3
-                && SUBJECT_OPENINGS.contains(&plain(words[0]).as_str())
-                && !LINKS_BEFORE.contains(&plain(words[words.len() - 2]).as_str());
+                && has_subject
+                && !LINKS_BEFORE.contains(&plain(words[words.len() - 2]).as_str())
+                && (next != "what do you think" || ends_sentence);
             if !runs_on {
                 return whole.as_str().to_string();
             }
-            let next = &caps["next"];
             let mut chars = next.chars();
             let first = chars.next().unwrap().to_uppercase();
             format!("{}. {first}{}", prev.as_str(), chars.as_str())
@@ -1200,6 +1245,18 @@ mod tests {
                 "I came back there's no one.",
                 "I came back. There's no one.",
             ),
+            (
+                "We stayed at home there was nothing to do.",
+                "We stayed at home. There was nothing to do.",
+            ),
+            (
+                "The results look good I think we should ship it on Monday what do you think?",
+                "The results look good. I think we should ship it on Monday. What do you think?",
+            ),
+            (
+                "That's fine what do you think?",
+                "That's fine. What do you think?",
+            ),
         ] {
             assert_eq!(fix_english_punctuation(text), expected, "{text}");
         }
@@ -1212,7 +1269,12 @@ mod tests {
             "I'm sure there's a way.",
             "Today there's a meeting.",
             "It broke and now there's a fire.",
-            "We stayed at home there was nothing to do.",
+            "The day before yesterday there was rain.",
+            "I'm feeling good I think.",
+            "So in the end what do you think?",
+            "Tell me what do you think?",
+            "It looks good what do you think of it?",
+            "I'll see you Monday I think.",
             "I'm late, there's traffic.",
             "If you're done there's cake.",
             "Late there's traffic.",
