@@ -73,7 +73,8 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     recognizer's own "Ctrl-Shift-P"), casing commands (`camel case`, `snake case`, `kebab case`,
     `constant case`, `pascal case`, `dot case`), CLI flags ("double dash flag" → `--flag`, "minus m"
     → `-m`, and the recognizer's glued "git commit-m" → `git commit -m` once a program such as git,
-    npm or ls is named in the sentence; `55abc7b8`; with a program named, a spoken flag before
+    npm or ls is named in the sentence; `55abc7b8`; after `ls`, "law", as both recognizers hear
+    "la", is `-la`; `7807bba6`; with a program named, a spoken flag before
     "and", "or" or "of" converts too: "Run git commit dash m and push" → "-m and push", while
     "take ten minus x and y" stays; `52061cd1`), operators ("fat arrow" → `=>`, "double equals"
     → `==`, "logical and" → `&&`), domains and file names ("google dot com", "schema dot json"), and
@@ -186,17 +187,13 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     dropped, except after a greeting line at the start ("Hi Sam,"; `87aa1e7c`), because Nano
     writes a spoken "comma" itself; none is added when none was written.
   - _Evidence:_ on the lab's 254 spoken-formatting clips (`check_formatting.py`, synthetic speech)
-    the `5d4c4adc` ARM64 build writes 244 as expected (243 on `b0d2ed7d`, where a misheard
-    address gains its period and an old wrong-word alternate no longer covers it; 239 with Cohere
-    Transcribe 2 Nano selected, lab performance.md), all ten em-dash, ellipsis and hyphen clips,
+    the `7807bba6` ARM64 build writes 247 as expected (244 with Cohere Transcribe 2 Nano
+    selected; per-iteration counts in lab performance.md), all ten em-dash, ellipsis and hyphen clips,
     all 14 layout clips, all ten bare-"quote" clips, both "dash" clips (F79) and all 12
     last-"period" clips (F111–F116, four of them nouns that stay) and all eight mid-dictation
     "period" clips (F117–F120, four nouns that stay) and the glued flags "commit-m", "install-g"
-    and "push-f" (F109, F121, F123) included
-    (`1117e393`: 74 of the first 80; `9c1e8da5`: 110 of the first 116, now 112). Left are
-    recognizer word errors ("the first" for "I" after a question twice, "ship at", "pass" for
-    "passed", a name in lower case, two address mishearings, "type script", and "ls-law" for "ls
-    dash la" on both voices).
+    and "push-f" (F109, F121, F123) included. Left are recognizer word errors ("the first" for
+    "I" after a question twice, "ship at", "pass" for "passed" and two address mishearings).
     "Dot dot dot" is not a fixture: the recognizer writes it as one "dot", and it drops words around
     a spoken "em dash" used as a noun ("an em dash between the clauses" → "an M-clauses").
 - **Everyday-use additions (v0.12.0 and later; not live-tested):**

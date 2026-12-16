@@ -18,18 +18,18 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 82 (features; `3bd65ef3`, CI green).** Iteration 83 (features) is next; Iteration 84
-is polish.
+**Iteration 83 (features; `7807bba6`, CI green).** Iteration 84 (polish) is next.
 
-1. CI green on `feb00500`; Rust tests green on `3bd65ef3`.
+1. CI green on `f0280bd5`; Rust tests green on `7807bba6`.
 2. Market research: no Wispr Flow change since Iteration 79's check.
-3. A lowercase name after an opening greeting or "Thanks," or after a closing sign-off gets its
-   capital ("Thanks, priya!" → "Thanks, Priya!"); common English words and a short list of
-   informal words ("bro", "lol") stay. Parakeet formatting 244/254 → 245/254 (F09-Zira); Nano
-   242/254 and messy clips 15/28 unchanged; no book greeting or sign-off is miscapitalized.
-4. Docs budgets: only features.md (46.9 KB against 20 KB) and the lab's setup.md (18.5 KB
-   against 15 KB) are over, both waiting for Akshat as area cleanups; architecture.md's
-   source-review date stays.
+3. After `ls`, the flag both recognizers hear as "law" ("ls-law", "ls dash law") is written
+   `-la`. Formatting Parakeet 245/254 → 247/254 and Nano 242/254 → 244/254 (F122 on both
+   voices); messy clips 15/28 unchanged. The formatting misses left are recognizer word errors
+   on Parakeet and, on Nano, also its own punctuation ("?" on two statements, a false start).
+   The messy misses left need filler removal (off in the test profile), list commas or the
+   cleanup model.
+4. Docs budgets: only features.md and the lab's setup.md are over, both waiting for Akshat as
+   area cleanups; architecture.md's source-review date stays.
 
 ## Completed iterations
 
@@ -313,6 +313,8 @@ is polish.
     model (F121): Parakeet 244/254, Nano 242/254.
 81. **Iteration 81** (polish; `54501bc1`): the email and spoken layouts share one pattern for
     the people a greeting names (`GREETED`).
+82. **Iteration 82** (features; `3bd65ef3`, CI green): a lowercase name after a greeting or
+    sign-off gets its capital ("Thanks, Priya!"). Parakeet formatting 245/254 (F09).
 
 ## Backlog
 
