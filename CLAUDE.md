@@ -45,7 +45,8 @@ the hands-on sitting in the lab's `testing-guide.md`, then meeting notes ([todo.
   everyday screens (Status panel, microphone test, Dictionary with Snippets and its file, Style,
   History search, editing, learning, restoring, export, _Delete shown_ and program names).
 - `.github/workflows/` — code quality, Rust tests (on Linux), Playwright, the manual Windows
-  ARM64 and x64 builds, and `release.yml`, which builds both and publishes a GitHub Release.
+  ARM64 and x64 builds and macOS build, and `release.yml`, which builds the two Windows builds and
+  publishes a GitHub Release.
 - `package.json` and `bun.lock` — Bun-managed frontend dependencies.
 - `.ignore` — keeps `bun.lock`, `src-tauri/Cargo.lock` and the 39k-line common-words list out of
   agent searches (ripgrep).

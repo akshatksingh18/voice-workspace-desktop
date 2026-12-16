@@ -28,6 +28,10 @@ no secrets.
   `--list-devices` runs (the runner has no GPU, so only its CPU shows), and uploads a
   ready-to-run folder (`voice-workspace.exe`, the transcription runtime DLLs, the VC++ runtime
   with OpenMP, `resources/` and a recursive `SHA256SUMS.txt`) as a 7-day artifact.
+- `macos-build.yml` (manual only): the unsigned, ad-hoc signed Apple Silicon `Voice Workspace.app`
+  on `macos-15`, Rust 1.98.0, `tauri build --bundles app`. It checks the executable is arm64 and
+  that `--list-devices` runs, and uploads the zipped app and `SHA256SUMS.txt` as a 7-day artifact.
+  No physical Mac test has been made.
 - `release.yml` (manual only): checks that `tauri.conf.json`, `Cargo.toml` and `package.json` agree
   on the version and that its tag is new, runs both builds above, verifies their checksums, zips
   each folder with a `VERSION.txt` as `voice-workspace-windows-arm64.zip` and

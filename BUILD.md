@@ -1,6 +1,6 @@
 # Build Instructions
 
-This guide covers how to set up the development environment and build Voice Workspace from source. Windows is the tested platform; the macOS and Linux steps are inherited from Handy and not verified here. Heavy builds normally run on GitHub Actions (see `windows-local-setup.md`).
+This guide covers how to set up the development environment and build Voice Workspace from source. Windows is the tested platform; the macOS and Linux steps are inherited from Handy and not verified here, apart from the Apple Silicon build that `macos-build.yml` runs in CI. Heavy builds normally run on GitHub Actions (see `windows-local-setup.md`).
 
 ## Prerequisites
 

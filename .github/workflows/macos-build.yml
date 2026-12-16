@@ -1,0 +1,82 @@
+name: "macOS build"
+
+# Manual, unsigned build of the Apple Silicon Voice Workspace.app (ad-hoc signed, as
+# tauri.conf.json sets). No secrets, no notarization, no release upload, read-only token. The
+# repository is public, so macOS minutes cost nothing; keep it manual all the same.
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      TARGET: aarch64-apple-darwin
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.4.2"
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable branch
+        with:
+          toolchain: "1.98.0"
+          targets: ${{ env.TARGET }}
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: "./src-tauri -> target"
+          key: macos-15-${{ env.TARGET }}-app-v1
+          cache-bin: false
+
+      - name: Tool versions
+        run: |
+          rustc -Vv
+          bun --version
+          xcodebuild -version
+
+      - name: Install frontend dependencies
+        run: bun install --frozen-lockfile
+
+      # Builds only the .app bundle (no DMG), ad-hoc signed.
+      - name: Build Voice Workspace.app
+        run: bun x tauri build --target "$TARGET" --bundles app --ci
+
+      - name: Stage and check
+        run: |
+          set -euo pipefail
+          app=$(ls -d src-tauri/target/"$TARGET"/release/bundle/macos/*.app | head -1)
+          test -d "$app" || { echo "No .app was produced"; exit 1; }
+          exe=$(ls "$app"/Contents/MacOS/* | head -1)
+          file "$exe" | grep -q arm64 || { echo "$exe is not arm64"; exit 1; }
+          # Metal is the GPU backend on Apple Silicon.
+          devices=$("$exe" --list-devices)
+          echo "$devices"
+          echo "$devices" | grep -q "kind=" || { echo "--list-devices printed no device"; exit 1; }
+          mkdir stage
+          ditto -c -k --keepParent "$app" "stage/Voice Workspace-macos-arm64.zip"
+          (cd stage && shasum -a 256 *.zip | tee SHA256SUMS.txt)
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: voice-workspace-macos-arm64-${{ github.sha }}
+          path: stage
+          if-no-files-found: error
+          retention-days: 7
