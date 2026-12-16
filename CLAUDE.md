@@ -8,10 +8,8 @@ is maintained as its own project, with its own name, icons, CI and release proce
 upstream remote, no updater and no runtime download from Handy's servers. The consolidation
 decisions D1–D6 are recorded in `architecture.md`.
 
-**Status:** English dictation in acceptance (G1), Windows-first; the Snapdragon X laptop runs
-the release recorded in the lab's `setup.md`; next is the hands-on sitting in its
-`testing-guide.md`. At Akshat's request notes were built alongside G1 (v0.11.0, live-tested);
-meeting notes follow once G1 passes ([todo.md](todo.md)).
+**Status:** English dictation in acceptance (G1, Windows-first; notes built alongside); next is
+the hands-on sitting in the lab's `testing-guide.md`, then meeting notes ([todo.md](todo.md)).
 
 ## Files
 

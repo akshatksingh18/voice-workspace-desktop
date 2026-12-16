@@ -343,7 +343,8 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     after formatting and the final period. Cues that read the same are refused, naming the
     snippet already saved (`update_snippets` drops repeats). `{date}`, `{day}`, `{time}` and
     `{isodate}` in the saved text are filled with the local date and time when it is written
-    ("December 14, 2026", "Monday", "3:05 PM", "2026-12-14"); other braces stay as typed.
+    (`{date}` as "Month D, YYYY", `{day}` as the weekday name, `{time}` as "3:05 PM", `{isodate}`
+    as YYYY-MM-DD); other braces stay as typed.
   - _Export_ and _Import_ (Dictionary page) save Custom Words, Word Replacements, Snippets and
     Style's own apps and sites as one JSON file (version 2; version 1 files still import) and add
     a file's new entries, keeping what is already there (words compare without case, rules by the
@@ -496,8 +497,8 @@ delete forever (Cancel keeps the note), paging past 30 notes, and notes survivin
 held no note text. With the microphone (v0.11.0 test copy, paste off): Dictate opens it and Stop
 transcribes; audio with no recognizable speech adds nothing and says so; the shortcut path records,
 transcribes and skips the paste; cancel returns to idle. Synthetic speech from the laptop's speakers
-never reached its microphone. Akshat's live test then passed on the installed v0.11.0 (2026-12-06):
-a sentence dictated into a note, Markdown export, and ordinary dictation still pasting; the dictated
+never reached its microphone. Akshat's live test then passed on the installed v0.11.0 (date in
+the lab's performance.md): a sentence dictated into a note, Markdown export, and ordinary dictation still pasting; the dictated
 sentence lacked its final period, which the final-period rule above addresses.
 
 ## Verification
