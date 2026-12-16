@@ -46,6 +46,13 @@ transcripts together, in this order within each run:
 Not in this batch: other languages (English only stays Akshat's decision) and the iPhone app (its
 own project).
 
+**Iteration 89 (features), done so far:** the block engine (`meeting/blocks.rs`), the meeting
+tables and store in `notes.db` (`managers/meetings.rs`), Windows system-audio capture
+(`meeting/system_audio.rs`; 1.5 s of loopback audio captured on the Snapdragon laptop, no
+failures) and the manual `macos-build.yml`; 37 unit tests passed in a standalone crate on the
+laptop, CI pending. Next: live transcription of both sources into blocks, then the Meetings page
+mockup.
+
 ## Completed iterations
 
 1. **Iteration 1** (`73231575`, CI green: code quality, Rust tests, Playwright): Dictionary page

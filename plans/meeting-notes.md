@@ -1,7 +1,9 @@
 # Plan: personal notes and bot-free meeting notes
 
 **Status:** Accepted plan. Phase 1 (notes) is released and passed its gate
-([features.md](../features.md)); nothing else is built. Akshat asked for phases 2 and 3 to be
+([features.md](../features.md)). Built for phases 2 and 3 but not yet wired into the app: the block
+engine, the meeting tables and Windows system-audio capture (`src-tauri/src/meeting/`,
+`managers/meetings.rs`; development.md); the rest is not built. Akshat asked for phases 2 and 3 to be
 built alongside G1 dictation acceptance (December 2026; ROADMAP's current batch); their live
 gates still need him ([todo.md](../todo.md)). As each phase lands, move what is built into
 [features.md](../features.md) and the design into [architecture.md](../architecture.md); retire
@@ -86,15 +88,16 @@ idempotently, by ID rather than arrival order.
 `history.db`, whose retention limits delete rows; meetings join it. Blocks are written as they
 finalize, so a crash keeps the transcript. FTS5 is in the bundled SQLite (unit-tested).
 
-| Table      | Fields                                                                                                                                                       |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `meetings` | id, title, started_at, ended_at, capture sources, model revision, recorded gaps                                                                              |
-| `blocks`   | id, meeting_id, source (mic/system), speaker_key, speaker_name, raw text, revised text, start/end on the session timebase, is_final, human lock, order_index |
-| `notes`    | id, title, body, tags, optional meeting_id, created/updated, revision, deleted (built, with `note_dictations` for what was dictated)                         |
-| search     | FTS5 over meeting titles, block text and notes                                                                                                               |
+| Table              | Fields                                                                                                                               |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `meetings`         | id, title, started_at, ended_at, capture sources, model revision, recorded gaps                                                      |
+| `meeting_blocks`   | meeting_id, block_id, source (mic/system), speaker_key, text, start/end on the session timebase, is_final                            |
+| `meeting_speakers` | meeting_id, speaker_key, name: one row per named speaker, so a rename relabels every block                                           |
+| `notes`            | id, title, body, tags, optional meeting_id, created/updated, revision, deleted (built, with `note_dictations` for what was dictated) |
+| search             | FTS5 over meeting titles, block text and notes                                                                                       |
 
-A `speakers` table with stored embeddings is added only if cross-meeting recognition is approved.
-Human-edited names and text are locked and survive any reprocessing.
+Stored voice embeddings are added only if cross-meeting recognition is approved. Human-edited
+names survive any reprocessing; editing block text is not planned for the MVP.
 
 **UI (React).** A scrolling block list matching the app's existing history view, speaker label
 above each block, provisional text visibly lighter, the Copy button fixed at the top of the pane,
