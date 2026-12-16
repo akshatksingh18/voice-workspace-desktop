@@ -829,16 +829,7 @@ fn split_glued_flags(text: &str) -> String {
         {
             continue;
         }
-        let sentence_start = text[..whole.start()]
-            .rfind(['.', '?', '!', '\n'])
-            .map_or(0, |i| i + 1);
-        let tool_named = text[sentence_start..whole.start()]
-            .split_whitespace()
-            .map(|w| {
-                w.trim_matches(|c: char| !c.is_alphanumeric())
-                    .to_ascii_lowercase()
-            })
-            .any(|w| CLI_TOOLS.contains(&w.as_str()));
+        let tool_named = tool_named_before(text, whole.start());
         let is_command = CLI_TOOLS.contains(&command.as_str())
             || (CLI_SUBCOMMANDS.contains(&command.as_str()) && tool_named);
         if !is_command {
@@ -851,6 +842,19 @@ fn split_glued_flags(text: &str) -> String {
     }
     out.push_str(&text[last_end..]);
     out
+}
+
+/// Whether a command-line program ("git", "npm") is named earlier in the
+/// sentence that `at` is in.
+fn tool_named_before(text: &str, at: usize) -> bool {
+    let sentence_start = text[..at].rfind(['.', '?', '!', '\n']).map_or(0, |i| i + 1);
+    text[sentence_start..at]
+        .split_whitespace()
+        .map(|w| {
+            w.trim_matches(|c: char| !c.is_alphanumeric())
+                .to_ascii_lowercase()
+        })
+        .any(|w| CLI_TOOLS.contains(&w.as_str()))
 }
 
 pub fn format_cli_flags(text: &str) -> String {
@@ -885,10 +889,12 @@ pub fn format_cli_flags(text: &str) -> String {
             }
         }
 
+        // "minus x and y" is arithmetic, but after a named program ("git
+        // commit dash m and push") the flag stands.
         let post = text[end..].trim_start();
         if let Some(next_word) = post.split_whitespace().next() {
             let nw = next_word.to_ascii_lowercase();
-            if matches!(nw.as_str(), "of" | "and" | "or") {
+            if matches!(nw.as_str(), "of" | "and" | "or") && !tool_named_before(&text, start) {
                 continue;
             }
         }
@@ -1398,6 +1404,28 @@ mod tests {
             "We need a plan-b. Git is fine.",
             "Run the T-shirt build-x test.",
             "Use git, then push-on.",
+        ] {
+            assert_eq!(apply_technical_formatting(text), text, "{text}");
+        }
+    }
+
+    /// Lab F109 with Cohere Transcribe 2 Nano, which keeps "dash m" as words:
+    /// after a named program a flag stands before "and", "or" or "of".
+    #[test]
+    fn spoken_flag_before_and_after_a_program() {
+        assert_eq!(
+            apply_technical_formatting("Run git commit dash m and push."),
+            "Run git commit -m and push."
+        );
+        assert_eq!(
+            apply_technical_formatting("Run npm install minus g or use yarn."),
+            "Run npm install -g or use yarn."
+        );
+        for text in [
+            // No program named: arithmetic or ordinary words stay.
+            "Take ten minus x and y.",
+            "Add a dash of salt.",
+            "We made a dash m and left.",
         ] {
             assert_eq!(apply_technical_formatting(text), text, "{text}");
         }

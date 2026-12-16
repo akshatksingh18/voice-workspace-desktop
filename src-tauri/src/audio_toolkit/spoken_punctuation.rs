@@ -11,6 +11,8 @@
 //! - The recognizer's spellings: "Kama" or "Kamma" for "comma", "semicol and"
 //!   for "semicolon", "well-hyphen known" for "well hyphen known", a glued
 //!   "m-" ("issue m-we") for "em dash" and "tomorrow-I" for "tomorrow dash I";
+//!   Cohere Transcribe's "M-We" (a capital "M-" before a capitalized word that
+//!   opens a clause) for "em dash we", which counts on its own ("M-Pesa" stays);
 //!   a common word it capitalized after its own break at "Kama." is lowercased
 //!   again.
 //! - What stays a word: a word naming the mark ("remove the comma", "a question
@@ -51,6 +53,22 @@ fn is_glued_dash(token: &str) -> bool {
         && chars.next() == Some('-')
         && chars.next().is_some_and(|c| c.is_ascii_lowercase())
 }
+
+/// "M-We" as Cohere Transcribe writes "em dash we", having turned the
+/// dictation's other spoken marks into marks itself; it needs no other cue.
+/// Only a word that opens a clause follows, so "M-Pesa" stays.
+fn is_capital_glued_dash(token: &str) -> bool {
+    let Some(word) = token.strip_prefix("M-") else {
+        return false;
+    };
+    let word_core = core(word);
+    word.starts_with(|c: char| c.is_ascii_uppercase())
+        && (CLAUSE_START.contains(&word_core.as_str())
+            || DASH_CLAUSE_START.contains(&word_core.as_str()))
+}
+
+/// Further words that open a clause after an em dash: "issue—but we fixed it".
+const DASH_CLAUSE_START: &[&str] = &["but", "so", "and", "that", "this", "there", "then", "the"];
 
 /// A spoken "dash" or the recognizer's glued "-I": an em dash between words.
 fn dash_at(tokens: &[&str], at: usize) -> bool {
@@ -462,7 +480,9 @@ pub fn spoken_marks(text: &str) -> SpokenMarks {
             at += 1;
             continue;
         }
-        if is_glued_dash(tokens[at]) && !NAMING_BEFORE.contains(&core(tokens[at - 1]).as_str()) {
+        if (is_glued_dash(tokens[at]) || is_capital_glued_dash(tokens[at]))
+            && !NAMING_BEFORE.contains(&core(tokens[at - 1]).as_str())
+        {
             found.push((at, 1, GLUED_DASH));
             at += 1;
             continue;
@@ -489,7 +509,7 @@ pub fn spoken_marks(text: &str) -> SpokenMarks {
     let lone_periods = lone_spoken_periods(&tokens);
     let is_weak = |&(at, len, mark): &(usize, usize, char)| {
         !lone_periods.contains(&at)
-            && (mark == GLUED_DASH
+            && ((mark == GLUED_DASH && !is_capital_glued_dash(tokens[at]))
                 || mark == DASH
                 || (len == 1 && WEAK_CUES.contains(&core(tokens[at]).as_str())))
     };
@@ -571,10 +591,20 @@ pub fn spoken_marks(text: &str) -> SpokenMarks {
                     continue;
                 }
                 if mark == GLUED_DASH {
-                    // "issue m-we" → "issue—we".
+                    // "issue m-we" → "issue—we"; "issue M-We" too, but "M-I" keeps "I".
                     if let Some(last) = out.last_mut() {
                         last.push('—');
-                        last.push_str(&tokens[at][2..]);
+                        let word = &tokens[at][2..];
+                        let word_core = core(word);
+                        if word_core == "i" || word_core.starts_with("i'") {
+                            last.push_str(word);
+                        } else {
+                            let mut chars = word.chars();
+                            if let Some(first) = chars.next() {
+                                last.extend(first.to_lowercase());
+                                last.push_str(chars.as_str());
+                            }
+                        }
                     }
                     capitalize = false;
                     lower_next = false;
@@ -866,6 +896,20 @@ mod tests {
                 "Hi Sam comma the build passed dash we ship today.",
                 "Hi Sam, the build passed—we ship today.",
             ),
+            // Lab F81, F82 with Cohere Transcribe 2 Nano: it writes the other
+            // marks itself, so its capital "M-" counts alone.
+            (
+                "It is a known issue M-We fixed it.",
+                "It is a known issue—we fixed it.",
+            ),
+            (
+                "The build passed M-But the tests failed.",
+                "The build passed—but the tests failed.",
+            ),
+            (
+                "Call me tomorrow M-I am busy.",
+                "Call me tomorrow—I am busy.",
+            ),
         ] {
             assert_eq!(apply_spoken_punctuation(heard), written, "{heard}");
         }
@@ -873,6 +917,10 @@ mod tests {
             "The essay used an ellipsis to cut the quote.",
             "Remove the ellipsis.",
             "We grew m-commerce sales.",
+            // A capital "M-" brand, and a capital word that opens no clause.
+            "Pay with M-Pesa today.",
+            "The M-Audio interface works.",
+            "We bought an M-Series laptop.",
             "Add a hyphen here.",
             // A lone "dash" with no other spoken mark.
             "The build passed dash we can ship it today.",
