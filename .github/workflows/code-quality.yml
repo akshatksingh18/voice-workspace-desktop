@@ -83,6 +83,9 @@ jobs:
       - name: Test note saving and merging
         run: bun src/components/notes/noteDraft.test.ts
 
+      - name: Test the cleanup presets
+        run: bun src/components/settings/cleanupPreset.test.ts
+
       - name: Run ESLint
         run: bun run lint
 

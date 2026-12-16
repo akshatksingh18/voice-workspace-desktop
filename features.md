@@ -243,6 +243,13 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     full-recording mode re-warmed in 380 and 317 ms, and all five notices fit the overlay. The
     microphone test was not run there (it records room audio), and no real failure was forced.
 
+- **Cleanup preset (main after v0.12.4; CI pending, not live-tested):** Settings → Advanced →
+  Transcription → _Cleanup_ sets the switches below it together. _Raw_ turns off filler removal,
+  technical formatting (spoken layout included), spoken corrections and Local Cleanup, keeping the
+  words as recognized; the English final period and punctuation fixes stay. _Light_ turns the
+  first three on, and Local Cleanup too once its files are downloaded. Any other mix shows
+  _Custom_. A new install's defaults read as Light without Local Cleanup; making Local Cleanup
+  part of the default waits for Akshat's live test. `cleanupPreset.test.ts` covers the mapping.
 - **Spoken corrections** (`audio_toolkit/spoken_repair.rs`, Settings → Advanced → Transcription;
   English only; opt-in in v0.12.4, on for new installs on main after it; not live-tested). v0.12.4
   has the restating cues, "Scratch that" and the in-place "7 pm, sorry, 6 pm"; the rest (Wispr-style

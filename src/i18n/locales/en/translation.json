@@ -732,6 +732,15 @@
           "earshot": "Earshot"
         }
       },
+      "cleanupPreset": {
+        "title": "Cleanup",
+        "description": "Raw keeps your words as recognized. Light removes filler words, lays out spoken lists and new lines, acts on spoken corrections and, once downloaded, uses Local Cleanup. Changing a switch below shows Custom.",
+        "options": {
+          "raw": "Raw",
+          "light": "Light",
+          "custom": "Custom"
+        }
+      },
       "fillerWordRemoval": {
         "title": "Remove Filler Words",
         "description": "Removes common hesitation words from transcriptions. Turn off to keep them."

@@ -65,8 +65,9 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
       (features.md); next is its live C01–C08 test, then chained/elliptical cases it leaves alone.
 - [ ] Later explicit previous-insertion correction: verify target and unchanged text, preview/fallback
       and exact undo; never blind backspaces or global typing surveillance.
-- [ ] Add Raw/Light/Structured cleanup with validation, local failure fallback and undo (the local
-      Spokenly Cleanup 1 path is ROADMAP backlog item 1).
+- [ ] Raw and Light cleanup presets are built (features.md); next is Akshat's live test of Light
+      with Local Cleanup, then deciding whether Local Cleanup joins the default. Structured mode,
+      validation, local failure fallback and undo are still open.
 - [ ] Add explicit selected-text edit preview and stale-target revalidation.
 - [ ] Bounded opt-in correction learning: a History edit offers its fixes as Word Replacements, added
       only by a click (main, unreleased; features.md); next is a release and a live check.

@@ -23,6 +23,7 @@ import { LongFormChunking } from "../LongFormChunking";
 import { AccelerationSelector } from "../AccelerationSelector";
 import { LazyStreamClose } from "../LazyStreamClose";
 import { FillerWordRemoval } from "../FillerWordRemoval";
+import { CleanupPresetSetting } from "../CleanupPresetSetting";
 import { TechnicalFormatting } from "../TechnicalFormatting";
 import { SpokenCorrections } from "../SpokenCorrections";
 import { VadBackendSelector } from "../VadBackendSelector";
@@ -53,6 +54,7 @@ export const AdvancedSettings: React.FC = () => {
       <SettingsGroup title={t("settings.advanced.groups.transcription")}>
         <VoiceActivityDetection descriptionMode="tooltip" grouped={true} />
         <LongFormChunking descriptionMode="tooltip" grouped={true} />
+        <CleanupPresetSetting descriptionMode="tooltip" grouped={true} />
         <FillerWordRemoval descriptionMode="tooltip" grouped={true} />
         <TechnicalFormatting descriptionMode="tooltip" grouped={true} />
         <SpokenCorrections descriptionMode="tooltip" grouped={true} />
