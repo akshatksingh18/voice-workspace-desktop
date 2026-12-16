@@ -705,8 +705,10 @@ fn capitalized(text: &str) -> String {
 /// Splits a question from the statement it runs on from, either way round:
 /// "I can't make it today because I'm sick can we move it to Friday?" →
 /// "… sick. Can we move it to Friday?", and "Do you want to grab lunch
-/// tomorrow I'm free after 12?" → "… tomorrow? I'm free after 12." Only in a
-/// sentence the recognizer already ended with "?" and with no comma before.
+/// tomorrow I'm free after 12?" → "… tomorrow? I'm free after 12." Only with
+/// no comma before, and for a question after a statement only in a sentence
+/// the recognizer already ended with "?"; one that opens as a question may
+/// end with "." (the question mark comes later).
 fn split_question_run_ons(text: &str) -> String {
     let mut text = split_question_after_statement(text);
     for _ in 0..4 {
@@ -751,7 +753,7 @@ fn statement_after_question(text: &str) -> Option<String> {
         let before = &text[sentence_start(text, whole.start())..prev.end()];
         let words: Vec<&str> = before.split_whitespace().collect();
         let (end, mark) = sentence_end_mark(text, whole.end())?;
-        let splits = mark == '?'
+        let splits = matches!(mark, '?' | '.')
             && words.len() >= 3
             && QUESTION_OPENINGS.contains(&plain(words[0]).as_str())
             && QUESTION_SUBJECTS.contains(&plain(words[1]).as_str())
@@ -1433,6 +1435,10 @@ mod tests {
             ),
             (
                 "Do you want to grab lunch tomorrow I'm free after 12?",
+                "Do you want to grab lunch tomorrow? I'm free after 12.",
+            ),
+            (
+                "Do you want to grab lunch tomorrow I'm free after 12.",
                 "Do you want to grab lunch tomorrow? I'm free after 12.",
             ),
             (
