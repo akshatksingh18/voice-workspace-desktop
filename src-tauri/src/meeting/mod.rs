@@ -6,6 +6,6 @@ pub mod blocks;
 pub mod diarize;
 pub mod runtime;
 pub mod segmenter;
-pub mod speakers;
 pub mod session;
+pub mod speakers;
 pub mod system_audio;
