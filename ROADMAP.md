@@ -67,8 +67,15 @@ diarization and selected-text edit lab comparisons.
 name, falling back to the default (tested by name and with a missing name on the Snapdragon
 laptop); and the lab's diarization check, `--diarize-file <WAV> --diarizer <GGUF>`
 (`meeting/diarize.rs`), which prints Sortformer's speaker turns offline and as a live stream at
-low and high latency, with compute time and lag, never text. Next: the lab comparison on
-synthetic multi-voice calls with that command, then speakers in meetings if it beats "Others".
+low and high latency, with compute time and lag, never text. On five synthetic two- to
+four-voice calls (lab performance.md) it beat "Others" (DER 8.7% live against 55.5%, every turn
+labelled right, no confusions); LowLatency is slower than real time on the Snapdragon CPU, so
+meetings use HighLatency: system-audio text moves from "Others" to "Speaker N" about ten seconds
+later when `models/diarizer/` holds the model (`meeting/speakers.rs`, relabelling in
+`blocks.rs`; 56 unit tests in the standalone copy). Styles on macOS: the app in front from
+NSWorkspace and window titles through Accessibility (CI-built only). Next: a model download in
+the app for speakers (the start card's choice needs Akshat's pick of a mockup), then the
+selected-text edit comparison and tone by kind.
 
 ## Completed iterations
 
