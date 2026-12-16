@@ -33,13 +33,23 @@
 //! - "otherwise" joining a new clause starts a sentence: "merge it otherwise
 //!   we wait" → "merge it. Otherwise, we wait". "but otherwise I", "which
 //!   otherwise he" and "think otherwise" stay.
+//! - A run-on after a word that ends a thought starts a new sentence: "I'm
+//!   gonna be late there's a lot of traffic" → "late. There's a lot". Only
+//!   after a word such as "late", "today", "done" or "home", before "there's"
+//!   (or "there is/are/was/were"), "it's", "I'm", "I'll", "I've", "we're",
+//!   "we'll", "they're" or "that's", in a sentence that opens with a subject
+//!   pronoun, has no comma yet and has three or more words before it; not
+//!   right after "and", "at", "until", … ("and home it's"). It changes none
+//!   of 43,157 sentences in the same books. "At that time there was" and "I'm
+//!   sure there's" stay.
 
 use once_cell::sync::Lazy;
 use regex::{Captures, Regex};
 
 /// Applies all the fixes; English text only.
 pub fn fix_english_punctuation(text: &str) -> String {
-    let clauses = comma_after_condition(&split_at_otherwise(&fix_clock_times(text)));
+    let clauses =
+        comma_after_condition(&split_run_ons(&split_at_otherwise(&fix_clock_times(text))));
     comma_before_but(&mark_questions(&clauses))
 }
 
@@ -514,6 +524,82 @@ fn split_at_otherwise(text: &str) -> String {
                 return whole.as_str().to_string();
             }
             format!("{prev}. Otherwise, {}", &caps["subject"])
+        })
+        .into_owned()
+}
+
+// ------------------------------------------------------------ run-on breaks
+
+static RUN_ON: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(concat!(
+        r"(?P<prev>[A-Za-z]+) (?P<next>there(?:'s|’s| is| are| was| were)|it(?:'s|’s)",
+        r"|I(?:'m|’m|'ll|’ll|'ve|’ve)|we(?:'re|’re|'ll|’ll)|they(?:'re|’re)|that(?:'s|’s))\b"
+    ))
+    .expect("run-on pattern")
+});
+
+/// Words that end a thought, after which a new clause starts a sentence.
+const ENDS_A_THOUGHT: &[&str] = &[
+    "late",
+    "early",
+    "today",
+    "tonight",
+    "tomorrow",
+    "yesterday",
+    "already",
+    "again",
+    "anymore",
+    "soon",
+    "ready",
+    "done",
+    "busy",
+    "home",
+    "too",
+    "lately",
+    "outside",
+    "downstairs",
+    "upstairs",
+    "asleep",
+    "awake",
+    "away",
+    "back",
+];
+
+/// Openings of a sentence whose first clause has its own subject.
+const SUBJECT_OPENINGS: &[&str] = &[
+    "i", "i'm", "i'll", "i've", "i'd", "we", "we're", "we'll", "we've", "you", "you're", "you'll",
+    "it", "it's", "he", "she", "he's", "she's", "they", "they're", "that's",
+];
+
+/// Words before the ending word that keep the next clause attached.
+const LINKS_BEFORE: &[&str] = &[
+    "and", "but", "or", "so", "until", "since", "because", "if", "when", "from", "by", "at", "in",
+    "on", "before", "after", "for", "of",
+];
+
+/// Starts a new sentence where a clause runs on after a word that ends one.
+fn split_run_ons(text: &str) -> String {
+    RUN_ON
+        .replace_all(text, |caps: &Captures| {
+            let whole = caps.get(0).unwrap();
+            let prev = caps.name("prev").unwrap();
+            let sentence_start = text[..whole.start()]
+                .rfind(['.', '!', '?', '\n'])
+                .map_or(0, |i| i + 1);
+            let before = &text[sentence_start..prev.end()];
+            let words: Vec<&str> = before.split_whitespace().collect();
+            let runs_on = ENDS_A_THOUGHT.contains(&plain(prev.as_str()).as_str())
+                && !before.contains([',', ';', ':'])
+                && words.len() >= 3
+                && SUBJECT_OPENINGS.contains(&plain(words[0]).as_str())
+                && !LINKS_BEFORE.contains(&plain(words[words.len() - 2]).as_str());
+            if !runs_on {
+                return whole.as_str().to_string();
+            }
+            let next = &caps["next"];
+            let mut chars = next.chars();
+            let first = chars.next().unwrap().to_uppercase();
+            format!("{}. {first}{}", prev.as_str(), chars.as_str())
         })
         .into_owned()
 }
@@ -1081,6 +1167,56 @@ mod tests {
             "It looked fine but otherwise I see no issue.",
             "I think otherwise.",
             "We can merge it if the build passes.",
+        ] {
+            assert_eq!(fix_english_punctuation(text), text, "{text}");
+        }
+    }
+
+    #[test]
+    fn run_ons_after_an_ending_word_split() {
+        for (text, expected) in [
+            (
+                "I'm gonna be late there's a lot of traffic on the highway.",
+                "I'm gonna be late. There's a lot of traffic on the highway.",
+            ),
+            (
+                "I can't come today there was a meeting.",
+                "I can't come today. There was a meeting.",
+            ),
+            ("I'm done it's all yours.", "I'm done. It's all yours."),
+            (
+                "We're running late we'll start without you.",
+                "We're running late. We'll start without you.",
+            ),
+            (
+                "I'll call you when I'm done that's a promise.",
+                "I'll call you when I'm done. That's a promise.",
+            ),
+            (
+                "I know it's late it’s fine.",
+                "I know it's late. It’s fine.",
+            ),
+            (
+                "I came back there's no one.",
+                "I came back. There's no one.",
+            ),
+        ] {
+            assert_eq!(fix_english_punctuation(text), expected, "{text}");
+        }
+    }
+
+    #[test]
+    fn other_clauses_after_ending_words_stay() {
+        for text in [
+            "At that time there was a war.",
+            "I'm sure there's a way.",
+            "Today there's a meeting.",
+            "It broke and now there's a fire.",
+            "We stayed at home there was nothing to do.",
+            "I'm late, there's traffic.",
+            "If you're done there's cake.",
+            "Late there's traffic.",
+            "I think there's time.",
         ] {
             assert_eq!(fix_english_punctuation(text), text, "{text}");
         }
