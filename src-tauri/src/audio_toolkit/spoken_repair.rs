@@ -138,11 +138,11 @@ static NAME_REPAIR: Lazy<Regex> = Lazy::new(|| {
 
 /// A value with its unit, a cue, then the value meant instead.
 fn inline_repair(value: &str, unit: &str) -> Regex {
-    // "no" before another cue makes it clear too: "Tuesday no actually
-    // Wednesday", "at 7 no wait 8".
-    let clear = r"(?:no\s*,?\s+)?(?:(?:actually\s*,?\s+)?(?:make (?:it|that)|sorry|i mean|or rather|wait)|actually)";
+    // "no" before or after another cue makes it clear too: "Tuesday no
+    // actually Wednesday", "at 7 no wait 8", "Tuesday wait no Thursday".
+    let clear = r"(?:no\s*,?\s+)?(?:(?:actually\s*,?\s+)?(?:make (?:it|that)|sorry|i mean|or rather|wait(?:\s*,?\s+no)?)|actually)";
     Regex::new(&format!(
-        r"(?i)\b{value}(?P<old_unit>{unit})(?:\s*(?:,|—|–|\s-)\s*(?:{clear}|no|rather)|\s+(?:{clear}))\s*,?\s+(?P<new>{value}(?P<new_unit>{unit}))(?P<end>\s*(?:,|—|–|\s-\s?)\s*)?"
+        r"(?i)\b{value}(?P<old_unit>{unit})(?:\s*(?:,|—|–|\s-)\s*(?:{clear}|no|rather)|\s+(?:{clear}))\s*,?\s+(?P<new_cur>[$€£₹])?(?P<new>{value}(?P<new_unit>{unit}))(?P<end>\s*(?:,|—|–|\s-\s?)\s*)?"
     ))
     .unwrap()
 }
@@ -165,9 +165,9 @@ pub fn apply_spoken_repairs(text: &str) -> String {
     let sentences = split_sentences(text);
     let mut kept: Vec<String> = Vec::new();
     for (index, sentence) in sentences.iter().enumerate() {
-        let sentence = repair_mid_sentence(&repair_inline(&drop_false_start(
+        let sentence = repair_mid_sentence(&repair_inline(&drop_mid_sentence(&drop_false_start(
             &drop_repeated_phrase(sentence),
-        )));
+        ))));
         let more = index + 1 < sentences.len();
         if let Some(repaired) = kept
             .last()
@@ -527,6 +527,39 @@ static MID_SENTENCE_CUE: Lazy<Regex> = Lazy::new(|| {
     Regex::new(r"(?i)[,;]?\s+(sorry|i mean|no wait|or rather|actually)\s*,\s+").unwrap()
 });
 
+/// "scratch that" in the middle of a sentence, with or without commas.
+static MID_SENTENCE_DROP: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"(?i)\s*[,;—–]?\s+(?:scratch|strike|delete) that\s*[,;:—–]?\s+").unwrap()
+});
+
+/// Words after which "scratch that" is meant literally ("go to scratch that
+/// off", "please scratch that").
+const BEFORE_LITERAL_DROP: &[&str] = &[
+    "to", "will", "can", "could", "should", "must", "would", "please", "just", "and", "or", "i'll",
+    "we'll", "you'll", "let's", "don't", "didn't", "not", "never",
+];
+
+/// "Send the report to Mark scratch that send it to Lisa." → "Send it to
+/// Lisa.": the part after the cue starts over with the sentence's first word.
+fn drop_mid_sentence(sentence: &str) -> String {
+    let Some(cue) = MID_SENTENCE_DROP.find(sentence) else {
+        return sentence.to_string();
+    };
+    let (before, after) = (
+        words(&sentence[..cue.start()]),
+        words(&sentence[cue.end()..]),
+    );
+    let starts_over = before.len() >= 2
+        && after.len() >= 2
+        && before[0] == after[0]
+        && !BEFORE_LITERAL_DROP.contains(&before[before.len() - 1].as_str());
+    if starts_over {
+        capitalize_first(&sentence[cue.end()..])
+    } else {
+        sentence.to_string()
+    }
+}
+
 /// "Let's meet at 7pm sorry, let's meet at 6 pm." → "Let's meet at 6 pm." The
 /// part after the cue must restate the part before it, and change a number or
 /// a negation.
@@ -587,6 +620,14 @@ fn swap_inline(pattern: &Regex, sentence: &str) -> String {
                 format!("{}{}", &caps["new"], unit)
             } else {
                 caps["new"].to_string()
+            };
+            // "$50 sorry $60": the old "$" stays and covers the new value; a
+            // symbol only the new value has comes along.
+            let new = match caps.name("new_cur") {
+                Some(symbol) if !sentence[..whole.start()].ends_with(symbol.as_str()) => {
+                    format!("{}{new}", symbol.as_str())
+                }
+                _ => new,
             };
             match caps.name("end") {
                 Some(_) => format!("{new} "),
@@ -986,6 +1027,52 @@ mod tests {
             "Monday no actually works better than Friday.",
         ] {
             assert_eq!(apply_spoken_repairs(prose), prose, "{prose}");
+        }
+    }
+
+    #[test]
+    fn wait_no_and_a_new_currency_value_repair_inline() {
+        for (said, expected) in [
+            (
+                "The call is on Tuesday wait no Thursday at 10.",
+                "The call is on Thursday at 10.",
+            ),
+            ("Meet at 5 wait, no, 6 pm.", "Meet at 6 pm."),
+            ("The price is $50 sorry $60.", "The price is $60."),
+            ("It costs 50 sorry $60.", "It costs $60."),
+            // A wait that is not a repair stays.
+            ("Wait no one told me.", "Wait no one told me."),
+        ] {
+            assert_eq!(apply_spoken_repairs(said), expected, "{said}");
+        }
+    }
+
+    #[test]
+    fn scratch_that_in_mid_sentence_starts_the_sentence_over() {
+        for (said, expected) in [
+            (
+                "Send the report to Mark Scratch that send it to Lisa.",
+                "Send it to Lisa.",
+            ),
+            (
+                "Book the flight for Monday, scratch that, book the train.",
+                "Book the train.",
+            ),
+            // Meant literally, or not a restart: it stays.
+            (
+                "We should scratch that off the list.",
+                "We should scratch that off the list.",
+            ),
+            (
+                "Send the draft and scratch that send it later.",
+                "Send the draft and scratch that send it later.",
+            ),
+            (
+                "Call Sam scratch that email him.",
+                "Call Sam scratch that email him.",
+            ),
+        ] {
+            assert_eq!(apply_spoken_repairs(said), expected, "{said}");
         }
     }
 }
