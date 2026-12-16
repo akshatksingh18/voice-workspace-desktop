@@ -200,6 +200,10 @@ const installBackend = (options: { spoken: string[] }) => {
       settings.spoken_corrections_enabled = enabled;
       return null;
     },
+    change_experimental_enabled_setting: ({ enabled }) => {
+      settings.experimental_enabled = enabled;
+      return null;
+    },
     change_technical_formatting_setting: ({ enabled }) => {
       settings.technical_formatting_enabled = enabled;
       return null;
@@ -599,6 +603,10 @@ test.describe("Everyday screens", () => {
   }) => {
     await openApp(page);
     await goTo(page, "Advanced");
+    // Local Cleanup sits in the Experimental group.
+    await page
+      .getByRole("checkbox", { name: "Experimental Features" })
+      .dispatchEvent("click");
     const downloads = () =>
       page.evaluate(() => (window as any).backend.localCleanupDownloads);
     const button = page.getByRole("button", { name: "Download (666 MB)" });
