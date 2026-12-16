@@ -63,7 +63,9 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     recognizer's own "Ctrl-Shift-P"), casing commands (`camel case`, `snake case`, `kebab case`,
     `constant case`, `pascal case`, `dot case`), CLI flags ("double dash flag" → `--flag`, "minus m"
     → `-m`, and the recognizer's glued "git commit-m" → `git commit -m` once a program such as git,
-    npm or ls is named in the sentence; `55abc7b8`), operators ("fat arrow" → `=>`, "double equals"
+    npm or ls is named in the sentence; `55abc7b8`; with a program named, a spoken flag before
+    "and", "or" or "of" converts too: "Run git commit dash m and push" → "-m and push", while
+    "take ten minus x and y" stays; `52061cd1`), operators ("fat arrow" → `=>`, "double equals"
     → `==`, "logical and" → `&&`), domains and file names ("google dot com", "schema dot json"), and
     developer casing (GitHub, PostgreSQL, REST API, OAuth, JWT, ARM64, NumPy, PyTorch, CI/CD,
     FastAPI).
@@ -102,7 +104,9 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   to am or pm gets a space ("5:30pm" → "5:30 pm"), as the recognizer already writes "10 am"; on
   the lab's 24 synthetic number clips (F29–F40) every one now comes out as expected. The
   recognizer's word time with a colon ("at eleven: thirty") becomes "11:30" when a time cue
-  comes first or the sentence is about a time, and no unit follows (`1713a16f`).
+  comes first or the sentence is about a time, and no unit follows (`1713a16f`); without the
+  colon, as Cohere Transcribe 2 Nano writes it ("The call is at eleven thirty"), only when a cue
+  such as "at" or "around" comes right before and the sentence is about a time.
 - **Spoken punctuation** (`audio_toolkit/spoken_punctuation.rs`, before Spoken Corrections;
   English, always on; main after v0.12.4, CI-tested only):
   - _Marks:_ "comma", "period" or "full stop", "question mark", "exclamation point" or "exclamation
@@ -122,7 +126,9 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   - _The recognizer's spellings:_ "Kama" and "Kamma" for "comma", "semicol and" for the
     semicolon (`1117e393`); "well-hyphen known" for "well hyphen known" ("well-known"); "issue
     m-we" for "issue em dash we" ("issue—we", only beside another spoken mark, since
-    "m-commerce" is a word). A common word it capitalized after its own break at "Kama." is
+    "m-commerce" is a word), and Cohere Transcribe 2 Nano's capitalized "issue M-We" on its own
+    (`52061cd1`: when the word opens a clause, such as "We", "But", "So", "I" or "The", so
+    "M-Pesa" and "M-Audio" stay). A common word it capitalized after its own break at "Kama." is
     lowercased ("Hi Omar Kama. The tests" → "Hi Omar, the tests"; "Sounds good comma. See you"
     → "Sounds good, see you" since `119dd364`; names stay).
   - _What stays a word:_ a word naming the mark ("remove the comma", "a question mark", "colon

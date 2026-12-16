@@ -310,6 +310,15 @@ static WORD_TIME: Lazy<Regex> = Lazy::new(|| {
     )
     .expect("word time pattern")
 });
+/// An hour and minutes said as words with no colon, right after a time cue
+/// ("at eleven thirty"), as Cohere Transcribe 2 Nano writes them; only in a
+/// sentence about a time of day.
+static SPACED_WORD_TIME: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(
+        r"(?i)\b(at|around|until|till|before|after|by|from)(\s+)(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(oh\s+(?:one|two|three|four|five|six|seven|eight|nine)|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|(?:twenty|thirty|forty|fifty)(?:[\s-](?:one|two|three|four|five|six|seven|eight|nine)\b)?)\b",
+    )
+    .expect("spaced word time pattern")
+});
 const DIGIT_WORDS: &[&str] = &[
     "zero",
     "one",
@@ -490,6 +499,21 @@ fn fix_clock_times(text: &str) -> String {
         }
     });
     let text: &str = worded.as_ref();
+    let spaced = SPACED_WORD_TIME.replace_all(text, |caps: &Captures| {
+        let whole = caps.get(0).expect("match");
+        let about_time = sentence_around(text, whole.start(), whole.end())
+            .split(|c: char| !c.is_alphanumeric())
+            .any(|word| TIME_WORDS.contains(&word.to_lowercase().as_str()));
+        match (word_value(&caps[3]), word_value(&caps[4])) {
+            (Some(hour), Some(minutes))
+                if about_time && !continues_as_quantity(text, whole.end()) =>
+            {
+                format!("{}{}{hour}:{minutes:02}", &caps[1], &caps[2])
+            }
+            _ => whole.as_str().to_string(),
+        }
+    });
+    let text: &str = spaced.as_ref();
     let suffixed = SUFFIXED_TIME.replace_all(text, |caps: &Captures| {
         let whole = caps.get(0).expect("match");
         let hour = &caps[1];
@@ -676,6 +700,24 @@ mod tests {
             ("The call is at eleven: thirty.", "The call is at 11:30."),
             ("Lunch at twelve: oh five today.", "Lunch at 12:05 today."),
             ("We start at nine: forty-five.", "We start at 9:45."),
+            ("The call is at eleven thirty.", "The call is at 11:30."),
+            (
+                "Let's meet tomorrow around nine fifteen.",
+                "Let's meet tomorrow around 9:15.",
+            ),
+            ("Lunch at twelve oh five today.", "Lunch at 12:05 today."),
+            (
+                "At one twenty people joined.",
+                "At one twenty people joined.",
+            ),
+            (
+                "The meeting had eleven thirty people.",
+                "The meeting had eleven thirty people.",
+            ),
+            (
+                "Lunch is at nine fifty dollars.",
+                "Lunch is at nine fifty dollars.",
+            ),
             ("Steps: one, two, three.", "Steps: one, two, three."),
             (
                 "Phase one: twenty people joined.",
