@@ -18,18 +18,17 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 84 (polish; `b69b53a7`, CI green).** Iteration 85 (features) is next; Iteration 87
-is polish.
+**Iteration 85 (features; `cdde7476`, CI green: Rust tests, ARM64 build).** Iteration 86
+(features) is next; Iteration 87 is polish.
 
-1. CI green on `360b8cfc`; Rust tests green on `b69b53a7`.
-2. Market research: no Wispr Flow, Superwhisper, Willow or Aqua Voice change since Iteration 79's
-   check.
-3. A Rust test covers the pipeline order: a lowercase signer ("Thanks, alex.") only gets its own
-   line because names are capitalized before the email layout.
-4. features.md's formatting evidence names the current build (`7807bba6`: Parakeet 247/254, Nano
-   244/254) and only the misses still left (Iteration 83).
-5. Docs budgets: only features.md and the lab's setup.md are over, both waiting for Akshat as
-   area cleanups; architecture.md's source-review date stays.
+1. Twelve new messy fixtures in the lab (M15–M26, both voices): comma-less spoken corrections,
+   run-ons, questions and a clean control; 9/24 exact on `7807bba6`.
+2. Spoken Corrections: "wait no" as a swap cue ("Tuesday wait no Thursday"), a new value with
+   its own "$" ("$50 sorry $60"), and a mid-sentence "scratch that" that starts the sentence over
+   when the part after it opens with the sentence's first word.
+3. New fixtures 15/24 (M17, M18, M21 on both voices); the first 14 stay 15/28; formatting
+   unchanged (Parakeet 247/254, Nano 244/254). Left among the new: run-ons that need a sentence
+   split (M25, M26), a missing comma before a question (M15) and Zira-only recognizer wording.
 
 ## Completed iterations
 
@@ -317,6 +316,9 @@ is polish.
     sign-off gets its capital ("Thanks, Priya!"). Parakeet formatting 245/254 (F09).
 83. **Iteration 83** (features; `7807bba6`, CI green): after `ls`, "law" (heard for "la") is
     `-la`. Formatting Parakeet 247/254, Nano 244/254 (F122 on both voices).
+84. **Iteration 84** (polish; `b69b53a7`, CI green): a Rust test for the pipeline order (names
+    are capitalized before the email layout); features.md's formatting evidence names
+    `7807bba6`; no competitor change since Iteration 79.
 
 ## Backlog
 
@@ -349,15 +351,14 @@ is polish.
    unchanged as a custom model and took about 45% less time than Parakeet on the laptop (median
    647 against 1147 ms on synthetic clips, 710 against 1280 ms on Akshat's saved dictations) with
    equal or slightly better words. It writes spoken punctuation itself ("em dash" as "M-",
-   greetings before "new line" without a comma, emails and web addresses its own way), so 215 of
-   254 formatting clips pass against Parakeet's 244, and Custom Words get no decoder boost (29/36
-   terms against 31/36). Iteration 68's rules and fixture alternates raised it to 239/254; its
-   remaining own misses are recognition errors. Done (`454169f5`): it is in the model list,
+   greetings before "new line" without a comma, emails and web addresses its own way), so at
+   first 215 of 254 formatting clips passed, and Custom Words get no decoder boost (29/36 terms
+   against 31/36). The rules since Iteration 68 raised it to 244/254 against Parakeet's 247
+   (Iteration 83); its remaining own misses are mostly recognition errors and its own "?" on
+   statements. Done (`454169f5`): it is in the model list,
    pinned to the measured revision. Left: a live test with Akshat's speech (after G1), which
    decides whether its speed outweighs Parakeet's Custom Words boost and the few formatting
    clips. Parakeet TDT v2 and Canary 1B v2 (ONNX) stay behind it.
-4. The recognizer's "ls-law" for "ls dash la" (lab F122, both voices): the glued flag is a word,
-   so it stays; needs a list of each program's real flags.
 
 **Other:**
 

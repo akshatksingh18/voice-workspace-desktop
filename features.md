@@ -249,14 +249,19 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     it to Omar.").
   - _Dropping:_ "Scratch that." drops the sentence before it, and "Scratch that, book the train."
     replaces it, as does the recognizer's comma-less "Scratch that book the train." when both
-    sentences open with the same two words. "Never mind." and "Forget that." on their own drop
+    sentences open with the same two words. In mid-sentence (`cdde7476`), "Send the report to
+    Mark scratch that send it to Lisa." keeps only "Send it to Lisa." when the part after the cue
+    opens with the sentence's first word ("We should scratch that off the list." and "Call Sam
+    scratch that email him." stay). "Never mind." and "Forget that." on their own drop
     the sentence before when more follows and it was not a question ("Can you send it? Never
     mind. I found it." stays).
   - _Swapping a value in place:_ "7 pm, sorry, 6 pm", "coffee at 2 actually 3" and "four actually
     make it six" swap the number (numbers said as words count: "five thousand", the recognizer's
     "eleven: thirty"); a swapped number keeps the old unit ("5 p.m., actually 6" → "6 p.m.",
     Wispr's own example); a weekday swaps the same way ("Tuesday, actually Wednesday"; with "no"
-    before the cue, "Tuesday no actually Wednesday" or "7 no wait 8", since `b0d2ed7d`), and so
+    before the cue, "Tuesday no actually Wednesday" or "7 no wait 8", since `b0d2ed7d`, or after
+    it, "Tuesday wait no Thursday", since `cdde7476`; a new value may bring its own "$": "$50
+    sorry $60"), and so
     does a name or month in mid-sentence (`5379bff9`: "flying to Boston, sorry, Denver",
     "invite Priya, or rather Maya, to the call", "moves to March, I mean April"; only after a
     lowercase word, with "I mean", "or rather", "no wait", "correction" or "sorry" plus a comma,
