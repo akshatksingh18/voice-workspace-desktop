@@ -164,6 +164,15 @@ Measured on this laptop (lab performance.md, December 2026): Parakeet TDT v2 and
 Akshat's: all within 2.2–2.8% WER with near-equal punctuation; TDT v2 35–40% faster, Canary
 1.6–1.8× slower and best on Akshat's three. Qwen3-ASR-1.7B was not run in this comparison.
 
+New open models (December 2026, vendor claims, not measured here): Cohere Transcribe 2 (2B) and
+Transcribe 2 Nano (450M), Apache-2.0, 14 languages, offline only (no native streaming), cased and
+punctuated output with verbatim and clean modes; Open ASR Leaderboard English averages 4.97% and
+5.77% (9 sets), 4.39% and 5.22% (7 public sets), against Parakeet v3's ≈5.7–6.3%. The model card
+lists GGUF runtimes including transcribe.cpp, the library this app already uses, but gives GPU
+speeds only. Nano is the one sized for this laptop and the strongest candidate for ROADMAP
+accuracy item 3 once its CPU speed and punctuation are measured. Tether's TranscribePsy2
+(627M, 25 European languages; 254M, 8) gives only projected leaderboard places so far.
+
 ## Punctuation models (the lab's main measured gap)
 
 The lab's failures are list commas and sentence breaks inside one hold (performance.md). Small
@@ -248,7 +257,9 @@ and pricingsaas.com (Wispr's December changes), superwhisper.com/changelog and
 superwhisper.com/blog/s1, spokenly.app/docs/local-model-cleanup, Hugging Face model cards of
 spokenly/cleanup-1 (and -gguf), Quobi/Quill, adikuma/mumble-cleanup,
 herald-dictation/herald-cleanup-1.7B-GGUF, hemlo231/halo-dictation-cleanup-qwen2.5-0.5b-sft and
-vasanth009/LC-lfm2.5-350m, github.com/ggml-org/llama.cpp releases (v1.0.0, b13341), assemblyai.com/blog/best-llms-dictation-cleanup, GitHub
+vasanth009/LC-lfm2.5-350m, github.com/ggml-org/llama.cpp releases (v1.0.0, b13341), techcrunch.com (Cohere Transcribe 2,
+Dec 7, 2026) and the Hugging Face cards CohereLabs/cohere-transcribe-2.0 and -nano,
+letsdatascience.com (TranscribePsy2), assemblyai.com/blog/best-llms-dictation-cleanup, GitHub
 READMEs of VoiceInk, OpenWhispr and Handy, GitHub issues adamclark64/figg#94 and
 thirteen37/PopTalk#98. Models: Open ASR Leaderboard summaries (northflank.com, speechdata.ai,
 pinggy.io), docs.sarvam.ai (Dictate custom vocabulary), ml6.eu (voice AI name matching), NVIDIA NeMo

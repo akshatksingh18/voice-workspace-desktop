@@ -290,7 +290,9 @@ market research, check the Local Cleanup panel and wording, and tidy the documen
    within one sentence it is handled since `9c1e8da5`, and all 12 synthetic clips came out as
    one sentence; build it only if History or live tests show the split form.
 3. A second engine (Parakeet TDT v2 for speed or Canary 1B v2 for accuracy, ONNX) only once
-   more of Akshat's own gold clips show a clear gain; the comparison's three are too few.
+   more of Akshat's own gold clips show a clear gain; the comparison's three are too few. New
+   candidate: Cohere Transcribe 2 Nano (450M, Apache-2.0, offline, vendor English 5.2–5.8% WER
+   with GGUF for transcribe.cpp); measure its laptop CPU speed and punctuation in the lab first.
 4. The recognizer's "ls-law" for "ls dash la" (lab F122, both voices): the glued flag is a word,
    so it stays; needs a list of each program's real flags.
 

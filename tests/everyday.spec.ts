@@ -613,6 +613,8 @@ test.describe("Everyday screens", () => {
     await expect(button).toBeVisible();
     // Opening the page downloads nothing.
     expect(await downloads()).toBe(0);
+    // The row sits low on the page; bring it into the screenshot.
+    await button.scrollIntoViewIfNeeded();
     await shot(page, "local cleanup files");
     await button.click();
     await expect(page.getByText("Installed", { exact: true })).toBeVisible();
