@@ -52,6 +52,12 @@ static CLI_SINGLE_DASH_REGEX: Lazy<Regex> =
 static GLUED_FLAG_REGEX: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"\b([A-Za-z]{2,})-([a-zA-Z]{1,3})\b").unwrap());
 
+/// "ls dash la" as both recognizers hear it, "ls-law" (lab F122): `ls` has no
+/// "-law" listing, so after `ls` it is the common "-la".
+static LS_LAW_REGEX: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"\b(?P<ls>[Ll][Ss])(?:\s*-|\s+(?i:dash|minus)\s+)(?i:law)\b").unwrap()
+});
+
 /// Command-line programs whose name earlier in a sentence makes a glued
 /// "commit-m" a command and a flag.
 const CLI_TOOLS: &[&str] = &[
@@ -899,7 +905,8 @@ fn tool_named_before(text: &str, at: usize) -> bool {
 }
 
 pub fn format_cli_flags(text: &str) -> String {
-    let text = split_glued_flags(text);
+    let text = LS_LAW_REGEX.replace_all(text, "$ls -la");
+    let text = split_glued_flags(&text);
     let text = CLI_DOUBLE_DASH_REGEX.replace_all(&text, "--$1");
 
     let mut result = String::with_capacity(text.len());
@@ -1437,6 +1444,14 @@ mod tests {
                 "Type ls-la to list the files.",
                 "Type ls -la to list the files.",
             ),
+            // Lab F122: "la" heard as "law".
+            (
+                "Type ls-law to list the files.",
+                "Type ls -la to list the files.",
+            ),
+            ("Run ls dash law in the repo.", "Run ls -la in the repo."),
+            ("The court else-law stays.", "The court else-law stays."),
+            ("Talks on law and order.", "Talks on law and order."),
             ("Git add-p, then commit.", "Git add -p, then commit."),
         ] {
             assert_eq!(apply_technical_formatting(heard), written, "{heard}");
