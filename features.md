@@ -156,7 +156,8 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     Sam,", then "Thanks" on the next line; `81845b25`), where the recognizer's own comma there is
     dropped.
   - _Evidence:_ on the lab's 254 spoken-formatting clips (`check_formatting.py`, synthetic speech)
-    the `5d4c4adc` ARM64 build writes 244 as expected, all ten em-dash, ellipsis and hyphen clips,
+    the `5d4c4adc` ARM64 build writes 244 as expected (still 244 on `27d0781b`; 239 with Cohere
+    Transcribe 2 Nano selected, lab performance.md), all ten em-dash, ellipsis and hyphen clips,
     all 14 layout clips, all ten bare-"quote" clips, both "dash" clips (F79) and all 12
     last-"period" clips (F111–F116, four of them nouns that stay) and all eight mid-dictation
     "period" clips (F117–F120, four nouns that stay) and the glued flags "commit-m", "install-g"

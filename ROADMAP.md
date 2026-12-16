@@ -18,19 +18,15 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 68 (features; `52061cd1`, `27d0781b`).** Iteration 69 is polish; Iteration 70
-(features) can offer Nano as a model choice for a live test (backlog accuracy item 3).
+**Iteration 69 (polish; `49790e96`).** Iteration 70 (features) can offer Nano as a model choice
+for a live test (backlog accuracy item 3).
 
-1. CI green on `8fc440ef`; on `52061cd1` the Rust job's first run failed only because
-   packages.microsoft.com refused apt-get (403), and the re-run passed.
-2. Formatting rules for Cohere Transcribe 2 Nano's output, with unit tests: its capitalized
-   "M-We" becomes an em dash ("M-Pesa" stays), a spoken flag before "and"/"or" converts once a
-   program is named ("git commit dash m and push"), and "at eleven thirty" without a colon
-   becomes 11:30 in a sentence about a time. The lab's fixtures now accept nine standard written
-   forms Nano chooses.
-3. Measured on the ARM64 builds (lab performance.md): Nano 239/254 formatting clips (215
-   before), Parakeet 244/254 (unchanged). Nano's own 9 misses are recognition errors, so its
-   formatting is at its limit.
+1. CI green on `27d0781b` and `9b0fe770`. The Rust job now drops the runner's Microsoft apt
+   source, whose 403 failed it once in Iteration 68.
+2. Consolidation: the lab's scripts doc says when a formatting fixture may list an alternate (a
+   standard written form only, never a wrong word or a dropped mark); features.md's formatting
+   evidence names the latest build and Nano's count. Market research was refreshed in
+   Iteration 68's audit (no newer Wispr Flow or Nano changes).
 
 ## Completed iterations
 
@@ -268,6 +264,11 @@ discussions, competitors, their architecture, new local models), then pick the b
 67. **Iteration 67** (features, lab only; lab `5973c64`): Cohere Transcribe 2 Nano measured
     through the app: about 45% faster than Parakeet with equal or slightly better words, but
     215/254 formatting clips against 244 and 29/36 Custom Words terms against 31/36.
+68. **Iteration 68** (features; `52061cd1`, `27d0781b`, CI green): formatting rules for Nano's
+    output (its capitalized "M-We" as an em dash, a spoken flag before "and"/"or" after a named
+    program, "at eleven thirty" without a colon as 11:30) and nine fixture alternates for its
+    standard written forms: Nano 239/254 (215 before), Parakeet unchanged at 244; Nano's own
+    remaining misses are recognition errors.
 
 ## Backlog
 
