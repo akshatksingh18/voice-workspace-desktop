@@ -49,9 +49,17 @@ own project).
 **Iteration 89 (features), done so far:** the block engine (`meeting/blocks.rs`), the meeting
 tables and store in `notes.db` (`managers/meetings.rs`), Windows system-audio capture
 (`meeting/system_audio.rs`; 1.5 s of loopback audio captured on the Snapdragon laptop, no
-failures) and the manual `macos-build.yml`; 37 unit tests passed in a standalone crate on the
-laptop, CI pending. Next: live transcription of both sources into blocks, then the Meetings page
-mockup.
+failures) and the manual `macos-build.yml` (`6c3413b4`, CI green for tests and code quality).
+Second batch: the meeting runtime (`meeting/segmenter.rs`, `session.rs`, `runtime.rs`,
+`commands/meetings.rs`): the default microphone captured as its own stream (1.5 s on the
+Snapdragon laptop, no failures), Silero VAD utterances, one transcriber behind dictation, blocks
+saved and sent live, level meters, crash-left meetings closed at startup; and the Raw/Light
+cleanup preset (features.md). 49 Rust unit tests passed in the standalone crate and the preset's
+bun test, tsc and ESLint passed locally; the full app build is CI's. The Meetings page mockup
+(one column or list + transcript) waits for Akshat's pick. Diarization needs no new crate:
+transcribe-cpp 0.6, already a dependency, has a streaming Sortformer diarizer (`DiarizeStream`),
+the first candidate for the lab comparison. Next: the Meetings page after the pick, then the
+selected-text edit lab comparison.
 
 ## Completed iterations
 
@@ -397,7 +405,6 @@ mockup.
 
 **Other:**
 
-- Light cleanup preset grouping filler removal, the final period and spoken layout.
 - Selected-text voice edit (uses the local cleanup model, accuracy item 1).
 - Dictionary import from a CSV of words or `misspelling,correction` pairs (Wispr's bulk-import
   format), for people switching apps; Superwhisper imports from four rivals.
