@@ -21,13 +21,26 @@
 //!   and at least four words come before it in the clause. In eight
 //!   public-domain books 598 of 606 such places have the comma; "nothing but
 //!   it", "not but" and "Done but it" stay.
+//! - An opening "If", "When", "Once", "Unless" or "As soon as" clause gets a
+//!   comma before the main clause: "If the build passes we can merge it" →
+//!   "passes, we can". Only when a subject pronoun and a modal ("can",
+//!   "will", "should", "'ll", …) start the main clause three to ten words in,
+//!   no mark comes before, and the word before is not one that takes the
+//!   pronoun into the first clause ("If you think we can", "If I or she
+//!   should"). In the same books 93 of 133 such clauses have the comma, and
+//!   the other 40 read as well with one. "When can we meet?" and "When do you
+//!   think we can meet?" stay.
+//! - "otherwise" joining a new clause starts a sentence: "merge it otherwise
+//!   we wait" → "merge it. Otherwise, we wait". "but otherwise I", "which
+//!   otherwise he" and "think otherwise" stay.
 
 use once_cell::sync::Lazy;
 use regex::{Captures, Regex};
 
-/// Applies all three fixes; English text only.
+/// Applies all the fixes; English text only.
 pub fn fix_english_punctuation(text: &str) -> String {
-    comma_before_but(&mark_questions(&fix_clock_times(text)))
+    let clauses = comma_after_condition(&split_at_otherwise(&fix_clock_times(text)));
+    comma_before_but(&mark_questions(&clauses))
 }
 
 /// Clock times only, for a dictation that spoke its own "period": a spoken
@@ -341,6 +354,168 @@ fn comma_before_but(text: &str) -> String {
     }
     out.push_str(&text[copied..]);
     out
+}
+
+// ------------------------------------------------- condition clause commas
+
+static CONDITION_OPENING: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"(?:^|[.!?]\s+|\n)(?:If|When|Once|Unless|As soon as)\s").expect("condition pattern")
+});
+
+/// Modals (and contractions) that start the main clause after its subject.
+const MODALS_AFTER_SUBJECT: &[&str] = &[
+    "can",
+    "will",
+    "should",
+    "could",
+    "would",
+    "may",
+    "might",
+    "must",
+    "shall",
+    "need",
+    "have",
+    "can't",
+    "won't",
+    "couldn't",
+    "shouldn't",
+    "wouldn't",
+];
+/// Words after which a pronoun still belongs to the opening clause.
+const KEEPS_CLAUSE: &[&str] = &[
+    "or", "and", "that", "think", "know", "hope", "say", "said", "believe", "mean", "feel",
+    "guess", "if", "than", "whether", "because", "so", "but", "what", "where", "how", "why",
+    "when", "who", "which", "as", "tell", "told", "see", "wish", "sure", "suppose", "afraid",
+    "find", "found", "ask", "asked", "then", "to", "for", "with", "of",
+];
+/// Auxiliaries that make "When …" a question ("When can we meet?").
+const QUESTION_AUX: &[&str] = &[
+    "is", "are", "was", "were", "do", "does", "did", "can", "could", "will", "would", "should",
+    "have", "has", "had", "shall", "may", "might",
+];
+
+/// Adds the comma after an opening condition clause.
+fn comma_after_condition(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + 4);
+    let mut copied = 0;
+    for opening in CONDITION_OPENING.find_iter(text) {
+        let start = opening.end();
+        if start < copied {
+            continue;
+        }
+        let Some(at) = main_clause_start(text, opening.start(), start) else {
+            continue;
+        };
+        out.push_str(&text[copied..at]);
+        out.push(',');
+        copied = at;
+    }
+    out.push_str(&text[copied..]);
+    out
+}
+
+/// Where the main clause's subject begins: the byte after the word before
+/// it, or `None` when the sentence does not look like "If …, we can …".
+fn main_clause_start(text: &str, sentence: usize, start: usize) -> Option<usize> {
+    let opener = text[sentence..start]
+        .trim()
+        .trim_start_matches(['.', '!', '?'])
+        .trim();
+    let rest = &text[start..];
+    let mut words: Vec<(usize, &str)> = Vec::new();
+    let mut offset = 0;
+    for word in rest.split(' ') {
+        if !word.is_empty() {
+            words.push((start + offset, word));
+        }
+        offset += word.len() + 1;
+        if words.len() > 11 {
+            break;
+        }
+    }
+    if opener == "When"
+        && words
+            .first()
+            .is_some_and(|(_, w)| QUESTION_AUX.contains(&plain(w).as_str()))
+    {
+        return None;
+    }
+    let opener_words = opener.split_whitespace().count();
+    for index in 0..words.len().saturating_sub(1) {
+        let (_, word) = words[index];
+        // A mark inside the clause means the recognizer punctuated it.
+        if word.contains([',', ';', ':', '.', '!', '?', '—', '–', '"', '(', ')', '\n']) {
+            return None;
+        }
+        let position = opener_words + index;
+        if position < 3 {
+            continue;
+        }
+        if position > 10 {
+            return None;
+        }
+        let lower = plain(word);
+        let subject = word == "I"
+            || matches!(lower.as_str(), "we" | "you" | "they" | "he" | "she" | "it")
+            || [
+                "i'll", "we'll", "you'll", "they'll", "he'll", "she'll", "it'll",
+            ]
+            .contains(&lower.as_str());
+        if !subject {
+            continue;
+        }
+        let contracted = lower.ends_with("'ll");
+        let modal = plain(words[index + 1].1);
+        if !contracted && !MODALS_AFTER_SUBJECT.contains(&modal.as_str()) {
+            continue;
+        }
+        let before = if index == 0 {
+            opener.rsplit(' ').next().unwrap_or("")
+        } else {
+            words[index - 1].1
+        };
+        if KEEPS_CLAUSE.contains(&plain(before).as_str()) {
+            return None;
+        }
+        let (at, _) = words[index];
+        // The comma goes right after the previous word.
+        return Some(text[..at].trim_end().len());
+    }
+    None
+}
+
+// ------------------------------------------------------- "otherwise" breaks
+
+static OTHERWISE_CLAUSE: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"(?P<prev>[\w'’%)]+) otherwise (?P<subject>I|we|you|they|he|she|it)\b")
+        .expect("otherwise pattern")
+});
+
+/// Words before "otherwise" that keep it inside the clause.
+const KEEPS_OTHERWISE: &[&str] = &[
+    "but", "for", "which", "that", "and", "or", "who", "not", "than", "think", "thinks", "thought",
+    "say", "said", "decide", "decided", "know", "knew", "do", "did",
+];
+
+/// Starts a new sentence at an "otherwise" that joins two clauses.
+fn split_at_otherwise(text: &str) -> String {
+    OTHERWISE_CLAUSE
+        .replace_all(text, |caps: &Captures| {
+            let prev = &caps["prev"];
+            let whole = caps.get(0).unwrap();
+            let sentence_start = text[..whole.start()]
+                .rfind(['.', '!', '?', '\n'])
+                .map_or(0, |i| i + 1);
+            let words_before = text[sentence_start..whole.start()]
+                .split_whitespace()
+                .count()
+                + 1;
+            if KEEPS_OTHERWISE.contains(&plain(prev).as_str()) || words_before < 3 {
+                return whole.as_str().to_string();
+            }
+            format!("{prev}. Otherwise, {}", &caps["subject"])
+        })
+        .into_owned()
 }
 
 // ------------------------------------------------------------- clock times
@@ -844,6 +1019,68 @@ mod tests {
             "The budget is fine but the deadline slipped.",
             "Send the report to the team but don't forget the slides.",
             "We tried\nbut it failed.",
+        ] {
+            assert_eq!(fix_english_punctuation(text), text, "{text}");
+        }
+    }
+
+    #[test]
+    fn opening_conditions_get_a_comma() {
+        for (spoken, written) in [
+            // The lab's M12 clips as the recognizer wrote them.
+            (
+                "If the build passes we can merge it otherwise we wait until tomorrow.",
+                "If the build passes, we can merge it. Otherwise, we wait until tomorrow.",
+            ),
+            (
+                "When the meeting ends I'll send the notes.",
+                "When the meeting ends, I'll send the notes.",
+            ),
+            (
+                "Once the tests pass we should ship it.",
+                "Once the tests pass, we should ship it.",
+            ),
+            (
+                "Ship it today. If they put our candles out it will be an awful fix.",
+                "Ship it today. If they put our candles out, it will be an awful fix.",
+            ),
+            (
+                "Unless the client objects we will launch on Monday.",
+                "Unless the client objects, we will launch on Monday.",
+            ),
+            (
+                "As soon as it lands we can test it.",
+                "As soon as it lands, we can test it.",
+            ),
+            (
+                "Unless you say otherwise I will come.",
+                "Unless you say otherwise, I will come.",
+            ),
+            (
+                "Call me first otherwise I will worry.",
+                "Call me first. Otherwise, I will worry.",
+            ),
+        ] {
+            assert_eq!(fix_english_punctuation(spoken), written, "{spoken}");
+        }
+    }
+
+    #[test]
+    fn other_conditions_and_otherwise_stay() {
+        for text in [
+            "If the build passes, we can merge it.",
+            "If you think we can do it, go ahead.",
+            "If I or she should chance to be involved.",
+            "When can we meet?",
+            "When do you think we can meet?",
+            "When will we know?",
+            "If it works we ship.",
+            "If so we can go.",
+            "If this goes on then we should stop.",
+            "I would not otherwise have known.",
+            "It looked fine but otherwise I see no issue.",
+            "I think otherwise.",
+            "We can merge it if the build passes.",
         ] {
             assert_eq!(fix_english_punctuation(text), text, "{text}");
         }
