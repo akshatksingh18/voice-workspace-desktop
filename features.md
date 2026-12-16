@@ -136,7 +136,14 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   with a subject pronoun (or "The"/"My" … before "good", "fine", "ready"): "The results look good
   I think we should ship it on Monday what do you think?" → "good. I think … Monday. What do you
   think?" (`b4ac8701`, `359aca82`). "At that time there was", "I'm sure there's" and "So in the
-  end what do you think?" stay, and no book sentence changes.
+  end what do you think?" stay, and no book sentence changes. A question and a statement that
+  run on are split either way round (`d2808409`, `29f1610e`): "… because I'm sick can we move it
+  to Friday?" → "sick. Can we" when the recognizer ended the sentence with "?" and it opened with
+  a subject, and "Do you want to grab lunch tomorrow I'm free after 12" → "tomorrow? I'm free"
+  after an ending word; "Thanks for your help I really appreciate it" and "when you get a chance
+  also check" start a sentence too. "I'm sick, can we", "I wonder how can we", "will you not?",
+  "Thanks for the help I got" and "a chance to talk" stay; with their commas removed, no sentence
+  of the eight books changes.
 - **Spoken punctuation** (`audio_toolkit/spoken_punctuation.rs`, before Spoken Corrections;
   English, always on; main after v0.12.4, CI-tested only):
   - _Marks:_ "comma", "period" or "full stop", "question mark", "exclamation point" or "exclamation

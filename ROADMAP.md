@@ -18,17 +18,17 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 85 (features; `cdde7476`, CI green: Rust tests, ARM64 build).** Iteration 86
-(features) is next; Iteration 87 is polish.
+**Iteration 86 (features; `d2808409`, `29f1610e`, CI green: Rust tests, ARM64 build).**
+Iteration 87 (polish) is next.
 
-1. Twelve new messy fixtures in the lab (M15–M26, both voices): comma-less spoken corrections,
-   run-ons, questions and a clean control; 9/24 exact on `7807bba6`.
-2. Spoken Corrections: "wait no" as a swap cue ("Tuesday wait no Thursday"), a new value with
-   its own "$" ("$50 sorry $60"), and a mid-sentence "scratch that" that starts the sentence over
-   when the part after it opens with the sentence's first word.
-3. New fixtures 15/24 (M17, M18, M21 on both voices); the first 14 stay 15/28; formatting
-   unchanged (Parakeet 247/254, Nano 244/254). Left among the new: run-ons that need a sentence
-   split (M25, M26), a missing comma before a question (M15) and Zira-only recognizer wording.
+1. Market research: no Wispr Flow change since Iteration 79's check (Canto-2, the Growth-plan
+   split and meeting folders are already in market-research.md).
+2. Punctuation: a question and a statement that run on are split either way round ("… sick can
+   we move it to Friday?", "Do you want … tomorrow I'm free after 12"), and so are "Thanks for …
+   I really appreciate it" and "when you get a chance also …".
+3. New messy fixtures 21/24 (from 15/24); the first 14 stay 15/28; formatting unchanged
+   (Parakeet 247/254, Nano 244/254). Left: M26 ("went well the client wants") and M19-Zira
+   ("option B it's").
 
 ## Completed iterations
 
@@ -319,6 +319,9 @@ discussions, competitors, their architecture, new local models), then pick the b
 84. **Iteration 84** (polish; `b69b53a7`, CI green): a Rust test for the pipeline order (names
     are capitalized before the email layout); features.md's formatting evidence names
     `7807bba6`; no competitor change since Iteration 79.
+85. **Iteration 85** (features; `cdde7476`, CI green): twelve new messy fixtures (M15–M26);
+    Spoken Corrections take "wait no", a new value's own "$" and a mid-sentence "scratch that"
+    that starts the sentence over. New fixtures 9/24 → 15/24.
 
 ## Backlog
 

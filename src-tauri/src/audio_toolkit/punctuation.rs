@@ -45,6 +45,10 @@
 //!   43,157 sentences in the same books. "At that time there was", "I'm sure
 //!   there's", "I'm feeling good I think." and "So in the end what do you
 //!   think?" stay.
+//! - A question and a statement that run on are split: "… because I'm sick
+//!   can we move it?" → "sick. Can we", "Do you want lunch tomorrow I'm free"
+//!   → "tomorrow? I'm free"; so are "Thanks for your help I really …" and
+//!   "when you get a chance also …".
 
 use once_cell::sync::Lazy;
 use regex::{Captures, Regex};
