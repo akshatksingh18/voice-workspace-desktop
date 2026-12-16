@@ -252,6 +252,36 @@ static CLEAN_PAREN_SPACES: Lazy<Vec<(Regex, &'static str)>> = Lazy::new(|| {
     ]
 });
 
+/// A language or site name the recognizer wrote as two words ("type script",
+/// "java script", "git hub"). After a word that picks a kind ("which type
+/// script", "any java script") it stays as said.
+static SPLIT_NAMES: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(
+        r"(?i)\b(?:(what|which|any|each|every|one|same|other|whatever)\s+)?(type|java)\s+script\b|\bgit\s+(hub|lab)\b",
+    )
+    .unwrap()
+});
+
+fn join_split_names(text: &str) -> String {
+    SPLIT_NAMES
+        .replace_all(text, |caps: &Captures| {
+            if let Some(site) = caps.get(3) {
+                let site = site.as_str().to_ascii_lowercase();
+                return if site == "hub" { "GitHub" } else { "GitLab" }.to_string();
+            }
+            if caps.get(1).is_some() {
+                return caps[0].to_string();
+            }
+            let name = if caps[2].eq_ignore_ascii_case("type") {
+                "TypeScript"
+            } else {
+                "JavaScript"
+            };
+            name.to_string()
+        })
+        .into_owned()
+}
+
 static TECHNICAL_TERMS: Lazy<Vec<(Regex, &'static str)>> = Lazy::new(|| {
     let terms: &[(&str, &str)] = &[
         (r"(?i)\bgithub\b", "GitHub"),
@@ -1181,7 +1211,7 @@ fn format_layout_with(text: &str, keep_commas: bool) -> String {
 }
 
 pub fn format_technical_terms(text: &str) -> String {
-    let mut current = text.to_string();
+    let mut current = join_split_names(text);
 
     for (pattern, replacement) in TECHNICAL_TERMS.iter() {
         let mut result = String::with_capacity(current.len());
@@ -1576,6 +1606,32 @@ mod tests {
             apply_technical_formatting("Running on arm64 cpu and checking cicd."),
             "Running on ARM64 CPU and checking CI/CD."
         );
+    }
+
+    #[test]
+    fn names_split_in_two_are_joined() {
+        // Lab F121 (both recognizers wrote "type script").
+        for (heard, written) in [
+            (
+                "Run npm install -g type script.",
+                "Run npm install -g TypeScript.",
+            ),
+            (
+                "The app is written in Type Script and java script.",
+                "The app is written in TypeScript and JavaScript.",
+            ),
+            (
+                "Push it to git hub and then git lab.",
+                "Push it to GitHub and then GitLab.",
+            ),
+            (
+                "Which type script should the actor read?",
+                "Which type script should the actor read?",
+            ),
+            ("Any java script will do.", "Any java script will do."),
+        ] {
+            assert_eq!(format_technical_terms(heard), written, "{heard}");
+        }
     }
 
     /// The recognizers' actual output for the lab's E10 and E11 clips, and
