@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { listen } from "@tauri-apps/api/event";
 import { ToggleSwitch } from "../ui/ToggleSwitch";
@@ -25,6 +25,8 @@ export const LocalCleanup: React.FC<LocalCleanupProps> = React.memo(
     const [status, setStatus] = useState<LocalCleanupStatus | null>(null);
     const [progress, setProgress] = useState<Progress | null>(null);
     const [error, setError] = useState<string | null>(null);
+    // A download the user cancelled ends quietly, not as an error.
+    const cancelled = useRef(false);
 
     const refresh = useCallback(async () => {
       setStatus((await commands.localCleanupStatus()) ?? null);
@@ -43,10 +45,13 @@ export const LocalCleanup: React.FC<LocalCleanupProps> = React.memo(
 
     const download = async () => {
       setError(null);
+      cancelled.current = false;
       setProgress({ downloaded: 0, total: status?.download_bytes ?? 0 });
       setStatus((current) => current && { ...current, downloading: true });
       const result = await commands.downloadLocalCleanup();
-      if (result?.status === "error") setError(result.error);
+      if (result?.status === "error" && !cancelled.current) {
+        setError(result.error);
+      }
       setProgress(null);
       await refresh();
     };
@@ -75,7 +80,10 @@ export const LocalCleanup: React.FC<LocalCleanupProps> = React.memo(
           <Button
             variant="secondary"
             size="sm"
-            onClick={() => commands.cancelLocalCleanupDownload()}
+            onClick={() => {
+              cancelled.current = true;
+              commands.cancelLocalCleanupDownload();
+            }}
           >
             {t("settings.advanced.localCleanup.files.cancel")}
           </Button>
