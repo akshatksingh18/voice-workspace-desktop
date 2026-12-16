@@ -18,19 +18,15 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 62 (features).** Iteration 63 is polish; the next feature step is the cleanup
-runtime (backlog item 1, third step).
+**Iteration 63 (polish).** Iteration 64 (features) is next: the cleanup runtime (backlog
+item 1, third step).
 
-1. CI green on `904dc09c`.
-2. Local Cleanup (`ffc966bd`, `c95dfe75`; CI green: Rust tests, code quality, Playwright and the
-   Windows ARM64 build): an experimental setting, off by default, under Advanced → Experimental.
-   When on, a gated text goes to Spokenly Cleanup 1 on a llama.cpp server at `127.0.0.1:8189`
-   (started by hand for now) and the guard decides; any error or 1.5 s keeps the app's text. The
-   guard now also refuses a lowercased name. The headless `--transcribe-file` path runs it too
-   and reports `cleanup_ms`.
-3. End to end through the real app build (lab bench copy only, server on loopback): 17/28 messy
-   clips exact as the lab predicted, 0/78 clean texts changed, no failed rows; cleanup took a
-   median 466 ms (max 708 ms) on the 23 texts it sent and about 2 ms otherwise.
+1. CI green on `7de2002a`.
+2. Market research: two new open cleanup models (Herald cleanup 1.7B, 1.83 GB, too large for the
+   1.5 s limit; Halo 0.5B, no GGUF), none ahead of Spokenly Cleanup 1; llama.cpp's v1.0.0
+   hardened `llama-server` against DNS rebinding and CORS, and the lab's b13341 is later.
+3. Docs: both READMEs and the lab's testing guide name Local Cleanup and keep it off for G1; the
+   lab README no longer says Spoken Corrections is unbuilt.
 
 ## Completed iterations
 
@@ -247,6 +243,10 @@ runtime (backlog item 1, third step).
 61. **Iteration 61** (features, lab only; lab `dfe7c20`, `904dc09c`): Spokenly Cleanup 1 behind
     the gate and guard, 17/28 messy clips exact and 0/78 clean texts changed (S1-mini 2/78),
     median 0.57 s; it replaced S1-mini.
+62. **Iteration 62** (features; `ffc966bd`, `c95dfe75`, CI green): the experimental Local Cleanup
+    setting (Spokenly Cleanup 1 on a loopback llama.cpp server started by hand, behind the gate
+    and guard; the guard refuses a lowercased name). End to end: 17/28 messy clips exact, 0/78
+    clean texts changed, 466 ms median when sent.
 
 ## Backlog
 

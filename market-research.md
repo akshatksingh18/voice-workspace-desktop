@@ -213,12 +213,25 @@ Other open cleanup models (Hugging Face model cards, self-reported, December 202
   spoken corrections.
 - mumble-cleanup: a Qwen2.5-0.5B LoRA, Apache-2.0, with an int8 ONNX build; trained on 688
   synthetic pairs, no results published.
+- Herald cleanup 1.7B (Herald, a private offline dictation app; November 2026): a Qwen3-1.7B
+  fine-tune, Apache-2.0 with a NOTICE, one 1.83 GB Q8_0 GGUF for llama.cpp, meant for 8–16 GB
+  computers; trained on public recordings' transcripts and generated dictations. No accuracy
+  numbers published. Not tried: three times Spokenly's size, so it would likely miss the 1.5 s
+  limit on the Snapdragon CPU.
+- Halo dictation cleanup (December 2026, a competition entry): a Qwen2.5-0.5B-Instruct full
+  fine-tune, Apache-2.0, Transformers weights only; it reports 212 of 292 test cases fully right
+  on its own set. No GGUF build, so not usable here as is.
 - LC-lfm2.5-350m: a LiquidAI LFM2.5-350M fine-tune (course corrections 13/16 on its own judged
   set) under the lfm-open license and only as an MLX (Apple) build, so not usable here as is.
 
 AssemblyAI's Voice Standard Bench has a dictation-cleanup task (synthetic set; exact match, WER,
 punctuation, capitals, commands; Oct 2026), but it does not score filler removal or
 self-corrections, so it cannot rank models for messy speech.
+
+Runtime: llama.cpp kept its build-number releases after v1.0.0 (Nov 13, 2026), whose `llama-server`
+gained SSRF, CORS and DNS-rebinding hardening; the lab's b13341 (Dec 15) is later and includes
+it. That matters for the planned app-managed server, which any local web page could otherwise
+reach on its loopback port.
 
 ## Sources
 
@@ -233,8 +246,9 @@ Flow". Competitors: usevoicy.com and flit.fyi alternatives guides (each by a com
 ("Dictation Commands: The Cross-Platform Cheat Sheet", Sep 2026), roadmap.wisprflow.ai/changelog
 and pricingsaas.com (Wispr's December changes), superwhisper.com/changelog and
 superwhisper.com/blog/s1, spokenly.app/docs/local-model-cleanup, Hugging Face model cards of
-spokenly/cleanup-1 (and -gguf), Quobi/Quill, adikuma/mumble-cleanup and
-vasanth009/LC-lfm2.5-350m, assemblyai.com/blog/best-llms-dictation-cleanup, GitHub
+spokenly/cleanup-1 (and -gguf), Quobi/Quill, adikuma/mumble-cleanup,
+herald-dictation/herald-cleanup-1.7B-GGUF, hemlo231/halo-dictation-cleanup-qwen2.5-0.5b-sft and
+vasanth009/LC-lfm2.5-350m, github.com/ggml-org/llama.cpp releases (v1.0.0, b13341), assemblyai.com/blog/best-llms-dictation-cleanup, GitHub
 READMEs of VoiceInk, OpenWhispr and Handy, GitHub issues adamclark64/figg#94 and
 thirteen37/PopTalk#98. Models: Open ASR Leaderboard summaries (northflank.com, speechdata.ai,
 pinggy.io), docs.sarvam.ai (Dictate custom vocabulary), ml6.eu (voice AI name matching), NVIDIA NeMo
