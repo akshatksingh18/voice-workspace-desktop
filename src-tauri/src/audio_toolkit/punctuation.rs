@@ -1254,8 +1254,8 @@ mod tests {
                 "The results look good. I think we should ship it on Monday. What do you think?",
             ),
             (
-                "That's fine what do you think?",
-                "That's fine. What do you think?",
+                "That's all fine what do you think?",
+                "That's all fine. What do you think?",
             ),
         ] {
             assert_eq!(fix_english_punctuation(text), expected, "{text}");
