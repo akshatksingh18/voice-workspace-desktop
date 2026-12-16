@@ -15,11 +15,15 @@
 use once_cell::sync::Lazy;
 use regex::Regex;
 
+/// The people a greeting names: a group ("team", "everyone") or up to three
+/// capitalized names ("Sam and Priya"). The spoken layout uses it too.
+pub(crate) const GREETED: &str = r"(?:team|all|everyone|everybody|folks|there|[A-Z][\w'’-]*)(?:\s+(?:and\s+)?[A-Z][\w'’-]*){0,2}";
+
 /// A greeting at the start, the people it names and the text after it.
 static GREETING: Lazy<Regex> = Lazy::new(|| {
-    Regex::new(
-        r"^(?P<greet>Hi|Hello|Hey|Dear|Good (?:morning|afternoon|evening))(?:,?\s+(?P<name>(?:team|all|everyone|everybody|folks|there|[A-Z][\w'’-]*)(?:\s+(?:and\s+)?[A-Z][\w'’-]*){0,2}))?\s*[,.!:]\s+(?P<rest>\S.*)$",
-    )
+    Regex::new(&format!(
+        r"^(?P<greet>Hi|Hello|Hey|Dear|Good (?:morning|afternoon|evening))(?:,?\s+(?P<name>{GREETED}))?\s*[,.!:]\s+(?P<rest>\S.*)$"
+    ))
     .unwrap()
 });
 

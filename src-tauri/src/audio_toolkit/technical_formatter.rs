@@ -141,9 +141,10 @@ static SPOKEN_PATH: Lazy<Regex> = Lazy::new(|| {
 /// team"). The comma the recognizer writes after it before a layout command
 /// stays, as a recognizer often writes a spoken "comma" itself.
 static GREETING_LINE: Lazy<Regex> = Lazy::new(|| {
-    Regex::new(
-        r"^((?:Hi|Hello|Hey|Dear) (?:team|all|everyone|everybody|folks|there|[A-Z][\w'’-]*)(?: (?:and )?[A-Z][\w'’-]*){0,2}|Good (?:morning|afternoon|evening)(?: (?:team|all|everyone|everybody|folks|[A-Z][\w'’-]*))?)$",
-    )
+    let greeted = super::email_layout::GREETED;
+    Regex::new(&format!(
+        r"^(?:(?:Hi|Hello|Hey|Dear)\s+{greeted}|Good (?:morning|afternoon|evening)(?:,?\s+{greeted})?)$"
+    ))
     .unwrap()
 });
 
