@@ -15,6 +15,7 @@ mod helpers;
 mod input;
 mod llm_client;
 mod local_cleanup;
+mod local_cleanup_install;
 mod local_cleanup_server;
 mod managers;
 mod memory;
@@ -751,6 +752,10 @@ pub fn run(cli_args: CliArgs) {
             shortcut::change_technical_formatting_setting,
             shortcut::change_spoken_corrections_setting,
             shortcut::change_local_cleanup_setting,
+            local_cleanup_install::local_cleanup_status,
+            local_cleanup_install::download_local_cleanup,
+            local_cleanup_install::cancel_local_cleanup_download,
+            local_cleanup_install::remove_local_cleanup,
             shortcut::change_chinese_script_setting,
             shortcut::change_app_language_setting,
             shortcut::change_keyboard_implementation_setting,

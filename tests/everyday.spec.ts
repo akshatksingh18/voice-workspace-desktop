@@ -104,6 +104,13 @@ const installBackend = (options: { spoken: string[] }) => {
     totals: { dictations: 31, words: 450, streak_days: 4 },
     history,
   };
+  backend.localCleanup = {
+    supported: true,
+    installed: false,
+    downloading: false,
+    download_bytes: 666_000_000,
+  };
+  backend.localCleanupDownloads = 0;
   w.backend = backend;
   // The backend's History filter: Saved, then search over title, text and app.
   const shown = (e: any, search: string | null, savedOnly: boolean) =>
@@ -222,6 +229,21 @@ const installBackend = (options: { spoken: string[] }) => {
     update_app_style_apps: ({ apps }) => {
       settings.app_style_apps = apps;
       return apps;
+    },
+    // Local Cleanup's files: a download that reports half way, then done.
+    local_cleanup_status: () => backend.localCleanup,
+    download_local_cleanup: () => {
+      backend.localCleanupDownloads += 1;
+      emit("local-cleanup-download-progress", {
+        downloaded: 333_000_000,
+        total: 666_000_000,
+      });
+      backend.localCleanup = { ...backend.localCleanup, installed: true };
+      return null;
+    },
+    remove_local_cleanup: () => {
+      backend.localCleanup = { ...backend.localCleanup, installed: false };
+      return null;
     },
     "plugin:event|listen": ({ event, handler }) => {
       listeners.set(event, [...(listeners.get(event) ?? []), handler]);
@@ -570,6 +592,27 @@ test.describe("Everyday screens", () => {
       .dispatchEvent("click");
     await expect.poll(() => stored("technical_formatting_enabled")).toBe(false);
     await shot(page, "spoken corrections");
+  });
+
+  test("local cleanup files download only on a click and can be removed", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await goTo(page, "Advanced");
+    const downloads = () =>
+      page.evaluate(() => (window as any).backend.localCleanupDownloads);
+    const button = page.getByRole("button", { name: "Download (666 MB)" });
+    await expect(button).toBeVisible();
+    // Opening the page downloads nothing.
+    expect(await downloads()).toBe(0);
+    await shot(page, "local cleanup files");
+    await button.click();
+    await expect(page.getByText("Installed", { exact: true })).toBeVisible();
+    expect(await downloads()).toBe(1);
+    await page.getByRole("button", { name: "Remove", exact: true }).click();
+    await expect(
+      page.getByRole("button", { name: "Download (666 MB)" }),
+    ).toBeVisible();
   });
 
   test("history search and recording lengths", async ({ page }) => {

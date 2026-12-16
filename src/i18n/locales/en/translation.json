@@ -738,7 +738,16 @@
       },
       "localCleanup": {
         "title": "Local Cleanup",
-        "description": "Messy dictation (um, you know, a phrase said twice, a long run-on) is cleaned by Spokenly Cleanup 1 running on this computer; clean dictation is left alone. The app runs it from its local-cleanup data folder when llama.cpp and the model are there; otherwise it uses a llama.cpp server on 127.0.0.1:8189. If the server is not running, answers late or changes your words, your text is pasted as recognized. History keeps both."
+        "description": "Messy dictation (um, you know, a phrase said twice, a long run-on) is cleaned by Spokenly Cleanup 1 running on this computer; clean dictation is left alone. Download its files below; the app then runs them itself. Without them it uses a llama.cpp server on 127.0.0.1:8189 if one is running. If the model is not ready, answers late or changes your words, your text is pasted as recognized. History keeps both.",
+        "files": {
+          "title": "Local Cleanup Files",
+          "description": "llama.cpp (MIT, from its GitHub release) and Spokenly Cleanup 1 by Spokenly (Apache-2.0, from Hugging Face), each checked against its published checksum and kept in the app's data folder. Nothing is downloaded until you click.",
+          "download": "Download ({{size}})",
+          "downloading": "Downloading… {{percent}}%",
+          "cancel": "Cancel",
+          "installed": "Installed",
+          "remove": "Remove"
+        }
       },
       "spokenCorrections": {
         "title": "Spoken Corrections",

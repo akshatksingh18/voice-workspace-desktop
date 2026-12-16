@@ -505,6 +505,28 @@ async changeLocalCleanupSetting(enabled: boolean) : Promise<Result<null, string>
     else return { status: "error", error: e  as any };
 }
 },
+async localCleanupStatus() : Promise<LocalCleanupStatus> {
+    return await TAURI_INVOKE("local_cleanup_status");
+},
+async downloadLocalCleanup() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("download_local_cleanup") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async cancelLocalCleanupDownload() : Promise<void> {
+    await TAURI_INVOKE("cancel_local_cleanup_download");
+},
+async removeLocalCleanup() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("remove_local_cleanup") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async changeChineseScriptSetting(script: ChineseScript) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("change_chinese_script_setting", { script }) };
@@ -1507,6 +1529,19 @@ export type KeyboardDiagnosticReport = { secure_input_enabled: boolean; culprit_
 key_down: number; key_up: number; flags_changed: number; mouse: number; duration_ms: number }
 export type KeyboardImplementation = "tauri" | "handy_keys"
 export type LLMPrompt = { id: string; name: string; prompt: string }
+export type LocalCleanupStatus = { 
+/**
+ * This platform has a download.
+ */
+supported: boolean; 
+/**
+ * llama.cpp and the model are in place.
+ */
+installed: boolean; downloading: boolean; 
+/**
+ * Bytes the download fetches in all.
+ */
+download_bytes: number }
 export type LogLevel = "trace" | "debug" | "info" | "warn" | "error"
 /**
  * What a short microphone test heard.
