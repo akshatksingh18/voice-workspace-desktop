@@ -1,0 +1,540 @@
+//! Saved meetings: their live transcript blocks, speaker names and searchable
+//! history, kept in `notes.db` beside the notes.
+//!
+//! Blocks are written as they change, so a crash keeps everything already
+//! said; a meeting left without an end time is closed on the next start. Names
+//! are stored per speaker key, so naming "Others" or "Speaker 2" relabels all
+//! of that speaker's blocks, earlier and later, in that meeting only.
+
+use std::collections::HashMap;
+
+use anyhow::{anyhow, Result};
+use chrono::{Local, TimeZone};
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::{Deserialize, Serialize};
+use specta::Type;
+
+use super::notes::{fts_query, now_ms, NotesStore};
+use crate::meeting::blocks::{Block, Source};
+
+/// The second `notes.db` migration.
+pub const MEETINGS_MIGRATION: &str = "CREATE TABLE meetings (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        started_at INTEGER NOT NULL,
+        ended_at INTEGER,
+        sources TEXT NOT NULL DEFAULT '',
+        model TEXT NOT NULL DEFAULT '',
+        gaps TEXT NOT NULL DEFAULT '[]'
+    );
+    CREATE TABLE meeting_blocks (
+        meeting_id INTEGER NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
+        block_id INTEGER NOT NULL,
+        source TEXT NOT NULL,
+        speaker_key TEXT NOT NULL,
+        text TEXT NOT NULL,
+        start_ms INTEGER NOT NULL,
+        end_ms INTEGER NOT NULL,
+        is_final INTEGER NOT NULL,
+        PRIMARY KEY (meeting_id, block_id)
+    );
+    CREATE TABLE meeting_speakers (
+        meeting_id INTEGER NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
+        speaker_key TEXT NOT NULL,
+        name TEXT NOT NULL,
+        PRIMARY KEY (meeting_id, speaker_key)
+    );
+    CREATE VIRTUAL TABLE meetings_fts USING fts5(
+        title, content='meetings', content_rowid='id',
+        tokenize='unicode61 remove_diacritics 2'
+    );
+    CREATE TRIGGER meetings_fts_insert AFTER INSERT ON meetings BEGIN
+        INSERT INTO meetings_fts(rowid, title) VALUES (new.id, new.title);
+    END;
+    CREATE TRIGGER meetings_fts_delete AFTER DELETE ON meetings BEGIN
+        INSERT INTO meetings_fts(meetings_fts, rowid, title) VALUES ('delete', old.id, old.title);
+    END;
+    CREATE TRIGGER meetings_fts_update AFTER UPDATE OF title ON meetings BEGIN
+        INSERT INTO meetings_fts(meetings_fts, rowid, title) VALUES ('delete', old.id, old.title);
+        INSERT INTO meetings_fts(rowid, title) VALUES (new.id, new.title);
+    END;
+    CREATE VIRTUAL TABLE meeting_blocks_fts USING fts5(
+        text, content='meeting_blocks', content_rowid='rowid',
+        tokenize='unicode61 remove_diacritics 2'
+    );
+    CREATE TRIGGER meeting_blocks_fts_insert AFTER INSERT ON meeting_blocks BEGIN
+        INSERT INTO meeting_blocks_fts(rowid, text) VALUES (new.rowid, new.text);
+    END;
+    CREATE TRIGGER meeting_blocks_fts_delete AFTER DELETE ON meeting_blocks BEGIN
+        INSERT INTO meeting_blocks_fts(meeting_blocks_fts, rowid, text)
+        VALUES ('delete', old.rowid, old.text);
+    END;
+    CREATE TRIGGER meeting_blocks_fts_update AFTER UPDATE OF text ON meeting_blocks BEGIN
+        INSERT INTO meeting_blocks_fts(meeting_blocks_fts, rowid, text)
+        VALUES ('delete', old.rowid, old.text);
+        INSERT INTO meeting_blocks_fts(rowid, text) VALUES (new.rowid, new.text);
+    END;";
+
+const MAX_LIST: u32 = 200;
+const NAME_CHARS: usize = 60;
+const TITLE_CHARS: usize = 200;
+
+/// A stretch of a source's audio that is missing from the transcript, shown
+/// rather than hidden.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+pub struct Gap {
+    pub source: Source,
+    pub start_ms: u64,
+    pub end_ms: u64,
+    pub reason: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+pub struct Meeting {
+    pub id: i64,
+    pub title: String,
+    /// Milliseconds since the Unix epoch; block times count from here.
+    pub started_at: i64,
+    pub ended_at: Option<i64>,
+    pub sources: Vec<Source>,
+    pub model: String,
+    pub gaps: Vec<Gap>,
+}
+
+/// A meeting with its transcript, as the view and Copy read it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+pub struct MeetingTranscript {
+    pub meeting: Meeting,
+    pub blocks: Vec<Block>,
+    /// Only the speakers the user named; others use their default names.
+    pub names: HashMap<String, String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+pub struct MeetingSummary {
+    pub id: i64,
+    pub title: String,
+    pub started_at: i64,
+    pub ended_at: Option<i64>,
+    pub block_count: i64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Type)]
+pub struct MeetingPage {
+    pub meetings: Vec<MeetingSummary>,
+    pub has_more: bool,
+}
+
+impl NotesStore {
+    /// Starts a meeting record. An empty title becomes the local start time.
+    pub fn start_meeting(&self, title: &str, sources: &[Source], model: &str) -> Result<Meeting> {
+        self.with(|conn| {
+            let now = now_ms();
+            let title = clean(title, TITLE_CHARS);
+            let title = if title.is_empty() {
+                default_title(now)
+            } else {
+                title
+            };
+            conn.execute(
+                "INSERT INTO meetings (title, started_at, sources, model) VALUES (?1, ?2, ?3, ?4)",
+                params![title, now, join_sources(sources), model],
+            )?;
+            get_meeting(conn, conn.last_insert_rowid())
+        })
+    }
+
+    /// Writes a block as it is now; a later version replaces it.
+    pub fn save_block(&self, meeting_id: i64, block: &Block) -> Result<()> {
+        self.with(|conn| {
+            conn.execute(
+                "INSERT INTO meeting_blocks
+                    (meeting_id, block_id, source, speaker_key, text, start_ms, end_ms, is_final)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+                 ON CONFLICT (meeting_id, block_id) DO UPDATE SET
+                    speaker_key = excluded.speaker_key, text = excluded.text,
+                    start_ms = excluded.start_ms, end_ms = excluded.end_ms,
+                    is_final = excluded.is_final",
+                params![
+                    meeting_id,
+                    block.id as i64,
+                    source_name(block.source),
+                    block.speaker_key,
+                    block.text,
+                    block.start_ms as i64,
+                    block.end_ms as i64,
+                    block.is_final,
+                ],
+            )?;
+            Ok(())
+        })
+    }
+
+    pub fn remove_block(&self, meeting_id: i64, block_id: u64) -> Result<()> {
+        self.with(|conn| {
+            conn.execute(
+                "DELETE FROM meeting_blocks WHERE meeting_id = ?1 AND block_id = ?2",
+                params![meeting_id, block_id as i64],
+            )?;
+            Ok(())
+        })
+    }
+
+    pub fn end_meeting(&self, id: i64, gaps: &[Gap]) -> Result<Meeting> {
+        self.with(|conn| {
+            let changed = conn.execute(
+                "UPDATE meetings SET ended_at = ?2, gaps = ?3 WHERE id = ?1",
+                params![id, now_ms(), serde_json::to_string(gaps)?],
+            )?;
+            if changed == 0 {
+                return Err(not_found(id));
+            }
+            get_meeting(conn, id)
+        })
+    }
+
+    /// Closes meetings a crash left open: they end at their last block, and
+    /// their blocks count as final. Returns how many were closed.
+    pub fn close_unfinished_meetings(&self) -> Result<usize> {
+        self.with(|conn| {
+            let tx = conn.transaction()?;
+            tx.execute(
+                "UPDATE meeting_blocks SET is_final = 1 WHERE meeting_id IN
+                    (SELECT id FROM meetings WHERE ended_at IS NULL)",
+                [],
+            )?;
+            let closed = tx.execute(
+                "UPDATE meetings SET ended_at = started_at + COALESCE(
+                    (SELECT MAX(end_ms) FROM meeting_blocks WHERE meeting_id = meetings.id), 0)
+                 WHERE ended_at IS NULL",
+                [],
+            )?;
+            tx.commit()?;
+            Ok(closed)
+        })
+    }
+
+    pub fn rename_meeting(&self, id: i64, title: &str) -> Result<Meeting> {
+        self.with(|conn| {
+            let current = get_meeting(conn, id)?;
+            let title = clean(title, TITLE_CHARS);
+            let title = if title.is_empty() {
+                default_title(current.started_at)
+            } else {
+                title
+            };
+            conn.execute(
+                "UPDATE meetings SET title = ?2 WHERE id = ?1",
+                params![id, title],
+            )?;
+            get_meeting(conn, id)
+        })
+    }
+
+    /// Names a speaker for the whole meeting; an empty name goes back to the
+    /// default ("You", "Others", "Speaker N").
+    pub fn name_speaker(&self, meeting_id: i64, speaker_key: &str, name: &str) -> Result<()> {
+        self.with(|conn| {
+            get_meeting(conn, meeting_id)?;
+            let name = clean(name, NAME_CHARS);
+            if name.is_empty() {
+                conn.execute(
+                    "DELETE FROM meeting_speakers WHERE meeting_id = ?1 AND speaker_key = ?2",
+                    params![meeting_id, speaker_key],
+                )?;
+            } else {
+                conn.execute(
+                    "INSERT INTO meeting_speakers (meeting_id, speaker_key, name)
+                     VALUES (?1, ?2, ?3)
+                     ON CONFLICT (meeting_id, speaker_key) DO UPDATE SET name = excluded.name",
+                    params![meeting_id, speaker_key, name],
+                )?;
+            }
+            Ok(())
+        })
+    }
+
+    pub fn meeting_transcript(&self, id: i64) -> Result<MeetingTranscript> {
+        self.with(|conn| {
+            let meeting = get_meeting(conn, id)?;
+            let mut statement = conn.prepare(
+                "SELECT block_id, source, speaker_key, text, start_ms, end_ms, is_final
+                 FROM meeting_blocks WHERE meeting_id = ?1 ORDER BY start_ms, block_id",
+            )?;
+            let blocks = statement
+                .query_map([id], |row| {
+                    Ok(Block {
+                        id: row.get::<_, i64>(0)? as u64,
+                        source: parse_source(&row.get::<_, String>(1)?),
+                        speaker_key: row.get(2)?,
+                        text: row.get(3)?,
+                        start_ms: row.get::<_, i64>(4)? as u64,
+                        end_ms: row.get::<_, i64>(5)? as u64,
+                        is_final: row.get(6)?,
+                    })
+                })?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            let mut statement = conn
+                .prepare("SELECT speaker_key, name FROM meeting_speakers WHERE meeting_id = ?1")?;
+            let names = statement
+                .query_map([id], |row| Ok((row.get(0)?, row.get(1)?)))?
+                .collect::<rusqlite::Result<HashMap<String, String>>>()?;
+            Ok(MeetingTranscript {
+                meeting,
+                blocks,
+                names,
+            })
+        })
+    }
+
+    /// Meetings newest first; a search matches the title or any block's words.
+    pub fn list_meetings(
+        &self,
+        search: Option<&str>,
+        offset: u32,
+        limit: u32,
+    ) -> Result<MeetingPage> {
+        let limit = limit.clamp(1, MAX_LIST);
+        self.with(|conn| {
+            let query = search.and_then(fts_query);
+            let fetch = i64::from(limit) + 1;
+            let mut statement = conn.prepare(
+                "SELECT m.id, m.title, m.started_at, m.ended_at,
+                    (SELECT COUNT(*) FROM meeting_blocks b WHERE b.meeting_id = m.id) AS blocks
+                 FROM meetings m
+                 WHERE ?1 IS NULL
+                    OR m.id IN (SELECT rowid FROM meetings_fts WHERE meetings_fts MATCH ?1)
+                    OR m.id IN (SELECT b.meeting_id FROM meeting_blocks b WHERE b.rowid IN
+                        (SELECT rowid FROM meeting_blocks_fts WHERE meeting_blocks_fts MATCH ?1))
+                 ORDER BY m.started_at DESC, m.id DESC
+                 LIMIT ?2 OFFSET ?3",
+            )?;
+            let mut meetings = statement
+                .query_map(params![query, fetch, i64::from(offset)], |row| {
+                    Ok(MeetingSummary {
+                        id: row.get(0)?,
+                        title: row.get(1)?,
+                        started_at: row.get(2)?,
+                        ended_at: row.get(3)?,
+                        block_count: row.get(4)?,
+                    })
+                })?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            let has_more = meetings.len() > limit as usize;
+            meetings.truncate(limit as usize);
+            Ok(MeetingPage { meetings, has_more })
+        })
+    }
+
+    /// Deletes a meeting, its blocks and its speaker names.
+    pub fn delete_meeting(&self, id: i64) -> Result<()> {
+        self.with(|conn| {
+            if conn.execute("DELETE FROM meetings WHERE id = ?1", [id])? == 0 {
+                return Err(not_found(id));
+            }
+            Ok(())
+        })
+    }
+}
+
+fn get_meeting(conn: &Connection, id: i64) -> Result<Meeting> {
+    conn.query_row(
+        "SELECT id, title, started_at, ended_at, sources, model, gaps FROM meetings WHERE id = ?1",
+        [id],
+        |row| {
+            let sources: String = row.get(4)?;
+            let gaps: String = row.get(6)?;
+            Ok(Meeting {
+                id: row.get(0)?,
+                title: row.get(1)?,
+                started_at: row.get(2)?,
+                ended_at: row.get(3)?,
+                sources: sources.lines().map(parse_source).collect(),
+                model: row.get(5)?,
+                gaps: serde_json::from_str(&gaps).unwrap_or_default(),
+            })
+        },
+    )
+    .optional()?
+    .ok_or_else(|| not_found(id))
+}
+
+fn not_found(id: i64) -> anyhow::Error {
+    anyhow!("Meeting {id} not found")
+}
+
+fn source_name(source: Source) -> &'static str {
+    match source {
+        Source::Mic => "mic",
+        Source::System => "system",
+    }
+}
+
+fn parse_source(name: &str) -> Source {
+    if name == "mic" {
+        Source::Mic
+    } else {
+        Source::System
+    }
+}
+
+fn join_sources(sources: &[Source]) -> String {
+    sources
+        .iter()
+        .map(|&s| source_name(s))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// One line, trimmed, at most `max` characters.
+fn clean(text: &str, max: usize) -> String {
+    text.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .take(max)
+        .collect()
+}
+
+/// "Meeting, Dec 16, 2026 14:05" in local time.
+fn default_title(started_at: i64) -> String {
+    match Local.timestamp_millis_opt(started_at).single() {
+        Some(time) => format!("Meeting, {}", time.format("%b %-d, %Y %H:%M")),
+        None => "Meeting".to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn store() -> NotesStore {
+        NotesStore::new(PathBuf::from(":memory:"))
+    }
+
+    fn block(id: u64, source: Source, speaker: &str, text: &str, start: u64) -> Block {
+        Block {
+            id,
+            source,
+            speaker_key: speaker.into(),
+            text: text.into(),
+            start_ms: start,
+            end_ms: start + 1000,
+            is_final: false,
+        }
+    }
+
+    #[test]
+    fn a_meeting_keeps_its_blocks_in_order_and_updates_them_in_place() {
+        let store = store();
+        let meeting = store
+            .start_meeting("", &[Source::Mic, Source::System], "parakeet")
+            .unwrap();
+        assert!(meeting.title.starts_with("Meeting, "));
+        assert_eq!(meeting.sources, vec![Source::Mic, Source::System]);
+        store
+            .save_block(meeting.id, &block(2, Source::System, "others", "Hi.", 3000))
+            .unwrap();
+        store
+            .save_block(meeting.id, &block(1, Source::Mic, "you", "Hello", 0))
+            .unwrap();
+        let mut updated = block(1, Source::Mic, "you", "Hello everyone.", 0);
+        updated.is_final = true;
+        store.save_block(meeting.id, &updated).unwrap();
+        let transcript = store.meeting_transcript(meeting.id).unwrap();
+        let texts: Vec<_> = transcript.blocks.iter().map(|b| b.text.as_str()).collect();
+        assert_eq!(texts, vec!["Hello everyone.", "Hi."]);
+        assert!(transcript.blocks[0].is_final);
+    }
+
+    #[test]
+    fn naming_a_speaker_applies_to_the_whole_meeting_only() {
+        let store = store();
+        let first = store.start_meeting("Standup", &[Source::Mic], "").unwrap();
+        let second = store.start_meeting("Review", &[Source::Mic], "").unwrap();
+        store.name_speaker(first.id, "others", "  Priya  ").unwrap();
+        let names = store.meeting_transcript(first.id).unwrap().names;
+        assert_eq!(names.get("others").map(String::as_str), Some("Priya"));
+        assert!(store
+            .meeting_transcript(second.id)
+            .unwrap()
+            .names
+            .is_empty());
+        store.name_speaker(first.id, "others", " ").unwrap();
+        assert!(store.meeting_transcript(first.id).unwrap().names.is_empty());
+    }
+
+    #[test]
+    fn search_finds_a_meeting_by_title_or_spoken_words() {
+        let store = store();
+        let budget = store.start_meeting("Budget review", &[], "").unwrap();
+        let launch = store.start_meeting("Weekly sync", &[], "").unwrap();
+        store
+            .save_block(
+                launch.id,
+                &block(
+                    1,
+                    Source::System,
+                    "others",
+                    "The launch moves to Friday.",
+                    0,
+                ),
+            )
+            .unwrap();
+        let ids = |text: &str| -> Vec<i64> {
+            store
+                .list_meetings(Some(text), 0, 50)
+                .unwrap()
+                .meetings
+                .into_iter()
+                .map(|m| m.id)
+                .collect()
+        };
+        assert_eq!(ids("budg"), vec![budget.id]);
+        assert_eq!(ids("launch friday"), vec![launch.id]);
+        assert!(ids("nothing").is_empty());
+        let all = store.list_meetings(None, 0, 1).unwrap();
+        assert_eq!(all.meetings[0].id, launch.id, "newest first");
+        assert!(all.has_more);
+    }
+
+    #[test]
+    fn a_crash_left_meeting_is_closed_at_its_last_block() {
+        let store = store();
+        let meeting = store.start_meeting("Call", &[Source::Mic], "").unwrap();
+        store
+            .save_block(meeting.id, &block(1, Source::Mic, "you", "Testing.", 4000))
+            .unwrap();
+        assert_eq!(store.close_unfinished_meetings().unwrap(), 1);
+        let transcript = store.meeting_transcript(meeting.id).unwrap();
+        assert_eq!(transcript.meeting.ended_at, Some(meeting.started_at + 5000));
+        assert!(transcript.blocks[0].is_final);
+        assert_eq!(store.close_unfinished_meetings().unwrap(), 0);
+    }
+
+    #[test]
+    fn ending_records_gaps_and_deleting_removes_everything() {
+        let store = store();
+        let meeting = store.start_meeting("Call", &[Source::System], "").unwrap();
+        store
+            .save_block(meeting.id, &block(1, Source::System, "others", "Hello.", 0))
+            .unwrap();
+        let gap = Gap {
+            source: Source::System,
+            start_ms: 10_000,
+            end_ms: 12_000,
+            reason: "device changed".into(),
+        };
+        let ended = store.end_meeting(meeting.id, &[gap.clone()]).unwrap();
+        assert_eq!(ended.gaps, vec![gap]);
+        assert!(ended.ended_at.is_some());
+        store.delete_meeting(meeting.id).unwrap();
+        assert!(store.meeting_transcript(meeting.id).is_err());
+        assert!(store
+            .list_meetings(Some("hello"), 0, 10)
+            .unwrap()
+            .meetings
+            .is_empty());
+    }
+}

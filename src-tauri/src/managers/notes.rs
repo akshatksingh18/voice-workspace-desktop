@@ -7,8 +7,9 @@
 //!
 //! A note's body holds only what the user typed or explicitly dictated into it.
 //! Each dictation is also kept on its own, as transcribed and as inserted, so an
-//! edit or a bad cleanup never loses what was said. Meeting transcripts and
-//! derived text will have their own tables and never land in the body.
+//! edit or a bad cleanup never loses what was said. Meeting transcripts have
+//! their own tables in the same database (`meetings.rs`) and never land in the
+//! body.
 
 use std::collections::HashSet;
 use std::fs;
@@ -24,8 +25,9 @@ use specta::Type;
 
 /// Tags are stored one per line. `AUTOINCREMENT` keeps a late autosave of a
 /// deleted note from landing in a newer note that reused its id.
-static MIGRATIONS: &[M] = &[M::up(
-    "CREATE TABLE notes (
+static MIGRATIONS: &[M] = &[
+    M::up(
+        "CREATE TABLE notes (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         title TEXT NOT NULL DEFAULT '',
         body TEXT NOT NULL DEFAULT '',
@@ -63,7 +65,9 @@ static MIGRATIONS: &[M] = &[M::up(
         INSERT INTO notes_fts(rowid, title, body, tags)
         VALUES (new.id, new.title, new.body, new.tags);
     END;",
-)];
+    ),
+    M::up(super::meetings::MEETINGS_MIGRATION),
+];
 
 const PREVIEW_CHARS: usize = 160;
 const MAX_LIST: u32 = 200;
@@ -153,7 +157,7 @@ impl NotesStore {
 
     /// Runs `work` on the one connection, opening and migrating the database
     /// on first use. A failed open is retried by the next call.
-    fn with<T>(&self, work: impl FnOnce(&mut Connection) -> Result<T>) -> Result<T> {
+    pub(super) fn with<T>(&self, work: impl FnOnce(&mut Connection) -> Result<T>) -> Result<T> {
         let mut slot = self.conn.lock().unwrap_or_else(|e| e.into_inner());
         if slot.is_none() {
             *slot = Some(Self::open(&self.db_path).context("Could not open the notes database")?);
@@ -464,7 +468,7 @@ fn unique_file_name(name: &str, used: &mut HashSet<String>) -> String {
     candidate
 }
 
-fn now_ms() -> i64 {
+pub(super) fn now_ms() -> i64 {
     Utc::now().timestamp_millis()
 }
 
@@ -547,7 +551,7 @@ fn split_tags(tags: &str) -> Vec<String> {
 
 /// The search as an FTS5 query: each word quoted, so nothing the user types is
 /// query syntax, and matched as a prefix. `None` when there is no word in it.
-fn fts_query(search: &str) -> Option<String> {
+pub(super) fn fts_query(search: &str) -> Option<String> {
     let words: Vec<String> = search
         .split_whitespace()
         .filter(|word| word.chars().any(char::is_alphanumeric))
