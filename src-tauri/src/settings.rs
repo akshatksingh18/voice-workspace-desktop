@@ -599,6 +599,11 @@ pub struct AppSettings {
     /// the switch existed keep it off.
     #[serde(default)]
     pub spoken_corrections_enabled: bool,
+    /// Messy dictation (fillers, restarts, run-ons) cleaned by Spokenly
+    /// Cleanup 1 on a loopback llama.cpp server (`local_cleanup.rs`). Off by
+    /// default and in the test profile.
+    #[serde(default)]
+    pub local_cleanup_enabled: bool,
     #[serde(default)]
     pub custom_filler_words: Option<Vec<String>>,
     /// Fresh installs default from the OS locale; existing stores are migrated
@@ -1134,6 +1139,7 @@ pub fn get_default_settings() -> AppSettings {
         filler_word_removal_enabled: default_filler_word_removal_enabled(),
         technical_formatting_enabled: default_technical_formatting_enabled(),
         spoken_corrections_enabled: true,
+        local_cleanup_enabled: false,
         custom_filler_words: None,
         chinese_script: default_chinese_script(),
         transcribe_accelerator: TranscribeAcceleratorSetting::default(),

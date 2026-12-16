@@ -736,6 +736,10 @@
         "title": "Remove Filler Words",
         "description": "Removes common hesitation words from transcriptions. Turn off to keep them."
       },
+      "localCleanup": {
+        "title": "Local Cleanup",
+        "description": "Messy dictation (um, you know, a phrase said twice, a long run-on) is cleaned by Spokenly Cleanup 1 running on this computer; clean dictation is left alone. Needs its llama.cpp server on 127.0.0.1:8189. If it is not running, answers late or changes your words, your text is pasted as recognized. History keeps both."
+      },
       "spokenCorrections": {
         "title": "Spoken Corrections",
         "description": "When you correct yourself in one recording, only the correction is kept: \"Let's meet at 7 pm. Sorry, let's meet at 6 pm.\" becomes \"Let's meet at 6 pm.\" Works on clear repairs that start with sorry, I mean, actually, wait or no, and on scratch that and never mind. History keeps what you said too."

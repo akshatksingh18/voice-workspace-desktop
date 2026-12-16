@@ -512,6 +512,14 @@ pub(crate) async fn process_transcription_output(
         final_text = crate::audio_toolkit::hinglish::romanize_hindi(&final_text)?;
     }
 
+    // Local cleanup runs on every dictation the gate calls messy; the
+    // post-processing shortcut's own model takes its place there.
+    if settings.local_cleanup_enabled && !post_process && !settings.roman_hinglish_enabled {
+        if let Some(cleaned) = crate::local_cleanup::clean_up(&final_text).await {
+            final_text = cleaned;
+        }
+    }
+
     if post_process {
         if let Some(processed_text) = post_process_transcription(&settings, &final_text).await {
             post_processed_text = Some(processed_text.clone());

@@ -224,6 +224,8 @@ const settingUpdaters: {
     commands.changeTechnicalFormattingSetting(value as boolean),
   spoken_corrections_enabled: (value) =>
     commands.changeSpokenCorrectionsSetting(value as boolean),
+  local_cleanup_enabled: (value) =>
+    commands.changeLocalCleanupSetting(value as boolean),
   chinese_script: (value) =>
     commands.changeChineseScriptSetting(value as ChineseScript),
   show_tray_icon: (value) =>

@@ -1,22 +1,22 @@
 //! When a local cleanup model may touch a dictation, and what of its answer
 //! to keep. Ported from the lab's `scripts/asr-compare/cleanup_gate.py`,
-//! where Superwhisper's S1-mini behind this gate and guard made 17 of 28 messy
-//! synthetic clips exact (7 for the rules alone) and left clean text alone.
+//! where Spokenly Cleanup 1 (and Superwhisper's S1-mini) behind this gate and
+//! guard made 17 of 28 messy synthetic clips exact (7 for the rules alone) and
+//! left clean text alone.
 //!
 //! - The gate ([`cleanup_reasons`]) sends a text to the model only when it
 //!   looks messy: a hesitation or filler phrase ("um", "you know",
 //!   "basically"), a correction cue ("no actually", "scratch that"), a two- or
 //!   three-word phrase said twice in a row, "gonna"-style words, a sentence of
 //!   12 or more words with no inner punctuation, or a greeting and sign-off not
-//!   yet laid out ([`is_unlaid_email`], sent with the model's email context).
-//!   A greeting alone is not enough: it made a casual message an email.
+//!   yet laid out ([`is_unlaid_email`]). A greeting alone is not enough: it
+//!   made a casual message an email.
 //! - The guard ([`guard_cleanup`]) puts back the app's own time, number-word
 //!   and digit-grouping style ("6 pm", "ten minutes", "2000") and returns
 //!   `None`, keeping the app's text, when the model added a word the speaker
-//!   never said.
+//!   never said or lowercased a name ("Priya" → "priya").
 //!
-//! Nothing calls these yet: the S1-mini provider path is the next step
-//! (ROADMAP accuracy item 1).
+//! `crate::local_cleanup` calls these around the model.
 
 use once_cell::sync::Lazy;
 use regex::{Captures, Regex};
@@ -106,13 +106,14 @@ pub fn cleanup_reasons(text: &str) -> Vec<&'static str> {
     reasons
 }
 
-/// A greeting and a sign-off on one line: sent with the model's email context.
+/// A greeting and a sign-off on one line, not yet laid out as an email.
 pub fn is_unlaid_email(text: &str) -> bool {
     GREETING.is_match(text) && SIGN_OFF.is_match(text) && !text.contains('\n')
 }
 
 /// The model's text in the app's number and time style, or `None` when the
-/// model added a word the speaker never said (keep the app's text).
+/// model added a word the speaker never said or lowercased a name (keep the
+/// app's text).
 pub fn guard_cleanup(app_text: &str, model_text: &str) -> Option<String> {
     let time_key = |caps: &Captures| {
         (
@@ -168,7 +169,34 @@ pub fn guard_cleanup(app_text: &str, model_text: &str) -> Option<String> {
     let added = words(&out)
         .into_iter()
         .any(|word| !before.contains(&word) && !ALLOWED_ADDED.contains(&word.as_str()));
-    (!added).then_some(out)
+    let lowered_name = names_inside(app_text).iter().any(|name| {
+        let lowered = name.to_lowercase();
+        out.split_whitespace().any(|token| bare(token) == lowered)
+    });
+    (!added && !lowered_name).then_some(out)
+}
+
+/// Capitalized words that do not start a sentence: names the model must keep.
+fn names_inside(text: &str) -> Vec<String> {
+    let mut names = Vec::new();
+    let mut sentence_start = true;
+    for token in text.split_whitespace() {
+        let word = bare(token);
+        let mut chars = word.chars();
+        if !sentence_start
+            && chars.next().is_some_and(char::is_uppercase)
+            && chars.any(char::is_lowercase)
+        {
+            names.push(word.to_string());
+        }
+        sentence_start = token.ends_with(|c| matches!(c, '.' | '?' | '!'));
+    }
+    names
+}
+
+/// A token without the punctuation around it.
+fn bare(token: &str) -> &str {
+    token.trim_matches(|c: char| !c.is_alphanumeric())
 }
 
 fn words(text: &str) -> Vec<String> {
@@ -264,7 +292,7 @@ mod tests {
         ));
     }
 
-    /// S1-mini's house style on the lab's clean clips, put back.
+    /// A cleanup model's house style on the lab's clean clips, put back.
     #[test]
     fn the_app_style_comes_back() {
         for (app, model, expected) in [
@@ -308,6 +336,30 @@ mod tests {
         ] {
             assert_eq!(guard_cleanup(app, model).as_deref(), Some(expected), "{app}");
         }
+    }
+
+    #[test]
+    fn a_lowercased_name_keeps_the_app_text() {
+        assert_eq!(
+            guard_cleanup(
+                "Send it to Priya dacharma@gmail.com",
+                "Send it to priya dacharma@gmail.com."
+            ),
+            None
+        );
+        // A name at the start of a sentence, or kept as written, is fine.
+        assert_eq!(
+            guard_cleanup(
+                "um Priya said the deck is done",
+                "Priya said the deck is done."
+            )
+            .as_deref(),
+            Some("Priya said the deck is done.")
+        );
+        assert_eq!(
+            guard_cleanup("Ask Sam about it um", "Ask Sam about it.").as_deref(),
+            Some("Ask Sam about it.")
+        );
     }
 
     #[test]

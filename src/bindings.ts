@@ -497,6 +497,14 @@ async changeSpokenCorrectionsSetting(enabled: boolean) : Promise<Result<null, st
     else return { status: "error", error: e  as any };
 }
 },
+async changeLocalCleanupSetting(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_local_cleanup_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async changeChineseScriptSetting(script: ChineseScript) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("change_chinese_script_setting", { script }) };
@@ -1346,7 +1354,13 @@ technical_formatting_enabled?: boolean;
  * Explicit spoken repairs within one recording ("7 pm. Sorry, 6 pm.");
  * off unless turned on.
  */
-spoken_corrections_enabled?: boolean; roman_hinglish_enabled?: boolean; preload_model?: boolean; prefer_batch_transcription?: boolean; early_chunk_recognition?: boolean;
+spoken_corrections_enabled?: boolean; 
+/**
+ * Messy dictation (fillers, restarts, run-ons) cleaned by Spokenly
+ * Cleanup 1 on a loopback llama.cpp server (`local_cleanup.rs`). Off by
+ * default and in the test profile.
+ */
+local_cleanup_enabled?: boolean; roman_hinglish_enabled?: boolean; preload_model?: boolean; prefer_batch_transcription?: boolean; early_chunk_recognition?: boolean;
 /**
  * Internal settings schema marker for one-time migrations. Fresh installs
  * start at the current version; existing stores missing this key are

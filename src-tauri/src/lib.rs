@@ -14,6 +14,7 @@ pub mod engine_supervisor;
 mod helpers;
 mod input;
 mod llm_client;
+mod local_cleanup;
 mod managers;
 mod memory;
 mod overlay;
@@ -727,6 +728,7 @@ pub fn run(cli_args: CliArgs) {
             shortcut::change_filler_word_removal_enabled_setting,
             shortcut::change_technical_formatting_setting,
             shortcut::change_spoken_corrections_setting,
+            shortcut::change_local_cleanup_setting,
             shortcut::change_chinese_script_setting,
             shortcut::change_app_language_setting,
             shortcut::change_keyboard_implementation_setting,
