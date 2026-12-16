@@ -63,6 +63,13 @@ already a dependency, has a streaming Sortformer diarizer (`DiarizeStream`), the
 for the lab comparison. Next: Akshat's first live meeting test (an installed build), then the
 diarization and selected-text edit lab comparisons.
 
+**Iteration 90 (features):** meetings capture the microphone chosen in Settings, matched by
+name, falling back to the default (tested by name and with a missing name on the Snapdragon
+laptop); and the lab's diarization check, `--diarize-file <WAV> --diarizer <GGUF>`
+(`meeting/diarize.rs`), which prints Sortformer's speaker turns offline and as a live stream at
+low and high latency, with compute time and lag, never text. Next: the lab comparison on
+synthetic multi-voice calls with that command, then speakers in meetings if it beats "Others".
+
 ## Completed iterations
 
 1. **Iteration 1** (`73231575`, CI green: code quality, Rust tests, Playwright): Dictionary page

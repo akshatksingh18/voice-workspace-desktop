@@ -95,6 +95,7 @@ mod silero;
 mod smoothed;
 
 pub use earshot::EarshotVad;
+pub(crate) use silero::init_cpu_backends;
 pub use silero::SileroVad;
 pub use smoothed::SmoothedVad;
 

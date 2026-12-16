@@ -3,6 +3,7 @@
 //! runs one meeting. `plans/meeting-notes.md` owns the design.
 
 pub mod blocks;
+pub mod diarize;
 pub mod runtime;
 pub mod segmenter;
 pub mod session;

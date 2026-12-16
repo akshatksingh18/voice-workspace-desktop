@@ -440,6 +440,16 @@ mod headless_guard_tests {
 fn run_headless_transcription(app: &AppHandle, args: &CliArgs) -> i32 {
     use std::time::Instant;
 
+    // --diarize-file: the lab's speaker-turn check. It loads its own diarizer
+    // file and never touches the transcription model.
+    if let Some(wav) = &args.diarize_file {
+        let Some(model) = &args.diarizer else {
+            eprintln!("--diarize-file needs --diarizer <GGUF>");
+            return 2;
+        };
+        return crate::meeting::diarize::run_file(wav, model);
+    }
+
     // --list-devices: print registered compute devices (with indices) and exit.
     // Useful on multi-GPU machines to discover the index for --device-index.
     if args.list_devices {
@@ -893,8 +903,10 @@ pub fn run(cli_args: CliArgs) {
 
     // The headless path must run as its own instance (see the single-instance
     // note below), not forward to an already-running app.
-    let headless_mode =
-        cli_args.transcribe_file.is_some() || cli_args.list_devices || cli_args.list_models;
+    let headless_mode = cli_args.transcribe_file.is_some()
+        || cli_args.diarize_file.is_some()
+        || cli_args.list_devices
+        || cli_args.list_models;
 
     #[allow(unused_mut)]
     let mut builder = tauri::Builder::default()

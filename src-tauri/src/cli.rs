@@ -67,4 +67,15 @@ pub struct CliArgs {
     /// Suppress transcript text in benchmark output (timings only).
     #[arg(long)]
     pub stats_only: bool,
+
+    /// Lab check: find the speaker turns in this WAV (16 kHz mono) with the
+    /// diarizer given by --diarizer and exit. Prints JSON with speaker turns,
+    /// compute time and live lag only, never text. Runs offline and as a live
+    /// stream at low and high latency.
+    #[arg(long, value_name = "WAV")]
+    pub diarize_file: Option<PathBuf>,
+
+    /// Diarizer GGUF file for --diarize-file (a Sortformer model).
+    #[arg(long, value_name = "GGUF")]
+    pub diarizer: Option<PathBuf>,
 }
