@@ -18,16 +18,16 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 78 (polish; `928ca840`, lab `check_messy.py`).** Iteration 79 (features) is next;
-Iteration 81 is polish.
+**Iteration 79 (features; `87aa1e7c`, CI green).** Iteration 80 (features) is next; Iteration 81
+is polish.
 
-1. CI green on `f5c7eb0f`; Rust tests green on `928ca840`.
-2. Market research: no Wispr Flow change since Iteration 77's check.
-3. The punctuation rules share one `sentence_start` helper (no behavior change, Rust tests
-   green), and the lab's `check_messy.py` replaces the hand-run messy-clip loop: it scores the
-   28 clips (handling the expected texts' line breaks), prints only changed texts against a
-   previous run and writes the file the cleanup scripts read; on `bench-77p` it gives 15/28 as
-   before.
+1. CI green on `dafe33b5`; Rust tests green on `87aa1e7c`.
+2. Market research: Wispr Flow's Dec 8 meeting folders and Nov 27 summaries in another language
+   added (meeting-side; nothing new for dictation accuracy or punctuation).
+3. The recognizer's comma after a greeting line ("Hi Sam," before "new line") now stays, as Nano
+   writes a spoken "comma" itself; no comma is added when none was written (lab F91). Nano
+   formatting 239/254 → 241/254 (F88 on both voices); Parakeet 243/254 and messy clips 15/28
+   unchanged. A first version that always added the comma broke F91 and was narrowed.
 4. Still waiting for Akshat: slimming features.md (46.4 KB against 20 KB) and the lab's setup.md
    (18.5 KB against 15 KB) as area cleanups; architecture.md's source-review date stays.
 
@@ -303,6 +303,8 @@ Iteration 81 is polish.
     "fine" and weekdays, starts at "I think" plus a pronoun or a closing "what do you think", and
     accepts a noun subject before "good"/"fine". Messy clips 14/28 → 15/28 (M06); formatting
     unchanged.
+78. **Iteration 78** (polish; `928ca840`, lab `c651e65`): one `sentence_start` helper for the
+    punctuation rules, and the lab's `check_messy.py` in place of the hand-run messy-clip loop.
 
 ## Backlog
 

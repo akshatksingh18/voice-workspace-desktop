@@ -182,7 +182,8 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     as Wispr says spoken marks override automatic ones (`1d6196a5`), and a comma spoken just
     before "new line" or another layout command is kept ("Hi Sam comma new line thanks" → "Hi
     Sam,", then "Thanks" on the next line; `81845b25`), where the recognizer's own comma there is
-    dropped.
+    dropped, except after a greeting line at the start ("Hi Sam,"; `87aa1e7c`), because Nano
+    writes a spoken "comma" itself; none is added when none was written.
   - _Evidence:_ on the lab's 254 spoken-formatting clips (`check_formatting.py`, synthetic speech)
     the `5d4c4adc` ARM64 build writes 244 as expected (243 on `b0d2ed7d`, where a misheard
     address gains its period and an old wrong-word alternate no longer covers it; 239 with Cohere
