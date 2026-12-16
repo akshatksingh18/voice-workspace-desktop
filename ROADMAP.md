@@ -18,15 +18,15 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 73 (features; `4c04cd49`).** Iteration 74 (features) is next; Iteration 75 is
-polish.
+**Iteration 74 (features; `3893c9e5`).** Iteration 75 (polish) is next.
 
-1. CI green on `614d86d5`; Rust tests and the ARM64 build green on `4c04cd49`.
-2. Market research: unchanged since Iteration 72's check.
-3. Clause punctuation from the messy clips: an opening "If/When/Once/Unless/As soon as" clause
-   gets a comma before a pronoun-and-modal main clause (93 of 133 such book clauses have it, the
-   rest read as well with one), and a clause-joining "otherwise" starts a sentence. Messy clips
-   with the rules alone 10/28 → 12/28; formatting Parakeet 243 and Nano 239 with every text
+1. CI green on `5bc35a7c`; Rust tests and the ARM64 build green on `3893c9e5`.
+2. Market research: no Wispr Flow change since Iteration 72's check (Canto-2 and the December
+   seat split are already recorded).
+3. A phrase said twice in a row ("we need to we need to finish") keeps one copy when it ends on a
+   word that cannot end a thought; it changes none of 43,164 book sentences and, among the lab's
+   outputs, only messy clip M02 (still not exact: its "So basically" is a filler). Messy clips
+   with the rules alone stay 12/28; formatting Parakeet 243 and Nano 239 with every text
    unchanged.
 4. Still waiting for Akshat: slimming features.md (44.7 KB against 20 KB) as an area cleanup.
 
@@ -285,6 +285,10 @@ polish.
 72. **Iteration 72** (polish; `614d86d5`): the docs budget check's history flags fixed
     (CLAUDE.md Status in two lines, snippet date formats, the Notes live-test date moved to the
     lab); architecture.md's source-review date stays.
+73. **Iteration 73** (features; `4c04cd49`, CI green): an opening "If/When/Once/Unless/As soon
+    as" clause gets a comma before a pronoun-and-modal main clause (93 of 133 such book clauses
+    have it), and a clause-joining "otherwise" starts a sentence. Messy clips with the rules alone
+    10/28 → 12/28; formatting Parakeet 243 and Nano 239 with every text unchanged.
 
 ## Backlog
 

@@ -270,6 +270,11 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     condition it changed none of them (two book sentences without it). When the recognizer
     capitalizes the restart ("Let's meet at the Let's Meet in the lobby"), the repeated words keep
     the abandoned start's lowercase spelling (`97deb434`; messy clip M05, both voices).
+  - _Repeated phrases_ (`3893c9e5`): a two-to-four-word phrase said twice in a row that ends on a
+    word that cannot end a thought keeps one copy ("we need to we need to finish" → "we need to
+    finish", "one of the one of the"); a two-word phrase must start with a small word, and "the
+    the", "from time to time to see", "Turn it on turn it on now" and "round and round" stay. It
+    changes none of the 43,164 book sentences; among the lab's outputs only messy clip M02.
   - _What stays:_ any other cue with no comma after it ("Sorry I missed your call"), a cue before
     something else, a question before the repair, and look-alikes such as "I actually enjoyed the
     talk", "Wait for the build", "No, thanks" and "I'll scratch that idea".
