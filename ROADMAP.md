@@ -18,19 +18,17 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 77 (features; `359aca82`, test fixed in `3e66892c`).** Iteration 78 (polish) is
-next.
+**Iteration 78 (polish; `928ca840`, lab `check_messy.py`).** Iteration 79 (features) is next;
+Iteration 81 is polish.
 
-1. CI green on `6a526206`; Rust tests and the ARM64 build green on `3e66892c`/`359aca82`.
-2. Market research: no Wispr Flow change since Iteration 76 (Notetaker on iOS, Canto-2 and dark
-   mode are already recorded).
-3. The run-on split widened: "good", "fine", "great" and weekdays end a thought, "I think" and a
-   pronoun or a closing "what do you think" start the new sentence, a noun subject ("The
-   results") counts before "good"/"fine"/"ready", and the rule runs again on its own result. No
-   book sentence changes; among the lab's outputs only messy clips M06 and M09. Messy clips with
-   the rules alone 14/28 → 15/28 (M06-Zira); formatting Parakeet 243 and Nano 239 with every
-   text unchanged.
-4. Still waiting for Akshat: slimming features.md (45.7 KB against 20 KB) and the lab's setup.md
+1. CI green on `f5c7eb0f`; Rust tests green on `928ca840`.
+2. Market research: no Wispr Flow change since Iteration 77's check.
+3. The punctuation rules share one `sentence_start` helper (no behavior change, Rust tests
+   green), and the lab's `check_messy.py` replaces the hand-run messy-clip loop: it scores the
+   28 clips (handling the expected texts' line breaks), prints only changed texts against a
+   previous run and writes the file the cleanup scripts read; on `bench-77p` it gives 15/28 as
+   before.
+4. Still waiting for Akshat: slimming features.md (46.4 KB against 20 KB) and the lab's setup.md
    (18.5 KB against 15 KB) as area cleanups; architecture.md's source-review date stays.
 
 ## Completed iterations
@@ -301,6 +299,10 @@ next.
 76. **Iteration 76** (features; `b4ac8701`, CI green): a clause that runs on after a word that
     ends a thought ("late", "today", "done", …) starts a sentence before "there's", "it's",
     "I'm" and like contractions. Messy clips 12/28 → 14/28 (M09); formatting unchanged.
+77. **Iteration 77** (features; `359aca82`, CI green): the run-on split also follows "good",
+    "fine" and weekdays, starts at "I think" plus a pronoun or a closing "what do you think", and
+    accepts a noun subject before "good"/"fine". Messy clips 14/28 → 15/28 (M06); formatting
+    unchanged.
 
 ## Backlog
 
