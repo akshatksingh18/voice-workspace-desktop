@@ -418,6 +418,10 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   sentence ("send it by Friday, thanks") and "Hi Sam, … Thanks, Sam." (which thanks the reader,
   kept on one line) are handled as written. Lab F125–F130 (12 synthetic clips, two that stay):
   12/12 on the `5d4c4adc` ARM64 build; the email-app path is covered by Rust tests only.
+  - _Names after a greeting or sign-off_ (`3bd65ef3`, English, on with or without technical
+    formatting): a name the recognizer wrote in lowercase right after "Hi", "Dear" or "Thanks,",
+    or after a closing sign-off, gets its capital ("Thanks, priya!" → "Thanks, Priya!"); a
+    common English word ("Hi everyone", "Thanks, guys") or a word such as "bro" or "lol" stays.
 - **Spoken layout (v0.12.2 and later; not live-tested; part of the technical formatter):**
   "new line", "new paragraph" and "bullet point" (or "new bullet") become a line break, a blank
   line and a "- " list item. The recognizer's commas and periods around the command are dropped,

@@ -18,15 +18,16 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 81 (polish; `54501bc1`, CI green).** Iteration 82 (features) is next; Iteration 84
+**Iteration 82 (features; `3bd65ef3`, CI green).** Iteration 83 (features) is next; Iteration 84
 is polish.
 
-1. CI green on `327a481b`; Rust tests green on `54501bc1`.
+1. CI green on `feb00500`; Rust tests green on `3bd65ef3`.
 2. Market research: no Wispr Flow change since Iteration 79's check.
-3. The email layout and the spoken layout share one pattern for the people a greeting names
-   (`GREETED` in `email_layout.rs`), so the greeting-line comma (Iteration 79) and the email
-   layout recognize the same greetings.
-4. Docs budgets: only features.md (46.6 KB against 20 KB) and the lab's setup.md (18.5 KB
+3. A lowercase name after an opening greeting or "Thanks," or after a closing sign-off gets its
+   capital ("Thanks, priya!" → "Thanks, Priya!"); common English words and a short list of
+   informal words ("bro", "lol") stay. Parakeet formatting 244/254 → 245/254 (F09-Zira); Nano
+   242/254 and messy clips 15/28 unchanged; no book greeting or sign-off is miscapitalized.
+4. Docs budgets: only features.md (46.9 KB against 20 KB) and the lab's setup.md (18.5 KB
    against 15 KB) are over, both waiting for Akshat as area cleanups; architecture.md's
    source-review date stays.
 
@@ -310,6 +311,8 @@ is polish.
 80. **Iteration 80** (features; `073074a0`, CI green): "type script", "java script", "git hub"
     and "git lab" get their developer casing ("which type script" stays). Formatting +1 on each
     model (F121): Parakeet 244/254, Nano 242/254.
+81. **Iteration 81** (polish; `54501bc1`): the email and spoken layouts share one pattern for
+    the people a greeting names (`GREETED`).
 
 ## Backlog
 
