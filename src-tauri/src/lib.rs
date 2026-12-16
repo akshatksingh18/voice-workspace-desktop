@@ -18,6 +18,7 @@ mod local_cleanup;
 mod local_cleanup_install;
 mod local_cleanup_server;
 mod managers;
+mod meeting;
 mod memory;
 mod overlay;
 mod paste_tx;
