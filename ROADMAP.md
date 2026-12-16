@@ -18,17 +18,15 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 74 (features; `3893c9e5`).** Iteration 75 (polish) is next.
+**Iteration 75 (polish).** Iteration 76 (features) is next; Iteration 78 is polish.
 
-1. CI green on `5bc35a7c`; Rust tests and the ARM64 build green on `3893c9e5`.
-2. Market research: no Wispr Flow change since Iteration 72's check (Canto-2 and the December
-   seat split are already recorded).
-3. A phrase said twice in a row ("we need to we need to finish") keeps one copy when it ends on a
-   word that cannot end a thought; it changes none of 43,164 book sentences and, among the lab's
-   outputs, only messy clip M02 (still not exact: its "So basically" is a filler). Messy clips
-   with the rules alone stay 12/28; formatting Parakeet 243 and Nano 239 with every text
-   unchanged.
-4. Still waiting for Akshat: slimming features.md (44.7 KB against 20 KB) as an area cleanup.
+1. CI green on `3893c9e5` (Rust tests, ARM64 build) and `5f107bda`.
+2. Market research: no Wispr Flow change since Iteration 74's check.
+3. The docs budget check's lab flags fixed: the lab's and its scripts' Status lines cut to two
+   lines, a release run ID dropped from setup.md and its growing bench-copy list replaced by the
+   naming pattern.
+4. Still waiting for Akshat: slimming features.md (45.7 KB against 20 KB) and the lab's setup.md
+   (18.5 KB against 15 KB) as area cleanups; architecture.md's source-review date stays.
 
 ## Completed iterations
 
@@ -289,6 +287,10 @@ discussions, competitors, their architecture, new local models), then pick the b
     as" clause gets a comma before a pronoun-and-modal main clause (93 of 133 such book clauses
     have it), and a clause-joining "otherwise" starts a sentence. Messy clips with the rules alone
     10/28 → 12/28; formatting Parakeet 243 and Nano 239 with every text unchanged.
+74. **Iteration 74** (features; `3893c9e5`, CI green): a phrase said twice in a row ending on a
+    word that cannot end a thought keeps one copy ("we need to we need to finish"); no book
+    sentence changes, only messy clip M02 (still inexact for its filler). Messy clips 12/28;
+    formatting unchanged.
 
 ## Backlog
 
