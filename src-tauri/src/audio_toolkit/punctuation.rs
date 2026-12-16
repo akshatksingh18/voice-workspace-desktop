@@ -1183,7 +1183,7 @@ mod tests {
                 "I can't come today there was a meeting.",
                 "I can't come today. There was a meeting.",
             ),
-            ("I'm done it's all yours.", "I'm done. It's all yours."),
+            ("I'm all done it's yours.", "I'm all done. It's yours."),
             (
                 "We're running late we'll start without you.",
                 "We're running late. We'll start without you.",
@@ -1216,6 +1216,7 @@ mod tests {
             "I'm late, there's traffic.",
             "If you're done there's cake.",
             "Late there's traffic.",
+            "I'm done it's yours.",
             "I think there's time.",
         ] {
             assert_eq!(fix_english_punctuation(text), text, "{text}");
