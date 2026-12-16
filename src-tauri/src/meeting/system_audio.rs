@@ -1,0 +1,273 @@
+//! System audio for meetings: what the computer plays (everyone else on the
+//! call), captured on Windows through WASAPI loopback on the default output
+//! device, without a meeting bot and without a virtual audio driver.
+//!
+//! Capture runs on its own thread, which owns the cpal stream, and hands out
+//! 16 kHz mono chunks; the transcriber and the level meter read those. Stopping
+//! ends the thread and the stream. Nothing is written to disk here.
+
+use std::sync::mpsc::Sender;
+
+/// The rate the speech engines take.
+pub const TARGET_RATE: u32 = 16_000;
+
+/// Interleaved device audio to 16 kHz mono: channels are averaged, then each
+/// output sample is the mean of the input samples it covers (a box filter,
+/// enough to keep speech clean when going down from 44.1 or 48 kHz).
+#[derive(Debug)]
+pub struct Downsampler {
+    channels: usize,
+    /// Input samples per output sample.
+    step: f64,
+    /// How far into the current output sample's window we are, in input samples.
+    filled: f64,
+    sum: f64,
+    count: f64,
+}
+
+impl Downsampler {
+    pub fn new(input_rate: u32, channels: u16) -> Self {
+        Self {
+            channels: usize::from(channels.max(1)),
+            step: f64::from(input_rate.max(1)) / f64::from(TARGET_RATE),
+            filled: 0.0,
+            sum: 0.0,
+            count: 0.0,
+        }
+    }
+
+    pub fn push(&mut self, interleaved: &[f32], out: &mut Vec<f32>) {
+        for frame in interleaved.chunks(self.channels) {
+            let mono = frame.iter().map(|&s| f64::from(s)).sum::<f64>() / frame.len() as f64;
+            if self.step <= 1.0 {
+                // Already at or below 16 kHz: pass through (upsampling is not
+                // needed for any real output device).
+                out.push(mono as f32);
+                continue;
+            }
+            let room = self.step - self.filled;
+            if room > 1.0 {
+                self.sum += mono;
+                self.count += 1.0;
+                self.filled += 1.0;
+            } else {
+                // This input sample straddles the window's end: its share
+                // before the end closes this output sample, the rest opens the next.
+                self.sum += mono * room;
+                self.count += room;
+                out.push((self.sum / self.count) as f32);
+                let rest = 1.0 - room;
+                self.sum = mono * rest;
+                self.count = rest;
+                self.filled = rest;
+            }
+        }
+    }
+}
+
+/// Root-mean-square level of a chunk, 0.0–1.0, for the meter.
+pub fn level(samples: &[f32]) -> f32 {
+    if samples.is_empty() {
+        return 0.0;
+    }
+    let power = samples.iter().map(|s| s * s).sum::<f32>() / samples.len() as f32;
+    power.sqrt().min(1.0)
+}
+
+/// Why system audio could not be captured, in words the app can show.
+#[derive(Debug)]
+pub struct CaptureError(pub String);
+
+impl std::fmt::Display for CaptureError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for CaptureError {}
+
+/// What the capture thread sends.
+#[derive(Debug)]
+pub enum CaptureEvent {
+    Audio(Vec<f32>),
+    /// A buffer underrun or overrun: a few milliseconds may be missing, and
+    /// capture goes on. Loopback reports these when playback starts or stops.
+    Glitch,
+    /// The default output changed (headphones plugged in); capture follows it.
+    Rerouted,
+    /// Capture stopped; the reason is for the user.
+    Failed(String),
+}
+
+#[cfg(windows)]
+pub use windows_capture::SystemAudio;
+
+#[cfg(windows)]
+mod windows_capture {
+    use super::*;
+    use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+    use std::sync::mpsc;
+    use std::thread::JoinHandle;
+
+    /// A running loopback capture; dropping it stops the capture.
+    pub struct SystemAudio {
+        stop: Option<mpsc::Sender<()>>,
+        thread: Option<JoinHandle<()>>,
+        pub device_name: String,
+    }
+
+    impl SystemAudio {
+        /// Starts capturing the default output device and sends 16 kHz mono
+        /// chunks to `events` until stopped.
+        pub fn start(events: Sender<CaptureEvent>) -> Result<Self, CaptureError> {
+            let (ready_tx, ready_rx) = mpsc::channel::<Result<String, CaptureError>>();
+            let (stop_tx, stop_rx) = mpsc::channel::<()>();
+            let thread = std::thread::Builder::new()
+                .name("meeting-system-audio".into())
+                .spawn(move || {
+                    let stream = match open(events) {
+                        Ok((stream, name)) => {
+                            let _ = ready_tx.send(Ok(name));
+                            stream
+                        }
+                        Err(error) => {
+                            let _ = ready_tx.send(Err(error));
+                            return;
+                        }
+                    };
+                    // Held until Stop; the stream ends when it is dropped here.
+                    let _ = stop_rx.recv();
+                    drop(stream);
+                })
+                .map_err(|e| CaptureError(format!("Could not start system audio: {e}")))?;
+            let device_name = ready_rx
+                .recv()
+                .map_err(|_| CaptureError("System audio stopped while starting".into()))??;
+            Ok(Self {
+                stop: Some(stop_tx),
+                thread: Some(thread),
+                device_name,
+            })
+        }
+
+        pub fn stop(mut self) {
+            self.finish();
+        }
+
+        fn finish(&mut self) {
+            if let Some(stop) = self.stop.take() {
+                let _ = stop.send(());
+            }
+            if let Some(thread) = self.thread.take() {
+                let _ = thread.join();
+            }
+        }
+    }
+
+    impl Drop for SystemAudio {
+        fn drop(&mut self) {
+            self.finish();
+        }
+    }
+
+    fn open(events: Sender<CaptureEvent>) -> Result<(cpal::Stream, String), CaptureError> {
+        let host = cpal::default_host();
+        let device = host.default_output_device().ok_or_else(|| {
+            CaptureError("No speakers or headphones are set as the default output".into())
+        })?;
+        let name = device
+            .description()
+            .map(|d| d.name().to_string())
+            .unwrap_or_else(|_| "Default output".to_string());
+        let supported = device
+            .default_output_config()
+            .map_err(|e| CaptureError(format!("Could not read the output format: {e}")))?;
+        let config: cpal::StreamConfig = supported.config();
+        let mut downsampler = Downsampler::new(config.sample_rate, config.channels);
+        let audio_events = events.clone();
+        let on_error = move |error: cpal::Error| {
+            let event = match error.kind() {
+                cpal::ErrorKind::Xrun => CaptureEvent::Glitch,
+                cpal::ErrorKind::DeviceChanged => CaptureEvent::Rerouted,
+                _ => CaptureEvent::Failed(error.to_string()),
+            };
+            let _ = events.send(event);
+        };
+        let stream = match supported.sample_format() {
+            cpal::SampleFormat::F32 => device.build_input_stream(
+                config,
+                move |data: &[f32], _: &cpal::InputCallbackInfo| {
+                    let mut out = Vec::with_capacity(data.len() / 2);
+                    downsampler.push(data, &mut out);
+                    if !out.is_empty() {
+                        let _ = audio_events.send(CaptureEvent::Audio(out));
+                    }
+                },
+                on_error,
+                None,
+            ),
+            cpal::SampleFormat::I16 => device.build_input_stream(
+                config,
+                move |data: &[i16], _: &cpal::InputCallbackInfo| {
+                    let floats: Vec<f32> = data.iter().map(|&s| f32::from(s) / 32_768.0).collect();
+                    let mut out = Vec::with_capacity(floats.len() / 2);
+                    downsampler.push(&floats, &mut out);
+                    if !out.is_empty() {
+                        let _ = audio_events.send(CaptureEvent::Audio(out));
+                    }
+                },
+                on_error,
+                None,
+            ),
+            other => {
+                return Err(CaptureError(format!(
+                    "The output uses an audio format this app cannot read yet ({other})"
+                )))
+            }
+        }
+        .map_err(|e| CaptureError(format!("Could not capture system audio: {e}")))?;
+        stream
+            .play()
+            .map_err(|e| CaptureError(format!("Could not start system audio: {e}")))?;
+        Ok((stream, name))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stereo_48k_becomes_a_third_as_many_mono_samples() {
+        let mut down = Downsampler::new(48_000, 2);
+        let input: Vec<f32> = (0..48_000).flat_map(|_| [0.5_f32, -0.5]).collect();
+        let mut out = Vec::new();
+        down.push(&input, &mut out);
+        assert!((15_999..=16_000).contains(&out.len()), "{}", out.len());
+        assert!(out.iter().all(|s| s.abs() < 1e-6), "left and right cancel");
+    }
+
+    #[test]
+    fn rates_that_do_not_divide_evenly_keep_the_level_and_the_length() {
+        let mut down = Downsampler::new(44_100, 1);
+        let mut out = Vec::new();
+        for _ in 0..10 {
+            down.push(&vec![0.25_f32; 4_410], &mut out);
+        }
+        assert!((15_999..=16_001).contains(&out.len()), "{}", out.len());
+        assert!(out.iter().all(|s| (s - 0.25).abs() < 1e-4));
+    }
+
+    #[test]
+    fn a_tone_keeps_its_loudness() {
+        let mut down = Downsampler::new(48_000, 1);
+        let tone: Vec<f32> = (0..48_000)
+            .map(|i| (i as f32 * 2.0 * std::f32::consts::PI * 300.0 / 48_000.0).sin() * 0.5)
+            .collect();
+        let mut out = Vec::new();
+        down.push(&tone, &mut out);
+        let rms = level(&out);
+        assert!((rms - 0.5 / 2f32.sqrt()).abs() < 0.01, "{rms}");
+        assert_eq!(level(&[]), 0.0);
+    }
+}

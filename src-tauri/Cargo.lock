@@ -7417,6 +7417,7 @@ dependencies = [
  "anyhow",
  "chrono",
  "clap",
+ "cpal",
  "earshot",
  "enigo",
  "env_filter",
