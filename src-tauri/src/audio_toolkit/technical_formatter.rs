@@ -138,11 +138,11 @@ static SPOKEN_PATH: Lazy<Regex> = Lazy::new(|| {
 });
 
 /// A first line that greets someone ("Hi Sam", "Dear Priya", "Good morning
-/// team"): a written greeting line ends with a comma, as the one-line email
-/// layout writes it, whether or not the comma was said.
+/// team"). The comma the recognizer writes after it before a layout command
+/// stays, as a recognizer often writes a spoken "comma" itself.
 static GREETING_LINE: Lazy<Regex> = Lazy::new(|| {
     Regex::new(
-        r"^((?:Hi|Hello|Hey|Dear) (?:team|all|everyone|everybody|folks|there|[A-Z][\w'’-]*)(?: (?:and )?[A-Z][\w'’-]*){0,2}|Good (?:morning|afternoon|evening)(?: (?:team|all|everyone|everybody|folks|[A-Z][\w'’-]*))?)\n",
+        r"^((?:Hi|Hello|Hey|Dear) (?:team|all|everyone|everybody|folks|there|[A-Z][\w'’-]*)(?: (?:and )?[A-Z][\w'’-]*){0,2}|Good (?:morning|afternoon|evening)(?: (?:team|all|everyone|everybody|folks|[A-Z][\w'’-]*))?)$",
     )
     .unwrap()
 });
@@ -1156,7 +1156,10 @@ fn format_layout_with(text: &str, keep_commas: bool) -> String {
         if layout.is_prose(&previous, &next_word(text, whole.end())) {
             continue;
         }
-        let before = if keep_commas {
+        let greeting_comma = out.is_empty()
+            && whole.as_str().trim_start().starts_with(',')
+            && GREETING_LINE.is_match(text[last_end..whole.start()].trim());
+        let before = if keep_commas || greeting_comma {
             command.start()
         } else {
             whole.start()
@@ -1174,7 +1177,7 @@ fn format_layout_with(text: &str, keep_commas: bool) -> String {
         out.truncate(out.trim_end().len());
     }
     drop_list_item_period(&mut out);
-    GREETING_LINE.replace(&out, "$1,\n").into_owned()
+    out
 }
 
 pub fn format_technical_terms(text: &str) -> String {
@@ -1636,7 +1639,7 @@ mod tests {
     }
 
     #[test]
-    fn a_greeting_line_ends_with_a_comma() {
+    fn a_greeting_line_keeps_its_comma() {
         // Lab F88 (the recognizer wrote the spoken "comma" itself).
         for (spoken, written) in [
             (
@@ -1644,24 +1647,21 @@ mod tests {
                 "Hi Sam,\nThanks for the update.",
             ),
             (
-                "Hi Sam new line thanks for the update.",
-                "Hi Sam,\nThanks for the update.",
-            ),
-            (
-                "Dear Priya and Sam new paragraph the draft is attached.",
+                "Dear Priya and Sam, new paragraph the draft is attached.",
                 "Dear Priya and Sam,\n\nThe draft is attached.",
             ),
             (
-                "Good morning team new line the build is green.",
+                "Good morning team, new line the build is green.",
                 "Good morning team,\nThe build is green.",
             ),
-            ("Hello new line iPhone works.", "Hello\niPhone works."),
+            // Lab F91: no comma said or written, none added.
             (
-                "Hi everyone new line the build is green.",
-                "Hi everyone,\nThe build is green.",
+                "Dear team new line the release is ready.",
+                "Dear team\nThe release is ready.",
             ),
+            ("Hello, new line iPhone works.", "Hello\niPhone works."),
             (
-                "Buy milk new line hi Sam new line call mom.",
+                "Buy milk, new line hi Sam, new line call mom.",
                 "Buy milk\nHi Sam\nCall mom.",
             ),
         ] {

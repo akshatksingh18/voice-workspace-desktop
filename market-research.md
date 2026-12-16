@@ -69,7 +69,9 @@ comparable with Voice Arena's.
 - Hands-free by double-tapping push-to-talk; Mouse Flow (mouse buttons); rebindable cancel and
   Enter; dark mode; Notetaker (bot-free meetings, Mac Aug, Windows Sep, iOS Nov). December
   changelog: iOS Continuous Dictation (off by default, ends when the app closes) and Notetaker
-  summaries that separate what was decided from what was discussed; Dec 3, a Cloud Sync control
+  summaries that separate what was decided from what was discussed; Dec 8, meetings filed into
+  folders by asking in Ask Anything; Nov 27, a summary regenerated in another language (Mac,
+  Windows); Dec 3, a Cloud Sync control
   for whether transcripts and audio are stored on Wispr's servers (this app stores nothing off
   the device); Dec 1 (PricingSaaS), MCP and app connectors added to Pro and the Growth seat split
   into $18 Limited and $26 Full; no dictation-accuracy, punctuation or Backtrack entries since
