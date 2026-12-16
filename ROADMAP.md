@@ -18,16 +18,17 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 72 (polish).** Iteration 73 (features) is next.
+**Iteration 73 (features; `4c04cd49`).** Iteration 74 (features) is next; Iteration 75 is
+polish.
 
-1. CI green on `b0d2ed7d` and `724d1e8b`.
-2. Market research: no newer Wispr Flow, Superwhisper, Aqua Voice or Willow changes than those
-   recorded.
-3. The docs budget check's history flags fixed: CLAUDE.md's Status is two lines, features.md's
-   snippet date examples are formats, and the Notes live-test date moved to the lab's
-   performance.md. architecture.md's review date stays (a source-verification date).
-4. Left: features.md is 44.7 KB against its 20 KB budget; slimming it without loss is an area
-   cleanup that needs Akshat's yes, so it waits for him.
+1. CI green on `614d86d5`; Rust tests and the ARM64 build green on `4c04cd49`.
+2. Market research: unchanged since Iteration 72's check.
+3. Clause punctuation from the messy clips: an opening "If/When/Once/Unless/As soon as" clause
+   gets a comma before a pronoun-and-modal main clause (93 of 133 such book clauses have it, the
+   rest read as well with one), and a clause-joining "otherwise" starts a sentence. Messy clips
+   with the rules alone 10/28 → 12/28; formatting Parakeet 243 and Nano 239 with every text
+   unchanged.
+4. Still waiting for Akshat: slimming features.md (44.7 KB against 20 KB) as an area cleanup.
 
 ## Completed iterations
 
@@ -281,6 +282,9 @@ discussions, competitors, their architecture, new local models), then pick the b
     places in eight public-domain books), an email address at the end gets the final period.
     Messy clips with the rules alone 7/28 → 10/28; formatting Parakeet 243/254 (an old
     wrong-word alternate removed), Nano 239.
+72. **Iteration 72** (polish; `614d86d5`): the docs budget check's history flags fixed
+    (CLAUDE.md Status in two lines, snippet date formats, the Notes live-test date moved to the
+    lab); architecture.md's source-review date stays.
 
 ## Backlog
 
@@ -289,7 +293,7 @@ discussions, competitors, their architecture, new local models), then pick the b
 1. Local cleanup model for messy speech (Akshat chose it as the main item after email layout).
    Lab-proven design (Iterations 53, 56 and 61): Spokenly Cleanup 1 (Apache-2.0, 639 MB GGUF)
    behind a messy-text gate and a format guard, 17/28 messy clips exact against 7/28 for the
-   rules then (10/28 for the rules since Iteration 71), no clean text changed, and about 0.57 s on the Snapdragon CPU only when the gate fires.
+   rules then (12/28 for the rules since Iteration 73), no clean text changed, and about 0.57 s on the Snapdragon CPU only when the gate fires.
    It replaced S1-mini (same 17/28, more clean-text rewrites, extra naming term); Quill 0.8B and
    2B scored lower (Iteration 59). Its `before:` key later gives cursor-aware continuation.
    Steps:
