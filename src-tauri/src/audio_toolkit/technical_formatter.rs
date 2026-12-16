@@ -137,6 +137,16 @@ static SPOKEN_PATH: Lazy<Regex> = Lazy::new(|| {
     .unwrap()
 });
 
+/// A first line that greets someone ("Hi Sam", "Dear Priya", "Good morning
+/// team"): a written greeting line ends with a comma, as the one-line email
+/// layout writes it, whether or not the comma was said.
+static GREETING_LINE: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(
+        r"^((?:Hi|Hello|Hey|Dear) (?:team|all|everyone|everybody|folks|there|[A-Z][\w'’-]*)(?: (?:and )?[A-Z][\w'’-]*){0,2}|Good (?:morning|afternoon|evening)(?: (?:team|all|everyone|everybody|folks|[A-Z][\w'’-]*))?)\n",
+    )
+    .unwrap()
+});
+
 /// A spoken layout command with the punctuation the recognizer puts around it
 /// ("milk, new line, call" or "Milk. New line. Call"). A comma or semicolon
 /// before it goes with it; a period before it stays with the sentence.
@@ -1164,7 +1174,7 @@ fn format_layout_with(text: &str, keep_commas: bool) -> String {
         out.truncate(out.trim_end().len());
     }
     drop_list_item_period(&mut out);
-    out
+    GREETING_LINE.replace(&out, "$1,\n").into_owned()
 }
 
 pub fn format_technical_terms(text: &str) -> String {
@@ -1611,7 +1621,7 @@ mod tests {
             ("Buy milk, new line, call mom.", "Buy milk\nCall mom."),
             (
                 "Dear Sam, new paragraph. Thanks for the notes.",
-                "Dear Sam\n\nThanks for the notes.",
+                "Dear Sam,\n\nThanks for the notes.",
             ),
             (
                 "Done. New line, new line. Next part.",
@@ -1626,14 +1636,48 @@ mod tests {
     }
 
     #[test]
+    fn a_greeting_line_ends_with_a_comma() {
+        // Lab F88 (the recognizer wrote the spoken "comma" itself).
+        for (spoken, written) in [
+            (
+                "Hi Sam, new line thanks for the update.",
+                "Hi Sam,\nThanks for the update.",
+            ),
+            (
+                "Hi Sam new line thanks for the update.",
+                "Hi Sam,\nThanks for the update.",
+            ),
+            (
+                "Dear Priya and Sam new paragraph the draft is attached.",
+                "Dear Priya and Sam,\n\nThe draft is attached.",
+            ),
+            (
+                "Good morning team new line the build is green.",
+                "Good morning team,\nThe build is green.",
+            ),
+            ("Hello new line iPhone works.", "Hello\niPhone works."),
+            (
+                "Hi everyone new line the build is green.",
+                "Hi everyone,\nThe build is green.",
+            ),
+            (
+                "Buy milk new line hi Sam new line call mom.",
+                "Buy milk\nHi Sam\nCall mom.",
+            ),
+        ] {
+            assert_eq!(format_layout(spoken), written, "{spoken}");
+        }
+    }
+
+    #[test]
     fn a_spoken_comma_before_a_layout_command_stays() {
         assert_eq!(
             apply_technical_formatting_with("Hi Sam, new line thanks for the update.", true),
             "Hi Sam,\nThanks for the update."
         );
         assert_eq!(
-            apply_technical_formatting_with("Hi Sam, new line thanks for the update.", false),
-            "Hi Sam\nThanks for the update."
+            apply_technical_formatting_with("Sam said, new line thanks for the update.", false),
+            "Sam said\nThanks for the update."
         );
         assert_eq!(
             layout_command_starts("Hi new line there. Start a new line of cars."),
