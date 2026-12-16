@@ -1321,6 +1321,100 @@ async exportAllNotes() : Promise<Result<number | null, string>> {
 }
 },
 /**
+ * Starts transcribing a meeting from the microphone, system audio or both.
+ * An empty title becomes the start time.
+ */
+async startMeeting(title: string, microphone: boolean, systemAudio: boolean) : Promise<Result<Meeting, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("start_meeting", { title, microphone, systemAudio }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async pauseMeeting(paused: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("pause_meeting", { paused }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Stops the meeting; returns once the speech already heard is transcribed.
+ */
+async stopMeeting() : Promise<Result<Meeting, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("stop_meeting") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async currentMeeting() : Promise<Result<MeetingStatus | null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("current_meeting") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async listMeetings(search: string | null, offset: number, limit: number) : Promise<Result<MeetingPage, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_meetings", { search, offset, limit }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getMeeting(id: number) : Promise<Result<MeetingTranscript, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_meeting", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The transcript as plain text (`Name [time]: text`), for copying.
+ */
+async getMeetingText(id: number) : Promise<Result<string, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_meeting_text", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async renameMeeting(id: number, title: string) : Promise<Result<Meeting, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("rename_meeting", { id, title }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Names a speaker ("you", "others", "speaker-1") in one meeting; an empty
+ * name goes back to the default.
+ */
+async nameMeetingSpeaker(meetingId: number, speakerKey: string, name: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("name_meeting_speaker", { meetingId, speakerKey, name }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async deleteMeeting(id: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_meeting", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Checks if the Mac is a laptop by detecting battery presence
  *
  * This uses pmset to check for battery information.
@@ -1341,6 +1435,7 @@ async isLaptop() : Promise<Result<boolean, string>> {
 
 export const events = __makeEvents__<{
 historyUpdatePayload: HistoryUpdatePayload,
+meetingUpdate: MeetingUpdate,
 noteDictatedEvent: NoteDictatedEvent,
 recordingStateEvent: RecordingStateEvent,
 streamPhaseEvent: StreamPhaseEvent,
@@ -1349,6 +1444,7 @@ transcriptionCompleteEvent: TranscriptionCompleteEvent,
 transcriptionJob: TranscriptionJob
 }>({
 historyUpdatePayload: "history-update-payload",
+meetingUpdate: "meeting-update",
 noteDictatedEvent: "note-dictated-event",
 recordingStateEvent: "recording-state-event",
 streamPhaseEvent: "stream-phase-event",
@@ -1602,6 +1698,62 @@ deleted_at: number | null }
 /**
  * Emitted when dictated text was added to a note.
  */
+export type Block = { id: number; source: Source; speaker_key: string; text: string; start_ms: number; end_ms: number; 
+/**
+ * No more words will arrive and none of its text is provisional.
+ */
+is_final: boolean }
+export type BlockChange = 
+/**
+ * The block is new or its text, times or state changed.
+ */
+{ kind: "upsert"; block: Block; version: number } | 
+/**
+ * Everything in the block turned out to be noise; remove it.
+ */
+{ kind: "retract"; id: number; version: number }
+/**
+ * A stretch of a source's audio that is missing from the transcript, shown
+ * rather than hidden.
+ */
+export type Gap = { source: Source; start_ms: number; end_ms: number; reason: string }
+export type Meeting = { id: number; title: string; 
+/**
+ * Milliseconds since the Unix epoch; block times count from here.
+ */
+started_at: number; ended_at: number | null; sources: Source[]; model: string; gaps: Gap[] }
+export type MeetingPage = { meetings: MeetingSummary[]; has_more: boolean }
+/**
+ * The meeting in progress, for a window opened mid-meeting.
+ */
+export type MeetingStatus = { meeting: Meeting; paused: boolean }
+export type MeetingSummary = { id: number; title: string; started_at: number; ended_at: number | null; block_count: number }
+/**
+ * A meeting with its transcript, as the view and Copy read it.
+ */
+export type MeetingTranscript = { meeting: Meeting; blocks: Block[]; 
+/**
+ * Only the speakers the user named; others use their default names.
+ */
+names: Partial<{ [key in string]: string }> }
+export type MeetingUpdate = { meeting_id: number; update: MeetingUpdateKind }
+/**
+ * What changed in the running meeting.
+ */
+export type MeetingUpdateKind = { kind: "block"; change: BlockChange } | { kind: "gap"; gap: Gap } | { kind: "paused"; paused: boolean } | 
+/**
+ * A source's loudness for its meter, 0 to 1, about ten times a second.
+ */
+{ kind: "level"; source: Source; level: number } | 
+/**
+ * The meeting is closed: stopped, or every source failed.
+ */
+{ kind: "ended"; meeting: Meeting }
+/**
+ * Where the audio came from: the microphone (the user) or the computer's
+ * own output (everyone else on the call).
+ */
+export type Source = "mic" | "system"
 export type NoteDictatedEvent = { note: Note }
 /**
  * One dictation into a note: the text as transcribed, before any cleanup, and

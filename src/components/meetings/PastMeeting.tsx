@@ -1,0 +1,139 @@
+/** A finished meeting: read, copy, rename speakers, or delete it. */
+import React, { useCallback, useEffect, useState } from "react";
+import { ArrowLeft, Trash2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
+import { commands, type MeetingTranscript } from "@/bindings";
+import { formatDateTime } from "@/utils/dateFormat";
+import { Alert } from "../ui/Alert";
+import { Button } from "../ui/Button";
+import { Dialog } from "../ui/Dialog";
+import { IconButton } from "../notes/IconButton";
+import { errorText, ok } from "../notes/noteBackend";
+import { duration } from "./meetingTranscript";
+import { CopyBar, TitleField } from "./meetingParts";
+import { TranscriptView } from "./TranscriptView";
+
+export const PastMeeting: React.FC<{ id: number; onClose: () => void }> = ({
+  id,
+  onClose,
+}) => {
+  const { t, i18n } = useTranslation();
+  const [saved, setSaved] = useState<MeetingTranscript | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [asking, setAsking] = useState(false);
+
+  const load = useCallback(async () => {
+    setFailed(false);
+    try {
+      setSaved(ok(await commands.getMeeting(id)));
+    } catch (error) {
+      console.error("Failed to load the meeting:", error);
+      setFailed(true);
+    }
+  }, [id]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const remove = async () => {
+    setAsking(false);
+    try {
+      ok(await commands.deleteMeeting(id));
+      toast.success(t("meetings.deleted"));
+      onClose();
+    } catch (error) {
+      toast.error(t("meetings.failed", { error: errorText(error) }));
+    }
+  };
+
+  const meeting = saved?.meeting;
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <div className="flex items-center justify-between">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onClose}
+          className="flex items-center gap-1.5"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <span>{t("meetings.back")}</span>
+        </Button>
+        {meeting && (
+          <IconButton
+            label={t("meetings.delete")}
+            onClick={() => setAsking(true)}
+          >
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
+          </IconButton>
+        )}
+      </div>
+      {failed && (
+        <>
+          <Alert variant="error">{t("meetings.openFailed")}</Alert>
+          <div>
+            <Button variant="secondary" size="sm" onClick={load}>
+              {t("meetings.tryAgain")}
+            </Button>
+          </div>
+        </>
+      )}
+      {saved && meeting && (
+        <>
+          <div className="flex items-center gap-3">
+            <TitleField
+              meeting={meeting}
+              onMeeting={(renamed) => setSaved({ ...saved, meeting: renamed })}
+            />
+            <span className="shrink-0 rounded-full bg-wash px-2.5 py-0.5 text-xs tabular-nums text-ink-2">
+              {formatDateTime(
+                String(Math.floor(meeting.started_at / 1000)),
+                i18n.language,
+              )}
+              {meeting.ended_at !== null &&
+                ` · ${duration(meeting.ended_at - meeting.started_at)}`}
+            </span>
+          </div>
+          <CopyBar
+            blocks={saved.blocks}
+            names={saved.names}
+            selected={selected}
+            onClear={() => setSelected(null)}
+          />
+          <TranscriptView
+            meetingId={id}
+            blocks={saved.blocks}
+            gaps={meeting.gaps}
+            names={saved.names}
+            onNames={(names) => setSaved({ ...saved, names })}
+            selected={selected}
+            onSelect={setSelected}
+            emptyText={t("meetings.nothingHeard")}
+          />
+        </>
+      )}
+      <Dialog
+        open={asking}
+        title={t("meetings.deleteTitle")}
+        closeLabel={t("meetings.cancel")}
+        onOpenChange={setAsking}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setAsking(false)}>
+              {t("meetings.cancel")}
+            </Button>
+            <Button variant="danger" onClick={remove}>
+              {t("meetings.delete")}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-ink-2">{t("meetings.deleteBody")}</p>
+      </Dialog>
+    </div>
+  );
+};

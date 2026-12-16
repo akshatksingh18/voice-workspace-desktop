@@ -3,8 +3,8 @@
 What this app does now, on top of the code inherited from Handy, and how each feature was
 checked. Test results and timings belong in the lab's `../voice-workspace/performance.md` and
 `../voice-workspace/setup.md`. Dictation and, since v0.11.0, [notes](#notes)
-are released; meeting notes are planned
-([product-framework.md](product-framework.md), [plans/meeting-notes.md](plans/meeting-notes.md)). No
+are released; live [meeting transcripts](#meetings) are built for Windows but not yet released or
+live-tested ([product-framework.md](product-framework.md), [plans/meeting-notes.md](plans/meeting-notes.md)). No
 restricted Granola/Natively code is used here.
 
 ## Active profile
@@ -545,6 +545,37 @@ transcribes and skips the paste; cancel returns to idle. Synthetic speech from t
 never reached its microphone. Akshat's live test then passed on the installed v0.11.0 (date in
 the lab's performance.md): a sentence dictated into a note, Markdown export, and ordinary dictation still pasting; the dictated
 sentence lacked its final period, which the final-period rule above addresses.
+
+## Meetings
+
+Built, not released and not live-tested: live meeting transcripts (M1), Windows only for now
+(elsewhere Start says they need Windows). No summaries, by design.
+
+- **Page** (`src/components/meetings/`), in the sidebar after Notes, one column like Notes: a
+  start card (optional title, **You** = the default microphone and **Others** = what the
+  computer plays, each optional) above the past meetings with search. While recording: an editable
+  title, a Recording/Paused pill with the running time, a level meter per source, Pause/Resume and
+  Stop. Blocks appear as people speak, `Name [m:ss]` then the text, provisional text grey with a
+  caret until it is final; a missing stretch of audio shows as a warning row. Click a block to
+  select it, then **Copy block**, otherwise **Copy all** (`Name [m:ss]: text`, blank line between
+  blocks). Click a speaker's name to rename that speaker in this meeting only. Stop opens the
+  finished meeting, which can be renamed, copied or deleted (asks first). Leaving the page does
+  not stop a meeting; coming back shows it running.
+- **Capture and transcription** (`src-tauri/src/meeting/`): system audio by WASAPI loopback on
+  the default output and the default microphone as the meeting's own stream (not the microphone
+  chosen in Settings yet), each cut into utterances by Silero VAD, with a provisional version
+  every 1.5 s while someone speaks and a final one after 0.7 s of silence. One transcriber with
+  the selected model, behind dictation: dictation always goes first, and the model stays loaded
+  while a meeting runs. A failed utterance becomes a gap row instead of vanishing.
+- **Store** (`managers/meetings.rs`): meetings, blocks and speaker names in `notes.db`, saved as
+  each block changes; search over titles and text; a meeting left open by a crash is closed at the
+  next start.
+
+Evidence: 49 Rust unit tests (blocks, utterance cutting, the job queue, the store, level meter) in
+a standalone copy of the modules, and 1.5 s captured from each source on the Snapdragon laptop
+with no failures; `meetingTranscript.test.ts` (block changes applied in any order, Copy text) and
+`tests/meetings.spec.ts` (4 tests of the page against a stand-in backend) run in CI. Not yet
+checked: a real call, echo without headphones, device changes and sleep (todo.md G2/G3).
 
 ## Verification
 

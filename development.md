@@ -62,7 +62,7 @@ Voice Workspace is a cross-platform desktop speech-to-text application built wit
   - `history.rs` - Transcription history storage
   - `notes.rs` - Notes storage (`notes.db`, search, dictations, Markdown export)
   - `meetings.rs` - Saved meetings in `notes.db`: transcript blocks, speaker names, search, crash recovery
-- `meeting/` - Live meeting transcripts (backend and commands built; no Meetings page yet):
+- `meeting/` - Live meeting transcripts (the Meetings page is `src/components/meetings/`):
   `system_audio.rs` captures Windows system audio by WASAPI loopback and the meeting's own stream
   of the default microphone (cpal) as 16 kHz mono, with level meters; `segmenter.rs` cuts each
   source into utterances with Silero VAD (provisional versions while speaking, a final one after
@@ -106,6 +106,8 @@ Voice Workspace is a cross-platform desktop speech-to-text application built wit
 - `components/` - React UI components:
   - `settings/` - Settings UI
   - `notes/` - Notes page; `noteDraft.ts` is the autosave and merge logic, with `noteDraft.test.ts`
+  - `meetings/` - Meetings page (start, live view, past meetings); `meetingTranscript.ts` applies
+    the `meeting-update` block changes and builds the Copy text, with `meetingTranscript.test.ts`
   - `model-selector/` - Model management interface
   - `onboarding/` - First-run experience
   - `overlay/` - Recording overlay UI

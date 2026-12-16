@@ -55,11 +55,13 @@ Second batch: the meeting runtime (`meeting/segmenter.rs`, `session.rs`, `runtim
 Snapdragon laptop, no failures), Silero VAD utterances, one transcriber behind dictation, blocks
 saved and sent live, level meters, crash-left meetings closed at startup; and the Raw/Light
 cleanup preset (features.md). 49 Rust unit tests passed in the standalone crate and the preset's
-bun test, tsc and ESLint passed locally; the full app build is CI's. The Meetings page mockup
-(one column or list + transcript) waits for Akshat's pick. Diarization needs no new crate:
-transcribe-cpp 0.6, already a dependency, has a streaming Sortformer diarizer (`DiarizeStream`),
-the first candidate for the lab comparison. Next: the Meetings page after the pick, then the
-selected-text edit lab comparison.
+bun test, tsc and ESLint passed locally; at `17268a68` CI passed code quality and Playwright.
+Third batch: the Meetings page (`src/components/meetings/`; Akshat left the layout to the agent:
+one column, like Notes), with `meetingTranscript.test.ts` and `tests/meetings.spec.ts` (4 tests,
+passed locally in Edge, screenshots reviewed). Diarization needs no new crate: transcribe-cpp 0.6,
+already a dependency, has a streaming Sortformer diarizer (`DiarizeStream`), the first candidate
+for the lab comparison. Next: Akshat's first live meeting test (an installed build), then the
+diarization and selected-text edit lab comparisons.
 
 ## Completed iterations
 

@@ -4,8 +4,8 @@
 ([features.md](../features.md)). Built for phases 2 and 3 (CI pending, not live-tested): the
 block engine, the meeting tables, Windows capture of system audio and the microphone with level
 meters, utterance cutting, live transcription into saved blocks and the meeting commands
-(`src-tauri/src/meeting/`, `managers/meetings.rs`, `commands/meetings.rs`; development.md). Not
-built: the Meetings page (mockup sent; waits for Akshat's pick of layout) and diarization. Akshat asked for phases 2 and 3 to be
+(`src-tauri/src/meeting/`, `managers/meetings.rs`, `commands/meetings.rs`; development.md) and
+the Meetings page ([features.md](../features.md#meetings)). Not built: diarization. Akshat asked for phases 2 and 3 to be
 built alongside G1 dictation acceptance (December 2026; ROADMAP's current batch); their live
 gates still need him ([todo.md](../todo.md)). As each phase lands, move what is built into
 [features.md](../features.md) and the design into [architecture.md](../architecture.md); retire

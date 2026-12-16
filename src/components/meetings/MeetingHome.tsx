@@ -1,0 +1,250 @@
+/** Start a meeting, or open a past one. */
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Mic, MonitorSpeaker } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
+import { commands, type Meeting, type MeetingSummary } from "@/bindings";
+import { formatDateTime } from "@/utils/dateFormat";
+import { Alert } from "../ui/Alert";
+import { Button } from "../ui/Button";
+import { errorText, ok } from "../notes/noteBackend";
+import { duration } from "./meetingTranscript";
+
+const PAGE_SIZE = 30;
+const SEARCH_DELAY_MS = 200;
+
+const SourceChoice: React.FC<{
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  icon: React.ReactNode;
+  title: string;
+  detail: string;
+}> = ({ checked, onChange, icon, title, detail }) => (
+  <label
+    className={`flex flex-1 cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 transition-colors ${
+      checked ? "border-logo-primary bg-logo-primary/10" : "border-line-strong"
+    }`}
+  >
+    <input
+      type="checkbox"
+      checked={checked}
+      onChange={(event) => onChange(event.target.checked)}
+      className="h-4 w-4 cursor-pointer accent-logo-primary"
+    />
+    <span className="text-ink-2" aria-hidden="true">
+      {icon}
+    </span>
+    <span className="flex flex-col">
+      <span className="text-sm font-medium">{title}</span>
+      <span className="text-xs text-ink-3">{detail}</span>
+    </span>
+  </label>
+);
+
+const StartCard: React.FC<{ onStarted: (meeting: Meeting) => void }> = ({
+  onStarted,
+}) => {
+  const { t } = useTranslation();
+  const [title, setTitle] = useState("");
+  const [microphone, setMicrophone] = useState(true);
+  const [systemAudio, setSystemAudio] = useState(true);
+  const [starting, setStarting] = useState(false);
+
+  const start = async () => {
+    setStarting(true);
+    try {
+      onStarted(
+        ok(await commands.startMeeting(title.trim(), microphone, systemAudio)),
+      );
+    } catch (error) {
+      setStarting(false);
+      toast.error(t("meetings.startFailed", { error: errorText(error) }));
+    }
+  };
+
+  return (
+    <section className="flex flex-col gap-3 rounded-lg border border-line bg-background p-4">
+      <input
+        value={title}
+        maxLength={200}
+        onChange={(event) => setTitle(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && (microphone || systemAudio)) start();
+        }}
+        placeholder={t("meetings.titlePlaceholder")}
+        aria-label={t("meetings.titleLabel")}
+        className="w-full rounded-lg border border-line-strong bg-background px-3 py-1.5 text-sm focus:border-logo-primary focus:outline-none"
+      />
+      <div className="flex flex-wrap gap-2">
+        <SourceChoice
+          checked={microphone}
+          onChange={setMicrophone}
+          icon={<Mic className="h-4 w-4" />}
+          title={t("meetings.source.mic")}
+          detail={t("meetings.sourceDetail.mic")}
+        />
+        <SourceChoice
+          checked={systemAudio}
+          onChange={setSystemAudio}
+          icon={<MonitorSpeaker className="h-4 w-4" />}
+          title={t("meetings.source.system")}
+          detail={t("meetings.sourceDetail.system")}
+        />
+      </div>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-xs text-ink-3">{t("meetings.startHint")}</p>
+        <Button
+          variant="primary"
+          size="md"
+          disabled={starting || !(microphone || systemAudio)}
+          onClick={start}
+          className="shrink-0"
+        >
+          {starting ? t("meetings.starting") : t("meetings.start")}
+        </Button>
+      </div>
+    </section>
+  );
+};
+
+const MeetingRow: React.FC<{ meeting: MeetingSummary; onOpen: () => void }> = ({
+  meeting,
+  onOpen,
+}) => {
+  const { t, i18n } = useTranslation();
+  const date = formatDateTime(
+    String(Math.floor(meeting.started_at / 1000)),
+    i18n.language,
+  );
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="block w-full cursor-pointer px-4 py-2.5 text-start transition-colors hover:bg-wash focus:outline-none focus-visible:bg-wash"
+    >
+      <span className="flex items-baseline justify-between gap-3">
+        <span className="truncate text-sm font-semibold">{meeting.title}</span>
+        <span className="shrink-0 text-xs text-ink-3">{date}</span>
+      </span>
+      <span className="mt-0.5 block text-xs text-ink-2">
+        {meeting.ended_at === null
+          ? t("meetings.unfinished")
+          : duration(meeting.ended_at - meeting.started_at)}
+        {" · "}
+        {t("meetings.blocks", { count: meeting.block_count })}
+      </span>
+    </button>
+  );
+};
+
+export const MeetingHome: React.FC<{
+  onStarted: (meeting: Meeting) => void;
+  onOpen: (id: number) => void;
+}> = ({ onStarted, onOpen }) => {
+  const { t } = useTranslation();
+  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState<string | null>(null);
+  const [meetings, setMeetings] = useState<MeetingSummary[]>([]);
+  const [hasMore, setHasMore] = useState(false);
+  const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
+  const request = useRef(0);
+
+  const load = useCallback(
+    async (offset: number) => {
+      const current = ++request.current;
+      try {
+        const page = ok(await commands.listMeetings(query, offset, PAGE_SIZE));
+        if (current !== request.current) return;
+        setMeetings((shown) => {
+          if (offset === 0) return page.meetings;
+          const ids = new Set(shown.map((meeting) => meeting.id));
+          return [...shown, ...page.meetings.filter((m) => !ids.has(m.id))];
+        });
+        setHasMore(page.has_more);
+        setState("ready");
+      } catch (error) {
+        if (current !== request.current) return;
+        console.error("Failed to load meetings:", error);
+        setState("failed");
+      }
+    },
+    [query],
+  );
+
+  useEffect(() => {
+    load(0);
+    return () => {
+      request.current++;
+    };
+  }, [load]);
+
+  useEffect(() => {
+    const wanted = search.trim() || null;
+    if (wanted === query) return;
+    const timer = setTimeout(() => setQuery(wanted), SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [search, query]);
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <h2 className="px-4 text-xs font-medium uppercase tracking-wide text-ink-3">
+        {t("meetings.title")}
+      </h2>
+      <StartCard onStarted={onStarted} />
+      <div className="mt-2 flex items-center justify-between gap-3 px-4">
+        <h3 className="text-xs font-medium uppercase tracking-wide text-ink-3">
+          {t("meetings.past")}
+        </h3>
+      </div>
+      <input
+        type="search"
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
+        placeholder={t("meetings.search")}
+        aria-label={t("meetings.search")}
+        className="w-full rounded-lg border border-line-strong bg-background px-3 py-1.5 text-sm focus:border-logo-primary focus:outline-none"
+      />
+      {state === "failed" ? (
+        <>
+          <Alert variant="error">{t("meetings.loadFailed")}</Alert>
+          <div>
+            <Button variant="secondary" size="sm" onClick={() => load(0)}>
+              {t("meetings.tryAgain")}
+            </Button>
+          </div>
+        </>
+      ) : (
+        state === "ready" && (
+          <div className="min-h-0 overflow-y-auto rounded-lg border border-line bg-background">
+            {meetings.length === 0 ? (
+              <p className="p-6 text-center text-sm text-ink-2">
+                {query ? t("meetings.noMatch") : t("meetings.empty")}
+              </p>
+            ) : (
+              <div className="divide-y divide-line">
+                {meetings.map((meeting) => (
+                  <MeetingRow
+                    key={meeting.id}
+                    meeting={meeting}
+                    onOpen={() => onOpen(meeting.id)}
+                  />
+                ))}
+              </div>
+            )}
+            {hasMore && (
+              <div className="border-t border-line p-2 text-center">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => load(meetings.length)}
+                >
+                  {t("meetings.showMore")}
+                </Button>
+              </div>
+            )}
+          </div>
+        )
+      )}
+    </div>
+  );
+};

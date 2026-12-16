@@ -10,6 +10,7 @@ import {
   Mic,
   NotebookPen,
   Sparkles,
+  Users,
   Cpu,
 } from "lucide-react";
 import AppWordmark from "./icons/AppWordmark";
@@ -25,6 +26,7 @@ import {
   StyleSettings,
 } from "./settings";
 import { NotesPage } from "./notes/NotesPage";
+import { MeetingsPage } from "./meetings/MeetingsPage";
 
 export type SidebarSection = keyof typeof SECTIONS_CONFIG;
 
@@ -61,6 +63,12 @@ export const SECTIONS_CONFIG = {
     labelKey: "sidebar.notes",
     icon: NotebookPen,
     component: NotesPage,
+    enabled: () => true,
+  },
+  meetings: {
+    labelKey: "sidebar.meetings",
+    icon: Users,
+    component: MeetingsPage,
     enabled: () => true,
   },
   dictionary: {

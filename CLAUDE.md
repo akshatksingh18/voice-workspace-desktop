@@ -35,15 +35,16 @@ the hands-on sitting in the lab's `testing-guide.md`, then meeting notes ([todo.
 - `windows-local-setup.md` — CI workflows, Windows build recipes, verified runs and limits; read
   before rebuilding.
 - `features.md` — what the app does now (English profile, full-recording mode, idle re-warm,
-  early phrases, diagnostics, notes) and its evidence; read before feature changes.
+  early phrases, diagnostics, notes, meetings) and its evidence; read before feature changes.
 - `docs/troubleshooting.md` — platform notes and troubleshooting carried over from Handy's README;
   the in-app Linux and Secure Input help links point here.
 - `src-tauri/` — Rust/Tauri backend, transcription pipeline, packaging config and icons.
 - `src/` — React/TypeScript interface; `src/lib/model-catalog/` is the vendored model catalog
   library (see its README for provenance and license).
-- `tests/` — Playwright tests against a stand-in backend: app smoke tests, the Notes page and the
-  everyday screens (Status panel, microphone test, Dictionary with Snippets and its file, Style,
-  History search, editing, learning, restoring, export, _Delete shown_ and program names).
+- `tests/` — Playwright tests against a stand-in backend: app smoke tests, the Notes and Meetings
+  pages and the everyday screens (Status panel, microphone test, Dictionary with Snippets and its
+  file, Style, History search, editing, learning, restoring, export, _Delete shown_ and program
+  names).
 - `.github/workflows/` — code quality, Rust tests (on Linux), Playwright, the manual Windows
   ARM64 and x64 builds and macOS build, and `release.yml`, which builds the two Windows builds and
   publishes a GitHub Release.

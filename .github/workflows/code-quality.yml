@@ -86,6 +86,9 @@ jobs:
       - name: Test the cleanup presets
         run: bun src/components/settings/cleanupPreset.test.ts
 
+      - name: Test the meeting transcript
+        run: bun src/components/meetings/meetingTranscript.test.ts
+
       - name: Run ESLint
         run: bun run lint
 

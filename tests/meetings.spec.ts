@@ -1,0 +1,398 @@
+/** The Meetings page in the whole app, with a stand-in for the Rust side. */
+import { test, expect, type Page } from "@playwright/test";
+
+// Runs in the page before the app. Made-up meetings only.
+const installBackend = () => {
+  const w = window as any;
+  const at = new Date(2026, 0, 5, 9, 30).getTime();
+  const block = (
+    id: number,
+    source: string,
+    text: string,
+    start: number,
+    final = true,
+  ) => ({
+    id,
+    source,
+    speaker_key: source === "mic" ? "you" : "others",
+    text,
+    start_ms: start,
+    end_ms: start + 2000,
+    is_final: final,
+  });
+  const meetings: any[] = [
+    {
+      meeting: {
+        id: 1,
+        title: "Design review",
+        started_at: at,
+        ended_at: at + 754_000,
+        sources: ["mic", "system"],
+        model: "test",
+        gaps: [
+          {
+            source: "system",
+            start_ms: 30_000,
+            end_ms: 33_000,
+            reason: "Capture stopped",
+          },
+        ],
+      },
+      blocks: [
+        block(1, "mic", "Shall we start with the header?", 1_000),
+        block(2, "system", "Yes, the colours look off.", 62_000),
+      ],
+      names: { others: "Sam" },
+    },
+    {
+      meeting: {
+        id: 2,
+        title: "Weekly sync",
+        started_at: at - 86_400_000,
+        ended_at: at - 86_400_000 + 1_800_000,
+        sources: ["mic"],
+        model: "test",
+        gaps: [],
+      },
+      blocks: [],
+      names: {},
+    },
+  ];
+  const backend = {
+    meetings,
+    running: null as null | { meeting: any; paused: boolean },
+    copied: null as string | null,
+    calls: [] as string[],
+  };
+  w.backend = backend;
+  Object.defineProperty(navigator, "clipboard", {
+    value: {
+      writeText: async (text: string) => {
+        backend.copied = text;
+      },
+    },
+  });
+
+  const callbacks = new Map<number, (event: any) => void>();
+  const listeners = new Map<string, number[]>();
+  let nextId = 1;
+  const emit = (event: string, payload: unknown) => {
+    for (const id of listeners.get(event) ?? []) {
+      callbacks.get(id)?.({ event, id, payload });
+    }
+  };
+  w.meetingUpdate = (update: unknown) =>
+    emit("meeting-update", {
+      meeting_id: backend.running!.meeting.id,
+      update,
+    });
+  w.block = block;
+
+  const find = (id: number) => {
+    const found = meetings.find((m) => m.meeting.id === id);
+    if (!found) throw "No such meeting";
+    return found;
+  };
+  const settings = {
+    onboarding_completed: true,
+    selected_model: "",
+    app_language: "en",
+    bindings: {
+      transcribe: {
+        id: "transcribe",
+        name: "Transcribe",
+        description: "",
+        default_binding: "ctrl+space",
+        current_binding: "ctrl+space",
+      },
+    },
+  };
+
+  const handlers: Record<string, (args: any) => unknown> = {
+    get_app_settings: () => settings,
+    get_default_settings: () => settings,
+    is_recording: () => false,
+    current_meeting: () => backend.running,
+    list_notes: () => ({ notes: [], has_more: false }),
+    list_note_tags: () => [],
+    start_meeting: ({ title, microphone, systemAudio }) => {
+      const sources = [
+        ...(microphone ? ["mic"] : []),
+        ...(systemAudio ? ["system"] : []),
+      ];
+      const meeting = {
+        id: meetings.length + 1,
+        title: title || "Meeting 5 Jan 9:30",
+        started_at: Date.now(),
+        ended_at: null,
+        sources,
+        model: "test",
+        gaps: [],
+      };
+      meetings.push({ meeting, blocks: [], names: {} });
+      backend.running = { meeting, paused: false };
+      return { ...meeting };
+    },
+    pause_meeting: ({ paused }) => {
+      backend.running!.paused = paused;
+      return null;
+    },
+    stop_meeting: () => {
+      const meeting = backend.running!.meeting;
+      meeting.ended_at = meeting.started_at + 65_000;
+      backend.running = null;
+      return { ...meeting };
+    },
+    list_meetings: ({ search }) => ({
+      has_more: false,
+      meetings: meetings
+        .filter(
+          (m) => !search || m.meeting.title.toLowerCase().includes(search),
+        )
+        .sort((a, b) => b.meeting.started_at - a.meeting.started_at)
+        .map((m) => ({
+          id: m.meeting.id,
+          title: m.meeting.title,
+          started_at: m.meeting.started_at,
+          ended_at: m.meeting.ended_at,
+          block_count: m.blocks.length,
+        })),
+    }),
+    get_meeting: ({ id }) => structuredClone(find(id)),
+    rename_meeting: ({ id, title }) => {
+      const found = find(id);
+      found.meeting.title = title;
+      return { ...found.meeting };
+    },
+    name_meeting_speaker: ({ meetingId, speakerKey, name }) => {
+      const names = find(meetingId).names;
+      if (name) names[speakerKey] = name;
+      else delete names[speakerKey];
+      return null;
+    },
+    delete_meeting: ({ id }) => {
+      meetings.splice(meetings.indexOf(find(id)), 1);
+      return null;
+    },
+    "plugin:event|listen": ({ event, handler }) => {
+      listeners.set(event, [...(listeners.get(event) ?? []), handler]);
+      return handler;
+    },
+  };
+
+  w.__TAURI_OS_PLUGIN_INTERNALS__ = {
+    platform: "windows",
+    os_type: "windows",
+    family: "windows",
+    version: "10.0",
+    arch: "aarch64",
+    eol: "\n",
+    exe_extension: "exe",
+  };
+  w.__TAURI_EVENT_PLUGIN_INTERNALS__ = {
+    unregisterListener: (event: string, id: number) =>
+      listeners.set(
+        event,
+        (listeners.get(event) ?? []).filter((other) => other !== id),
+      ),
+  };
+  w.__TAURI_INTERNALS__ = {
+    metadata: {
+      currentWindow: { label: "main" },
+      currentWebview: { windowLabel: "main", label: "main" },
+    },
+    convertFileSrc: (path: string) => path,
+    transformCallback: (callback: (event: any) => void) => {
+      const id = nextId++;
+      callbacks.set(id, callback);
+      return id;
+    },
+    unregisterCallback: (id: number) => callbacks.delete(id),
+    invoke: async (command: string, args: any) => {
+      backend.calls.push(command);
+      const handler = handlers[command];
+      if (handler) return handler(args);
+      return /^(get|list)_.*s$/.test(command) ? [] : null;
+    },
+  };
+};
+
+const openMeetings = async (page: Page) => {
+  page.on("pageerror", (error) => console.log("page error:", error.message));
+  await page.setViewportSize({ width: 820, height: 620 });
+  await page.addInitScript(installBackend);
+  await page.goto("/");
+  await page.getByText("Meetings", { exact: true }).first().click();
+  await expect(page.getByPlaceholder("Search meetings")).toBeVisible();
+};
+
+const shot = async (page: Page, name: string) => {
+  await test.info().attach(name, {
+    body: await page.screenshot({ animations: "disabled" }),
+    contentType: "image/png",
+  });
+};
+
+const update = (page: Page, value: unknown) =>
+  page.evaluate((u) => (window as any).meetingUpdate(u), value);
+const upsert = (
+  page: Page,
+  version: number,
+  args: [number, string, string, number, boolean?],
+) =>
+  page.evaluate(
+    ([v, a]) =>
+      (window as any).meetingUpdate({
+        kind: "block",
+        change: {
+          kind: "upsert",
+          version: v,
+          block: (window as any).block(...(a as any[])),
+        },
+      }),
+    [version, args] as const,
+  );
+const backend = (page: Page) => page.evaluate(() => (window as any).backend);
+
+test.describe("Meetings page", () => {
+  test.beforeEach(async ({ page }) => openMeetings(page));
+
+  test("lists and searches past meetings", async ({ page }) => {
+    await expect(
+      page.getByRole("button", { name: /Design review/ }),
+    ).toBeVisible();
+    await expect(page.getByText("12:34 · 2 blocks")).toBeVisible();
+    await shot(page, "home");
+    await page.getByPlaceholder("Search meetings").fill("zebra");
+    await expect(page.getByText("No meeting matches.")).toBeVisible();
+    await page.getByPlaceholder("Search meetings").fill("weekly");
+    await expect(
+      page.getByRole("button", { name: /Weekly sync/ }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /Design review/ }),
+    ).toHaveCount(0);
+  });
+
+  test("transcribes live, then opens the finished meeting", async ({
+    page,
+  }) => {
+    await page.getByLabel("Meeting title").fill("Standup");
+    await page.getByRole("button", { name: "Start meeting" }).click();
+    await expect(page.getByText("Recording")).toBeVisible();
+    await expect(
+      page.getByRole("meter", { name: "You · Microphone" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("meter", { name: "Others · System audio" }),
+    ).toBeVisible();
+    await expect(page.getByText("Listening.", { exact: false })).toBeVisible();
+
+    // Provisional text, then the final text; blocks keep time order.
+    await upsert(page, 2, [2, "system", "Morning all", 4_000, false]);
+    await upsert(page, 3, [1, "mic", "Hi, I can start.", 1_000]);
+    await upsert(page, 4, [
+      2,
+      "system",
+      "Morning all, ready when you are.",
+      4_000,
+    ]);
+    await upsert(page, 1, [2, "system", "Morning", 4_000, false]);
+    await expect(
+      page.getByText("Morning all, ready when you are."),
+    ).toBeVisible();
+    await expect(page.getByText("Morning", { exact: true })).toHaveCount(0);
+    await upsert(page, 5, [3, "system", "uh", 9_000]);
+    await update(page, {
+      kind: "block",
+      change: { kind: "retract", id: 3, version: 6 },
+    });
+    await expect(page.getByText("uh", { exact: true })).toHaveCount(0);
+    await update(page, {
+      kind: "gap",
+      gap: {
+        source: "system",
+        start_ms: 6_000,
+        end_ms: 8_000,
+        reason: "Capture stopped",
+      },
+    });
+    await expect(
+      page.getByText("Others: 2 s missing (Capture stopped)"),
+    ).toBeVisible();
+    await update(page, { kind: "level", source: "mic", level: 0.1 });
+    await expect(
+      page.getByRole("meter", { name: "You · Microphone" }),
+    ).toHaveAttribute("aria-valuenow", "67");
+    await shot(page, "live");
+
+    // Name the other side; every block from that speaker follows.
+    await page.getByRole("button", { name: "Others", exact: true }).click();
+    await page.getByLabel("New name for Others").fill("Priya");
+    await page.getByLabel("New name for Others").press("Enter");
+    await expect(
+      page.getByRole("button", { name: "Priya", exact: true }),
+    ).toBeVisible();
+
+    await page.getByRole("button", { name: "Copy all" }).click();
+    expect((await backend(page)).copied).toBe(
+      "You [0:01]: Hi, I can start.\n\nPriya [0:04]: Morning all, ready when you are.",
+    );
+    await page.getByText("Hi, I can start.").click();
+    await page.getByRole("button", { name: "Copy block" }).click();
+    expect((await backend(page)).copied).toBe("You [0:01]: Hi, I can start.");
+
+    await page.getByRole("button", { name: "Pause" }).click();
+    await expect(page.getByText("Paused")).toBeVisible();
+    await page.getByRole("button", { name: "Resume" }).click();
+    await expect(page.getByText("Recording")).toBeVisible();
+
+    await page.getByRole("button", { name: "Stop" }).click();
+    await expect(
+      page.getByRole("button", { name: "All meetings" }),
+    ).toBeVisible();
+    await expect(page.getByLabel("Meeting title")).toHaveValue("Standup");
+    await expect(page.getByText(/· 1:05$/)).toBeVisible();
+  });
+
+  test("returns to a meeting that is still running", async ({ page }) => {
+    await page.getByRole("button", { name: "Start meeting" }).click();
+    await expect(page.getByText("Recording")).toBeVisible();
+    await page.getByText("Notes", { exact: true }).first().click();
+    await page.getByText("Meetings", { exact: true }).first().click();
+    await expect(page.getByText("Recording")).toBeVisible();
+    await upsert(page, 1, [1, "mic", "Still here.", 500]);
+    await expect(page.getByText("Still here.")).toBeVisible();
+  });
+
+  test("renames and deletes a past meeting", async ({ page }) => {
+    await page.getByRole("button", { name: /Design review/ }).click();
+    await expect(page.getByText("Yes, the colours look off.")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Sam", exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("Others: 3 s missing (Capture stopped)"),
+    ).toBeVisible();
+    await shot(page, "past");
+
+    await page.getByLabel("Meeting title").fill("Header review");
+    await page.getByLabel("Meeting title").press("Enter");
+    await expect
+      .poll(async () => (await backend(page)).meetings[0].meeting.title)
+      .toBe("Header review");
+
+    await page.getByRole("button", { name: "Delete meeting" }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Delete meeting" })
+      .click();
+    await expect(page.getByText("Meeting deleted.")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /Header review/ }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: /Weekly sync/ }),
+    ).toBeVisible();
+  });
+});
