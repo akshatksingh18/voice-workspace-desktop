@@ -1816,6 +1816,8 @@ fn post_process_transcription_text(
             } else {
                 crate::audio_toolkit::fix_english_punctuation(&ended)
             };
+            // A lowercase name after "Hi" or "Thanks," gets its capital.
+            let punctuated = crate::audio_toolkit::capitalize_greeted_names(&punctuated);
             // A greeting and a sign-off lay the dictation out as an email.
             if settings.technical_formatting_enabled {
                 crate::audio_toolkit::lay_out_email(&punctuated, false)

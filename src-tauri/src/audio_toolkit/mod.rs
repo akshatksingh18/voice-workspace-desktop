@@ -19,7 +19,7 @@ pub use audio::{
     CaptureSink, CaptureVad, VadPolicy,
 };
 pub use cleanup_gate::{cleanup_reasons, guard_cleanup, is_unlaid_email};
-pub use email_layout::lay_out_email;
+pub use email_layout::{capitalize_greeted_names, lay_out_email};
 pub use lang_id::detect_output_language;
 pub use punctuation::{fix_english_punctuation, fix_english_punctuation_keeping_periods};
 pub use spoken_punctuation::{apply_spoken_punctuation, spoken_marks, SpokenMarks};

@@ -36,6 +36,52 @@ static SIGN_OFF: Lazy<Regex> = Lazy::new(|| {
     .unwrap()
 });
 
+/// A lowercase word right after an opening greeting or "Thanks" ("Hi sam,",
+/// "Thanks, priya!").
+static NAME_AFTER_GREETING: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(
+        r"^(?:Hi|Hello|Hey|Dear|Thanks|Thank you|Good (?:morning|afternoon|evening)),?\s+(?P<name>[a-z][a-z'’-]{2,})(?:[,.!:?\n]|$)",
+    )
+    .unwrap()
+});
+
+/// A lowercase word after a sign-off that ends the dictation ("… Thanks,
+/// alex.").
+static NAME_AFTER_SIGN_OFF: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(
+        r"(?:^|[.!?,]\s+)(?i:thanks(?: again| so much)?|thank you(?: so much)?|many thanks|best(?: regards| wishes)?|kind regards|warm regards|regards|cheers|sincerely|talk soon|take care),?\s+(?P<name>[a-z][a-z'’-]{2,})[.!]?$",
+    )
+    .unwrap()
+});
+
+/// Words of address that are not names, though the common-words list lacks
+/// them ("Thanks, lol", "Hey bro").
+const NOT_NAMES: &[&str] = &[
+    "madam", "bro", "bros", "yall", "y'all", "y’all", "lol", "haha", "okay", "sweetie", "hun",
+    "fam", "tho", "kiddo", "mr", "mrs", "doc", "sis", "xoxo", "btw",
+];
+
+/// Capitalizes a name the recognizer wrote in lowercase right after a
+/// greeting or before the end after a sign-off ("Thanks, priya!" -> "Thanks,
+/// Priya!"). A common English word there ("Hi everyone", "Thanks, guys")
+/// stays.
+pub fn capitalize_greeted_names(text: &str) -> String {
+    let mut out = text.to_string();
+    for pattern in [&*NAME_AFTER_GREETING, &*NAME_AFTER_SIGN_OFF] {
+        let Some(name) = pattern.captures(&out).and_then(|caps| caps.name("name")) else {
+            continue;
+        };
+        let word = name.as_str();
+        if super::text::is_common_word(word) || NOT_NAMES.contains(&word) {
+            continue;
+        }
+        let range = name.range();
+        let capitalized = capitalize_first(word);
+        out.replace_range(range, &capitalized);
+    }
+    out
+}
+
 fn capitalize_first(text: &str) -> String {
     let mut chars = text.chars();
     match chars.next() {
@@ -159,6 +205,37 @@ mod tests {
             ),
         ] {
             assert_eq!(lay_out_email(heard, false), written, "{heard}");
+        }
+    }
+
+    #[test]
+    fn names_after_a_greeting_or_sign_off_get_a_capital() {
+        // Lab F09.
+        for (heard, written) in [
+            ("Thanks, priya!", "Thanks, Priya!"),
+            (
+                "Hi sam, can you send the report?",
+                "Hi Sam, can you send the report?",
+            ),
+            (
+                "Hi Sam, the draft is attached. Thanks, alex.",
+                "Hi Sam, the draft is attached. Thanks, Alex.",
+            ),
+            (
+                "Dear ananya,\nThe contract is ready.",
+                "Dear Ananya,\nThe contract is ready.",
+            ),
+            (
+                "Hi everyone, the build is green.",
+                "Hi everyone, the build is green.",
+            ),
+            ("Thanks, guys!", "Thanks, guys!"),
+            ("Hey bro, are you coming?", "Hey bro, are you coming?"),
+            ("Thanks, lol.", "Thanks, lol."),
+            ("Hi sam and priya are here.", "Hi sam and priya are here."),
+            ("I sent it to priya. Thanks.", "I sent it to priya. Thanks."),
+        ] {
+            assert_eq!(capitalize_greeted_names(heard), written, "{heard}");
         }
     }
 
