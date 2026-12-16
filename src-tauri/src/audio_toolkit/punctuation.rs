@@ -272,6 +272,12 @@ fn word_before(text: &str, end: usize) -> &str {
     text[..end].rsplit(char::is_whitespace).next().unwrap_or("")
 }
 
+/// The byte where the sentence holding byte `at` starts: just after the last
+/// end mark or line break before it.
+fn sentence_start(text: &str, at: usize) -> usize {
+    text[..at].rfind(['.', '!', '?', '\n']).map_or(0, |i| i + 1)
+}
+
 /// Whether the period at byte `at` belongs to an abbreviation or an initial.
 fn is_abbreviation(text: &str, at: usize) -> bool {
     let word = word_before(text, at);
@@ -516,10 +522,7 @@ fn split_at_otherwise(text: &str) -> String {
         .replace_all(text, |caps: &Captures| {
             let prev = &caps["prev"];
             let whole = caps.get(0).unwrap();
-            let sentence_start = text[..whole.start()]
-                .rfind(['.', '!', '?', '\n'])
-                .map_or(0, |i| i + 1);
-            let words_before = text[sentence_start..whole.start()]
+            let words_before = text[sentence_start(text, whole.start())..whole.start()]
                 .split_whitespace()
                 .count()
                 + 1;
@@ -617,10 +620,7 @@ fn split_run_ons_once(text: &str) -> String {
         .replace_all(text, |caps: &Captures| {
             let whole = caps.get(0).unwrap();
             let prev = caps.name("prev").unwrap();
-            let sentence_start = text[..whole.start()]
-                .rfind(['.', '!', '?', '\n'])
-                .map_or(0, |i| i + 1);
-            let before = &text[sentence_start..prev.end()];
+            let before = &text[sentence_start(text, whole.start())..prev.end()];
             let words: Vec<&str> = before.split_whitespace().collect();
             let ending = plain(prev.as_str());
             let next = &caps["next"];
