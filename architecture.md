@@ -97,9 +97,10 @@ source-linked review is `voice-workspace-research.md` in the lab repository's Gi
   immutable revisions.
 - Correction learning order: manual vocabulary and exact correction rules; then user-approved
   learning inside our own editor; then opt-in observation in supported external apps.
-- Diarization: Sherpa-onnx is a credible native candidate, not a measured winner. Benchmark actual
-  multi-person calls before selecting a model or similarity threshold, and review licenses/access
-  conditions for each model as well as library code.
+- Diarization: streaming Sortformer through transcribe-cpp (no new crate) is the measured choice on
+  synthetic calls (lab performance.md); Sherpa-onnx stays the fallback if real calls disagree.
+  Review each model's licence and access conditions, as well as library code, before the app
+  downloads it.
 
 ## Proposed module seams
 

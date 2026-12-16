@@ -57,8 +57,9 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
 - [ ] Live transcript MVP: live blocks labelled "You" and "Others", copy-per-block, history +
       search, renaming a label, all local (D5); acceptance list in the meeting-notes plan. Built
       (features.md, Meetings); needs Akshat's live test on a real call.
-- [ ] Diarization (a plus): "Speaker N" within a meeting, only if a local model beats "Others" on
-      real calls; checks in the meeting-notes plan.
+- [ ] Diarization (a plus): "Speaker N" within a meeting. Built with streaming Sortformer, which
+      beat "Others" on synthetic calls (lab performance.md); still open: an in-app download of the
+      model (and its licence review), and the plan's checks on real calls on both laptops.
 
 ## G4/G5 — Intelligence and release quality
 
