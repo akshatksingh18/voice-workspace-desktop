@@ -552,7 +552,7 @@ Built, not released and not live-tested: live meeting transcripts (M1), Windows 
 (elsewhere Start says they need Windows). No summaries, by design.
 
 - **Page** (`src/components/meetings/`), in the sidebar after Notes, one column like Notes: a
-  start card (optional title, **You** = the default microphone and **Others** = what the
+  start card (optional title, **You** = the microphone and **Others** = what the
   computer plays, each optional) above the past meetings with search. While recording: an editable
   title, a Recording/Paused pill with the running time, a level meter per source, Pause/Resume and
   Stop. Blocks appear as people speak, `Name [m:ss]` then the text, provisional text grey with a
@@ -562,8 +562,8 @@ Built, not released and not live-tested: live meeting transcripts (M1), Windows 
   finished meeting, which can be renamed, copied or deleted (asks first). Leaving the page does
   not stop a meeting; coming back shows it running.
 - **Capture and transcription** (`src-tauri/src/meeting/`): system audio by WASAPI loopback on
-  the default output and the default microphone as the meeting's own stream (not the microphone
-  chosen in Settings yet), each cut into utterances by Silero VAD, with a provisional version
+  the default output and the microphone chosen in Settings (matched by name; the default
+  microphone when it is not connected) as the meeting's own stream, each cut into utterances by Silero VAD, with a provisional version
   every 1.5 s while someone speaks and a final one after 0.7 s of silence. One transcriber with
   the selected model, behind dictation: dictation always goes first, and the model stays loaded
   while a meeting runs. A failed utterance becomes a gap row instead of vanishing.

@@ -5,7 +5,8 @@
 block engine, the meeting tables, Windows capture of system audio and the microphone with level
 meters, utterance cutting, live transcription into saved blocks and the meeting commands
 (`src-tauri/src/meeting/`, `managers/meetings.rs`, `commands/meetings.rs`; development.md) and
-the Meetings page ([features.md](../features.md#meetings)). Not built: diarization. Akshat asked for phases 2 and 3 to be
+the Meetings page ([features.md](../features.md#meetings)). Not built: diarization in meetings
+(the lab's `--diarize-file` check exists to measure it). Akshat asked for phases 2 and 3 to be
 built alongside G1 dictation acceptance (December 2026; ROADMAP's current batch); their live
 gates still need him ([todo.md](../todo.md)). As each phase lands, move what is built into
 [features.md](../features.md) and the design into [architecture.md](../architecture.md); retire
@@ -66,10 +67,10 @@ deletion tests, before any work.
 ## Design
 
 **Capture.** Two sources kept separate, both through cpal on Windows: the microphone as the
-meeting's own stream on the Windows default input (beside dictation's recorder, so dictation keeps
-its microphone; following the microphone chosen in Settings is a later step), and system audio
-through WASAPI loopback on the default output. Both emit bounded PCM chunks
-tagged with session, source, sequence and one session timebase. Echo of system audio picked up
+meeting's own stream on the microphone chosen in Settings, matched by name, or the default input
+when it is not connected (beside dictation's recorder, so dictation keeps its microphone), and
+system audio through WASAPI loopback on the default output. Both emit bounded PCM chunks tagged
+with session, source, sequence and one session timebase. Echo of system audio picked up
 by the microphone must not duplicate text (headphones first; test with speakers too).
 
 **Transcription and diarization.** The app's English engine transcribes both sources. Without

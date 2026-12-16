@@ -142,6 +142,13 @@ pub enum CaptureEvent {
     Failed(String),
 }
 
+/// The first device called `wanted`, as dictation matches the microphone
+/// chosen in Settings (by its name).
+#[cfg_attr(not(windows), allow(dead_code))]
+fn pick_by_name<I: IntoIterator<Item = String>>(names: I, wanted: &str) -> Option<usize> {
+    names.into_iter().position(|name| name == wanted)
+}
+
 #[cfg(windows)]
 pub use windows_capture::SystemAudio;
 
@@ -160,10 +167,12 @@ mod windows_capture {
     }
 
     impl SystemAudio {
-        /// Starts capturing the default output (loopback) or input device and
-        /// sends 16 kHz mono chunks to `events` until stopped.
+        /// Starts capturing the default output (loopback) or an input device
+        /// (`microphone` by name, else the default) and sends 16 kHz mono
+        /// chunks to `events` until stopped.
         pub fn start(
             endpoint: Endpoint,
+            microphone: Option<String>,
             events: Sender<CaptureEvent>,
         ) -> Result<Self, CaptureError> {
             let (ready_tx, ready_rx) = mpsc::channel::<Result<String, CaptureError>>();
@@ -171,7 +180,7 @@ mod windows_capture {
             let thread = std::thread::Builder::new()
                 .name(format!("meeting-capture-{endpoint:?}"))
                 .spawn(move || {
-                    let stream = match open(endpoint, events) {
+                    let stream = match open(endpoint, microphone.as_deref(), events) {
                         Ok((stream, name)) => {
                             let _ = ready_tx.send(Ok(name));
                             stream
@@ -219,8 +228,22 @@ mod windows_capture {
         }
     }
 
+    /// The microphone chosen in Settings, if it is plugged in.
+    fn named_input(host: &cpal::Host, wanted: &str) -> Option<cpal::Device> {
+        let mut devices: Vec<cpal::Device> = host.input_devices().ok()?.collect();
+        let names = devices.iter().map(|device| {
+            device
+                .description()
+                .map(|d| d.name().to_string())
+                .unwrap_or_default()
+        });
+        let index = pick_by_name(names, wanted)?;
+        Some(devices.swap_remove(index))
+    }
+
     fn open(
         endpoint: Endpoint,
+        microphone: Option<&str>,
         events: Sender<CaptureEvent>,
     ) -> Result<(cpal::Stream, String), CaptureError> {
         let host = cpal::default_host();
@@ -228,9 +251,23 @@ mod windows_capture {
             Endpoint::Speakers => host.default_output_device().ok_or_else(|| {
                 CaptureError("No speakers or headphones are set as the default output".into())
             })?,
-            Endpoint::Microphone => host
-                .default_input_device()
-                .ok_or_else(|| CaptureError("No microphone is set as the default input".into()))?,
+            Endpoint::Microphone => {
+                let chosen = microphone.and_then(|wanted| {
+                    let found = named_input(&host, wanted);
+                    if found.is_none() {
+                        log::warn!(
+                            "The chosen microphone is not connected; the meeting uses the default"
+                        );
+                    }
+                    found
+                });
+                match chosen {
+                    Some(device) => device,
+                    None => host.default_input_device().ok_or_else(|| {
+                        CaptureError("No microphone is set as the default input".into())
+                    })?,
+                }
+            }
         };
         let name = device
             .description()
@@ -295,6 +332,13 @@ mod windows_capture {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_chosen_microphone_is_found_by_name() {
+        let names = || ["Speakers".to_string(), "Headset".into(), "Headset".into()];
+        assert_eq!(pick_by_name(names(), "Headset"), Some(1));
+        assert_eq!(pick_by_name(names(), "USB mic"), None);
+    }
 
     #[test]
     fn the_meter_reports_the_loudest_chunk_ten_times_a_second() {
