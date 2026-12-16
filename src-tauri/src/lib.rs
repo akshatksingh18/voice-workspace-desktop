@@ -598,6 +598,16 @@ fn run_headless_transcription(app: &AppHandle, args: &CliArgs) -> i32 {
         }
         times_ms.push(t.elapsed().as_millis() as u64);
     }
+    // Local Cleanup, as a dictation would run it, timed on its own.
+    let mut cleanup_ms = None;
+    if get_settings(app).local_cleanup_enabled {
+        let t = Instant::now();
+        if let Some(cleaned) = tauri::async_runtime::block_on(crate::local_cleanup::clean_up(&text))
+        {
+            text = cleaned;
+        }
+        cleanup_ms = Some(t.elapsed().as_millis() as u64);
+    }
     let best_ms = times_ms.iter().copied().min().unwrap_or(0);
     let rtf = if best_ms > 0 {
         audio_secs / (best_ms as f64 / 1000.0)
@@ -615,6 +625,7 @@ fn run_headless_transcription(app: &AppHandle, args: &CliArgs) -> i32 {
             "transcribe_ms": times_ms,
             "best_ms": best_ms,
             "rtf": rtf,
+            "cleanup_ms": cleanup_ms,
             "text": text,
         });
         if args.stats_only {
