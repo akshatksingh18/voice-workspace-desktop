@@ -76,7 +76,9 @@ Voice Workspace is a cross-platform desktop speech-to-text application built wit
     Cleanup (lab `cleanup_gate.py`); `local_cleanup.rs` calls them
   - `lang_id.rs`, `hinglish.rs` - Language identification and the dormant Hindi-script converter
 - `local_cleanup.rs` - Local Cleanup: posts gated text to Spokenly Cleanup 1 on a loopback
-  llama.cpp server (`127.0.0.1:8189/completion`) and returns the guarded answer or nothing
+  llama.cpp server's `/completion` and returns the guarded answer or nothing
+- `local_cleanup_server.rs` - Runs that server from `Data/local-cleanup/` (free port, random API
+  key, a Windows job object), or falls back to one started by hand on `127.0.0.1:8189`
 - `commands/` - Tauri command handlers for frontend communication
 - `cli.rs` - CLI argument definitions (clap derive)
 - `shortcut.rs` - Global keyboard shortcut handling

@@ -230,8 +230,8 @@ self-corrections, so it cannot rank models for messy speech.
 
 Runtime: llama.cpp kept its build-number releases after v1.0.0 (Nov 13, 2026), whose `llama-server`
 gained SSRF, CORS and DNS-rebinding hardening; the lab's b13341 (Dec 15) is later and includes
-it. That matters for the planned app-managed server, which any local web page could otherwise
-reach on its loopback port.
+it. That matters for the app-managed server, which any local web page could otherwise reach on
+its loopback port; the app also gives it a random API key.
 
 ## Sources
 

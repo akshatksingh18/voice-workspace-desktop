@@ -18,15 +18,18 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 63 (polish).** Iteration 64 (features) is next: the cleanup runtime (backlog
-item 1, third step).
+**Iteration 64 (features).** Iteration 65 (features) is next: the opt-in download of llama.cpp
+and the model (backlog item 1, last step); Iteration 66 is polish.
 
-1. CI green on `7de2002a`.
-2. Market research: two new open cleanup models (Herald cleanup 1.7B, 1.83 GB, too large for the
-   1.5 s limit; Halo 0.5B, no GGUF), none ahead of Spokenly Cleanup 1; llama.cpp's v1.0.0
-   hardened `llama-server` against DNS rebinding and CORS, and the lab's b13341 is later.
-3. Docs: both READMEs and the lab's testing guide name Local Cleanup and keep it off for G1; the
-   lab README no longer says Spoken Corrections is unbuilt.
+1. CI green on `91f5616a`.
+2. The app runs Local Cleanup's server itself (`b9e217dd`; CI green: Rust tests, code quality,
+   Playwright and the Windows ARM64 build): from `Data/local-cleanup/` on a free loopback port
+   with a random API key in the environment, no web page, slot monitor, logs or network access;
+   started with the setting, stopped when it goes off or the app quits, and on Windows ended by
+   a job object if the app dies. Without the files it still uses a server on port 8189.
+3. End to end on a bench copy holding the files: 17/28 messy clips exact, 0/78 clean
+   texts changed, 0 failed rows; 465 ms median when sent. No server was left running, and
+   force-killing the app ended its server.
 
 ## Completed iterations
 
@@ -247,6 +250,9 @@ item 1, third step).
     setting (Spokenly Cleanup 1 on a loopback llama.cpp server started by hand, behind the gate
     and guard; the guard refuses a lowercased name). End to end: 17/28 messy clips exact, 0/78
     clean texts changed, 466 ms median when sent.
+63. **Iteration 63** (polish; `91f5616a`): market research (Herald and Halo cleanup models, none
+    ahead of Spokenly; llama.cpp v1.0.0's server hardening); READMEs and the lab's testing guide
+    name Local Cleanup and keep it off for G1.
 
 ## Backlog
 
@@ -265,8 +271,10 @@ item 1, third step).
      prompt on a loopback llama.cpp server's `/completion`, greedy, only when the gate fires; the
      guard's text or, on any error or after 1.5 s, the app's own text. The guard refuses a
      lowercased name. End to end: 17/28 messy, 0/78 clean changed, 466 ms median when sent.
-   - Runtime: the app starts and stops that server itself; llama.cpp and the model are an opt-in
-     download into `Data/` (with its LICENSE and NOTICE, named "Spokenly Cleanup 1 by Spokenly"),
+   - Done (`b9e217dd`): the app starts and stops that server itself from `Data/local-cleanup/`
+     (free loopback port, random API key, ended by a job object if the app dies).
+   - Download: llama.cpp and the model as an opt-in, checksum-verified download into
+     `Data/local-cleanup/` (with its LICENSE and NOTICE, named "Spokenly Cleanup 1 by Spokenly"),
      never in the release zip. Off by default and in the test profile.
 2. A false start split into its own sentence ("Let's meet at the. Let's meet in the lobby."):
    within one sentence it is handled since `9c1e8da5`, and all 12 synthetic clips came out as

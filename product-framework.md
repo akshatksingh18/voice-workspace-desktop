@@ -91,8 +91,8 @@ superseded times or changed almost nothing; purpose-built cleanup models behind 
 gate and a format guard made 17 of 28 messy lab clips exact (7 for the rules alone) and left
 clean text alone. Spokenly Cleanup 1 is the chosen model (it ties Superwhisper's S1-mini and
 rewrites far less clean text); it is built as the experimental Local Cleanup setting, off by
-default, with a server started by hand; the app-managed runtime is not built (ROADMAP accuracy
-item 1; the lab's performance.md).
+default; the app runs its server from files placed in its data folder, and the opt-in download
+is not built (ROADMAP accuracy item 1; the lab's performance.md).
 Do not hardcode the test sentence or equate normal completion with semantic safety.
 
 Spoken self-correction is a requested behavior, now built as Spoken Corrections (on for new installs after v0.12.4)

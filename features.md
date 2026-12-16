@@ -405,13 +405,20 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
 - **Local Cleanup (experimental, off by default; main after v0.12.4, CI-tested and bench-tested
   only):** Advanced → Experimental → Local Cleanup sends dictation that the messy-text gate flags
   (fillers, spoken corrections, false starts, run-ons; `audio_toolkit/cleanup_gate.rs`) to
-  Spokenly Cleanup 1 by Spokenly on a llama.cpp server at `127.0.0.1:8189` (`local_cleanup.rs`).
-  The server is started by hand for now; the app does not download or run it yet. The format
-  guard puts numbers and times back in the app's style and keeps the app's text when the answer
-  adds a word the speaker never said or lowercases a name; any error, a cut-off answer or 1.5 s
-  also keeps it, and History keeps the recognized text. It is skipped with AI cleanup or Roman Hinglish on and for laid-out text, and logs carry
-  no text. Through a lab bench copy with the server on loopback, 17 of 28 messy clips came out
-  exact and none of 78 clean texts changed; a sent text took a median 466 ms.
+  Spokenly Cleanup 1 by Spokenly on a llama.cpp server (`local_cleanup.rs`). When llama.cpp
+  (`llama/llama-server`) and `cleanup-1-q8_0.gguf` are in the data folder's `local-cleanup/`, the
+  app runs the server itself (`local_cleanup_server.rs`): a free loopback port, a random API key
+  passed in the environment, no web page, slot monitor, logs or network access, started when the
+  setting is on and stopped when it goes off or the app quits; on Windows a job object also ends
+  it if the app crashes. The model loads in about 2 s; a dictation before that keeps its text.
+  Without those files it uses a server started by hand on `127.0.0.1:8189`. The app does not
+  download either file yet. The format guard puts numbers and times back in the app's style and
+  keeps the app's text when the answer adds a word the speaker never said or lowercases a name;
+  any error, a cut-off answer or 1.5 s also keeps it, and History keeps the recognized text. It
+  is skipped with AI cleanup or Roman Hinglish on and for laid-out text, and logs carry no text.
+  Through a lab bench copy running its own server, 17 of 28 messy clips came out exact and
+  0 of 78 clean texts changed; a sent text took a median 465 ms. Killing the app ended
+  its server.
 - **Roman Hinglish (dormant):** local Hindi-script conversion before and after optional cleanup,
   fail-closed on unsupported symbols, never combined with translation. History shows delivery
   text; _Show raw recognition (recovery only)_ reveals the preserved ASR.
@@ -491,8 +498,8 @@ Spoken Corrections (above) turns "Let's meet at 7 pm. Sorry, let's meet at 6 pm.
 one corrected sentence before the single paste; the words said are kept for recovery; latency
 is still unmeasured. Editing a previous insertion is a separate target-validated mode. Optional
 LLM cleanup exists but is not configured. Local Cleanup (above; Spokenly Cleanup 1 behind a
-messy-text gate and a format guard) is built but off by default and needs a server started by
-hand; the app-managed server and opt-in download are ROADMAP backlog item 1.
+messy-text gate and a format guard) is built but off by default; the app runs its server when
+llama.cpp and the model are in its data folder, and the opt-in download is ROADMAP backlog item 1.
 Fixtures and measurements live in the lab.
 
 ## Maintenance
