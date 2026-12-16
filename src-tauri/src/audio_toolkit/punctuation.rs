@@ -605,6 +605,16 @@ const LINKS_BEFORE: &[&str] = &[
     "and", "but", "or", "so", "until", "since", "because", "if", "when",
 ];
 
+/// Whether a clause `before` (split into `words`) ends on a word that ends a
+/// thought, with no mark in it, three or more words and no link word right
+/// before that last word ("and soon").
+fn ends_a_thought(before: &str, words: &[&str]) -> bool {
+    words.len() >= 3
+        && ENDS_A_THOUGHT.contains(&plain(words[words.len() - 1]).as_str())
+        && !before.contains([',', ';', ':'])
+        && !LINKS_BEFORE.contains(&plain(words[words.len() - 2]).as_str())
+}
+
 /// Starts a new sentence where a clause runs on after a word that ends one,
 /// again on the result, so a later run-on sees the sentence the earlier
 /// split started.
@@ -638,18 +648,13 @@ fn split_run_ons_once(text: &str) -> String {
             let has_subject = SUBJECT_OPENINGS.contains(&opening.as_str())
                 || (NOUN_OPENINGS.contains(&opening.as_str())
                     && ENDS_A_DESCRIPTION.contains(&ending.as_str()));
-            let runs_on = ENDS_A_THOUGHT.contains(&ending.as_str())
-                && !before.contains([',', ';', ':'])
-                && words.len() >= 3
+            let runs_on = ends_a_thought(before, &words)
                 && has_subject
-                && !LINKS_BEFORE.contains(&plain(words[words.len() - 2]).as_str())
                 && (next != "what do you think" || ends_sentence);
             if !runs_on {
                 return whole.as_str().to_string();
             }
-            let mut chars = next.chars();
-            let first = chars.next().unwrap().to_uppercase();
-            format!("{}. {first}{}", prev.as_str(), chars.as_str())
+            format!("{}. {}", prev.as_str(), capitalized(next))
         })
         .into_owned()
 }
@@ -758,12 +763,9 @@ fn statement_after_question(text: &str) -> Option<String> {
         let words: Vec<&str> = before.split_whitespace().collect();
         let (end, mark) = sentence_end_mark(text, whole.end())?;
         let splits = matches!(mark, '?' | '.')
-            && words.len() >= 3
+            && ends_a_thought(before, &words)
             && QUESTION_OPENINGS.contains(&plain(words[0]).as_str())
             && QUESTION_SUBJECTS.contains(&plain(words[1]).as_str())
-            && ENDS_A_THOUGHT.contains(&plain(prev.as_str()).as_str())
-            && !before.contains([',', ';', ':'])
-            && !LINKS_BEFORE.contains(&plain(words[words.len() - 2]).as_str())
             && next.as_str() != "what do you think";
         splits.then(|| {
             format!(
