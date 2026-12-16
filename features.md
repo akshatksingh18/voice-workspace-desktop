@@ -128,11 +128,13 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   we ship" stay (in the same books 93 of 133 such clauses have the comma and the rest read as
   well with one). "otherwise" joining a new clause starts a sentence ("merge it otherwise we
   wait" → "merge it. Otherwise, we wait"); "but otherwise I" and "think otherwise" stay. A
-  clause that runs on after a word that ends a thought ("late", "today", "done", "home", …)
-  starts a sentence when it opens with "there's", "it's", "I'm", "we'll" or a like contraction
-  and the sentence began with a subject pronoun ("I'm gonna be late there's traffic" → "late.
-  There's traffic"; `b4ac8701`); "At that time there was" and "I'm sure there's" stay, and no
-  book sentence changes.
+  clause that runs on after a word that ends a thought ("late", "today", "done", "home", "good",
+  a weekday, …) starts a sentence when it opens with "there's", "it's", "I'm", "we'll", a like
+  contraction, "I think" and a pronoun, or a closing "what do you think", and the sentence began
+  with a subject pronoun (or "The"/"My" … before "good", "fine", "ready"): "The results look good
+  I think we should ship it on Monday what do you think?" → "good. I think … Monday. What do you
+  think?" (`b4ac8701`, `359aca82`). "At that time there was", "I'm sure there's" and "So in the
+  end what do you think?" stay, and no book sentence changes.
 - **Spoken punctuation** (`audio_toolkit/spoken_punctuation.rs`, before Spoken Corrections;
   English, always on; main after v0.12.4, CI-tested only):
   - _Marks:_ "comma", "period" or "full stop", "question mark", "exclamation point" or "exclamation
