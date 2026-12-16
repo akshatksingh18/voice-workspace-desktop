@@ -63,7 +63,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   like every catalog model, 503 MB at Q8_0; its `cohere_v2` architecture counts as compatible.
   English picks are unchanged (Parakeet Recommended and Faster), so it is a manual choice for a
   live test. Lab (performance.md): about 45% faster than Parakeet on the Snapdragon CPU with
-  equal words, 239/254 formatting clips against 244, and Custom Words by fuzzy matching only (no
+  equal words, 239/254 formatting clips against 243, and Custom Words by fuzzy matching only (no
   decoder boost). A Nano file earlier dropped into `Data/models` now counts as this catalog entry,
   so its old custom id is no longer offered and a selection of it falls back to the first
   downloaded model.
@@ -95,7 +95,8 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
 - **Final period** (`ensure_final_period` in `audio_toolkit/text.rs`; v0.11.1 and later):
   English text of at least three words that ends in a letter or digit (or a closing quote after
   one, `read "no parking".`; `e3a6e672`) gets a period, unless its last word looks like code, a
-  file, a link, a flag or a shortcut. Unit tests pass in CI at
+  file, a link, a flag or a shortcut; an email address ends a sentence like a word ("Send it to
+  priya.sharma@gmail.com.", `b0d2ed7d`, as Nano already writes it). Unit tests pass in CI at
   `06402781`; on the ARM64 CI build of `a792e976` the synthetic clips that lacked one (14 of 16)
   now end with a period, the two ending in `--release` stay as spoken and the other 43 clips are
   unchanged. Not live-tested.
@@ -116,7 +117,11 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   recognizer's word time with a colon ("at eleven: thirty") becomes "11:30" when a time cue
   comes first or the sentence is about a time, and no unit follows (`1713a16f`); without the
   colon, as Cohere Transcribe 2 Nano writes it ("The call is at eleven thirty"), only when a cue
-  such as "at" or "around" comes right before and the sentence is about a time.
+  such as "at" or "around" comes right before and the sentence is about a time. Since `b0d2ed7d`
+  (Iteration 71) a "but" joining two clauses gets a comma ("the budget is fine but we need" →
+  "fine, but we need") when a subject pronoun follows it and at least four words come before it
+  in the clause; "nothing but it", "Done but it works" and "fine but the deadline" stay. In eight
+  public-domain books 598 of 606 such places have the comma.
 - **Spoken punctuation** (`audio_toolkit/spoken_punctuation.rs`, before Spoken Corrections;
   English, always on; main after v0.12.4, CI-tested only):
   - _Marks:_ "comma", "period" or "full stop", "question mark", "exclamation point" or "exclamation
@@ -166,7 +171,8 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     Sam,", then "Thanks" on the next line; `81845b25`), where the recognizer's own comma there is
     dropped.
   - _Evidence:_ on the lab's 254 spoken-formatting clips (`check_formatting.py`, synthetic speech)
-    the `5d4c4adc` ARM64 build writes 244 as expected (still 244 on `27d0781b`; 239 with Cohere
+    the `5d4c4adc` ARM64 build writes 244 as expected (243 on `b0d2ed7d`, where a misheard
+    address gains its period and an old wrong-word alternate no longer covers it; 239 with Cohere
     Transcribe 2 Nano selected, lab performance.md), all ten em-dash, ellipsis and hyphen clips,
     all 14 layout clips, all ten bare-"quote" clips, both "dash" clips (F79) and all 12
     last-"period" clips (F111–F116, four of them nouns that stay) and all eight mid-dictation
@@ -237,7 +243,8 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   - _Swapping a value in place:_ "7 pm, sorry, 6 pm", "coffee at 2 actually 3" and "four actually
     make it six" swap the number (numbers said as words count: "five thousand", the recognizer's
     "eleven: thirty"); a swapped number keeps the old unit ("5 p.m., actually 6" → "6 p.m.",
-    Wispr's own example); a weekday swaps the same way ("Tuesday, actually Wednesday"), and so
+    Wispr's own example); a weekday swaps the same way ("Tuesday, actually Wednesday"; with "no"
+    before the cue, "Tuesday no actually Wednesday" or "7 no wait 8", since `b0d2ed7d`), and so
     does a name or month in mid-sentence (`5379bff9`: "flying to Boston, sorry, Denver",
     "invite Priya, or rather Maya, to the call", "moves to March, I mean April"; only after a
     lowercase word, with "I mean", "or rather", "no wait", "correction" or "sorry" plus a comma,

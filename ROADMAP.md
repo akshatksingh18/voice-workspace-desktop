@@ -18,18 +18,17 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 70 (features; `454169f5`).** Iteration 71 (features) is next; Iteration 72 is
-polish.
+**Iteration 71 (features; `b0d2ed7d`).** Iteration 72 (polish) is next.
 
-1. CI green on `49790e96` and `e37b57df`.
-2. Market research: upstream's model catalog 0.5.0 (Dec 7) adds Cohere Transcribe 2 and Nano;
-   its English picks stay Parakeet Unified (best and fast) and Qwen3-ASR 1.7B (accurate). No
-   newer Wispr Flow dictation changes.
-3. Cohere Transcribe 2 Nano is in the model list (backlog accuracy item 3): the catalog entry and
-   results from that package, pinned to the revision the lab measured, and its `cohere_v2`
-   architecture as compatible. English picks unchanged, so it is a manual choice. On the ARM64
-   build its file shows as the downloaded catalog model, and the formatting check gives
-   239/254, the same 254 texts as Iteration 68.
+1. CI green on `454169f5` and `81a5f777`; Rust tests and the ARM64 build green on `b0d2ed7d`.
+2. Market research: no Wispr Flow dictation changes after Canto-2 and the Dictation Bench result
+   (both recorded).
+3. Rules from the lab's messy clips: "Tuesday no actually Wednesday" (and "7 no wait 8") swaps
+   the value; a clause-joining "but" before a subject pronoun gets its comma (598 of 606 such
+   places in eight public-domain books have one); an email address at the end gets the final
+   period. Messy clips with the rules alone 7/28 → 10/28; formatting Parakeet 243/254 (one
+   misheard address no longer covered by an old wrong-word alternate, now removed), Nano 239,
+   no other text changed.
 
 ## Completed iterations
 
@@ -275,6 +274,9 @@ polish.
 69. **Iteration 69** (polish; `49790e96`, `e37b57df`): the Rust CI job drops the runner's
     Microsoft apt source; the lab's rule for formatting-fixture alternates; features.md's
     formatting evidence names the latest build.
+70. **Iteration 70** (features; `454169f5`, CI green): Cohere Transcribe 2 Nano in the model
+    list from upstream's catalog 0.5.0, pinned to the revision the lab measured; English picks
+    unchanged, so a manual choice; formatting 239/254, the same texts as Iteration 68.
 
 ## Backlog
 
@@ -283,7 +285,7 @@ polish.
 1. Local cleanup model for messy speech (Akshat chose it as the main item after email layout).
    Lab-proven design (Iterations 53, 56 and 61): Spokenly Cleanup 1 (Apache-2.0, 639 MB GGUF)
    behind a messy-text gate and a format guard, 17/28 messy clips exact against 7/28 for the
-   rules, no clean text changed, and about 0.57 s on the Snapdragon CPU only when the gate fires.
+   rules then (10/28 for the rules since Iteration 71), no clean text changed, and about 0.57 s on the Snapdragon CPU only when the gate fires.
    It replaced S1-mini (same 17/28, more clean-text rewrites, extra naming term); Quill 0.8B and
    2B scored lower (Iteration 59). Its `before:` key later gives cursor-aware continuation.
    Steps:
