@@ -18,15 +18,19 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 67 (features, lab only).** Iteration 68 (features) is next: make the formatting
-rules accept Cohere Transcribe 2 Nano's written forms (backlog accuracy item 3); Iteration 69 is
-polish.
+**Iteration 68 (features; `52061cd1`, `27d0781b`).** Iteration 69 is polish; Iteration 70
+(features) can offer Nano as a model choice for a live test (backlog accuracy item 3).
 
-1. CI green on `2b904a97`.
-2. Cohere Transcribe 2 Nano measured through the app on the laptop (lab performance.md): about
-   45% faster than Parakeet with equal or slightly better words (synthetic 0.7% against 0.9% WER,
-   64/70 ready to send for both), but 215/254 formatting clips against 244 and 29/36 Custom Words
-   terms against 31/36. The lab's `run_app.sh` now takes a model id.
+1. CI green on `8fc440ef`; on `52061cd1` the Rust job's first run failed only because
+   packages.microsoft.com refused apt-get (403), and the re-run passed.
+2. Formatting rules for Cohere Transcribe 2 Nano's output, with unit tests: its capitalized
+   "M-We" becomes an em dash ("M-Pesa" stays), a spoken flag before "and"/"or" converts once a
+   program is named ("git commit dash m and push"), and "at eleven thirty" without a colon
+   becomes 11:30 in a sentence about a time. The lab's fixtures now accept nine standard written
+   forms Nano chooses.
+3. Measured on the ARM64 builds (lab performance.md): Nano 239/254 formatting clips (215
+   before), Parakeet 244/254 (unchanged). Nano's own 9 misses are recognition errors, so its
+   formatting is at its limit.
 
 ## Completed iterations
 
@@ -261,6 +265,9 @@ polish.
 66. **Iteration 66** (polish; `f895bd66`, `3cd0c35f`): market research (Cohere Transcribe 2 and
     Nano, TranscribePsy2); the Local Cleanup Files row checked in a Playwright screenshot; a
     cancelled download ends without an error.
+67. **Iteration 67** (features, lab only; lab `5973c64`): Cohere Transcribe 2 Nano measured
+    through the app: about 45% faster than Parakeet with equal or slightly better words, but
+    215/254 formatting clips against 244 and 29/36 Custom Words terms against 31/36.
 
 ## Backlog
 
@@ -295,9 +302,11 @@ polish.
    equal or slightly better words. It writes spoken punctuation itself ("em dash" as "M-",
    greetings before "new line" without a comma, emails and web addresses its own way), so 215 of
    254 formatting clips pass against Parakeet's 244, and Custom Words get no decoder boost (29/36
-   terms against 31/36). Next: make the formatting rules accept Nano's written forms until the
-   check matches Parakeet's, then offer it as a choice for a live test. Parakeet TDT v2 and
-   Canary 1B v2 (ONNX) stay behind it.
+   terms against 31/36). Iteration 68's rules and fixture alternates raised it to 239/254; its
+   remaining own misses are recognition errors. Next: offer it as a model choice (a pinned,
+   checksum-verified download like Local Cleanup's) for a live test with Akshat's speech, which
+   decides whether its speed outweighs Parakeet's Custom Words boost and the few formatting
+   clips. Parakeet TDT v2 and Canary 1B v2 (ONNX) stay behind it.
 4. The recognizer's "ls-law" for "ls dash la" (lab F122, both voices): the glued flag is a word,
    so it stays; needs a list of each program's real flags.
 

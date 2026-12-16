@@ -171,8 +171,9 @@ punctuated output with verbatim and clean modes; Open ASR Leaderboard English av
 lists GGUF runtimes including transcribe.cpp, the library this app already uses, but gives GPU
 speeds only. Measured in the lab (performance.md, Iteration 67): Nano runs in this app unchanged
 as a custom model, about 45% faster than Parakeet on the Snapdragon CPU with equal or slightly
-better words, but it writes spoken punctuation itself, so only 215 of 254 formatting clips pass
-(Parakeet 244), and it gets no Custom Words decoder boost. Tether's TranscribePsy2
+better words, but it writes spoken punctuation itself, so only 215 of 254 formatting clips passed
+(Parakeet 244); after Iteration 68's rules for its written forms 239 pass, the rest being its own
+recognition errors. It gets no Custom Words decoder boost. Tether's TranscribePsy2
 (627M, 25 European languages; 254M, 8) gives only projected leaderboard places so far.
 
 ## Punctuation models (the lab's main measured gap)
