@@ -116,8 +116,18 @@ const PERSONAL_APPS: &[&str] = &[
     "signal",
     "messenger",
     "discord",
+    "messages",
 ];
-const WORK_APPS: &[&str] = &["slack", "ms-teams", "teams", "mattermost", "zoom"];
+const WORK_APPS: &[&str] = &[
+    "slack",
+    "ms-teams",
+    "teams",
+    "msteams",
+    "microsoft teams",
+    "mattermost",
+    "zoom",
+    "zoom.us",
+];
 const EMAIL_APPS: &[&str] = &[
     "outlook",
     "olk",
@@ -125,9 +135,21 @@ const EMAIL_APPS: &[&str] = &[
     "thunderbird",
     "mailspring",
     "mailclient",
+    "microsoft outlook",
+    "mail",
 ];
 const BROWSERS: &[&str] = &[
-    "chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "arc",
+    "chrome",
+    "msedge",
+    "firefox",
+    "brave",
+    "opera",
+    "vivaldi",
+    "arc",
+    "google chrome",
+    "microsoft edge",
+    "brave browser",
+    "safari",
 ];
 
 // Site names as they appear in a browser tab title.
@@ -353,7 +375,92 @@ pub fn foreground_app() -> Option<(String, String)> {
     }
 }
 
-#[cfg(not(target_os = "windows"))]
+/// The executable name and window title of the app in front, on macOS. The
+/// title comes from Accessibility (which pasting already needs) and gets the
+/// app's name appended, as Windows browsers show it, so tab titles parse the
+/// same way; without that permission it is empty.
+#[cfg(target_os = "macos")]
+pub fn foreground_app() -> Option<(String, String)> {
+    use objc2_app_kit::NSWorkspace;
+
+    let app = NSWorkspace::sharedWorkspace().frontmostApplication()?;
+    let pid = app.processIdentifier();
+    if pid <= 0 || pid as u32 == std::process::id() {
+        return None;
+    }
+    let executable = app
+        .executableURL()
+        .and_then(|url| url.lastPathComponent())
+        .or_else(|| app.localizedName())?
+        .to_string();
+    let title = match macos_window_title(pid) {
+        Some(title) if !title.trim().is_empty() => format!("{title} - {executable}"),
+        _ => String::new(),
+    };
+    Some((executable, title))
+}
+
+/// The focused window's title through the Accessibility API.
+#[cfg(target_os = "macos")]
+fn macos_window_title(pid: libc::pid_t) -> Option<String> {
+    use objc2::rc::Retained;
+    use objc2_foundation::NSString;
+    use std::ffi::c_void;
+
+    #[link(name = "ApplicationServices", kind = "framework")]
+    extern "C" {
+        fn AXUIElementCreateApplication(pid: libc::pid_t) -> *const c_void;
+        fn AXUIElementCopyAttributeValue(
+            element: *const c_void,
+            attribute: *const c_void,
+            value: *mut *const c_void,
+        ) -> i32;
+    }
+    #[link(name = "CoreFoundation", kind = "framework")]
+    extern "C" {
+        fn CFRelease(cf: *const c_void);
+        fn CFGetTypeID(cf: *const c_void) -> usize;
+        fn CFStringGetTypeID() -> usize;
+    }
+
+    let focused_window = NSString::from_str("AXFocusedWindow");
+    let title_attribute = NSString::from_str("AXTitle");
+    // SAFETY: NSString is toll-free bridged to CFString; every value copied
+    // out ("Copy" rule) or created is released once, and the title is read
+    // as a string only after its type is checked.
+    unsafe {
+        let element = AXUIElementCreateApplication(pid);
+        if element.is_null() {
+            return None;
+        }
+        let mut window = std::ptr::null();
+        let found = AXUIElementCopyAttributeValue(
+            element,
+            Retained::as_ptr(&focused_window).cast(),
+            &mut window,
+        );
+        CFRelease(element);
+        if found != 0 || window.is_null() {
+            return None;
+        }
+        let mut title = std::ptr::null();
+        let named = AXUIElementCopyAttributeValue(
+            window,
+            Retained::as_ptr(&title_attribute).cast(),
+            &mut title,
+        );
+        CFRelease(window);
+        if named != 0 || title.is_null() {
+            return None;
+        }
+        let text = (CFGetTypeID(title) == CFStringGetTypeID())
+            .then(|| (*title.cast::<NSString>()).to_string());
+        CFRelease(title);
+        text
+    }
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
 pub fn foreground_app() -> Option<(String, String)> {
     None
 }
@@ -361,6 +468,25 @@ pub fn foreground_app() -> Option<(String, String)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mac_apps_are_sorted_by_their_executable_names() {
+        let kind = |exe: &str, title: &str| app_kind(exe, title);
+        assert_eq!(kind("Microsoft Outlook", ""), AppKind::Email);
+        assert_eq!(kind("Mail", ""), AppKind::Email);
+        assert_eq!(kind("MSTeams", ""), AppKind::Work);
+        assert_eq!(kind("zoom.us", ""), AppKind::Work);
+        assert_eq!(kind("Messages", ""), AppKind::Personal);
+        assert_eq!(
+            kind(
+                "Google Chrome",
+                "Inbox (3) - someone - Gmail - Google Chrome"
+            ),
+            AppKind::Email
+        );
+        assert_eq!(kind("Safari", "WhatsApp - Safari"), AppKind::Personal);
+        assert_eq!(kind("Safari", ""), AppKind::Other);
+    }
 
     #[test]
     fn a_program_from_history_reports_its_kind() {

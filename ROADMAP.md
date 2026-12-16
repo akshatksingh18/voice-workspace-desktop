@@ -424,7 +424,6 @@ synthetic multi-voice calls with that command, then speakers in meetings if it b
   plus a keyboard extension with an on-device English model, sideloaded like the other iPhone
   apps; whether a model fits a keyboard's memory limit has to be measured first. A separate
   project and plan, started only once Akshat decides it, after the laptop app passes G1.
-- Styles on macOS (the foreground app needs the Accessibility or NSWorkspace route there).
 - Website rules by URL rather than tab title (Wispr reads the page address).
 
 ## Rejected ideas

@@ -356,7 +356,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     transcriptions of them are stopped first, and the rows go in one transaction. If the count
     changed while the dialog was open (a dictation arrived), nothing is deleted and a notice says
     to try again.
-  - _App name_ in History (Windows): each dictation records the program in front when it stopped
+  - _App name_ in History (Windows and macOS): each dictation records the program in front when it stopped
     ("Slack", "WINWORD"; the executable name only, never the window title), shows it beside the
     time, and History search and Export include it ("· in Slack"). Files and Quick Notes have
     none; older entries stay blank. The same single read feeds Styles when they are on.
@@ -401,9 +401,12 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     lines without a separator and phrases that already have a rule are skipped and counted.
   - _Use the original text instead_ in History puts back what the app first wrote, undoing edits,
     Spoken Corrections and a style. _Ctrl+F_ focuses History search.
-  - _Style_ page (Wispr Flow's Styles; off by default, Windows only): when dictation stops, the app
-    in front is sorted into personal messages, work messages, email or other (by its executable, and
-    for a browser by the site name in the tab title), and that kind's style is applied before
+  - _Style_ page (Wispr Flow's Styles; off by default, Windows and macOS): when dictation stops,
+    the app in front is sorted into personal messages, work messages, email or other (by its
+    executable, and for a browser by the site name in the tab title; on macOS the app comes from
+    NSWorkspace and the title from Accessibility, which pasting already needs, and macOS names
+    such as Microsoft Outlook, Mail, MSTeams, zoom.us, Messages and Safari are known; the macOS
+    path is CI-built only, not tested on a Mac), and that kind's style is applied before
     pasting and saving to History: Formal (as written), Casual (no final period), Very casual (also
     no sentence-start capitals, keeping "I", names in capitals or mixed case, Custom Words and
     replacement targets) or Excited (the final period becomes "!"). Ellipses and abbreviations such

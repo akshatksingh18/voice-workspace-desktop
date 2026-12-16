@@ -42,7 +42,8 @@ export const normalizeAppName = (name: string) => {
 export const StyleSettings: React.FC = () => {
   const { t } = useTranslation();
   const { getSetting, updateSetting, isUpdating } = useSettings();
-  const isWindows = useOsType() === "windows";
+  const osType = useOsType();
+  const supported = osType === "windows" || osType === "macos";
   const enabled = getSetting("app_styles_enabled") ?? false;
   const styles: AppStyles = getSetting("app_styles") ?? {};
   const busy = isUpdating("app_styles") || isUpdating("app_styles_enabled");
@@ -88,10 +89,10 @@ export const StyleSettings: React.FC = () => {
           checked={enabled}
           onChange={(next) => updateSetting("app_styles_enabled", next)}
           isUpdating={isUpdating("app_styles_enabled")}
-          disabled={!isWindows}
+          disabled={!supported}
           label={t("style.toggle")}
           description={
-            isWindows ? t("style.toggleDescription") : t("style.windowsOnly")
+            supported ? t("style.toggleDescription") : t("style.unsupported")
           }
           descriptionMode="inline"
           grouped

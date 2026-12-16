@@ -1256,7 +1256,7 @@
     "intro": "Write the way you would in each app. When dictation stops, the app in front decides the style: casual for chats, formal for email, or whatever you pick below. Pasting into anything else uses Other apps.",
     "toggle": "Match the style to the app",
     "toggleDescription": "Reads which app is in front, on this computer only, to pick the style. History keeps the program's name with each dictation (never the window title); nothing is logged or leaves this computer. Notes and Snippets are always written as is.",
-    "windowsOnly": "Works on Windows for now.",
+    "unsupported": "Works on Windows and macOS for now.",
     "kinds": {
       "personal": {
         "title": "Personal messages",
