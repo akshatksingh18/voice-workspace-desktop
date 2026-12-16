@@ -18,15 +18,16 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 87 (polish; `1b3cb9d6`, CI green: Rust tests).** Iteration 88 (features) is next;
-Iteration 90 is polish.
+**Iteration 88 (features; `694da749`, CI green: Rust tests, ARM64 build).** Iteration 89
+(features) is next; Iteration 90 is polish.
 
-1. CI green on `09507002`.
-2. The run-on and question-run-on rules share one check for a clause that ends a thought and
-   one capitalization helper (no change in behavior; Rust tests unchanged and green).
-3. Messy clips left: M26 ("went well the client wants"), M19-Zira ("option B it's") and the
-   first 14 fixtures' misses, which need filler removal (off in the test profile), list commas
-   or the cleanup model.
+1. Email layout for an email said without pauses: a greeting with one name and no comma, a
+   named sign-off with no mark before it, and a run-on question inside the body split off.
+2. Messy clip M07 passes on both voices: the first 14 fixtures 17/28 (as many as the cleanup
+   model), all 38/52; formatting unchanged (Parakeet 247/254, Nano 244/254).
+3. Left: M26 ("went well the client wants"), M19-Zira ("option B it's"), list commas (M08), a
+   recognizer error (M04, M14) and fillers (M01, M02, M10; filler removal is off in the test
+   profile).
 
 ## Completed iterations
 
@@ -323,6 +324,8 @@ Iteration 90 is polish.
 86. **Iteration 86** (features; `d2808409`, `29f1610e`, CI green): a question and a statement
     that run on are split either way round, as are "Thanks for … I really appreciate it" and
     "when you get a chance also …". New messy fixtures 15/24 → 21/24; formatting unchanged.
+87. **Iteration 87** (polish; `1b3cb9d6`, CI green): the run-on rules share one ending check and
+    one capitalization helper.
 
 ## Backlog
 
@@ -331,7 +334,7 @@ Iteration 90 is polish.
 1. Local cleanup model for messy speech (Akshat chose it as the main item after email layout).
    Lab-proven design (Iterations 53, 56 and 61): Spokenly Cleanup 1 (Apache-2.0, 639 MB GGUF)
    behind a messy-text gate and a format guard, 17/28 messy clips exact against 7/28 for the
-   rules then (15/28 for the rules since Iteration 77), no clean text changed, and about 0.57 s on the Snapdragon CPU only when the gate fires.
+   rules then (17/28 for the rules since Iteration 88), no clean text changed, and about 0.57 s on the Snapdragon CPU only when the gate fires.
    It replaced S1-mini (same 17/28, more clean-text rewrites, extra naming term); Quill 0.8B and
    2B scored lower (Iteration 59). Its `before:` key later gives cursor-aware continuation.
    Steps:

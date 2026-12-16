@@ -427,6 +427,11 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   sentence ("send it by Friday, thanks") and "Hi Sam, … Thanks, Sam." (which thanks the reader,
   kept on one line) are handled as written. Lab F125–F130 (12 synthetic clips, two that stay):
   12/12 on the `5d4c4adc` ARM64 build; the email-app path is covered by Rust tests only.
+  - _Said without pauses_ (`694da749`): "Hey Sarah just wanted to follow up on the proposal can
+    you send the numbers by end of week thanks John." is laid out too (a greeting with one name
+    and no comma, a sign-off with a name and no mark before it), and the question run on inside
+    the body gets its own sentence ("proposal. Can you send … week?"). "Hey Sarah is here",
+    "at Best Buy" and "I wanted to say thank you Alex" stay. Lab messy clip M07 on both voices.
   - _Names after a greeting or sign-off_ (`3bd65ef3`, English, on with or without technical
     formatting): a name the recognizer wrote in lowercase right after "Hi", "Dear" or "Thanks,",
     or after a closing sign-off, gets its capital ("Thanks, priya!" → "Thanks, Priya!"); a
