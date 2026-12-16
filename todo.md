@@ -54,8 +54,10 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
 - [ ] Select capture module and define versioned audio/session/segment contracts.
 - [ ] Manual meeting start/pause/stop, gap reporting, durable transcript and human speaker locks.
 - [ ] Test echo/duplicates/overlap/devices/sleep/crash/disk-full before confidential meetings.
-- [ ] Meeting notes MVP: live per-speaker blocks, copy-per-block, history + search, unknown
-      speakers named within a meeting, all local (D5); acceptance list in the meeting-notes plan.
+- [ ] Live transcript MVP: live blocks labelled "You" and "Others", copy-per-block, history +
+      search, renaming a label, all local (D5); acceptance list in the meeting-notes plan.
+- [ ] Diarization (a plus): "Speaker N" within a meeting, only if a local model beats "Others" on
+      real calls; checks in the meeting-notes plan.
 
 ## G4/G5 — Intelligence and release quality
 
@@ -78,9 +80,6 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
       exported on one laptop brings its own apps and sites into Style on the other, and that
       History shows the right program name (Slack, a browser, Word) on new dictations and that
       setting a kind from that name changes the next dictation's style there.
-- [ ] Benchmark local/self-hosted text inference for longer notes/summaries on this hardware;
-      passing short dictation cleanup does not establish long-document capacity.
-- [ ] Grounded summaries/action items/questions with citations and unknown owner/date handling.
 - [ ] Back up `Data/notes.db` and `Data/settings_store.json`: add both to the workspace
       local-only vault list beside the history entry (a workspace `.claude` change, outside this
       repo).
@@ -94,6 +93,7 @@ Personal-only versus distributable/business use; which local meeting ASR/diariza
 iPhone/keyboard/share extension device spike; macOS/Linux physical tests; calendar behavior;
 Hindi/Hinglish (requires a new user decision, not silent reactivation);
 LAN inference/auth/TLS; MCP/export integrations; encrypted-at-rest design; private-data backup
-destination; cross-session voice identity; connectors/public sharing; archiving the lab and
+destination; cross-session voice identity; meeting summaries and questions (not wanted now; N2);
+connectors/public sharing; archiving the lab and
 renaming this repository (D6, once the G2 capture spike passes). No live coaching and no
 automatic recording remain boundaries. Do not tick runtime/feature boxes from source research.

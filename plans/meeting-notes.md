@@ -4,7 +4,7 @@
 ([features.md](../features.md)); nothing else is built. Akshat asked for phase 1 before G1
 dictation acceptance; phase 2 still starts after it ([todo.md](../todo.md)). As each phase lands, move what is built into
 [features.md](../features.md) and the design into [architecture.md](../architecture.md); retire
-this file when phase 4 is done.
+this file when phase 4 is done or dropped.
 
 Requirements come from [product-framework.md](../product-framework.md) (N1, M1, M2, N3) and from
 Akshat's own Granola-alternative spec (`spec.md`, `tasks.md` in the private, archived `akshatksingh18/granola-alt` repository), carried over here
@@ -20,8 +20,9 @@ and rewritten for this Tauri app with local-only speech (decision D5 in architec
   cloud speech service, no silent fallback, no network listener.
 - **Manual meetings:** the user starts, pauses and stops every recording. No calendar trigger, no
   "meeting detected" popup, no recording on app launch or reboot.
-- **Transcription tool, never a coach:** no live AI answers or call coaching, ever. Post-meeting
-  summaries are a later, separate feature (N2).
+- **Live transcripts only:** what Akshat wants from Granola and Wispr Flow's Notetaker is their
+  bot-free capture and a transcript that appears while people speak. No summaries, AI-enhanced
+  notes or questions over meetings are planned, and no live AI answers or call coaching, ever.
 - **Separate paths:** meeting text never goes through the dictation auto-paste path; dictation
   keeps priority over queued meeting work.
 - Recordings, transcripts, notes and speaker data stay in the app's private data folder, never in
@@ -43,9 +44,10 @@ explicit action. User-written text, transcript text and any AI-derived text stay
 4. One always-visible **Copy** button. With a block selected it copies exactly that block's
    current text, including words still arriving. With nothing selected it copies the whole
    transcript in order, every speaker, as `Name [time]:` followed by the text.
-5. Speaker labels stay consistent through the meeting. The microphone is "You"; voices on system
-   audio get "Speaker N" until named. Naming one relabels all of that speaker's blocks in the
-   meeting, past and future.
+5. Speaker labels stay consistent through the meeting. The microphone is "You"; system audio is
+   "Others" until diarization (phase 4, a plus rather than a requirement) splits it into
+   "Speaker N". Naming a label relabels all of that speaker's blocks in the meeting, past and
+   future.
 6. Every meeting is saved with an editable title (default: start time) and appears in a
    searchable history; reopening one shows the same blocks with the same select-and-copy
    behaviour, read-only.
@@ -63,9 +65,11 @@ system audio through a new Windows WASAPI loopback adapter in Rust. Both emit bo
 tagged with session, source, sequence and one session timebase. Echo of system audio picked up
 by the microphone must not duplicate text (headphones first; test with speakers too).
 
-**Transcription and diarization.** The app's English engine transcribes both sources. A local
-diarization model splits system audio into speakers; sherpa-onnx is the first candidate, chosen
-only after measuring real multi-person calls on each laptop. Within one meeting a speaker number
+**Transcription and diarization.** The app's English engine transcribes both sources. Without
+diarization, the two sources alone give "You" and "Others". Diarization is an added local step
+that splits system audio into speakers; sherpa-onnx is the first candidate, chosen only after
+measuring real multi-person calls on each laptop, and it ships only if it beats plain "Others"
+on those calls. Within one meeting a speaker number
 means "same voice in this call", never identity. Expect weaker results above three or four
 remote voices and in cross-talk: that is a limit of capturing without a bot, so "Unknown
 speaker, click to name" is a first-class path, not an error.
@@ -105,21 +109,30 @@ and live microphone tests need Akshat.
 2. **Capture spike (G2).** Consented two-source capture with manual controls and level meters;
    compare against Meetily's and OpenWhispr's Windows capture. _Gate:_ the G2 echo, duplicate,
    device change, sleep/resume, crash and disk-full tests in [todo.md](../todo.md).
-3. **Meeting notes MVP.** Block engine, live view, copy-per-block, history + search, naming
-   unknown speakers within a meeting. _Gate:_ the acceptance list below, on both laptops.
-4. **Later, each its own decision:** cross-meeting voice recognition, grounded summaries (N2),
-   and D6 (archive the lab, rename this repository), which is decided once the capture spike
-   passes.
+3. **Live transcript MVP.** Block engine, live view labelled "You" and "Others", copy-per-block,
+   history + search, renaming a label. _Gate:_ the acceptance list below, on both laptops.
+4. **Diarization (a plus).** "Speaker N" labels within a meeting from a local model, measured on
+   real calls first. _Gate:_ the diarization checks below.
+5. **Later, each its own decision:** cross-meeting voice recognition, and D6 (archive the lab,
+   rename this repository), which is decided once the capture spike passes.
 
-**Meeting MVP acceptance list**
+**Live transcript MVP acceptance list**
 
 - [ ] Start a meeting; speech into the microphone and audio from another speaker on system audio
-      appear as separate, correctly labelled blocks, word by word, while they speak.
+      appear as separate blocks labelled "You" and "Others", word by word, while they speak.
 - [ ] Select a block while it is still receiving words, press Copy: the clipboard holds exactly
       that block's current text.
 - [ ] Deselect, press Copy: the clipboard holds the full transcript, every speaker, in order.
-- [ ] Name an unknown speaker mid-meeting: all of their earlier and later blocks show the name.
+- [ ] Rename "Others" mid-meeting: all of its earlier and later blocks show the name.
 - [ ] Stop, find the meeting in history by title or text search, reopen it: the transcript and
       labels are intact and select-and-copy still works.
 - [ ] Kill the app mid-meeting: finalized blocks are still in history after restart.
 - [ ] No network traffic carries audio or text during the whole test.
+
+**Diarization checks**
+
+- [ ] On a recorded call with two or three remote voices, each voice keeps one "Speaker N" label
+      through the meeting, and naming one relabels all of that speaker's blocks.
+- [ ] Cross-talk or an unsure split shows "Unknown speaker, click to name", never a confident
+      wrong label; turning diarization off falls back to "Others".
+- [ ] Live text keeps up with speech with diarization on (measured on both laptops).

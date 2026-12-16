@@ -18,8 +18,9 @@ see the source-linked review named under Research conclusions in architecture.md
 - One app: this repository (started from Handy) carries dictation, notes and meeting notes;
   evaluate the best ideas from multiple projects (decisions D1–D6 in architecture.md).
 - The Granola alternative's requirements carry over as plans/meeting-notes.md; its code does not.
-- Meeting notes should mix Granola and Wispr Flow's Notetaker; which parts of each is still to be
-  decided, from the products' public behavior only (clean-room rule in plans/meeting-notes.md).
+- Meeting notes: live transcripts only, bot-free as in Granola and Wispr Flow's Notetaker but
+  without their summaries; splitting speakers (diarization) is a plus, not a requirement
+  (plans/meeting-notes.md).
 - Requirements and architecture live here; source copies, test setup and measurements live in the
   lab repository `../voice-workspace/`.
 - Text/Markdown documentation, no Canvas; GitHub source recovery (the repository is public by Akshat's choice).
@@ -178,10 +179,13 @@ segments stable IDs and source provenance. Unknown speakers remain unknown; huma
 and locks survive reprocessing. Preserve overlap and avoid duplicating system audio heard by
 the microphone. Evaluate diarization models on real fixtures before promising accuracy.
 Cross-session voice profiles are opt-in, sensitive biometric-like data; deferred by default.
+Diarization is a plus: without it, system audio is labelled "Others".
 
-### N2 — Grounded summaries and note questions (P1)
+### N2 — Grounded summaries and note questions (not planned)
 
-Wispr Notetaker: summaries, follow-ups, grounded questions and note-oriented integrations.
+Akshat wants live meeting transcripts without summaries, so this is not planned; the rules below
+apply if it is ever reopened. Wispr Notetaker: summaries, follow-ups, grounded questions and
+note-oriented integrations.
 Generate summary/decisions/action items from transcript plus authored notes; retain citations
 to segment IDs. Unstated owner/date is null/unknown, not guessed. Provide templates and a
 regenerate preview without erasing user notes. Question answering cites sources or says there
@@ -259,8 +263,8 @@ Broaden fixtures; local cleanup is measured (Spokenly Cleanup 1 with a gate and 
 built as experimental Local Cleanup with an opt-in download; the lab's performance.md);
 same-recording spoken self-correction is built as an opt-in deterministic rule (features.md),
 preserving speed and raw recovery, and is not yet live-tested. Then build notes + manual meeting
-capture. Add explicit editing/cleanup, correction learning and grounded summaries in small tested
-slices. Defer mobile, calendar automation, biometric identity, connectors and cloud sync.
+capture with live transcripts (diarization a plus). Add explicit editing/cleanup and correction
+learning in small tested slices; meeting summaries are not planned. Defer mobile, calendar automation, biometric identity, connectors and cloud sync.
 
 Decided: English only; Hindi/Hinglish development and its old acceptance gate are deferred.
 Open decisions: preferred hold vs toggle after testing;
