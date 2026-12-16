@@ -551,7 +551,8 @@ pub fn normalize_transcription_output(text: &str) -> String {
 /// when the text is at least three words and ends in a letter or digit (or a
 /// closing quote after one: `read "no parking".`), so short entries (a name, a
 /// search, "Thanks") and endings that look like code, a file, a link or a
-/// shortcut stay as spoken.
+/// shortcut stay as spoken. An email address ends a sentence like a word
+/// ("Send it to priya@gmail.com."), as the recognizer itself writes it.
 pub fn ensure_final_period(text: &str) -> String {
     let trimmed = text.trim_end();
     let Some(last) = trimmed.trim_end_matches('"').chars().last() else {
@@ -570,6 +571,9 @@ pub fn ensure_final_period(text: &str) -> String {
         return text.to_string();
     }
     let last_word = trimmed.split_whitespace().last().unwrap_or_default();
+    if is_email_address(last_word) {
+        return format!("{trimmed}.");
+    }
     let looks_technical = last_word.starts_with('-')
         || last_word.contains(['/', '\\', '_', '@', '`', '=', '#', '+', '<', '>', '*'])
         || last_word
@@ -579,6 +583,29 @@ pub fn ensure_final_period(text: &str) -> String {
         return text.to_string();
     }
     format!("{trimmed}.")
+}
+
+/// "name@example.com": a local part, then a domain with a dot and a
+/// letters-only ending of two or more ("a@b" and "@team" are not).
+fn is_email_address(word: &str) -> bool {
+    let Some((local, domain)) = word.split_once('@') else {
+        return false;
+    };
+    let Some((host, ending)) = domain.rsplit_once('.') else {
+        return false;
+    };
+    !local.is_empty()
+        && local
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '+' | '-'))
+        && !host.is_empty()
+        && !host.starts_with('.')
+        && !host.ends_with('.')
+        && host
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-'))
+        && ending.len() >= 2
+        && ending.chars().all(|c| c.is_ascii_alphabetic())
 }
 
 /// Applies exact phrase fixes such as "Cuba Ernets" → "Kubernetes".
@@ -857,6 +884,15 @@ mod tests {
             "Move the call to Thursday at 3.30."
         );
         assert_eq!(ensure_final_period("Pick option 2 "), "Pick option 2.");
+        // Lab M14, F21 and F25: an email address at the end.
+        assert_eq!(
+            ensure_final_period("Send it to priya.sharma@gmail.com"),
+            "Send it to priya.sharma@gmail.com."
+        );
+        assert_eq!(
+            ensure_final_period("Write to ananya_k@outlook.com"),
+            "Write to ananya_k@outlook.com."
+        );
         // Lab F96: a spoken quote at the end.
         assert_eq!(
             ensure_final_period("The sign read \"no parking\""),
@@ -891,6 +927,9 @@ mod tests {
             "Press Ctrl+Shift+P",
             "Set the user_id",
             "Email me at a@b",
+            "Ping the channel @team",
+            "Mail it to sales@acme.io.",
+            "Use the pattern user@host.123",
             "Look in src/components",
             "Shopping list:\n- Milk\n- Eggs and bread",
             "Shopping list:\n1. Milk\n2. Eggs and bread",

@@ -16,7 +16,8 @@
 //!   found it." stays).
 //! - Inside a sentence, a value and the value meant swap in place: a number
 //!   ("7 pm, sorry, 6 pm", "coffee at 2 actually 3"; "5 pm, actually 6" keeps
-//!   the "pm"), a weekday ("Tuesday, actually Wednesday") or a name ("flying
+//!   the "pm"), a weekday ("Tuesday, actually Wednesday", "Tuesday no actually
+//!   Wednesday") or a name ("flying
 //!   to Boston, sorry, Denver", "invite Priya, or rather Maya, to the call").
 //!   A name is a capitalized word after a lowercase one, and only "I mean",
 //!   "or rather", "no wait", "correction" and "sorry" with a comma swap it,
@@ -131,7 +132,9 @@ static NAME_REPAIR: Lazy<Regex> = Lazy::new(|| {
 
 /// A value with its unit, a cue, then the value meant instead.
 fn inline_repair(value: &str, unit: &str) -> Regex {
-    let clear = r"(?:actually\s*,?\s+)?(?:make (?:it|that)|sorry|i mean|or rather|wait)|actually";
+    // "no" before another cue makes it clear too: "Tuesday no actually
+    // Wednesday", "at 7 no wait 8".
+    let clear = r"(?:no\s*,?\s+)?(?:(?:actually\s*,?\s+)?(?:make (?:it|that)|sorry|i mean|or rather|wait)|actually)";
     Regex::new(&format!(
         r"(?i)\b{value}(?P<old_unit>{unit})(?:\s*(?:,|—|–|\s-)\s*(?:{clear}|no|rather)|\s+(?:{clear}))\s*,?\s+(?P<new>{value}(?P<new_unit>{unit}))(?P<end>\s*(?:,|—|–|\s-\s?)\s*)?"
     ))
@@ -719,6 +722,17 @@ mod tests {
                 "Move standup to Monday sorry, Tuesday, and tell the team.",
                 "Move standup to Tuesday and tell the team.",
             ),
+            // The lab's M01 clips as the recognizer wrote them.
+            (
+                "Um so I was thinking we could um meet on Tuesday no actually Wednesday at the office.",
+                "Um so I was thinking we could um meet on Wednesday at the office.",
+            ),
+            (
+                "Book it for Tuesday, no actually, Wednesday.",
+                "Book it for Wednesday.",
+            ),
+            ("Coffee at 7 no wait 8 works.", "Coffee at 8 works."),
+            ("We need 4 no sorry 5 chairs.", "We need 5 chairs."),
         ] {
             assert_eq!(apply_spoken_repairs(spoken), written, "{spoken}");
         }
@@ -863,6 +877,9 @@ mod tests {
             "Order seventeen. Wait for the build.",
             "Tuesday actually works for me.",
             "I work Monday and Tuesday, actually.",
+            "We met on Tuesday no matter what.",
+            "I need 2 no actually.",
+            "Monday no actually works better than Friday.",
         ] {
             assert_eq!(apply_spoken_repairs(prose), prose, "{prose}");
         }
