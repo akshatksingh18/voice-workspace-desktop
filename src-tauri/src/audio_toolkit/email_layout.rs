@@ -240,6 +240,18 @@ mod tests {
     }
 
     #[test]
+    fn a_capitalized_signer_completes_the_email() {
+        // The transcription pipeline capitalizes names before the layout, so a
+        // lowercase signer still gets its own line.
+        let heard = "Hi sam, the draft is attached. Thanks, alex.";
+        assert_eq!(lay_out_email(heard, false), heard);
+        assert_eq!(
+            lay_out_email(&capitalize_greeted_names(heard), false),
+            "Hi Sam,\n\nThe draft is attached.\n\nThanks,\nAlex"
+        );
+    }
+
+    #[test]
     fn other_dictations_stay() {
         for text in [
             // Lab F128, F129: no sign-off, or no greeting.
