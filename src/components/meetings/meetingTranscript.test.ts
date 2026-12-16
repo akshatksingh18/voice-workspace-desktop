@@ -80,6 +80,44 @@ assert.equal(
   1,
 );
 
+// Diarization relabels an "Others" utterance: its block shrinks to the words
+// before it, and the new speaker's block and the words after it arrive with
+// fresh ids, which still show in time order.
+const others = (id: number, start: number, end: number, key = "others") => ({
+  ...block(id, start, "words"),
+  source: "system" as const,
+  speaker_key: key,
+  end_ms: end,
+});
+let split = applyChange(emptyTranscript(), {
+  kind: "upsert",
+  block: others(2, 0, 6000),
+  version: 1,
+});
+split = applyChange(split, {
+  kind: "upsert",
+  block: others(6, 4000, 6000),
+  version: 4,
+});
+split = applyChange(split, {
+  kind: "upsert",
+  block: others(4, 2000, 4000, "speaker-1"),
+  version: 3,
+});
+split = applyChange(split, {
+  kind: "upsert",
+  block: others(2, 0, 2000),
+  version: 2,
+});
+assert.deepEqual(
+  split.blocks.map((b) => [b.id, b.speaker_key, b.end_ms]),
+  [
+    [2, "others", 2000],
+    [4, "speaker-1", 4000],
+    [6, "others", 6000],
+  ],
+);
+
 // Names and times match the backend's transcript text.
 assert.equal(defaultName("you"), "You");
 assert.equal(defaultName("others"), "Others");
