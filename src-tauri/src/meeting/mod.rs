@@ -1,5 +1,9 @@
-//! Meeting transcripts: blocks built from live speech and the capture of
-//! system audio. `plans/meeting-notes.md` owns the design.
+//! Meeting transcripts: capture of the microphone and system audio, speech
+//! cut into utterances, blocks built from their text, and the runtime that
+//! runs one meeting. `plans/meeting-notes.md` owns the design.
 
 pub mod blocks;
+pub mod runtime;
+pub mod segmenter;
+pub mod session;
 pub mod system_audio;

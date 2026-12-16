@@ -219,6 +219,15 @@ fn initialize_core_logic(app_handle: &AppHandle) {
             .expect("Failed to find the app data directory")
             .join("notes.db"),
     ));
+    // Meetings a crash left open end at their last block.
+    {
+        let notes = notes_store.clone();
+        std::thread::spawn(move || match notes.close_unfinished_meetings() {
+            Ok(0) => {}
+            Ok(closed) => log::info!("Closed {closed} unfinished meeting(s)"),
+            Err(e) => log::warn!("Could not close unfinished meetings: {e:#}"),
+        });
+    }
 
     // Add managers to Tauri's managed state
     app_handle.manage(recording_manager.clone());
@@ -228,6 +237,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     app_handle.manage(notes_store);
     app_handle.manage(tray::TrayState::new());
     app_handle.manage(TranscriptionJobManager::new(app_handle));
+    app_handle.manage(meeting::runtime::MeetingManager::new(app_handle));
 
     // Note: Shortcuts are NOT initialized here.
     // The frontend is responsible for calling the `initialize_shortcuts` command
@@ -848,6 +858,16 @@ pub fn run(cli_args: CliArgs) {
             commands::dictionary::export_dictionary,
             commands::dictionary::import_dictionary,
             commands::notes::export_all_notes,
+            commands::meetings::start_meeting,
+            commands::meetings::pause_meeting,
+            commands::meetings::stop_meeting,
+            commands::meetings::current_meeting,
+            commands::meetings::list_meetings,
+            commands::meetings::get_meeting,
+            commands::meetings::get_meeting_text,
+            commands::meetings::rename_meeting,
+            commands::meetings::name_meeting_speaker,
+            commands::meetings::delete_meeting,
             helpers::clamshell::is_laptop,
         ])
         .events(collect_events![
@@ -858,6 +878,7 @@ pub fn run(cli_args: CliArgs) {
             transcription_coordinator::RecordingStateEvent,
             actions::TranscriptionCompleteEvent,
             actions::NoteDictatedEvent,
+            meeting::runtime::MeetingUpdate,
         ]);
 
     #[cfg(debug_assertions)] // <- Only export on non-release builds

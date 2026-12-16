@@ -1,6 +1,8 @@
 //! System audio for meetings: what the computer plays (everyone else on the
 //! call), captured on Windows through WASAPI loopback on the default output
-//! device, without a meeting bot and without a virtual audio driver.
+//! device, without a meeting bot and without a virtual audio driver. The
+//! meeting's own microphone stream (the default input) is opened the same way,
+//! beside dictation's recorder, so a meeting never takes over dictation's mic.
 //!
 //! Capture runs on its own thread, which owns the cpal stream, and hands out
 //! 16 kHz mono chunks; the transcriber and the level meter read those. Stopping
@@ -74,6 +76,28 @@ pub fn level(samples: &[f32]) -> f32 {
     power.sqrt().min(1.0)
 }
 
+/// What a level meter shows, about ten times a second: the loudest chunk's
+/// RMS in each 100 ms of audio.
+#[derive(Debug, Default)]
+pub struct LevelMeter {
+    samples: usize,
+    peak: f32,
+}
+
+impl LevelMeter {
+    const EVERY: usize = TARGET_RATE as usize / 10;
+
+    pub fn push(&mut self, chunk: &[f32]) -> Option<f32> {
+        self.peak = self.peak.max(level(chunk));
+        self.samples += chunk.len();
+        if self.samples < Self::EVERY {
+            return None;
+        }
+        self.samples = 0;
+        Some(std::mem::take(&mut self.peak))
+    }
+}
+
 /// Why system audio could not be captured, in words the app can show.
 #[derive(Debug)]
 pub struct CaptureError(pub String);
@@ -85,6 +109,25 @@ impl std::fmt::Display for CaptureError {
 }
 
 impl std::error::Error for CaptureError {}
+
+/// Which default device a capture opens.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(not(windows), allow(dead_code))]
+pub enum Endpoint {
+    /// What the computer plays, through loopback.
+    Speakers,
+    Microphone,
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+impl Endpoint {
+    fn what(self) -> &'static str {
+        match self {
+            Endpoint::Speakers => "system audio",
+            Endpoint::Microphone => "the microphone",
+        }
+    }
+}
 
 /// What the capture thread sends.
 #[derive(Debug)]
@@ -109,7 +152,7 @@ mod windows_capture {
     use std::sync::mpsc;
     use std::thread::JoinHandle;
 
-    /// A running loopback capture; dropping it stops the capture.
+    /// A running capture; dropping it stops the capture.
     pub struct SystemAudio {
         stop: Option<mpsc::Sender<()>>,
         thread: Option<JoinHandle<()>>,
@@ -117,15 +160,18 @@ mod windows_capture {
     }
 
     impl SystemAudio {
-        /// Starts capturing the default output device and sends 16 kHz mono
-        /// chunks to `events` until stopped.
-        pub fn start(events: Sender<CaptureEvent>) -> Result<Self, CaptureError> {
+        /// Starts capturing the default output (loopback) or input device and
+        /// sends 16 kHz mono chunks to `events` until stopped.
+        pub fn start(
+            endpoint: Endpoint,
+            events: Sender<CaptureEvent>,
+        ) -> Result<Self, CaptureError> {
             let (ready_tx, ready_rx) = mpsc::channel::<Result<String, CaptureError>>();
             let (stop_tx, stop_rx) = mpsc::channel::<()>();
             let thread = std::thread::Builder::new()
-                .name("meeting-system-audio".into())
+                .name(format!("meeting-capture-{endpoint:?}"))
                 .spawn(move || {
-                    let stream = match open(events) {
+                    let stream = match open(endpoint, events) {
                         Ok((stream, name)) => {
                             let _ = ready_tx.send(Ok(name));
                             stream
@@ -139,10 +185,13 @@ mod windows_capture {
                     let _ = stop_rx.recv();
                     drop(stream);
                 })
-                .map_err(|e| CaptureError(format!("Could not start system audio: {e}")))?;
-            let device_name = ready_rx
-                .recv()
-                .map_err(|_| CaptureError("System audio stopped while starting".into()))??;
+                .map_err(|e| CaptureError(format!("Could not start {}: {e}", endpoint.what())))?;
+            let device_name = ready_rx.recv().map_err(|_| {
+                CaptureError(format!(
+                    "Capturing {} stopped while starting",
+                    endpoint.what()
+                ))
+            })??;
             Ok(Self {
                 stop: Some(stop_tx),
                 thread: Some(thread),
@@ -170,18 +219,28 @@ mod windows_capture {
         }
     }
 
-    fn open(events: Sender<CaptureEvent>) -> Result<(cpal::Stream, String), CaptureError> {
+    fn open(
+        endpoint: Endpoint,
+        events: Sender<CaptureEvent>,
+    ) -> Result<(cpal::Stream, String), CaptureError> {
         let host = cpal::default_host();
-        let device = host.default_output_device().ok_or_else(|| {
-            CaptureError("No speakers or headphones are set as the default output".into())
-        })?;
+        let device = match endpoint {
+            Endpoint::Speakers => host.default_output_device().ok_or_else(|| {
+                CaptureError("No speakers or headphones are set as the default output".into())
+            })?,
+            Endpoint::Microphone => host
+                .default_input_device()
+                .ok_or_else(|| CaptureError("No microphone is set as the default input".into()))?,
+        };
         let name = device
             .description()
             .map(|d| d.name().to_string())
-            .unwrap_or_else(|_| "Default output".to_string());
-        let supported = device
-            .default_output_config()
-            .map_err(|e| CaptureError(format!("Could not read the output format: {e}")))?;
+            .unwrap_or_else(|_| "Default device".to_string());
+        let supported = match endpoint {
+            Endpoint::Speakers => device.default_output_config(),
+            Endpoint::Microphone => device.default_input_config(),
+        }
+        .map_err(|e| CaptureError(format!("Could not read the audio format: {e}")))?;
         let config: cpal::StreamConfig = supported.config();
         let mut downsampler = Downsampler::new(config.sample_rate, config.channels);
         let audio_events = events.clone();
@@ -221,14 +280,14 @@ mod windows_capture {
             ),
             other => {
                 return Err(CaptureError(format!(
-                    "The output uses an audio format this app cannot read yet ({other})"
+                    "The device uses an audio format this app cannot read yet ({other})"
                 )))
             }
         }
-        .map_err(|e| CaptureError(format!("Could not capture system audio: {e}")))?;
+        .map_err(|e| CaptureError(format!("Could not capture {}: {e}", endpoint.what())))?;
         stream
             .play()
-            .map_err(|e| CaptureError(format!("Could not start system audio: {e}")))?;
+            .map_err(|e| CaptureError(format!("Could not start {}: {e}", endpoint.what())))?;
         Ok((stream, name))
     }
 }
@@ -236,6 +295,17 @@ mod windows_capture {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_meter_reports_the_loudest_chunk_ten_times_a_second() {
+        let mut meter = LevelMeter::default();
+        let reports: Vec<f32> = (0..20)
+            .filter_map(|i| meter.push(&[if i == 3 { 0.5 } else { 0.1 }; 160]))
+            .collect();
+        assert_eq!(reports.len(), 2);
+        assert!((reports[0] - 0.5).abs() < 1e-6);
+        assert!((reports[1] - 0.1).abs() < 1e-6);
+    }
 
     #[test]
     fn stereo_48k_becomes_a_third_as_many_mono_samples() {

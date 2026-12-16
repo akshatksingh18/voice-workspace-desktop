@@ -1,9 +1,11 @@
 # Plan: personal notes and bot-free meeting notes
 
 **Status:** Accepted plan. Phase 1 (notes) is released and passed its gate
-([features.md](../features.md)). Built for phases 2 and 3 but not yet wired into the app: the block
-engine, the meeting tables and Windows system-audio capture (`src-tauri/src/meeting/`,
-`managers/meetings.rs`; development.md); the rest is not built. Akshat asked for phases 2 and 3 to be
+([features.md](../features.md)). Built for phases 2 and 3 (CI pending, not live-tested): the
+block engine, the meeting tables, Windows capture of system audio and the microphone with level
+meters, utterance cutting, live transcription into saved blocks and the meeting commands
+(`src-tauri/src/meeting/`, `managers/meetings.rs`, `commands/meetings.rs`; development.md). Not
+built: the Meetings page (mockup sent; waits for Akshat's pick of layout) and diarization. Akshat asked for phases 2 and 3 to be
 built alongside G1 dictation acceptance (December 2026; ROADMAP's current batch); their live
 gates still need him ([todo.md](../todo.md)). As each phase lands, move what is built into
 [features.md](../features.md) and the design into [architecture.md](../architecture.md); retire
@@ -63,16 +65,19 @@ deletion tests, before any work.
 
 ## Design
 
-**Capture.** Two sources kept separate: the microphone through the app's existing recorder, and
-system audio through a new Windows WASAPI loopback adapter in Rust. Both emit bounded PCM chunks
+**Capture.** Two sources kept separate, both through cpal on Windows: the microphone as the
+meeting's own stream on the Windows default input (beside dictation's recorder, so dictation keeps
+its microphone; following the microphone chosen in Settings is a later step), and system audio
+through WASAPI loopback on the default output. Both emit bounded PCM chunks
 tagged with session, source, sequence and one session timebase. Echo of system audio picked up
 by the microphone must not duplicate text (headphones first; test with speakers too).
 
 **Transcription and diarization.** The app's English engine transcribes both sources. Without
 diarization, the two sources alone give "You" and "Others". Diarization is an added local step
-that splits system audio into speakers; sherpa-onnx is the first candidate, chosen only after
-measuring real multi-person calls on each laptop, and it ships only if it beats plain "Others"
-on those calls. Within one meeting a speaker number
+that splits system audio into speakers. The first candidate is the streaming Sortformer diarizer
+in transcribe-cpp 0.6 (`DiarizeStream`), already a dependency, so it needs no new crate;
+sherpa-onnx (a new dependency) is the fallback. Either is chosen only after measuring real
+multi-person calls on each laptop, and ships only if it beats plain "Others" on those calls. Within one meeting a speaker number
 means "same voice in this call", never identity. Expect weaker results above three or four
 remote voices and in cross-talk: that is a limit of capturing without a bot, so "Unknown
 speaker, click to name" is a first-class path, not an error.

@@ -62,9 +62,15 @@ Voice Workspace is a cross-platform desktop speech-to-text application built wit
   - `history.rs` - Transcription history storage
   - `notes.rs` - Notes storage (`notes.db`, search, dictations, Markdown export)
   - `meetings.rs` - Saved meetings in `notes.db`: transcript blocks, speaker names, search, crash recovery
-- `meeting/` - Meeting transcripts (not wired to the app yet): `blocks.rs` turns live utterances into
-  per-speaker blocks with versioned changes and the Copy text; `system_audio.rs` captures Windows
-  system audio by WASAPI loopback (cpal) as 16 kHz mono
+- `meeting/` - Live meeting transcripts (backend and commands built; no Meetings page yet):
+  `system_audio.rs` captures Windows system audio by WASAPI loopback and the meeting's own stream
+  of the default microphone (cpal) as 16 kHz mono, with level meters; `segmenter.rs` cuts each
+  source into utterances with Silero VAD (provisional versions while speaking, a final one after
+  a pause); `session.rs` queues them (stale provisional versions dropped) and turns transcripts
+  into block changes; `blocks.rs` builds per-speaker blocks with versioned changes and the Copy
+  text; `runtime.rs` runs one meeting (a capture thread per source, one transcriber behind
+  dictation, blocks saved as they change and sent as `MeetingUpdate` events).
+  `commands/meetings.rs` holds the start, pause, stop, history and rename commands
 - `audio_toolkit/` - Audio and text processing:
   - `audio/` - Recording sink (VAD, levels, live streaming feed), output devices, WAV I/O
   - `vad/` - Voice Activity Detection (Silero VAD)

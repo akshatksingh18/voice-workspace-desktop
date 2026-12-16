@@ -277,6 +277,8 @@ pub struct TranscriptionManager {
     /// True while a background job is queued or running. It holds the model,
     /// so one transcript is never written by two models.
     job_active: Arc<AtomicBool>,
+    /// True while a meeting is being transcribed; holds the model the same way.
+    meeting_active: Arc<AtomicBool>,
     /// True while an idle re-warm runs, so presses don't stack them.
     rewarm_running: Arc<AtomicBool>,
 }
@@ -299,6 +301,7 @@ impl TranscriptionManager {
             next_stream_worker_id: Arc::new(AtomicU64::new(1)),
             active_stream_worker: Arc::new(AtomicU64::new(0)),
             job_active: Arc::new(AtomicBool::new(false)),
+            meeting_active: Arc::new(AtomicBool::new(false)),
             rewarm_running: Arc::new(AtomicBool::new(false)),
         };
 
@@ -822,20 +825,27 @@ impl TranscriptionManager {
         self.engine.loaded().map(|info| info.backend)
     }
 
-    /// Whether a file job is queued or running, which holds the model.
+    /// Whether a file job is queued or running, or a meeting is being
+    /// transcribed; either holds the model.
     pub fn job_active(&self) -> bool {
-        self.job_active.load(Ordering::Acquire)
+        self.job_active.load(Ordering::Acquire) || self.meeting_active.load(Ordering::Acquire)
     }
 
     pub fn set_job_active(&self, active: bool) {
         self.job_active.store(active, Ordering::Release);
     }
 
+    pub fn set_meeting_active(&self, active: bool) {
+        self.meeting_active.store(active, Ordering::Release);
+    }
+
     /// Refuses a model switch, unload or delete while a file job holds the
     /// model.
     pub fn ensure_model_unlocked(&self) -> std::result::Result<(), String> {
         if self.job_active() {
-            return Err("The model can't change while a file is transcribing".to_string());
+            return Err(
+                "The model can't change while a file or meeting is transcribing".to_string(),
+            );
         }
         Ok(())
     }

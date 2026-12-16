@@ -1,6 +1,7 @@
 pub mod audio;
 pub mod dictionary;
 pub mod history;
+pub mod meetings;
 pub mod models;
 pub mod notes;
 pub mod transcription;
