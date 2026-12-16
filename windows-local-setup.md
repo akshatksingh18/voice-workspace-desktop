@@ -12,7 +12,9 @@ no secrets.
 - `code-quality.yml` (push/PR on frontend paths, Rust or Markdown files, or manual): Bun 1.4.2,
   frozen lockfile, model language coverage, keyboard and history-delivery tests, ESLint, Prettier plus `cargo fmt`, and
   the production frontend build.
-- `test.yml` (push/PR on `src-tauri/**`, or manual): `cargo test` on Ubuntu 24.04.
+- `test.yml` (push/PR on `src-tauri/**`, or manual): `cargo test` on Ubuntu 24.04. It drops the
+  runner's Microsoft apt source first, which none of its packages need, since that source's 403
+  once failed the job (December 2026).
 - `playwright.yml` (push/PR on frontend or test paths, or manual): Playwright tests against the dev server; the report artifact has
   the Notes page screenshots.
 - `windows-arm64-build.yml` (manual only): the unsigned, CPU-only `aarch64-pc-windows-msvc` exe on
