@@ -18,13 +18,16 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 75 (polish).** Iteration 76 (features) is next; Iteration 78 is polish.
+**Iteration 76 (features; `b4ac8701`, test fixed in `1bd744ca`).** Iteration 77 (features)
+is next; Iteration 78 is polish.
 
-1. CI green on `3893c9e5` (Rust tests, ARM64 build) and `5f107bda`.
-2. Market research: no Wispr Flow change since Iteration 74's check.
-3. The docs budget check's lab flags fixed: the lab's and its scripts' Status lines cut to two
-   lines, a release run ID dropped from setup.md and its growing bench-copy list replaced by the
-   naming pattern.
+1. CI green on `2b799a26`; Rust tests and the ARM64 build green on `1bd744ca`/`b4ac8701`.
+2. Market research: no Wispr Flow, Superwhisper, Aqua Voice or Willow change since Iteration 74.
+3. A clause that runs on after a word that ends a thought ("late", "today", "done", "home", …)
+   starts a sentence before "there's", "it's", "I'm", "we'll" and like contractions, when the
+   sentence opened with a subject pronoun. No book sentence changes; among the lab's outputs only
+   messy clip M09. Messy clips with the rules alone 12/28 → 14/28; formatting Parakeet 243 and
+   Nano 239 with every text unchanged.
 4. Still waiting for Akshat: slimming features.md (45.7 KB against 20 KB) and the lab's setup.md
    (18.5 KB against 15 KB) as area cleanups; architecture.md's source-review date stays.
 
@@ -291,6 +294,8 @@ discussions, competitors, their architecture, new local models), then pick the b
     word that cannot end a thought keeps one copy ("we need to we need to finish"); no book
     sentence changes, only messy clip M02 (still inexact for its filler). Messy clips 12/28;
     formatting unchanged.
+75. **Iteration 75** (polish; `2b799a26`, lab `3205cd0`): the lab's budget-check flags fixed
+    (two-line Status lines, no release run ID, the bench-copy list as a naming pattern).
 
 ## Backlog
 
@@ -299,7 +304,7 @@ discussions, competitors, their architecture, new local models), then pick the b
 1. Local cleanup model for messy speech (Akshat chose it as the main item after email layout).
    Lab-proven design (Iterations 53, 56 and 61): Spokenly Cleanup 1 (Apache-2.0, 639 MB GGUF)
    behind a messy-text gate and a format guard, 17/28 messy clips exact against 7/28 for the
-   rules then (12/28 for the rules since Iteration 73), no clean text changed, and about 0.57 s on the Snapdragon CPU only when the gate fires.
+   rules then (14/28 for the rules since Iteration 76), no clean text changed, and about 0.57 s on the Snapdragon CPU only when the gate fires.
    It replaced S1-mini (same 17/28, more clean-text rewrites, extra naming term); Quill 0.8B and
    2B scored lower (Iteration 59). Its `before:` key later gives cursor-aware continuation.
    Steps:

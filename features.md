@@ -127,7 +127,12 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   words in and no mark comes before; "If you think we can", "When can we meet?" and "If it works
   we ship" stay (in the same books 93 of 133 such clauses have the comma and the rest read as
   well with one). "otherwise" joining a new clause starts a sentence ("merge it otherwise we
-  wait" → "merge it. Otherwise, we wait"); "but otherwise I" and "think otherwise" stay.
+  wait" → "merge it. Otherwise, we wait"); "but otherwise I" and "think otherwise" stay. A
+  clause that runs on after a word that ends a thought ("late", "today", "done", "home", …)
+  starts a sentence when it opens with "there's", "it's", "I'm", "we'll" or a like contraction
+  and the sentence began with a subject pronoun ("I'm gonna be late there's traffic" → "late.
+  There's traffic"; `b4ac8701`); "At that time there was" and "I'm sure there's" stay, and no
+  book sentence changes.
 - **Spoken punctuation** (`audio_toolkit/spoken_punctuation.rs`, before Spoken Corrections;
   English, always on; main after v0.12.4, CI-tested only):
   - _Marks:_ "comma", "period" or "full stop", "question mark", "exclamation point" or "exclamation
