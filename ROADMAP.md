@@ -18,18 +18,15 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 66 (polish).** Iteration 67 (features) is next: measure Cohere Transcribe 2 Nano
-in the lab (laptop CPU speed, word errors and punctuation against Parakeet; backlog accuracy
-item 3); Iteration 69 is polish.
+**Iteration 67 (features, lab only).** Iteration 68 (features) is next: make the formatting
+rules accept Cohere Transcribe 2 Nano's written forms (backlog accuracy item 3); Iteration 69 is
+polish.
 
-1. CI green on `d78fc747`.
-2. Market research: Cohere Transcribe 2 and its 450M Nano (Dec 7; Apache-2.0, offline, vendor
-   English 5.2–5.8% WER, GGUF for transcribe.cpp) and Tether's TranscribePsy2; Wispr's
-   December changes were already recorded.
-3. The Playwright screenshot now scrolls to the Local Cleanup Files row (`f895bd66`); checked:
-   the row sits under the Local Cleanup toggle with a compact Download button.
-4. A download the user cancels ends without a red error (`3cd0c35f`; CI green: code quality
-   and Playwright).
+1. CI green on `2b904a97`.
+2. Cohere Transcribe 2 Nano measured through the app on the laptop (lab performance.md): about
+   45% faster than Parakeet with equal or slightly better words (synthetic 0.7% against 0.9% WER,
+   64/70 ready to send for both), but 215/254 formatting clips against 244 and 29/36 Custom Words
+   terms against 31/36. The lab's `run_app.sh` now takes a model id.
 
 ## Completed iterations
 
@@ -261,6 +258,9 @@ item 3); Iteration 69 is polish.
     opt-in download of llama.cpp b13341 and Spokenly Cleanup 1 with its LICENSE and NOTICE,
     each pinned to a URL, size and SHA-256, with progress, Cancel and Remove. Every pin matched
     by hand, and a bench copy holding that layout gave the same 106 texts as Iteration 64.
+66. **Iteration 66** (polish; `f895bd66`, `3cd0c35f`): market research (Cohere Transcribe 2 and
+    Nano, TranscribePsy2); the Local Cleanup Files row checked in a Playwright screenshot; a
+    cancelled download ends without an error.
 
 ## Backlog
 
@@ -289,10 +289,15 @@ item 3); Iteration 69 is polish.
 2. A false start split into its own sentence ("Let's meet at the. Let's meet in the lobby."):
    within one sentence it is handled since `9c1e8da5`, and all 12 synthetic clips came out as
    one sentence; build it only if History or live tests show the split form.
-3. A second engine (Parakeet TDT v2 for speed or Canary 1B v2 for accuracy, ONNX) only once
-   more of Akshat's own gold clips show a clear gain; the comparison's three are too few. New
-   candidate: Cohere Transcribe 2 Nano (450M, Apache-2.0, offline, vendor English 5.2–5.8% WER
-   with GGUF for transcribe.cpp); measure its laptop CPU speed and punctuation in the lab first.
+3. A faster engine: Cohere Transcribe 2 Nano (450M, Apache-2.0, offline) runs in this app
+   unchanged as a custom model and took about 45% less time than Parakeet on the laptop (median
+   647 against 1147 ms on synthetic clips, 710 against 1280 ms on Akshat's saved dictations) with
+   equal or slightly better words. It writes spoken punctuation itself ("em dash" as "M-",
+   greetings before "new line" without a comma, emails and web addresses its own way), so 215 of
+   254 formatting clips pass against Parakeet's 244, and Custom Words get no decoder boost (29/36
+   terms against 31/36). Next: make the formatting rules accept Nano's written forms until the
+   check matches Parakeet's, then offer it as a choice for a live test. Parakeet TDT v2 and
+   Canary 1B v2 (ONNX) stay behind it.
 4. The recognizer's "ls-law" for "ls dash la" (lab F122, both voices): the glued flag is a word,
    so it stays; needs a list of each program's real flags.
 
