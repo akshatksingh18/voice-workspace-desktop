@@ -402,6 +402,16 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   in the hidden ARM64 copy of `07b014ca` existing settings gained the shortcut, General lists it
   and the message fits the overlay. The shortcut itself was not pressed (that needs the keyboard).
 
+- **Local Cleanup (experimental, off by default; main after v0.12.4, CI-tested and bench-tested
+  only):** Advanced → Experimental → Local Cleanup sends dictation that the messy-text gate flags
+  (fillers, spoken corrections, false starts, run-ons; `audio_toolkit/cleanup_gate.rs`) to
+  Spokenly Cleanup 1 by Spokenly on a llama.cpp server at `127.0.0.1:8189` (`local_cleanup.rs`).
+  The server is started by hand for now; the app does not download or run it yet. The format
+  guard puts numbers and times back in the app's style and keeps the app's text when the answer
+  adds a word the speaker never said or lowercases a name; any error, a cut-off answer or 1.5 s
+  also keeps it, and History keeps the recognized text. It is skipped with AI cleanup or Roman Hinglish on and for laid-out text, and logs carry
+  no text. Through a lab bench copy with the server on loopback, 17 of 28 messy clips came out
+  exact and none of 78 clean texts changed; a sent text took a median 466 ms.
 - **Roman Hinglish (dormant):** local Hindi-script conversion before and after optional cleanup,
   fail-closed on unsupported symbols, never combined with translation. History shows delivery
   text; _Show raw recognition (recovery only)_ reveals the preserved ASR.
@@ -480,9 +490,9 @@ signed packaging.
 Spoken Corrections (above) turns "Let's meet at 7 pm. Sorry, let's meet at 6 pm." into
 one corrected sentence before the single paste; the words said are kept for recovery; latency
 is still unmeasured. Editing a previous insertion is a separate target-validated mode. Optional
-LLM cleanup exists but is not configured, and no local processor is enabled. The lab chose a
-local design (Spokenly Cleanup 1 behind a messy-text gate and a format guard; ROADMAP backlog
-item 1); the gate and guard are in `audio_toolkit/cleanup_gate.rs` but nothing calls them yet.
+LLM cleanup exists but is not configured. Local Cleanup (above; Spokenly Cleanup 1 behind a
+messy-text gate and a format guard) is built but off by default and needs a server started by
+hand; the app-managed server and opt-in download are ROADMAP backlog item 1.
 Fixtures and measurements live in the lab.
 
 ## Maintenance

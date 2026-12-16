@@ -18,15 +18,19 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 61 (features, lab only).** Iteration 62 (features) is next: the provider path for
-Spokenly Cleanup 1 (backlog item 1, second step); Iteration 63 is polish.
+**Iteration 62 (features).** Iteration 63 is polish; the next feature step is the cleanup
+runtime (backlog item 1, third step).
 
-1. CI green on `5ffabaed`.
-2. Spokenly Cleanup 1 through the lab's gate and guard on the same app outputs: 17/28 messy clips
-   exact behind the gate (S1-mini 17/28), 20/28 ungated, and 0/78 clean texts changed with the
-   guard (S1-mini 2/78; ungated 1/78 against 14/78), median 0.57 s. It replaces S1-mini as the
-   chosen model; it misses the email layout and "gonna" that S1-mini fixed. `cleanup_bench.py`
-   and `cleanup_gate.py` take its plain prompt.
+1. CI green on `904dc09c`.
+2. Local Cleanup (`ffc966bd`, `c95dfe75`; CI green: Rust tests, code quality, Playwright and the
+   Windows ARM64 build): an experimental setting, off by default, under Advanced → Experimental.
+   When on, a gated text goes to Spokenly Cleanup 1 on a llama.cpp server at `127.0.0.1:8189`
+   (started by hand for now) and the guard decides; any error or 1.5 s keeps the app's text. The
+   guard now also refuses a lowercased name. The headless `--transcribe-file` path runs it too
+   and reports `cleanup_ms`.
+3. End to end through the real app build (lab bench copy only, server on loopback): 17/28 messy
+   clips exact as the lab predicted, 0/78 clean texts changed, no failed rows; cleanup took a
+   median 466 ms (max 708 ms) on the 23 texts it sent and about 2 ms otherwise.
 
 ## Completed iterations
 
@@ -240,6 +244,9 @@ Spokenly Cleanup 1 (backlog item 1, second step); Iteration 63 is polish.
     and guard, 11/28 and 14/28 messy clips exact against S1-mini's 17/28 and slower; S1-mini stays.
 60. **Iteration 60** (polish; `5ffabaed`): market research found Spokenly Cleanup 1;
     features.md and todo.md name the chosen cleanup design.
+61. **Iteration 61** (features, lab only; lab `dfe7c20`, `904dc09c`): Spokenly Cleanup 1 behind
+    the gate and guard, 17/28 messy clips exact and 0/78 clean texts changed (S1-mini 2/78),
+    median 0.57 s; it replaced S1-mini.
 
 ## Backlog
 
@@ -254,10 +261,10 @@ Spokenly Cleanup 1 (backlog item 1, second step); Iteration 63 is polish.
    Steps:
    - Done (`dbd67eb3`): the gate and guard in Rust (`audio_toolkit/cleanup_gate.rs`) with the
      lab's cases as unit tests.
-   - A "Local cleanup (Spokenly Cleanup 1)" provider path in `actions.rs`: the plain prompt
-     (`text: …` then `out:`) on a loopback llama.cpp server's `/completion`, greedy, only when the
-     gate fires; the guard's text or, on any error or after 1.5 s, the app's own text. History
-     already keeps both. The guard should also refuse a lowercased name (lab M14).
+   - Done (`ffc966bd`, `c95dfe75`): the Local Cleanup setting and `local_cleanup.rs`, the plain
+     prompt on a loopback llama.cpp server's `/completion`, greedy, only when the gate fires; the
+     guard's text or, on any error or after 1.5 s, the app's own text. The guard refuses a
+     lowercased name. End to end: 17/28 messy, 0/78 clean changed, 466 ms median when sent.
    - Runtime: the app starts and stops that server itself; llama.cpp and the model are an opt-in
      download into `Data/` (with its LICENSE and NOTICE, named "Spokenly Cleanup 1 by Spokenly"),
      never in the release zip. Off by default and in the test profile.

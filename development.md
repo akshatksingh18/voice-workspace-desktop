@@ -72,9 +72,11 @@ Voice Workspace is a cross-platform desktop speech-to-text application built wit
     `technical_formatter.rs` (commands, flags, paths, emails, numbers; calls `numbered_list.rs`),
     `punctuation.rs` (question marks and clock times without a model) and `email_layout.rs`
     (greeting, body, sign-off) hold the rest
-  - `cleanup_gate.rs` - The messy-text gate and number/time format guard for the planned local
-    cleanup model (lab `cleanup_gate.py`); not called yet
+  - `cleanup_gate.rs` - The messy-text gate and number/time/name format guard around Local
+    Cleanup (lab `cleanup_gate.py`); `local_cleanup.rs` calls them
   - `lang_id.rs`, `hinglish.rs` - Language identification and the dormant Hindi-script converter
+- `local_cleanup.rs` - Local Cleanup: posts gated text to Spokenly Cleanup 1 on a loopback
+  llama.cpp server (`127.0.0.1:8189/completion`) and returns the guarded answer or nothing
 - `commands/` - Tauri command handlers for frontend communication
 - `cli.rs` - CLI argument definitions (clap derive)
 - `shortcut.rs` - Global keyboard shortcut handling

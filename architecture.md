@@ -198,7 +198,9 @@ Spokenly Cleanup 1 (Apache-2.0; it replaced Superwhisper's S1-mini after a tie o
 far fewer clean-text rewrites) behind a messy-text gate and a format guard passed the lab's messy
 and clean checks and is the chosen design (ROADMAP accuracy item 1: gate and guard in
 `audio_toolkit/`, a dedicated provider path in `actions.rs`, an app-managed loopback llama.cpp
-server, opt-in download, off by default); none of it is built yet. Benchmark helpers
+server, opt-in download, off by default). The gate, guard and provider path are built as the
+experimental Local Cleanup setting against a server started by hand; the app-managed server and
+download are not built yet. Benchmark helpers
 (`scripts/benchmark-cleanup.ps1`, `cleanup_bench.py`, `cleanup_gate.py`) live in the lab and are
 not production services.
 
