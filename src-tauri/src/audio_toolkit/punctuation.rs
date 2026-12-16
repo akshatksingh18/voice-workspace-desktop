@@ -779,6 +779,32 @@ fn statement_after_question(text: &str) -> Option<String> {
     })
 }
 
+/// In an email's body, a question run on after a statement gets its own
+/// sentence even without the recognizer's "?": "follow up on the proposal
+/// can you send the numbers." → "… proposal. Can you send the numbers?"
+pub(crate) fn split_questions_in_body(body: &str) -> String {
+    let split = QUESTION_AFTER_STATEMENT.replace_all(body, |caps: &Captures| {
+        let whole = caps.get(0).unwrap();
+        let prev = caps.name("prev").unwrap();
+        let before = &body[sentence_start(body, whole.start())..prev.end()];
+        let splits = before.split_whitespace().count() >= 3
+            && !before.contains([',', ';', ':'])
+            && !prev.as_str().starts_with(char::is_uppercase)
+            && !KEEPS_QUESTION.contains(&plain(prev.as_str()).as_str())
+            && plain(&caps["after"]) != "not";
+        if splits {
+            format!("{}. {}", prev.as_str(), capitalized(&caps["next"]))
+        } else {
+            whole.as_str().to_string()
+        }
+    });
+    if split == body {
+        body.to_string()
+    } else {
+        mark_questions(&split)
+    }
+}
+
 // ------------------------------------------------------ phrases that end one
 
 /// "Thanks for your help I really appreciate it." → "… help. I really …".
