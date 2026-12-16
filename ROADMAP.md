@@ -31,7 +31,7 @@ transcripts together, in this order within each run:
    microphone (cpal's WASAPI loopback; cpal is already in `Cargo.lock`) on one session timebase
    with level meters; live transcription of both sources into "You"/"Others" blocks; then the
    Meetings page (mockup first). Diarization after that, from a lab comparison on synthetic
-   multi-voice calls.
+   multi-voice calls (Sortformer won; the lab's performance.md).
 2. **Cleanup on by default, ready to flip:** a Light preset (filler removal, final period, spoken
    layout, Local Cleanup when downloaded) beside Raw; the default changes only after Akshat's
    live test.
@@ -46,36 +46,11 @@ transcripts together, in this order within each run:
 Not in this batch: other languages (English only stays Akshat's decision) and the iPhone app (its
 own project).
 
-**Iteration 89 (features), done so far:** the block engine (`meeting/blocks.rs`), the meeting
-tables and store in `notes.db` (`managers/meetings.rs`), Windows system-audio capture
-(`meeting/system_audio.rs`; 1.5 s of loopback audio captured on the Snapdragon laptop, no
-failures) and the manual `macos-build.yml` (`6c3413b4`, CI green for tests and code quality).
-Second batch: the meeting runtime (`meeting/segmenter.rs`, `session.rs`, `runtime.rs`,
-`commands/meetings.rs`): the default microphone captured as its own stream (1.5 s on the
-Snapdragon laptop, no failures), Silero VAD utterances, one transcriber behind dictation, blocks
-saved and sent live, level meters, crash-left meetings closed at startup; and the Raw/Light
-cleanup preset (features.md). 49 Rust unit tests passed in the standalone crate and the preset's
-bun test, tsc and ESLint passed locally; at `17268a68` CI passed code quality and Playwright.
-Third batch: the Meetings page (`src/components/meetings/`; Akshat left the layout to the agent:
-one column, like Notes), with `meetingTranscript.test.ts` and `tests/meetings.spec.ts` (4 tests,
-passed locally in Edge, screenshots reviewed). Diarization needs no new crate: transcribe-cpp 0.6,
-already a dependency, has a streaming Sortformer diarizer (`DiarizeStream`), the first candidate
-for the lab comparison. Next: Akshat's first live meeting test (an installed build), then the
-diarization and selected-text edit lab comparisons.
-
-**Iteration 90 (features):** meetings capture the microphone chosen in Settings, matched by
-name, falling back to the default (tested by name and with a missing name on the Snapdragon
-laptop); and the lab's diarization check, `--diarize-file <WAV> --diarizer <GGUF>`
-(`meeting/diarize.rs`), which prints Sortformer's speaker turns offline and as a live stream at
-low and high latency, with compute time and lag, never text. On five synthetic two- to
-four-voice calls (lab performance.md) it beat "Others" (DER 8.7% live against 55.5%, every turn
-labelled right, no confusions); LowLatency is slower than real time on the Snapdragon CPU, so
-meetings use HighLatency: system-audio text moves from "Others" to "Speaker N" about ten seconds
-later when `models/diarizer/` holds the model (`meeting/speakers.rs`, relabelling in
-`blocks.rs`; 56 unit tests in the standalone copy). Styles on macOS: the app in front from
-NSWorkspace and window titles through Accessibility (CI-built only). Next: a model download in
-the app for speakers (the start card's choice needs Akshat's pick of a mockup), then the
-selected-text edit comparison and tone by kind.
+**Where the batch stands (Iteration 91):** items 1 (the Meetings page, live transcripts and
+speakers in system audio), 2 and 4 are built (Completed iterations 89–90; features.md). Next:
+Akshat's first live meeting test (an installed build) and his pick of a mockup for the speaker
+model's download on the Meetings start card; then the selected-text edit lab comparison (3) and
+tone by kind (5).
 
 ## Completed iterations
 
@@ -378,6 +353,20 @@ selected-text edit comparison and tone by kind.
     (unmarked greeting, named sign-off, a run-on question in the body split off); M07 passes on
     both voices, all messy fixtures 38/52, formatting unchanged. Left: M26, M19-Zira, list commas
     (M08), recognizer errors (M04, M14) and fillers (M01, M02, M10).
+89. **Iteration 89** (features; `2fc7c325`…`71a56eb9`, CI green: tests, code quality,
+    Playwright, Windows ARM64 and macOS builds): the meeting plan narrowed to live transcripts; the block
+    engine, meeting tables with search, Windows system-audio capture by WASAPI loopback, the
+    meeting runtime (Silero VAD utterances, one transcriber behind dictation, blocks saved and
+    sent live, level meters), the Raw/Light cleanup presets, the manual macOS build and the
+    Meetings page (one column like Notes; Akshat left the layout to the agent).
+90. **Iteration 90** (features; `e54cc0b1`…`44f7daa5`, CI green including the macOS and Windows
+    ARM64 builds): meetings use the microphone chosen in Settings; the lab's `--diarize-file`
+    check; Sortformer beat "Others" on five synthetic calls (DER 8.7% live against 55.5%, every
+    turn labelled right; lab performance.md), so system-audio text moves from "Others" to
+    "Speaker N" about ten seconds later when `models/diarizer/` holds the model; Styles on macOS
+    (CI-built only). Main broke once on `cargo fmt` module order, fixed in `44f7daa5`.
+91. **Iteration 91** (polish; `187528fb`): a frontend test that a relabelled block's split
+    pieces show in time order; this file's Iteration 89–90 notes moved here.
 
 ## Backlog
 
