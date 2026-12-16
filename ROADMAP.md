@@ -18,16 +18,17 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
-**Iteration 80 (features; `073074a0`, CI green).** Iteration 81 (polish) is next.
+**Iteration 81 (polish; `54501bc1`, CI green).** Iteration 82 (features) is next; Iteration 84
+is polish.
 
-1. CI green on `7688071c`; Rust tests green on `073074a0`.
+1. CI green on `327a481b`; Rust tests green on `54501bc1`.
 2. Market research: no Wispr Flow change since Iteration 79's check.
-3. Names the recognizer writes as two words ("type script", "java script", "git hub", "git
-   lab") get their developer casing; after a word that picks a kind ("which type script") they
-   stay. Formatting Parakeet 243/254 → 244/254 and Nano 241/254 → 242/254 (F121); messy clips
-   15/28 unchanged; no book sentence has these pairs.
-4. Still waiting for Akshat: slimming features.md (46.4 KB against 20 KB) and the lab's setup.md
-   (18.5 KB against 15 KB) as area cleanups; architecture.md's source-review date stays.
+3. The email layout and the spoken layout share one pattern for the people a greeting names
+   (`GREETED` in `email_layout.rs`), so the greeting-line comma (Iteration 79) and the email
+   layout recognize the same greetings.
+4. Docs budgets: only features.md (46.6 KB against 20 KB) and the lab's setup.md (18.5 KB
+   against 15 KB) are over, both waiting for Akshat as area cleanups; architecture.md's
+   source-review date stays.
 
 ## Completed iterations
 
@@ -306,6 +307,9 @@ discussions, competitors, their architecture, new local models), then pick the b
 79. **Iteration 79** (features; `87aa1e7c`, CI green): the recognizer's comma after a greeting
     line before "new line" stays ("Hi Sam,"); none is added when none was written. Nano
     formatting 239/254 → 241/254 (F88); Parakeet and messy clips unchanged.
+80. **Iteration 80** (features; `073074a0`, CI green): "type script", "java script", "git hub"
+    and "git lab" get their developer casing ("which type script" stays). Formatting +1 on each
+    model (F121): Parakeet 244/254, Nano 242/254.
 
 ## Backlog
 
