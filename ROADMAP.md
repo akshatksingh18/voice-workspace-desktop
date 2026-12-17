@@ -40,19 +40,19 @@ transcripts together, in this order within each run:
    reads the selection, previews the change and replaces it with undo (mockup first).
 4. **Mac:** a macOS build in CI (public repository, unsigned), then Styles' foreground app on
    macOS. Physical Mac tests stay deferred.
-5. **Style by tone:** per-kind tone through the cleanup model only if the lab shows no change of
-   meaning.
+5. **Style by tone:** rejected after the lab's meaning check (Iteration 98): Granite changed or
+   padded about one dictation in ten, so Styles stay rule-based.
 
 Not in this batch: other languages (English only stays Akshat's decision) and the iPhone app (its
 own project).
 
-**Where the batch stands (Iteration 97):** items 1 (the Meetings page, live transcripts and
+**Where the batch stands (Iteration 98):** items 1 (the Meetings page, live transcripts and
 speakers in system audio, with the speaker model downloaded from the start card), 2, 3 and 4 are
 built (Completed iterations 89–96; features.md). Item 3, the voice edit, follows Akshat's mockup
 A (the change marked inline, Enter replaces, Esc keeps the original) and sits in Advanced →
-Experimental until he tests it live. Iteration 97 was polish. Waiting on Akshat: a release, then
-his first live meeting test and voice edit test (an installed build).
-Tone by kind (5) needs a larger meaning check first.
+Experimental until he tests it live. Iteration 97 was polish; Iteration 98 closed item 5 as
+rejected. Waiting on Akshat: a release, then his first live meeting test and voice edit test (an
+installed build). Nothing else in this batch is open.
 
 ## Completed iterations
 
@@ -393,6 +393,10 @@ Tone by kind (5) needs a larger meaning check first.
 97. **Iteration 97** (polish): starting a new dictation keeps the original of a voice edit
     preview still waiting, so Enter and Esc are not held; the replacement paste's key choice is
     a tested function; two long doc lines rewrapped.
+98. **Iteration 98** (lab): tone by kind's meaning check: Granite rewrote 32 synthetic
+    dictations in a formal and a casual tone with two prompts; read by hand, it replied instead
+    of rewriting, flipped "not against", swapped who paid or added letters and invented reasons,
+    so item 5 is rejected (the lab's performance.md and `scripts/tone-check/`).
 
 ## Backlog
 
@@ -454,3 +458,6 @@ Tone by kind (5) needs a larger meaning check first.
   learning without a click breaks the opt-in rule.
 - A separate misheard-form list for Custom Words (Sarvam's `sounds_like`): a History edit already
   offers the exact Word Replacement ("Quinn" → "Qwen") beside "Add to Custom Words".
+- Tone by kind through a local model (Wispr's Styles rewrite): Granite changed or padded about
+  one dictation in ten in the lab's meaning check, and dictation pastes without a preview. A tone
+  change stays available as a voice edit, which previews first.
