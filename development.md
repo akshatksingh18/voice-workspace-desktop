@@ -98,6 +98,9 @@ Voice Workspace is a cross-platform desktop speech-to-text application built wit
   progress, cancel and remove
 - `pinned_download.rs` - Fetches a file pinned to a URL, size and SHA-256 through a `.part` file,
   for the opt-in downloads
+- `voice_edit.rs` - Selected-text voice edit, in progress: the prompt and checks on a local
+  instruction model's answer (Granite 4.0 H Micro, pinned); `src/overlay/wordDiff.ts` marks the
+  change for the preview
 - `commands/` - Tauri command handlers for frontend communication
 - `cli.rs` - CLI argument definitions (clap derive)
 - `shortcut.rs` - Global keyboard shortcut handling

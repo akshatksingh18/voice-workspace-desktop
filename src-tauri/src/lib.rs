@@ -33,6 +33,7 @@ mod transcription_coordinator;
 mod tray;
 mod tray_i18n;
 mod utils;
+mod voice_edit;
 
 pub use cli::CliArgs;
 #[cfg(debug_assertions)]

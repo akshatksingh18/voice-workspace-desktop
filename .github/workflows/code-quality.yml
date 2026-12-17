@@ -80,6 +80,9 @@ jobs:
       - name: Test the no-sound check
         run: bun src/overlay/silence.test.ts
 
+      - name: Test the voice edit's word diff
+        run: bun src/overlay/wordDiff.test.ts
+
       - name: Test note saving and merging
         run: bun src/components/notes/noteDraft.test.ts
 
