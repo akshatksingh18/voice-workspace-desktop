@@ -50,9 +50,10 @@ own project).
 speakers in system audio, with the speaker model downloaded from the start card), 2 and 4 are
 built (Completed iterations 89–93; features.md). Item 3 is under way: Akshat picked mockup A
 (the change marked inline, Enter replaces, Esc keeps the original); the prompt, answer checks,
-pinned Granite file and the preview's word diff are built (`voice_edit.rs`, `wordDiff.ts`), and
-next come its server and download, the shortcut that reads the selection and the preview card
-(Iteration 95; 97 is polish). Waiting on Akshat: his first live meeting test (an installed build).
+pinned Granite file, the preview's word diff, the edit server, the model download and the
+selection copy are built (`voice_edit.rs`, `wordDiff.ts`, `copy_selection`), and next come the
+shortcut action, the preview card and a Settings row for the download (Iteration 96; 97 is
+polish). Waiting on Akshat: his first live meeting test (an installed build).
 Tone by kind (5) needs a larger meaning check first.
 
 ## Completed iterations
@@ -382,6 +383,10 @@ Tone by kind (5) needs a larger meaning check first.
 94. **Iteration 94** (polish): README brought up to date (meetings built, macOS built in CI), a
     test that the speakers switch stays on for older settings, and the lab's testing guide
     points to the start card's speaker model download (lab `501b38b`).
+95. **Iteration 95** (features): the voice edit's backend: the llama.cpp server code now runs a
+    second server for the edit model on demand (all stop when the app quits), the pinned Granite
+    download into `Data/voice-edit/` with status, cancel and remove commands, the edit request
+    with its refusals as messages, and the selection copy that restores the clipboard.
 
 ## Backlog
 
