@@ -603,8 +603,13 @@ Evidence: 56 Rust unit tests (blocks with relabelling, speaker choice, utterance
 queue, the store, level meter) in a standalone copy of the modules; the diarizer on synthetic
 calls in the lab's performance.md; and 1.5 s captured from each source on the Snapdragon laptop
 with no failures; `meetingTranscript.test.ts` (block changes applied in any order, Copy text) and
-`tests/meetings.spec.ts` (5 tests of the page against a stand-in backend, one the speaker model download and switch) run in CI. Not yet
-checked: a real call, echo without headphones, device changes and sleep (todo.md G2/G3).
+`tests/meetings.spec.ts` (5 tests of the page against a stand-in backend, one the speaker model
+download and switch) run in CI. The released v0.13.0 ran a whole meeting on the Snapdragon
+laptop, driven through its page in code while a synthetic three-voice call played on the laptop
+speakers (lab performance.md): the speaker model downloaded on a click, both meters moved, the
+call became Speaker 1–3 blocks and Stop saved it. Without headphones the microphone hears the
+call, so every line also appears under "You" (echo is not yet removed). Not yet checked: a real
+call, device changes and sleep (todo.md G2/G3).
 
 ## Verification
 
