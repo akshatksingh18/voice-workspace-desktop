@@ -615,8 +615,8 @@ download and switch) run in CI. The released v0.13.0 ran a whole meeting on the 
 laptop, driven through its page in code while a synthetic three-voice call played on the laptop
 speakers (lab performance.md): the speaker model downloaded on a click, both meters moved, the
 call became Speaker 1–3 blocks and Stop saved it. Without headphones the microphone heard the
-call, so every line also appeared under "You"; the echo handling above came after and is not yet
-rerun on speakers. Not yet checked: a real call, device changes and sleep (todo.md G2/G3).
+call, so every line also appeared under "You"; a CI build with the echo handling above, run the
+same way, kept no "You" block and all the call's text, in 12 blocks instead of 18. Not yet checked: a real call, device changes and sleep (todo.md G2/G3).
 
 ## Verification
 

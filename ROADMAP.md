@@ -52,7 +52,7 @@ built (Completed iterations 89–96; features.md). Item 3, the voice edit, follo
 A (the change marked inline, Enter replaces, Esc keeps the original) and sits in Advanced →
 Experimental until he tests it live. Iteration 97 was polish; Iteration 98 closed item 5 as
 rejected. All of it shipped in v0.13.0 (`5ef52fdf`), installed on the ARM64 laptop. Iteration
-99 fixed the echo the v0.13.0 meeting check found (main, unreleased; rerun on speakers next).
+99 fixed the echo the v0.13.0 meeting check found (main, unreleased; passed on speakers).
 Waiting on Akshat: his first live meeting test and voice edit test.
 
 ## Completed iterations
@@ -401,8 +401,8 @@ Waiting on Akshat: his first live meeting test and voice edit test.
 99. **Iteration 99** (fix): echo. The v0.13.0 meeting check on laptop speakers repeated every
     call line under "You"; a microphone utterance that repeats system audio from the same
     moment, most of its words in order, is now dropped or taken out of its block, and the
-    interrupted "Others" block continues (`meeting/echo.rs`, 11 new unit tests). Not yet rerun
-    on speakers.
+    interrupted "Others" block continues (`meeting/echo.rs`, 11 new unit tests). Rerun on the
+    laptop speakers with a CI build: no "You" block and all the call's text (lab performance.md).
 
 ## Backlog
 

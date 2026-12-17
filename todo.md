@@ -54,8 +54,8 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
 - [ ] Select capture module and define versioned audio/session/segment contracts.
 - [ ] Manual meeting start/pause/stop, gap reporting, durable transcript and human speaker locks.
 - [ ] Test echo/duplicates/overlap/devices/sleep/crash/disk-full before confidential meetings.
-      Echo: v0.13.0 repeated every "Others" line as "You" on laptop speakers (synthetic call;
-      lab performance.md); echo handling is on main, unit-tested; rerun that call on speakers.
+      Echo on laptop speakers passes for a synthetic call with echo handling (main, after v0.13.0,
+      which repeated every "Others" line as "You"; lab performance.md); a real call is still open.
 - [ ] Live transcript MVP: live blocks labelled "You" and "Others", copy-per-block, history +
       search, renaming a label, all local (D5); acceptance list in the meeting-notes plan. Built
       (features.md, Meetings); needs Akshat's live test on a real call.
