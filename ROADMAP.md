@@ -46,11 +46,11 @@ transcripts together, in this order within each run:
 Not in this batch: other languages (English only stays Akshat's decision) and the iPhone app (its
 own project).
 
-**Where the batch stands (Iteration 96):** items 1 (the Meetings page, live transcripts and
+**Where the batch stands (Iteration 97):** items 1 (the Meetings page, live transcripts and
 speakers in system audio, with the speaker model downloaded from the start card), 2, 3 and 4 are
 built (Completed iterations 89–96; features.md). Item 3, the voice edit, follows Akshat's mockup
 A (the change marked inline, Enter replaces, Esc keeps the original) and sits in Advanced →
-Experimental until he tests it live. Iteration 97 is polish. Waiting on Akshat: a release, then
+Experimental until he tests it live. Iteration 97 was polish. Waiting on Akshat: a release, then
 his first live meeting test and voice edit test (an installed build).
 Tone by kind (5) needs a larger meaning check first.
 
@@ -390,6 +390,9 @@ Tone by kind (5) needs a larger meaning check first.
     card (mockup A) shows the change; Enter or Esc while it shows, a changed window sends the
     edit to the clipboard instead; the Voice Edit Model row and the shortcut sit in Advanced →
     Experimental.
+97. **Iteration 97** (polish): starting a new dictation keeps the original of a voice edit
+    preview still waiting, so Enter and Esc are not held; the replacement paste's key choice is
+    a tested function; two long doc lines rewrapped.
 
 ## Backlog
 
@@ -398,7 +401,8 @@ Tone by kind (5) needs a larger meaning check first.
 1. Local cleanup model for messy speech (Akshat chose it as the main item after email layout).
    Lab-proven design (Iterations 53, 56 and 61): Spokenly Cleanup 1 (Apache-2.0, 639 MB GGUF)
    behind a messy-text gate and a format guard, 17/28 messy clips exact against 7/28 for the
-   rules then (17/28 for the rules since Iteration 88), no clean text changed, and about 0.57 s on the Snapdragon CPU only when the gate fires.
+   rules then (17/28 for the rules since Iteration 88), no clean text changed, and about 0.57 s
+   on the Snapdragon CPU only when the gate fires.
    It replaced S1-mini (same 17/28, more clean-text rewrites, extra naming term); Quill 0.8B and
    2B scored lower (Iteration 59). Its `before:` key later gives cursor-aware continuation.
    Steps:

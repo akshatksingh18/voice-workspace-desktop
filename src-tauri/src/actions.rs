@@ -615,6 +615,9 @@ impl ShortcutAction for TranscribeAction {
     fn start(&self, app: &AppHandle, binding_id: &str, shortcut_str: &str) {
         let start_time = Instant::now();
         debug!("TranscribeAction::start called for binding: {}", binding_id);
+        // A new dictation ends a voice edit preview still waiting (keeping the
+        // original), so Enter and Esc are not held during it.
+        crate::voice_edit::reject(app);
 
         if self.to_note {
             let target = if binding_id == QUICK_NOTE_BINDING {

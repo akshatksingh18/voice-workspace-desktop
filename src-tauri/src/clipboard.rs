@@ -179,22 +179,26 @@ pub fn copy_selection(app_handle: &AppHandle) -> Result<Option<String>, String> 
     copied
 }
 
+/// The user's paste keys when they paste through the clipboard, else Ctrl+V:
+/// typing the edit or skipping the paste would not replace the selection in
+/// one undo step.
+fn replacement_method(method: PasteMethod) -> PasteMethod {
+    match method {
+        PasteMethod::CtrlV | PasteMethod::CtrlShiftV | PasteMethod::ShiftInsert => method,
+        _ => PasteMethod::CtrlV,
+    }
+}
+
 /// Pastes `text` over the selection exactly as it is, for the voice edit: no
 /// trailing space and no auto-submit, through the clipboard (with the user's
 /// paste keys when they are clipboard keys) so one Ctrl+Z undoes it.
 pub fn paste_replacement(text: &str, app_handle: &AppHandle) -> Result<(), String> {
     let _paste = PASTE_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
     let settings = get_settings(app_handle);
-    let paste_method = match settings.paste_method {
-        method @ (PasteMethod::CtrlV | PasteMethod::CtrlShiftV | PasteMethod::ShiftInsert) => {
-            method
-        }
-        _ => PasteMethod::CtrlV,
-    };
     paste_via_clipboard(
         text,
         app_handle,
-        &paste_method,
+        &replacement_method(settings.paste_method),
         settings.paste_delay_ms,
         settings.paste_delay_after_ms,
     )
@@ -964,6 +968,24 @@ pub fn paste(text: String, app_handle: AppHandle) -> Result<(), String> {
 mod tests {
     use super::*;
     use std::cell::Cell;
+
+    #[test]
+    fn a_voice_edit_replacement_always_pastes_through_the_clipboard() {
+        for kept in [
+            PasteMethod::CtrlV,
+            PasteMethod::CtrlShiftV,
+            PasteMethod::ShiftInsert,
+        ] {
+            assert_eq!(replacement_method(kept), kept);
+        }
+        for other in [
+            PasteMethod::Direct,
+            PasteMethod::None,
+            PasteMethod::ExternalScript,
+        ] {
+            assert_eq!(replacement_method(other), PasteMethod::CtrlV);
+        }
+    }
 
     #[cfg(target_os = "linux")]
     const YDOTOOL_0_1_8_HELP: &str = r#"
