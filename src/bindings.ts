@@ -505,6 +505,14 @@ async changeLocalCleanupSetting(enabled: boolean) : Promise<Result<null, string>
     else return { status: "error", error: e  as any };
 }
 },
+async changeStructuredParagraphsSetting(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_structured_paragraphs_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async localCleanupStatus() : Promise<LocalCleanupStatus> {
     return await TAURI_INVOKE("local_cleanup_status");
 },
@@ -1546,7 +1554,13 @@ spoken_corrections_enabled?: boolean;
  * Cleanup 1 on a loopback llama.cpp server (`local_cleanup.rs`). Off by
  * default and in the test profile.
  */
-local_cleanup_enabled?: boolean; roman_hinglish_enabled?: boolean; preload_model?: boolean; prefer_batch_transcription?: boolean; early_chunk_recognition?: boolean;
+local_cleanup_enabled?: boolean; 
+/**
+ * Structured cleanup: a long dictation gets a blank line where the
+ * speaker moves to a new point (`audio_toolkit/paragraphs.rs`). Off by
+ * default; only line breaks are added.
+ */
+structured_paragraphs_enabled?: boolean; roman_hinglish_enabled?: boolean; preload_model?: boolean; prefer_batch_transcription?: boolean; early_chunk_recognition?: boolean;
 /**
  * Meetings tell the voices in "Others" apart once the speaker model is
  * downloaded; this switch turns that off.

@@ -2,8 +2,10 @@
 //! anything: a number, a name or a "not" that changed without the spoken
 //! instruction asking for it. The lab's meaning checks found these were how a
 //! small model's rewrites went wrong (`scripts/edit-compare/`,
-//! `scripts/tone-check/`). The checks only warn: the preview card shows them,
-//! and with no card the edit goes to the clipboard instead of being pasted.
+//! `scripts/tone-check/`). For a voice edit the checks only warn: the preview
+//! card shows them, and with no card the edit goes to the clipboard instead of
+//! being pasted. Cleanup has no instruction, so any check keeps the app's own
+//! text ([`keeps_meaning`]).
 
 use std::collections::HashSet;
 
@@ -145,6 +147,12 @@ pub fn check(before: &str, instruction: &str, after: &str) -> Vec<EditCheck> {
     checks
 }
 
+/// Whether a cleanup with no instruction (Local Cleanup, AI cleanup) kept
+/// every number, name and "not" of `before`.
+pub fn keeps_meaning(before: &str, after: &str) -> bool {
+    check(before, "", after).is_empty()
+}
+
 fn dedup<'a>(items: impl Iterator<Item = &'a String>) -> Vec<String> {
     let mut seen = Vec::new();
     for item in items {
@@ -158,6 +166,27 @@ fn dedup<'a>(items: impl Iterator<Item = &'a String>) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_cleanup_must_keep_numbers_names_and_nots() {
+        let before = "um so I I think we should not ship on 5 May, tell Priya";
+        assert!(keeps_meaning(
+            before,
+            "I think we should not ship on 5 May. Tell Priya."
+        ));
+        assert!(!keeps_meaning(
+            before,
+            "I think we should ship on 5 May. Tell Priya."
+        ));
+        assert!(!keeps_meaning(
+            before,
+            "I think we should not ship on 6 May. Tell Priya."
+        ));
+        assert!(!keeps_meaning(
+            before,
+            "I think we should not ship on 5 May."
+        ));
+    }
 
     #[test]
     fn a_faithful_rewrite_has_no_checks() {

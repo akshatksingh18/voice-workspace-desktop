@@ -604,6 +604,11 @@ pub struct AppSettings {
     /// default and in the test profile.
     #[serde(default)]
     pub local_cleanup_enabled: bool,
+    /// Structured cleanup: a long dictation gets a blank line where the
+    /// speaker moves to a new point (`audio_toolkit/paragraphs.rs`). Off by
+    /// default; only line breaks are added.
+    #[serde(default)]
+    pub structured_paragraphs_enabled: bool,
     /// Meetings tell the voices in "Others" apart once the speaker model is
     /// downloaded; this switch turns that off.
     #[serde(default = "default_meeting_speakers_enabled")]
@@ -1158,6 +1163,7 @@ pub fn get_default_settings() -> AppSettings {
         technical_formatting_enabled: default_technical_formatting_enabled(),
         spoken_corrections_enabled: true,
         local_cleanup_enabled: false,
+        structured_paragraphs_enabled: false,
         meeting_speakers_enabled: default_meeting_speakers_enabled(),
         custom_filler_words: None,
         chinese_script: default_chinese_script(),

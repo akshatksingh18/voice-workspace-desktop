@@ -4,7 +4,9 @@
 //!
 //! Only text the gate calls messy is sent ([`cleanup_reasons`]); the guard
 //! ([`guard_cleanup`]) keeps the app's number and time style and refuses an
-//! answer with words the speaker never said. Any failure, a cut-off answer or
+//! answer with words the speaker never said, and the meaning check
+//! (`crate::edit_check::keeps_meaning`) one that changed a number, dropped a
+//! name or added or removed a "not". Any failure, a cut-off answer or
 //! a wait over 1.5 s keeps the app's own text. Nothing leaves the loopback
 //! address, and no text is logged. In the lab this made 17 of 28 messy
 //! synthetic clips exact (7 for the rules alone) and changed no clean text.
@@ -85,7 +87,10 @@ pub async fn clean_up(text: &str) -> Option<String> {
             return None;
         }
     };
-    let guarded = answer_from(&reply).and_then(|answer| guard_cleanup(text, answer));
+    // The guard, then the meaning check: no number, name or "not" may change.
+    let guarded = answer_from(&reply)
+        .and_then(|answer| guard_cleanup(text, answer))
+        .filter(|cleaned| crate::edit_check::keeps_meaning(text, cleaned));
     debug!(
         "Local cleanup ({}) in {} ms: {}",
         reasons.join(", "),

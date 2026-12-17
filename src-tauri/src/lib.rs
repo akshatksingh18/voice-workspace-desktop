@@ -776,6 +776,7 @@ pub fn run(cli_args: CliArgs) {
             shortcut::change_technical_formatting_setting,
             shortcut::change_spoken_corrections_setting,
             shortcut::change_local_cleanup_setting,
+            shortcut::change_structured_paragraphs_setting,
             local_cleanup_install::local_cleanup_status,
             local_cleanup_install::download_local_cleanup,
             local_cleanup_install::cancel_local_cleanup_download,

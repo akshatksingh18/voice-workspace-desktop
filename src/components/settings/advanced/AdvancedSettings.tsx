@@ -28,6 +28,7 @@ import { FillerWordRemoval } from "../FillerWordRemoval";
 import { CleanupPresetSetting } from "../CleanupPresetSetting";
 import { TechnicalFormatting } from "../TechnicalFormatting";
 import { SpokenCorrections } from "../SpokenCorrections";
+import { StructuredParagraphs } from "../StructuredParagraphs";
 import { VadBackendSelector } from "../VadBackendSelector";
 
 export const AdvancedSettings: React.FC = () => {
@@ -60,6 +61,7 @@ export const AdvancedSettings: React.FC = () => {
         <FillerWordRemoval descriptionMode="tooltip" grouped={true} />
         <TechnicalFormatting descriptionMode="tooltip" grouped={true} />
         <SpokenCorrections descriptionMode="tooltip" grouped={true} />
+        <StructuredParagraphs descriptionMode="tooltip" grouped={true} />
         <AppendTrailingSpace descriptionMode="tooltip" grouped={true} />
       </SettingsGroup>
 

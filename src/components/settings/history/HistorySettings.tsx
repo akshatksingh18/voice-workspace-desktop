@@ -703,15 +703,14 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
     }
   };
 
-  // Put back what the app first wrote (undoing edits and Spoken Corrections).
+  // Put back what the app first wrote (undoing edits and Spoken Corrections),
+  // or its text before Local Cleanup or AI cleanup. The cleaned text is kept
+  // as the original, so the same button switches back.
   const restoreOriginal = async () => {
-    if (!entry.uncorrected_text) return;
+    if (!rawText?.trim()) return;
     setSavingEdit(true);
     try {
-      const result = await commands.editHistoryEntryText(
-        entry.id,
-        entry.uncorrected_text,
-      );
+      const result = await commands.editHistoryEntryText(entry.id, rawText);
       if (result.status !== "ok") throw new Error(String(result.error));
       setShowRaw(false);
       setSuggestions([]);
@@ -1081,7 +1080,7 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
               <p className="text-sm whitespace-pre-wrap select-text">
                 {rawText}
               </p>
-              {entry.uncorrected_text && (
+              {!retrying && deliveryText !== undefined && (
                 <button
                   type="button"
                   onClick={restoreOriginal}

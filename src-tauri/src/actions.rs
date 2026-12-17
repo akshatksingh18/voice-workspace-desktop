@@ -525,7 +525,18 @@ pub(crate) async fn process_transcription_output(
     }
 
     if post_process {
-        if let Some(processed_text) = post_process_transcription(&settings, &final_text).await {
+        // An answer that changed a number, dropped a name or flipped a "not"
+        // is not used; the app's text is pasted and History keeps it.
+        let processed = post_process_transcription(&settings, &final_text)
+            .await
+            .filter(|processed| {
+                let kept = crate::edit_check::keeps_meaning(&final_text, processed);
+                if !kept {
+                    warn!("AI cleanup changed a number, name or negation; kept the app's text");
+                }
+                kept
+            });
+        if let Some(processed_text) = processed {
             post_processed_text = Some(processed_text.clone());
             final_text = processed_text;
 
@@ -539,6 +550,15 @@ pub(crate) async fn process_transcription_output(
                 }
             }
         }
+    }
+
+    // Structured cleanup lays a long dictation out in paragraphs after any
+    // cleanup model (which leaves laid-out text alone), but not an email, which
+    // the app style lays out instead. Only line breaks are added.
+    if settings.structured_paragraphs_enabled
+        && crate::audio_toolkit::lay_out_email(&final_text, true) == final_text
+    {
+        final_text = crate::audio_toolkit::lay_out_paragraphs(&final_text);
     }
 
     // Cleanup must not reintroduce Hindi script. Persist delivery text even

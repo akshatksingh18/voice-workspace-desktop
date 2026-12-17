@@ -7,6 +7,7 @@ assert.deepEqual(presetSwitches("light", false), {
   technical_formatting_enabled: true,
   spoken_corrections_enabled: true,
   local_cleanup_enabled: false,
+  structured_paragraphs_enabled: false,
 });
 assert.equal(presetSwitches("light", true).local_cleanup_enabled, true);
 assert.equal(
@@ -21,6 +22,17 @@ assert.equal(presetOf(defaults, false), "light");
 // Once Local Cleanup is downloaded but still off, they are a custom mix.
 assert.equal(presetOf(defaults, true), "custom");
 assert.equal(presetOf(presetSwitches("light", true), true), "light");
+
+// Structured is Light plus paragraphs.
+assert.deepEqual(presetSwitches("structured", true), {
+  ...presetSwitches("light", true),
+  structured_paragraphs_enabled: true,
+});
+assert.equal(
+  presetOf(presetSwitches("structured", false), false),
+  "structured",
+);
+assert.equal(presetOf(presetSwitches("structured", true), true), "structured");
 
 // Raw and Light round-trip; one switch changed by hand is Custom.
 assert.equal(presetOf(presetSwitches("raw", false), false), "raw");

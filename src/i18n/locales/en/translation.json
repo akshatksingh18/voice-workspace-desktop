@@ -802,10 +802,11 @@
       },
       "cleanupPreset": {
         "title": "Cleanup",
-        "description": "Raw keeps your words as recognized. Light removes filler words, lays out spoken lists and new lines, acts on spoken corrections and, once downloaded, uses Local Cleanup. Changing a switch below shows Custom.",
+        "description": "Raw keeps your words as recognized. Light removes filler words, lays out spoken lists and new lines, acts on spoken corrections and, once downloaded, uses Local Cleanup. Structured is Light plus paragraphs in long dictation. A cleanup that would change a number, name or \"not\" is not used, and History can put back the text before cleanup. Changing a switch below shows Custom.",
         "options": {
           "raw": "Raw",
           "light": "Light",
+          "structured": "Structured",
           "custom": "Custom"
         }
       },
@@ -835,6 +836,10 @@
         "cancel": "Cancel",
         "installed": "Installed",
         "remove": "Remove"
+      },
+      "structuredParagraphs": {
+        "title": "Paragraphs",
+        "description": "A long dictation (60 words or more) gets a blank line where you move to a new point, such as a sentence starting with also, next, moving on, one more thing or finally. Only line breaks are added; your words stay the same. Lists, emails and text already on several lines are left alone. History keeps the text without them."
       },
       "spokenCorrections": {
         "title": "Spoken Corrections",

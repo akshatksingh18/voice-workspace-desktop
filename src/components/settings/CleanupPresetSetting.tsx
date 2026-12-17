@@ -15,7 +15,7 @@ interface CleanupPresetProps {
   grouped?: boolean;
 }
 
-/** Raw or Light: sets the cleanup switches below it together. */
+/** Raw, Light or Structured: sets the cleanup switches below it together. */
 export const CleanupPresetSetting: React.FC<CleanupPresetProps> = React.memo(
   ({ descriptionMode = "tooltip", grouped = false }) => {
     const { t } = useTranslation();
@@ -37,6 +37,8 @@ export const CleanupPresetSetting: React.FC<CleanupPresetProps> = React.memo(
       spoken_corrections_enabled:
         getSetting("spoken_corrections_enabled") ?? true,
       local_cleanup_enabled: getSetting("local_cleanup_enabled") ?? false,
+      structured_paragraphs_enabled:
+        getSetting("structured_paragraphs_enabled") ?? false,
     };
     const keys = Object.keys(switches) as (keyof CleanupSwitches)[];
     const preset = presetOf(switches, installed);
@@ -48,6 +50,10 @@ export const CleanupPresetSetting: React.FC<CleanupPresetProps> = React.memo(
         value: "light",
         label: t("settings.advanced.cleanupPreset.options.light"),
       },
+      {
+        value: "structured",
+        label: t("settings.advanced.cleanupPreset.options.structured"),
+      },
     ];
     if (preset === "custom") {
       options.push({
@@ -58,7 +64,8 @@ export const CleanupPresetSetting: React.FC<CleanupPresetProps> = React.memo(
     }
 
     const choose = async (value: string) => {
-      if (value !== "raw" && value !== "light") return;
+      if (value !== "raw" && value !== "light" && value !== "structured")
+        return;
       const next = presetSwitches(value, installed);
       for (const key of keys) {
         if (switches[key] !== next[key]) await updateSetting(key, next[key]);

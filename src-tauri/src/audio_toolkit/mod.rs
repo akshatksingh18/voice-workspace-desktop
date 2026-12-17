@@ -6,6 +6,7 @@ pub mod email_layout;
 pub mod hinglish;
 pub mod lang_id;
 pub mod numbered_list;
+pub mod paragraphs;
 pub mod punctuation;
 pub mod spoken_punctuation;
 pub mod spoken_repair;
@@ -21,6 +22,7 @@ pub use audio::{
 pub use cleanup_gate::{cleanup_reasons, guard_cleanup, is_unlaid_email};
 pub use email_layout::{capitalize_greeted_names, lay_out_email};
 pub use lang_id::detect_output_language;
+pub use paragraphs::lay_out_paragraphs;
 pub use punctuation::{fix_english_punctuation, fix_english_punctuation_keeping_periods};
 pub use spoken_punctuation::{apply_spoken_punctuation, spoken_marks, SpokenMarks};
 pub use spoken_repair::apply_spoken_repairs;
