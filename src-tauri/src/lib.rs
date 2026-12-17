@@ -35,6 +35,7 @@ mod system_languages;
 mod transcription_coordinator;
 mod tray;
 mod tray_i18n;
+mod update_check;
 mod utils;
 mod voice_edit;
 
@@ -873,6 +874,7 @@ pub fn run(cli_args: CliArgs) {
             commands::history::update_history_limit,
             commands::history::update_recording_retention_period,
             commands::notes::update_content_retention,
+            update_check::check_for_update,
             commands::notes::create_note,
             commands::notes::get_note,
             commands::notes::save_note,

@@ -2,8 +2,9 @@
 //! address in the Rust and TypeScript source must be on the list below, with
 //! the reason it may be reached; a new host fails the test until it is added
 //! here on purpose. Speech, notes, meetings and history stay on this computer:
-//! the only outside hosts are downloads the user clicks for, and the opt-in AI
-//! cleanup providers, which are off by default and need the user's own key.
+//! the only outside hosts are downloads and the update check the user clicks
+//! for, and the opt-in AI cleanup providers, which are off by default and need
+//! the user's own key.
 
 use regex::Regex;
 use std::path::{Path, PathBuf};
@@ -23,6 +24,8 @@ const ALLOWED: &[(&str, &str)] = &[
         "raw.githubusercontent.com",
         "llama.cpp license, shown before download",
     ),
+    // About's Check for updates, only when clicked; nothing is downloaded.
+    ("api.github.com", "this project's latest release version"),
     // AI cleanup providers: off by default, Experimental, the user's own key.
     ("api.openai.com", "AI cleanup provider (opt-in)"),
     ("api.anthropic.com", "AI cleanup provider (opt-in)"),

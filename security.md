@@ -9,7 +9,8 @@ call, a Tauri permission, a stored data kind or the release process changes.
 Dictation audio and text, History, notes, meetings (transcripts and speaker names), custom words,
 snippets and prompts, and AI-provider keys. All of it stays on this computer: speech is recognized
 locally, and the only outside connections are downloads the user clicks for and the opt-in AI
-cleanup providers (Experimental, off by default, the user's own key).
+cleanup providers (Experimental, off by default, the user's own key). About's Check for updates
+asks GitHub for the latest version only when clicked and downloads nothing.
 
 Threats in scope: a web page or file content reaching the app's web view (script injection), text
 leaking into logs or crash reports, a hidden network call, deleted text that can still be read from
@@ -38,7 +39,8 @@ attacker who already runs code as the user (they can read the app's files direct
 | Finding | Risk | Recommendation |
 | --- | --- | --- |
 | AI-provider keys are stored in plain text in `settings_store.json` (logs redact them) | Medium if AI cleanup is used; none by default | Move keys to Windows Credential Manager / macOS Keychain (needs a new crate, such as `keyring`, approved first) |
-| Releases are not Authenticode-signed | Windows SmartScreen warns; a swapped zip is not detected by Windows | A code-signing certificate (paid, owner's decision); until then, the release's GitHub attestation and SHA-256 sums let a download be checked |
+| Releases are not Authenticode-signed | Windows SmartScreen warns; a swapped zip is not detected by Windows | A code-signing certificate (paid, owner's decision). Until then each release zip has a GitHub build-provenance attestation (`gh attestation verify <zip> --repo akshatksingh18/voice-workspace-desktop`) and SHA-256 sums |
+| Updates are manual: Check for updates opens the release page; there is no auto-updater | The user installs each update by hand | Tauri's updater needs a new crate and a signing-key secret, both the owner's decision; a signed in-app install would follow from it |
 | `notes.db`, `history.db` and recordings are not encrypted at rest | Readable by anyone with the disk and no device encryption | Keep Windows device encryption/BitLocker on; app-level encryption is not planned |
 | An AI provider's error reply is logged as received | Low: a provider could echo part of the request | Trim provider error bodies before logging |
 | A hand-started Local Cleanup server on port 8189 has no key | Low: another program on the account could answer on that port | Lab use only; the app's own server uses a random key |

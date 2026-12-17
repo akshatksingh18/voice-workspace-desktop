@@ -1182,6 +1182,16 @@
         "description": "View this app's source code",
         "button": "View on GitHub"
       },
+      "updates": {
+        "title": "Updates",
+        "description": "Asks this project's GitHub for the latest release, only when you click. Nothing is downloaded or installed: a newer version opens its release page, where each zip can be checked with gh attestation verify before installing.",
+        "check": "Check for updates",
+        "checking": "Checking…",
+        "latest": "You have the latest version (v{{version}})",
+        "available": "Version {{version}} is available",
+        "open": "Open release page",
+        "failed": "Could not check for updates"
+      },
       "acknowledgments": {
         "title": "Acknowledgments",
         "ggml": {

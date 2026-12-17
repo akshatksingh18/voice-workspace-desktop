@@ -5,7 +5,8 @@ bot-free meeting notes, in this Tauri (Rust + React) codebase. This repository o
 requirements, architecture and open work as well as the code (D2); the sibling
 `../voice-workspace/` repository is the test lab. It started from the MIT-licensed Handy app and
 is maintained as its own project, with its own name, icons, CI and release process. There is no
-upstream remote, no updater and no runtime download from Handy's servers. The consolidation
+upstream remote, no automatic updater (About's Check for updates only opens this project's
+release page) and no runtime download from Handy's servers. The consolidation
 decisions D1–D6 are recorded in `architecture.md`.
 
 **Status:** English dictation in acceptance (G1, Windows-first; notes built alongside); next is

@@ -1240,6 +1240,14 @@ async updateContentRetention(target: string, keep: KeepFor) : Promise<Result<nul
     else return { status: "error", error: e  as any };
 }
 },
+async checkForUpdate() : Promise<Result<UpdateCheck, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("check_for_update") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async createNote(title: string, body: string, tags: string[]) : Promise<Result<Note, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("create_note", { title, body, tags }) };
@@ -1945,6 +1953,15 @@ export type RecordingPhase =
  * default; the shorter choices delete on the app's start and when changed.
  */
 export type KeepFor = "forever" | "year1" | "days90" | "days30" | "days7"
+export type UpdateCheck = { current: string; latest: string; 
+/**
+ * The latest release is newer than this app.
+ */
+newer: boolean; 
+/**
+ * The release page to open; always on this project's GitHub.
+ */
+url: string }
 export type RecordingRetentionPeriod = "never" | "preserve_limit" | "days_3" | "weeks_2" | "months_3"
 export type RecordingStateEvent = { phase: RecordingPhase;
 /**
