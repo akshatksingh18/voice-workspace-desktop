@@ -46,14 +46,12 @@ transcripts together, in this order within each run:
 Not in this batch: other languages (English only stays Akshat's decision) and the iPhone app (its
 own project).
 
-**Where the batch stands (Iteration 94):** items 1 (the Meetings page, live transcripts and
-speakers in system audio, with the speaker model downloaded from the start card), 2 and 4 are
-built (Completed iterations 89–93; features.md). Item 3 is under way: Akshat picked mockup A
-(the change marked inline, Enter replaces, Esc keeps the original); the prompt, answer checks,
-pinned Granite file, the preview's word diff, the edit server, the model download and the
-selection copy are built (`voice_edit.rs`, `wordDiff.ts`, `copy_selection`), and next come the
-shortcut action, the preview card and a Settings row for the download (Iteration 96; 97 is
-polish). Waiting on Akshat: his first live meeting test (an installed build).
+**Where the batch stands (Iteration 96):** items 1 (the Meetings page, live transcripts and
+speakers in system audio, with the speaker model downloaded from the start card), 2, 3 and 4 are
+built (Completed iterations 89–96; features.md). Item 3, the voice edit, follows Akshat's mockup
+A (the change marked inline, Enter replaces, Esc keeps the original) and sits in Advanced →
+Experimental until he tests it live. Iteration 97 is polish. Waiting on Akshat: a release, then
+his first live meeting test and voice edit test (an installed build).
 Tone by kind (5) needs a larger meaning check first.
 
 ## Completed iterations
@@ -387,6 +385,11 @@ Tone by kind (5) needs a larger meaning check first.
     second server for the edit model on demand (all stop when the app quits), the pinned Granite
     download into `Data/voice-edit/` with status, cancel and remove commands, the edit request
     with its refusals as messages, and the selection copy that restores the clipboard.
+96. **Iteration 96** (features): the voice edit works end to end: the `voice_edit` shortcut
+    (`alt+shift+e`) copies the selection when it stops, the model rewrites it, and the overlay's
+    card (mockup A) shows the change; Enter or Esc while it shows, a changed window sends the
+    edit to the clipboard instead; the Voice Edit Model row and the shortcut sit in Advanced →
+    Experimental.
 
 ## Backlog
 
