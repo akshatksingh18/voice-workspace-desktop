@@ -227,6 +227,8 @@ struct Preview {
     instruction: String,
     before: String,
     after: String,
+    /// What the answer changed that the instruction did not ask for.
+    checks: Vec<crate::edit_check::EditCheck>,
 }
 
 /// The window the selection was copied from: its executable and title.
@@ -256,7 +258,8 @@ pub fn ready(app: &AppHandle) -> bool {
 }
 
 /// Shows the change before anything is pasted; with the overlay off it is
-/// pasted now (Ctrl+Z in the app undoes it).
+/// pasted now (Ctrl+Z in the app undoes it), unless the check found a changed
+/// number, name or negation: then it goes to the clipboard instead.
 pub fn show_preview(
     app: &AppHandle,
     target: Target,
@@ -264,6 +267,14 @@ pub fn show_preview(
     before: String,
     after: String,
 ) {
+    let checks = crate::edit_check::check(&before, &instruction, &after);
+    if !checks.is_empty() {
+        info!(
+            "The voice edit changed something it was not asked to ({} checks)",
+            checks.len()
+        );
+    }
+    let flagged = !checks.is_empty();
     let id = PREVIEW_ID.fetch_add(1, Ordering::SeqCst) + 1;
     *pending() = Some(Pending {
         id,
@@ -279,10 +290,17 @@ pub fn show_preview(
                 instruction,
                 before,
                 after,
+                checks,
             },
         )
     {
-        accept(app);
+        if flagged {
+            if let Some(Pending { text, .. }) = take(app) {
+                crate::actions::report_paste_failure(app, &text);
+            }
+        } else {
+            accept(app);
+        }
         return;
     }
     reconcile_keys(app);

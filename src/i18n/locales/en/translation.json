@@ -1272,7 +1272,13 @@
       "keep": "Keep original",
       "keepKey": "Esc",
       "replace": "Replace",
-      "replaceKey": "Enter"
+      "replaceKey": "Enter",
+      "check": "Check:",
+      "checkNumbers": "{{lost}} became {{added}}",
+      "checkNumbersLost": "{{lost}} left out",
+      "checkNumbersAdded": "{{added}} is new",
+      "checkNames": "{{lost}} left out",
+      "checkNegation": "a “not” changed"
     }
   },
   "secureInput": {

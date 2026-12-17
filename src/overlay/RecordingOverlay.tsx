@@ -41,7 +41,17 @@ type OverlayState =
   | NoticeState;
 
 /** The voice edit's preview: what was said, and the text before and after. */
-type EditPreview = { instruction: string; before: string; after: string };
+type EditCheck =
+  | { kind: "numbers"; lost: string[]; added: string[] }
+  | { kind: "names"; lost: string[] }
+  | { kind: "negation" };
+type EditPreview = {
+  instruction: string;
+  before: string;
+  after: string;
+  /** What the answer changed that the instruction did not ask for. */
+  checks?: EditCheck[];
+};
 
 // The paste shortcut named in the "not pasted" notice.
 const PASTE_KEYS = /mac/i.test(navigator.userAgent) ? "⌘V" : "Ctrl+V";
@@ -430,6 +440,9 @@ const RecordingOverlay: React.FC = () => {
               ),
             )}
           </p>
+          {editPreview.checks && editPreview.checks.length > 0 && (
+            <EditChecks checks={editPreview.checks} />
+          )}
           <div className="ekeys">
             <button className="ekey" onClick={() => commands.rejectVoiceEdit()}>
               <kbd>{t("overlay.voiceEdit.keepKey")}</kbd>{" "}
@@ -499,3 +512,33 @@ const RecordingOverlay: React.FC = () => {
 };
 
 export default RecordingOverlay;
+
+/** One warning line: the numbers, names or negation the edit changed unasked. */
+function EditChecks({ checks }: { checks: EditCheck[] }) {
+  const { t } = useTranslation();
+  const parts = checks.map((check) => {
+    if (check.kind === "numbers") {
+      if (check.lost.length && check.added.length)
+        return t("overlay.voiceEdit.checkNumbers", {
+          lost: check.lost.join(", "),
+          added: check.added.join(", "),
+        });
+      if (check.lost.length)
+        return t("overlay.voiceEdit.checkNumbersLost", {
+          lost: check.lost.join(", "),
+        });
+      return t("overlay.voiceEdit.checkNumbersAdded", {
+        added: check.added.join(", "),
+      });
+    }
+    if (check.kind === "names")
+      return t("overlay.voiceEdit.checkNames", { lost: check.lost.join(", ") });
+    return t("overlay.voiceEdit.checkNegation");
+  });
+  const line = `${t("overlay.voiceEdit.check")} ${parts.join(" · ")}`;
+  return (
+    <div className="echeck" role="alert" title={line}>
+      {line}
+    </div>
+  );
+}
