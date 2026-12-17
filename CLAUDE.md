@@ -19,6 +19,8 @@ the hands-on sitting in the lab's `testing-guide.md`, then meeting notes ([todo.
 - `architecture.md` — ownership and decisions D1–D6, module seams, data contracts, licence and
   privacy constraints, implementation gates; read before integration or dependency work. Its
   research claims are not runtime verification; refresh external facts before relying on them.
+- `security.md` — the security and privacy review: what is protected, the controls and how they
+  are checked, and open findings; read before network, permission, storage or release changes.
 - `todo.md` — open work and transition gates only; done items live in Git history.
 - `ROADMAP.md` — the enhancement loop's working file: current batch, completed iterations,
   backlog and rejected ideas; todo.md keeps the acceptance gates.

@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::fs;
 use std::path::PathBuf;
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 use tauri_specta::Event;
 
 /// Database migrations for transcription history.
@@ -190,6 +190,14 @@ impl HistoryManager {
         if !recordings_dir.exists() {
             fs::create_dir_all(&recordings_dir)?;
             debug!("Created recordings directory: {:?}", recordings_dir);
+        }
+        // History plays recordings through the asset protocol; it may read
+        // this folder only (the config allows nothing else).
+        if let Err(e) = app_handle
+            .asset_protocol_scope()
+            .allow_directory(&recordings_dir, false)
+        {
+            error!("Could not allow History to play recordings: {e}");
         }
 
         let manager = Self {

@@ -180,6 +180,10 @@ pub async fn get_audio_file_path(
     history_manager: State<'_, Arc<HistoryManager>>,
     file_name: String,
 ) -> Result<String, String> {
+    // A name such as `..\notes.db` must not point outside the recordings.
+    if !is_recording_name(&file_name) {
+        return Err("Invalid file name".to_string());
+    }
     let path = history_manager.get_audio_file_path(&file_name);
     path.to_str()
         .ok_or_else(|| "Invalid file path".to_string())
@@ -194,13 +198,18 @@ pub async fn get_recording_duration(
     history_manager: State<'_, Arc<HistoryManager>>,
     file_name: String,
 ) -> Result<Option<f64>, String> {
-    if file_name.contains(['/', '\\']) || file_name.contains("..") {
+    if !is_recording_name(&file_name) {
         return Err("Invalid file name".to_string());
     }
     let path = history_manager.get_audio_file_path(&file_name);
     tokio::task::spawn_blocking(move || wav_duration_seconds(&path))
         .await
         .map_err(|e| format!("duration task join failed: {e}"))
+}
+
+/// A plain file name from the webview: no folder, drive or parent part.
+fn is_recording_name(file_name: &str) -> bool {
+    !file_name.is_empty() && !file_name.contains(['/', '\\', ':']) && !file_name.contains("..")
 }
 
 fn wav_duration_seconds(path: &std::path::Path) -> Option<f64> {
@@ -301,4 +310,17 @@ pub async fn update_recording_retention_period(
         .map_err(|e| e.to_string())?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_recording_name;
+
+    #[test]
+    fn only_a_plain_recording_name_is_accepted() {
+        assert!(is_recording_name("handy-1765000000.wav"));
+        for name in ["", "../notes.db", "..\\history.db", "C:\\x.wav", "a/b.wav"] {
+            assert!(!is_recording_name(name), "{name}");
+        }
+    }
 }
