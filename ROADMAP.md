@@ -46,13 +46,13 @@ transcripts together, in this order within each run:
 Not in this batch: other languages (English only stays Akshat's decision) and the iPhone app (its
 own project).
 
-**Where the batch stands (Iteration 93):** items 1 (the Meetings page, live transcripts and
+**Where the batch stands (Iteration 94):** items 1 (the Meetings page, live transcripts and
 speakers in system audio, with the speaker model downloaded from the start card), 2 and 4 are
 built (Completed iterations 89–93; features.md). Item 3 is under way: Akshat picked mockup A
 (the change marked inline, Enter replaces, Esc keeps the original); the prompt, answer checks,
 pinned Granite file and the preview's word diff are built (`voice_edit.rs`, `wordDiff.ts`), and
-next come its server and download, the shortcut that reads the selection and the preview card.
-Iteration 94 is polish. Waiting on Akshat: his first live meeting test (an installed build).
+next come its server and download, the shortcut that reads the selection and the preview card
+(Iteration 95; 97 is polish). Waiting on Akshat: his first live meeting test (an installed build).
 Tone by kind (5) needs a larger meaning check first.
 
 ## Completed iterations
@@ -379,6 +379,9 @@ Tone by kind (5) needs a larger meaning check first.
     NVIDIA Open Model License and notice beside it), then switches it on or off
     (`meeting_speakers_enabled`); downloads share `pinned_download.rs`; the voice edit's first
     pieces (prompt, answer checks, pinned Granite file, word diff for the preview).
+94. **Iteration 94** (polish): README brought up to date (meetings built, macOS built in CI), a
+    test that the speakers switch stays on for older settings, and the lab's testing guide
+    points to the start card's speaker model download (lab `501b38b`).
 
 ## Backlog
 
