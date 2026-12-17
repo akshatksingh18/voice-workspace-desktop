@@ -22,6 +22,7 @@ mod meeting;
 mod memory;
 mod overlay;
 mod paste_tx;
+mod pinned_download;
 pub mod portable;
 mod secure_input;
 mod settings;
@@ -869,6 +870,11 @@ pub fn run(cli_args: CliArgs) {
             commands::dictionary::import_dictionary,
             commands::notes::export_all_notes,
             commands::meetings::start_meeting,
+            commands::meetings::change_meeting_speakers_setting,
+            meeting::speaker_model::speaker_model_status,
+            meeting::speaker_model::download_speaker_model,
+            meeting::speaker_model::cancel_speaker_model_download,
+            meeting::speaker_model::remove_speaker_model,
             commands::meetings::pause_meeting,
             commands::meetings::stop_meeting,
             commands::meetings::current_meeting,

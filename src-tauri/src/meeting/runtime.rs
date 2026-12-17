@@ -25,6 +25,7 @@ use super::blocks::{BlockChange, BlockEngine, Source};
 use super::diarize::{self, Live};
 use super::segmenter::{Segmenter, UtteranceAudio};
 use super::session::{run_job, Job, JobOutcome, JobQueue, Transcriber};
+use super::speaker_model;
 use super::speakers::{Heard, Waiting};
 use super::system_audio::{CaptureEvent, LevelMeter, TARGET_RATE};
 use crate::audio_toolkit::VoiceActivityDetector;
@@ -241,12 +242,12 @@ impl MeetingManager {
             Condvar::new(),
         ));
         let started = Instant::now();
-        // Speakers in system audio, when the diarizer model is installed.
-        let mut live = sources
-            .contains(&Source::System)
+        // Speakers in system audio, when the speaker model is downloaded and
+        // its switch is on.
+        let mut live = (sources.contains(&Source::System) && settings.meeting_speakers_enabled)
             .then(|| self.app.state::<Arc<ModelManager>>().models_dir())
             .map(|dir| diarize::model_path(&dir))
-            .filter(|path| path.is_file())
+            .filter(|path| speaker_model::installed(path))
             .map(diarize::start_live);
         let feeders = captures
             .into_iter()

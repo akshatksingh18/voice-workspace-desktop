@@ -63,6 +63,13 @@ const installBackend = () => {
     running: null as null | { meeting: any; paused: boolean },
     copied: null as string | null,
     calls: [] as string[],
+    speakerModel: {
+      installed: false,
+      downloading: false,
+      download_bytes: 139_321_394,
+    },
+    speakerDownloads: 0,
+    finishDownload: null as null | (() => void),
   };
   w.backend = backend;
   Object.defineProperty(navigator, "clipboard", {
@@ -109,6 +116,32 @@ const installBackend = () => {
   };
 
   const handlers: Record<string, (args: any) => unknown> = {
+    // The speaker model: a download that reports 70 MB, then waits for the
+    // test to finish it.
+    speaker_model_status: () => ({ ...backend.speakerModel }),
+    download_speaker_model: () => {
+      backend.speakerDownloads += 1;
+      backend.speakerModel.downloading = true;
+      emit("speaker-model-download-progress", {
+        downloaded: 70_000_000,
+        total: 139_321_394,
+      });
+      return new Promise((resolve) => {
+        backend.finishDownload = () => {
+          backend.speakerModel.downloading = false;
+          backend.speakerModel.installed = true;
+          resolve(null);
+        };
+      });
+    },
+    remove_speaker_model: () => {
+      backend.speakerModel.installed = false;
+      return null;
+    },
+    change_meeting_speakers_setting: ({ enabled }) => {
+      (settings as any).meeting_speakers_enabled = enabled;
+      return null;
+    },
     get_app_settings: () => settings,
     get_default_settings: () => settings,
     is_recording: () => false,
@@ -353,6 +386,52 @@ test.describe("Meetings page", () => {
     ).toBeVisible();
     await expect(page.getByLabel("Meeting title")).toHaveValue("Standup");
     await expect(page.getByText(/· 1:05$/)).toBeVisible();
+  });
+
+  test("downloads the speaker model only on a click, then switches it", async ({
+    page,
+  }) => {
+    const others = page.getByRole("checkbox", { name: /^Others/ });
+    const download = page.getByRole("button", { name: "Download (139 MB)" });
+    await expect(download).toBeVisible();
+    // The row belongs to "Others" and goes with it.
+    await others.uncheck();
+    await expect(download).toHaveCount(0);
+    await others.check();
+    await expect(download).toBeVisible();
+    // Opening the page downloads nothing.
+    expect((await backend(page)).speakerDownloads).toBe(0);
+
+    await download.click();
+    await expect(page.getByText("Downloading… 70 of 139 MB")).toBeVisible();
+    await expect(page.getByRole("progressbar")).toHaveAttribute(
+      "aria-valuenow",
+      "50",
+    );
+    await shot(page, "speaker model downloading");
+    await page.evaluate(() => (window as any).backend.finishDownload());
+
+    const speakers = page.getByRole("checkbox", {
+      name: "Tell speakers apart in “Others”",
+    });
+    await expect(speakers).toBeChecked();
+    expect((await backend(page)).speakerDownloads).toBe(1);
+    await shot(page, "speaker model installed");
+    // The checkbox is visually hidden behind the drawn switch.
+    await speakers.dispatchEvent("click");
+    await expect(speakers).not.toBeChecked();
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          (window as any).backend.calls.includes(
+            "change_meeting_speakers_setting",
+          ),
+        ),
+      )
+      .toBe(true);
+
+    await page.getByRole("button", { name: "Remove", exact: true }).click();
+    await expect(download).toBeVisible();
   });
 
   test("returns to a meeting that is still running", async ({ page }) => {

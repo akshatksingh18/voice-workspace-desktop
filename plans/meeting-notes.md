@@ -6,8 +6,8 @@ block engine, the meeting tables, Windows capture of system audio and the microp
 meters, utterance cutting, live transcription into saved blocks and the meeting commands
 (`src-tauri/src/meeting/`, `managers/meetings.rs`, `commands/meetings.rs`; development.md) and
 the Meetings page ([features.md](../features.md#meetings)), and live speakers in system audio
-when the diarizer model is installed by hand. Not built: a way to download that model in the app,
-and the diarization checks below on real calls. Akshat asked for phases 2 and 3 to be
+once the diarizer model is downloaded from the start card (one click, then an on/off switch).
+Not done: the diarization checks below on real calls. Akshat asked for phases 2 and 3 to be
 built alongside G1 dictation acceptance (December 2026; ROADMAP's current batch); their live
 gates still need him ([todo.md](../todo.md)). As each phase lands, move what is built into
 [features.md](../features.md) and the design into [architecture.md](../architecture.md); retire

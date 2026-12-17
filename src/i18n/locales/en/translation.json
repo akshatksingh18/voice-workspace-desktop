@@ -32,6 +32,15 @@
       "system": "What your computer plays"
     },
     "meter": { "mic": "You · Microphone", "system": "Others · System audio" },
+    "speakers": {
+      "title": "Tell speakers apart in “Others”",
+      "offer": "Downloads a {{size}} MB model once (Sortformer by NVIDIA, NVIDIA Open Model License). Labels appear about 10 s after the words.",
+      "download": "Download ({{size}} MB)",
+      "downloading": "Downloading… {{done}} of {{total}} MB",
+      "cancel": "Cancel",
+      "installed": "Speaker 1, Speaker 2… click a name to rename it. Labels appear about 10 s after the words.",
+      "remove": "Remove"
+    },
     "start": "Start meeting",
     "starting": "Starting…",
     "startFailed": "The meeting didn’t start: {{error}}",

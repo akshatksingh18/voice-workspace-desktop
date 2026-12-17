@@ -4,34 +4,22 @@
 //! Face), each pinned to a revision, size and SHA-256. Nothing is in the
 //! release zip, and nothing downloads until the user asks.
 //!
-//! Each file goes to a `.part` file, hashed as it arrives, and is renamed only
-//! when its size and hash match. llama.cpp's zip is unpacked with Windows'
+//! Each file is fetched and checked by `pinned_download`. llama.cpp's zip is unpacked with Windows'
 //! own `tar.exe` into a temporary folder that becomes `llama/` once it holds
 //! `llama-server.exe`. Other platforms get no download (a server started by
 //! hand still works there).
 
 use crate::local_cleanup_server::{self, FOLDER, MODEL_FILE};
-use futures_util::StreamExt;
+use crate::pinned_download::{self, Pin as Asset};
 use log::{info, warn};
 use serde::Serialize;
-use sha2::{Digest, Sha256};
 use specta::Type;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
-use tokio::io::AsyncWriteExt;
 
 /// The event that carries download progress to the settings page.
 pub const PROGRESS_EVENT: &str = "local-cleanup-download-progress";
-
-struct Asset {
-    url: &'static str,
-    /// Where it goes, relative to `Data/local-cleanup/`.
-    file: &'static str,
-    size: u64,
-    sha256: &'static str,
-}
 
 #[cfg(test)]
 const SPOKENLY: &str =
@@ -185,17 +173,23 @@ async fn download_all(app: &AppHandle) -> Result<(), String> {
     local_cleanup_server::stop();
     let dir = folder(app)?;
     std::fs::create_dir_all(&dir).map_err(|e| format!("could not create {FOLDER}: {e}"))?;
-    let client = reqwest::Client::builder()
-        .connect_timeout(Duration::from_secs(20))
-        .build()
-        .map_err(|e| e.to_string())?;
+    let client = pinned_download::client()?;
     let total = total_bytes();
     let mut done = 0;
     for asset in assets() {
         let target = dir.join(asset.file);
-        let fresh = asset.file == "llama.zip" || !matches_pin(&target, asset);
+        let fresh = asset.file == "llama.zip" || !pinned_download::matches(&target, asset);
         if fresh {
-            fetch(&client, asset, &target, app, done, total).await?;
+            pinned_download::fetch(&client, asset, &target, &CANCELLED, |got| {
+                let _ = app.emit(
+                    PROGRESS_EVENT,
+                    LocalCleanupProgress {
+                        downloaded: done + got,
+                        total,
+                    },
+                );
+            })
+            .await?;
         }
         done += asset.size;
         let _ = app.emit(
@@ -212,94 +206,6 @@ async fn download_all(app: &AppHandle) -> Result<(), String> {
     unpacked?;
     let license = dir.join(LLAMA_LICENSE.file);
     let _ = std::fs::rename(&license, dir.join("llama").join("LICENSE"));
-    Ok(())
-}
-
-/// A file already in place with the pinned size and hash is not fetched again.
-fn matches_pin(path: &Path, asset: &Asset) -> bool {
-    let Ok(meta) = std::fs::metadata(path) else {
-        return false;
-    };
-    if meta.len() != asset.size {
-        return false;
-    }
-    let Ok(mut file) = std::fs::File::open(path) else {
-        return false;
-    };
-    let mut hasher = Sha256::new();
-    std::io::copy(&mut file, &mut hasher).is_ok() && hex(&hasher.finalize()) == asset.sha256
-}
-
-async fn fetch(
-    client: &reqwest::Client,
-    asset: &Asset,
-    target: &Path,
-    app: &AppHandle,
-    before: u64,
-    total: u64,
-) -> Result<(), String> {
-    let part = target.with_extension("part");
-    let result = fetch_to(client, asset, &part, app, before, total).await;
-    match result {
-        Ok(()) => std::fs::rename(&part, target).map_err(|e| e.to_string()),
-        Err(error) => {
-            let _ = std::fs::remove_file(&part);
-            Err(error)
-        }
-    }
-}
-
-async fn fetch_to(
-    client: &reqwest::Client,
-    asset: &Asset,
-    part: &Path,
-    app: &AppHandle,
-    before: u64,
-    total: u64,
-) -> Result<(), String> {
-    let response = client
-        .get(asset.url)
-        .send()
-        .await
-        .and_then(|r| r.error_for_status())
-        .map_err(|e| format!("{} could not be fetched: {e}", asset.file))?;
-    let mut file = tokio::fs::File::create(part)
-        .await
-        .map_err(|e| e.to_string())?;
-    let mut hasher = Sha256::new();
-    let mut got: u64 = 0;
-    let mut last = Instant::now();
-    let mut stream = response.bytes_stream();
-    while let Some(chunk) = stream.next().await {
-        if CANCELLED.load(Ordering::SeqCst) {
-            return Err("Download cancelled".into());
-        }
-        let chunk = chunk.map_err(|e| format!("{} broke off: {e}", asset.file))?;
-        got += chunk.len() as u64;
-        if got > asset.size {
-            return Err(format!("{} is larger than expected", asset.file));
-        }
-        hasher.update(&chunk);
-        file.write_all(&chunk).await.map_err(|e| e.to_string())?;
-        if last.elapsed() >= Duration::from_millis(250) {
-            last = Instant::now();
-            let _ = app.emit(
-                PROGRESS_EVENT,
-                LocalCleanupProgress {
-                    downloaded: before + got,
-                    total,
-                },
-            );
-        }
-    }
-    file.flush().await.map_err(|e| e.to_string())?;
-    drop(file);
-    if got != asset.size || hex(&hasher.finalize()) != asset.sha256 {
-        return Err(format!(
-            "{} did not match its published checksum",
-            asset.file
-        ));
-    }
     Ok(())
 }
 
@@ -337,10 +243,6 @@ fn unpack(_zip: &Path, _dir: &Path) -> Result<(), String> {
     Err("Local Cleanup has no download for this platform".into())
 }
 
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
-}
-
 #[tauri::command]
 #[specta::specta]
 pub fn local_cleanup_status(app: AppHandle) -> LocalCleanupStatus {
@@ -371,29 +273,8 @@ mod tests {
 
     #[test]
     fn every_pin_is_a_sha256_and_a_size() {
-        for asset in assets() {
-            assert_eq!(asset.sha256.len(), 64, "{}", asset.file);
-            assert!(asset.sha256.chars().all(|c| c.is_ascii_hexdigit()));
-            assert!(asset.size > 0);
-            assert!(asset.url.starts_with("https://"));
-        }
+        pinned_download::assert_well_formed(&assets());
         assert!(MODEL.url.starts_with(SPOKENLY));
         assert!(MODEL_NOTICE.url.starts_with(SPOKENLY));
-    }
-
-    #[test]
-    fn a_file_with_the_wrong_hash_is_fetched_again() {
-        let dir = std::env::temp_dir().join(format!("vw-pin-test-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("NOTICE");
-        std::fs::write(&path, vec![b'x'; MODEL_NOTICE.size as usize]).unwrap();
-        assert!(!matches_pin(&path, &MODEL_NOTICE));
-        assert!(!matches_pin(&dir.join("missing"), &MODEL_NOTICE));
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn hex_is_lowercase() {
-        assert_eq!(hex(&[0x0a, 0xff]), "0aff");
     }
 }

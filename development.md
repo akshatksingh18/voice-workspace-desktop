@@ -72,7 +72,8 @@ Voice Workspace is a cross-platform desktop speech-to-text application built wit
   dictation, blocks saved as they change and sent as `MeetingUpdate` events).
   `diarize.rs` is the lab's `--diarize-file` check (speaker turns from a Sortformer GGUF, offline
   and live, no text) and the live diarizer a meeting runs on system audio when
-  `models/diarizer/<GGUF>` exists; `speakers.rs` picks each final "Others" utterance's speaker
+  `models/diarizer/<GGUF>` exists and its switch is on; `speaker_model.rs` downloads that model
+  on a click (status, progress, cancel, remove); `speakers.rs` picks each final "Others" utterance's speaker
   from its turns and `blocks.rs` relabels it. `commands/meetings.rs` holds the start, pause, stop, history and rename commands
 - `audio_toolkit/` - Audio and text processing:
   - `audio/` - Recording sink (VAD, levels, live streaming feed), output devices, WAV I/O
@@ -95,6 +96,8 @@ Voice Workspace is a cross-platform desktop speech-to-text application built wit
 - `local_cleanup_install.rs` - The opt-in download of llama.cpp and the model into
   `Data/local-cleanup/` (pinned URLs, sizes and SHA-256; Windows `tar.exe` unpacks), with
   progress, cancel and remove
+- `pinned_download.rs` - Fetches a file pinned to a URL, size and SHA-256 through a `.part` file,
+  for the opt-in downloads
 - `commands/` - Tauri command handlers for frontend communication
 - `cli.rs` - CLI argument definitions (clap derive)
 - `shortcut.rs` - Global keyboard shortcut handling

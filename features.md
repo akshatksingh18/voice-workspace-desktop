@@ -572,10 +572,16 @@ Built, not released and not live-tested: live meeting transcripts (M1), Windows 
   while a meeting runs. A failed utterance becomes a gap row instead of vanishing.
 - **Speakers** (`meeting/diarize.rs`, `speakers.rs`): when the Sortformer diarizer
   (`diar_streaming_sortformer_4spk-v2.1-Q8_0.gguf`) is in the models folder's `diarizer/`
-  subfolder, system audio also runs through it live, and each final "Others" utterance moves to
-  "Speaker N" (the voice that talks most in it) about ten seconds later, splitting or joining
-  blocks. Up to four voices; a speaker number means "same voice in this call". No model, or a
-  failure, leaves "Others". The app does not download it yet.
+  subfolder and the switch is on, system audio also runs through it live, and each final
+  "Others" utterance moves to "Speaker N" (the voice that talks most in it) about ten seconds
+  later, splitting or joining blocks. Up to four voices; a speaker number means "same voice in
+  this call". No model, the switch off, or a failure, leaves "Others". The start card's
+  **Tell speakers apart in "Others"** row (shown while "Others" is ticked; `speaker_model.rs`,
+  `SpeakerModel.tsx`) downloads the model only on a click: 139 MB from handy-computer's GGUF
+  conversion on Hugging Face with its LICENSE (NVIDIA Open Model License) and NOTICE, pinned to a
+  revision, size and SHA-256 (`pinned_download.rs`, shared with Local Cleanup Files), with
+  progress and Cancel; once downloaded the row is an on/off switch (setting
+  `meeting_speakers_enabled`, on by default) with Remove, refused while a meeting runs.
 - **Store** (`managers/meetings.rs`): meetings, blocks and speaker names in `notes.db`, saved as
   each block changes; search over titles and text; a meeting left open by a crash is closed at the
   next start.
@@ -584,7 +590,7 @@ Evidence: 56 Rust unit tests (blocks with relabelling, speaker choice, utterance
 queue, the store, level meter) in a standalone copy of the modules; the diarizer on synthetic
 calls in the lab's performance.md; and 1.5 s captured from each source on the Snapdragon laptop
 with no failures; `meetingTranscript.test.ts` (block changes applied in any order, Copy text) and
-`tests/meetings.spec.ts` (4 tests of the page against a stand-in backend) run in CI. Not yet
+`tests/meetings.spec.ts` (5 tests of the page against a stand-in backend, one the speaker model download and switch) run in CI. Not yet
 checked: a real call, echo without headphones, device changes and sleep (todo.md G2/G3).
 
 ## Verification

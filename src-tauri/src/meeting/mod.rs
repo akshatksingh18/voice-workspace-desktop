@@ -7,5 +7,6 @@ pub mod diarize;
 pub mod runtime;
 pub mod segmenter;
 pub mod session;
+pub mod speaker_model;
 pub mod speakers;
 pub mod system_audio;

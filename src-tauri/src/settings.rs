@@ -604,6 +604,10 @@ pub struct AppSettings {
     /// default and in the test profile.
     #[serde(default)]
     pub local_cleanup_enabled: bool,
+    /// Meetings tell the voices in "Others" apart once the speaker model is
+    /// downloaded; this switch turns that off.
+    #[serde(default = "default_meeting_speakers_enabled")]
+    pub meeting_speakers_enabled: bool,
     #[serde(default)]
     pub custom_filler_words: Option<Vec<String>>,
     /// Fresh installs default from the OS locale; existing stores are migrated
@@ -697,6 +701,10 @@ fn default_long_form_chunking() -> bool {
 }
 
 fn default_filler_word_removal_enabled() -> bool {
+    true
+}
+
+fn default_meeting_speakers_enabled() -> bool {
     true
 }
 
@@ -1140,6 +1148,7 @@ pub fn get_default_settings() -> AppSettings {
         technical_formatting_enabled: default_technical_formatting_enabled(),
         spoken_corrections_enabled: true,
         local_cleanup_enabled: false,
+        meeting_speakers_enabled: default_meeting_speakers_enabled(),
         custom_filler_words: None,
         chinese_script: default_chinese_script(),
         transcribe_accelerator: TranscribeAcceleratorSetting::default(),

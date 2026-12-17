@@ -9,6 +9,7 @@ import { Alert } from "../ui/Alert";
 import { Button } from "../ui/Button";
 import { errorText, ok } from "../notes/noteBackend";
 import { duration } from "./meetingTranscript";
+import { SpeakerModel } from "./SpeakerModel";
 
 const PAGE_SIZE = 30;
 const SEARCH_DELAY_MS = 200;
@@ -91,6 +92,7 @@ const StartCard: React.FC<{ onStarted: (meeting: Meeting) => void }> = ({
           detail={t("meetings.sourceDetail.system")}
         />
       </div>
+      {systemAudio && <SpeakerModel />}
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs text-ink-3">{t("meetings.startHint")}</p>
         <Button

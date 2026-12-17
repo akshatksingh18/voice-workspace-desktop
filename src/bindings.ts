@@ -1332,6 +1332,40 @@ async startMeeting(title: string, microphone: boolean, systemAudio: boolean) : P
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Whether meetings tell the voices in "Others" apart (with the speaker
+ * model downloaded); read when a meeting starts.
+ */
+async changeMeetingSpeakersSetting(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_meeting_speakers_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async speakerModelStatus() : Promise<SpeakerModelStatus> {
+    return await TAURI_INVOKE("speaker_model_status");
+},
+async downloadSpeakerModel() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("download_speaker_model") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async cancelSpeakerModelDownload() : Promise<void> {
+    await TAURI_INVOKE("cancel_speaker_model_download");
+},
+async removeSpeakerModel() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("remove_speaker_model") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async pauseMeeting(paused: boolean) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("pause_meeting", { paused }) };
@@ -1479,6 +1513,11 @@ spoken_corrections_enabled?: boolean;
  * default and in the test profile.
  */
 local_cleanup_enabled?: boolean; roman_hinglish_enabled?: boolean; preload_model?: boolean; prefer_batch_transcription?: boolean; early_chunk_recognition?: boolean;
+/**
+ * Meetings tell the voices in "Others" apart once the speaker model is
+ * downloaded; this switch turns that off.
+ */
+meeting_speakers_enabled?: boolean; 
 /**
  * Internal settings schema marker for one-time migrations. Fresh installs
  * start at the current version; existing stores missing this key are
@@ -1914,6 +1953,15 @@ export type AppStyles = { personal?: DictationStyle; work?: DictationStyle; emai
  */
 export type DictationStyle = "formal" | "casual" | "very_casual" | "excited"
 export type SoundTheme = "marimba" | "pop" | "custom"
+export type SpeakerModelStatus = { 
+/**
+ * The model is in place (checked by size; the download checked its hash).
+ */
+installed: boolean; downloading: boolean; 
+/**
+ * Bytes the download fetches in all.
+ */
+download_bytes: number }
 /**
  * Phase of the streaming overlay card, emitted to drive its UI state.
  */

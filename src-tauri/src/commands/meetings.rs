@@ -25,6 +25,17 @@ pub async fn start_meeting(
     meetings.start(&title, microphone, system_audio)
 }
 
+/// Whether meetings tell the voices in "Others" apart (with the speaker
+/// model downloaded); read when a meeting starts.
+#[tauri::command]
+#[specta::specta]
+pub fn change_meeting_speakers_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut settings = crate::settings::get_settings(&app);
+    settings.meeting_speakers_enabled = enabled;
+    crate::settings::write_settings(&app, settings);
+    Ok(())
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn pause_meeting(meetings: Meetings<'_>, paused: bool) -> Result<(), String> {
