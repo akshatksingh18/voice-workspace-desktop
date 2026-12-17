@@ -46,13 +46,14 @@ transcripts together, in this order within each run:
 Not in this batch: other languages (English only stays Akshat's decision) and the iPhone app (its
 own project).
 
-**Where the batch stands (Iteration 98):** items 1 (the Meetings page, live transcripts and
+**Where the batch stands (Iteration 99):** items 1 (the Meetings page, live transcripts and
 speakers in system audio, with the speaker model downloaded from the start card), 2, 3 and 4 are
 built (Completed iterations 89–96; features.md). Item 3, the voice edit, follows Akshat's mockup
 A (the change marked inline, Enter replaces, Esc keeps the original) and sits in Advanced →
 Experimental until he tests it live. Iteration 97 was polish; Iteration 98 closed item 5 as
-rejected. All of it shipped in v0.13.0 (`5ef52fdf`), installed on the ARM64 laptop. Waiting on
-Akshat: his first live meeting test and voice edit test. Nothing else in this batch is open.
+rejected. All of it shipped in v0.13.0 (`5ef52fdf`), installed on the ARM64 laptop. Iteration
+99 fixed the echo the v0.13.0 meeting check found (main, unreleased; rerun on speakers next).
+Waiting on Akshat: his first live meeting test and voice edit test.
 
 ## Completed iterations
 
@@ -397,6 +398,11 @@ Akshat: his first live meeting test and voice edit test. Nothing else in this ba
     dictations in a formal and a casual tone with two prompts; read by hand, it replied instead
     of rewriting, flipped "not against", swapped who paid or added letters and invented reasons,
     so item 5 is rejected (the lab's performance.md and `scripts/tone-check/`).
+99. **Iteration 99** (fix): echo. The v0.13.0 meeting check on laptop speakers repeated every
+    call line under "You"; a microphone utterance that repeats system audio from the same
+    moment, most of its words in order, is now dropped or taken out of its block, and the
+    interrupted "Others" block continues (`meeting/echo.rs`, 11 new unit tests). Not yet rerun
+    on speakers.
 
 ## Backlog
 

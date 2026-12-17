@@ -10,11 +10,17 @@
 //!
 //! Every change comes back as a [`BlockChange`] with a version that only goes
 //! up, so the view can apply them by block id in any arrival order.
+//!
+//! A microphone utterance that repeats what system audio said at the same
+//! time is the call heard through the speakers ([`echo`]): it is held back,
+//! or taken out of its block when the call's words arrive after it.
 
 use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 use specta::Type;
+
+use super::echo;
 
 /// A pause from the same speaker longer than this starts a new block.
 pub const SILENCE_GAP_MS: u64 = 2_000;
@@ -143,9 +149,36 @@ impl BlockEngine {
     /// Takes a new utterance or a later version of one and returns what changed.
     pub fn apply(&mut self, utterance: Utterance) -> Vec<BlockChange> {
         let key = (utterance.source, utterance.id);
+        match utterance.source {
+            Source::Mic => {
+                // A later version that is no longer echo is placed as new.
+                if self.is_echo(&utterance, None) {
+                    return self.remove_part(key, true);
+                }
+            }
+            Source::System => {
+                let (start, end) = (utterance.start_ms, utterance.end_ms);
+                if let Some(&index) = self.placed.get(&key) {
+                    let mut changes = self.update(index, utterance);
+                    changes.extend(self.drop_echoes(start, end, None));
+                    return changes;
+                }
+                // Echo goes first, so the call's words can join the block
+                // the echo had closed.
+                let mut changes = self.drop_echoes(start, end, Some(&utterance));
+                changes.extend(self.place(utterance));
+                return changes;
+            }
+        }
         if let Some(&index) = self.placed.get(&key) {
             return self.update(index, utterance);
         }
+        self.place(utterance)
+    }
+
+    /// Puts a new utterance into the newest block or a new one.
+    fn place(&mut self, utterance: Utterance) -> Vec<BlockChange> {
+        let key = (utterance.source, utterance.id);
         if utterance.text.trim().is_empty() {
             return Vec::new();
         }
@@ -333,20 +366,102 @@ impl BlockEngine {
         part.end_ms = utterance.end_ms;
         part.is_final = utterance.is_final;
         if part.is_final && part.text.trim().is_empty() {
-            entry
-                .parts
-                .retain(|p| !(p.source == utterance.source && p.id == utterance.id));
-            self.placed.remove(&(utterance.source, utterance.id));
-            if entry.parts.is_empty() {
-                entry.retracted = true;
-                self.version += 1;
-                return vec![BlockChange::Retract {
-                    id: entry.id,
-                    version: self.version,
-                }];
-            }
+            return self.remove_part((utterance.source, utterance.id), false);
         }
         vec![self.upsert(index)]
+    }
+
+    /// Takes one utterance out of its block, retracting the block when it
+    /// held nothing else. For an echo, the block the echo had closed opens
+    /// again, so the call's next words can join it.
+    fn remove_part(&mut self, key: (Source, u64), echo: bool) -> Vec<BlockChange> {
+        let Some(index) = self.placed.remove(&key) else {
+            return Vec::new();
+        };
+        let entry = &mut self.entries[index];
+        entry.parts.retain(|p| (p.source, p.id) != key);
+        if !entry.parts.is_empty() {
+            return vec![self.upsert(index)];
+        }
+        entry.retracted = true;
+        self.version += 1;
+        let mut changes = vec![BlockChange::Retract {
+            id: entry.id,
+            version: self.version,
+        }];
+        let newest = !self.entries[index + 1..].iter().any(|e| !e.retracted);
+        if echo && newest {
+            if let Some(previous) = self.entries[..index].iter().rposition(|e| !e.retracted) {
+                if self.entries[previous].closed {
+                    self.entries[previous].closed = false;
+                    changes.push(self.upsert(previous));
+                }
+            }
+        }
+        changes
+    }
+
+    /// Whether a microphone utterance repeats system audio from the same
+    /// time; `arriving` is a system utterance not yet in a block.
+    fn is_echo(&self, mic: &Utterance, arriving: Option<&Utterance>) -> bool {
+        let said = echo::words(&mic.text);
+        if said.is_empty() {
+            return false;
+        }
+        let mut heard: Vec<(u64, &str)> = self
+            .entries
+            .iter()
+            .filter(|e| !e.retracted && e.source == Source::System)
+            .flat_map(|e| e.parts.iter())
+            .filter(|p| echo::near(p.start_ms, p.end_ms, mic.start_ms, mic.end_ms))
+            .map(|p| (p.start_ms, p.text.as_str()))
+            .collect();
+        if let Some(u) =
+            arriving.filter(|u| echo::near(u.start_ms, u.end_ms, mic.start_ms, mic.end_ms))
+        {
+            heard.push((u.start_ms, u.text.as_str()));
+        }
+        heard.sort_by_key(|(start, _)| *start);
+        let heard: Vec<String> = heard
+            .into_iter()
+            .flat_map(|(_, text)| echo::words(text))
+            .collect();
+        echo::repeats(&said, &heard)
+    }
+
+    /// Takes out the microphone utterances near this system audio that now
+    /// turn out to repeat it.
+    fn drop_echoes(
+        &mut self,
+        start_ms: u64,
+        end_ms: u64,
+        arriving: Option<&Utterance>,
+    ) -> Vec<BlockChange> {
+        let candidates: Vec<Utterance> = self
+            .entries
+            .iter()
+            .filter(|e| !e.retracted)
+            .flat_map(|e| e.parts.iter())
+            .filter(|p| {
+                p.source == Source::Mic && echo::near(p.start_ms, p.end_ms, start_ms, end_ms)
+            })
+            .map(|p| Utterance {
+                source: Source::Mic,
+                id: p.id,
+                speaker_key: String::new(),
+                text: p.text.clone(),
+                start_ms: p.start_ms,
+                end_ms: p.end_ms,
+                is_final: p.is_final,
+            })
+            .collect();
+        let mut changes = Vec::new();
+        for mic in candidates {
+            if self.is_echo(&mic, arriving) {
+                changes.extend(self.remove_part((Source::Mic, mic.id), true));
+            }
+        }
+        changes
     }
 
     /// The newest block, if this utterance continues it.
@@ -634,6 +749,147 @@ mod tests {
         let mut unique = ids.clone();
         unique.dedup();
         assert_eq!(ids, unique, "every block has its own id");
+    }
+
+    fn mic(
+        engine: &mut BlockEngine,
+        id: u64,
+        text: &str,
+        start: u64,
+        end: u64,
+        fin: bool,
+    ) -> Vec<BlockChange> {
+        engine.apply(said(Source::Mic, id, text, start, end, fin))
+    }
+
+    #[test]
+    fn echo_of_the_call_after_its_words_is_never_shown() {
+        let mut engine = BlockEngine::new();
+        others(&mut engine, 1, "We can ship the build on Friday.", 0, 2_500);
+        let changes = mic(
+            &mut engine,
+            1,
+            "We can ship a build on Friday.",
+            100,
+            2_600,
+            true,
+        );
+        assert!(changes.is_empty());
+        assert_eq!(
+            texts(&engine),
+            vec![(
+                "others".into(),
+                "We can ship the build on Friday.".into(),
+                false
+            )]
+        );
+    }
+
+    #[test]
+    fn echo_before_the_call_is_taken_out_and_the_call_continues_its_block() {
+        let mut engine = BlockEngine::new();
+        others(&mut engine, 1, "Let's begin.", 0, 1_000);
+        mic(&mut engine, 1, "Hello everyone", 1_200, 2_400, false);
+        assert_eq!(
+            engine.blocks().len(),
+            2,
+            "the echo shows until the call's words come"
+        );
+
+        let changes = engine.apply(said(
+            Source::System,
+            2,
+            "Hello everyone, welcome to the review.",
+            1_100,
+            3_000,
+            true,
+        ));
+        assert!(changes
+            .iter()
+            .any(|c| matches!(c, BlockChange::Retract { id: 2, .. })));
+        assert!(mic(
+            &mut engine,
+            1,
+            "Hello everyone, welcome to the review.",
+            1_200,
+            3_100,
+            true
+        )
+        .is_empty());
+        assert_eq!(
+            texts(&engine),
+            vec![(
+                "others".into(),
+                "Let's begin. Hello everyone, welcome to the review.".into(),
+                false
+            )]
+        );
+    }
+
+    #[test]
+    fn the_calls_final_words_take_out_an_echo_its_provisional_words_missed() {
+        let mut engine = BlockEngine::new();
+        engine.apply(said(Source::System, 1, "We can", 0, 800, false));
+        mic(
+            &mut engine,
+            1,
+            "We can ship the build on Friday.",
+            100,
+            2_600,
+            true,
+        );
+        assert_eq!(engine.blocks().len(), 2);
+        engine.apply(said(
+            Source::System,
+            1,
+            "We can ship the build on Friday.",
+            0,
+            2_500,
+            true,
+        ));
+        assert_eq!(
+            texts(&engine),
+            vec![(
+                "others".into(),
+                "We can ship the build on Friday.".into(),
+                false
+            )]
+        );
+    }
+
+    #[test]
+    fn the_users_own_words_during_the_call_are_kept() {
+        let mut engine = BlockEngine::new();
+        others(
+            &mut engine,
+            1,
+            "Thanks everyone, I think the build is ready and we should look at it tomorrow.",
+            0,
+            5_000,
+        );
+        mic(
+            &mut engine,
+            1,
+            "I think we should ship it now.",
+            2_000,
+            4_000,
+            true,
+        );
+        mic(&mut engine, 2, "Sounds good.", 5_200, 6_000, true);
+        let keys: Vec<String> = engine.blocks().into_iter().map(|b| b.speaker_key).collect();
+        assert_eq!(keys, vec!["others", "you"]);
+        assert_eq!(
+            engine.blocks()[1].text,
+            "I think we should ship it now. Sounds good."
+        );
+    }
+
+    #[test]
+    fn the_same_words_said_later_are_not_echo() {
+        let mut engine = BlockEngine::new();
+        others(&mut engine, 1, "Ship it Friday.", 0, 1_000);
+        mic(&mut engine, 1, "Ship it Friday.", 10_000, 11_000, true);
+        assert_eq!(engine.blocks().len(), 2);
     }
 
     #[test]

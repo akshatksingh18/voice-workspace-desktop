@@ -564,8 +564,9 @@ sentence lacked its final period, which the final-period rule above addresses.
 
 ## Meetings
 
-Built, not released and not live-tested: live meeting transcripts (M1), Windows only for now
-(elsewhere Start says they need Windows). No summaries, by design.
+Released in v0.13.0 (echo handling below is on main, unreleased), not tested on a real call:
+live meeting transcripts (M1), Windows only for now (elsewhere Start says they need Windows). No
+summaries, by design.
 
 - **Page** (`src/components/meetings/`), in the sidebar after Notes, one column like Notes: a
   start card (optional title, **You** = the microphone and **Others** = what the
@@ -583,6 +584,12 @@ Built, not released and not live-tested: live meeting transcripts (M1), Windows 
   every 1.5 s while someone speaks and a final one after 0.7 s of silence. One transcriber with
   the selected model, behind dictation: dictation always goes first, and the model stays loaded
   while a meeting runs. A failed utterance becomes a gap row instead of vanishing.
+- **Echo** (`meeting/echo.rs`, in `blocks.rs`; main, unreleased): on laptop speakers the
+  microphone also hears the call. A microphone utterance is dropped when system audio within
+  1.5 s of it said at least 70% of its words in the same order (in a stretch at most two words
+  longer); one shown first is taken out of its "You" block when the call's words arrive, and the
+  "Others" block it had cut off continues. The user's own words during someone's turn stay unless
+  they repeat that turn.
 - **Speakers** (`meeting/diarize.rs`, `speakers.rs`): when the Sortformer diarizer
   (`diar_streaming_sortformer_4spk-v2.1-Q8_0.gguf`) is in the models folder's `diarizer/`
   subfolder and the switch is on, system audio also runs through it live, and each final
@@ -599,7 +606,7 @@ Built, not released and not live-tested: live meeting transcripts (M1), Windows 
   each block changes; search over titles and text; a meeting left open by a crash is closed at the
   next start.
 
-Evidence: 56 Rust unit tests (blocks with relabelling, speaker choice, utterance cutting, the job
+Evidence: 67 Rust unit tests (blocks with relabelling and echo, speaker choice, utterance cutting, the job
 queue, the store, level meter) in a standalone copy of the modules; the diarizer on synthetic
 calls in the lab's performance.md; and 1.5 s captured from each source on the Snapdragon laptop
 with no failures; `meetingTranscript.test.ts` (block changes applied in any order, Copy text) and
@@ -607,9 +614,9 @@ with no failures; `meetingTranscript.test.ts` (block changes applied in any orde
 download and switch) run in CI. The released v0.13.0 ran a whole meeting on the Snapdragon
 laptop, driven through its page in code while a synthetic three-voice call played on the laptop
 speakers (lab performance.md): the speaker model downloaded on a click, both meters moved, the
-call became Speaker 1–3 blocks and Stop saved it. Without headphones the microphone hears the
-call, so every line also appears under "You" (echo is not yet removed). Not yet checked: a real
-call, device changes and sleep (todo.md G2/G3).
+call became Speaker 1–3 blocks and Stop saved it. Without headphones the microphone heard the
+call, so every line also appeared under "You"; the echo handling above came after and is not yet
+rerun on speakers. Not yet checked: a real call, device changes and sleep (todo.md G2/G3).
 
 ## Verification
 

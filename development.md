@@ -68,7 +68,7 @@ Voice Workspace is a cross-platform desktop speech-to-text application built wit
   source into utterances with Silero VAD (provisional versions while speaking, a final one after
   a pause); `session.rs` queues them (stale provisional versions dropped) and turns transcripts
   into block changes; `blocks.rs` builds per-speaker blocks with versioned changes and the Copy
-  text; `runtime.rs` runs one meeting (a capture thread per source, one transcriber behind
+  text, dropping microphone utterances that `echo.rs` finds repeat system audio; `runtime.rs` runs one meeting (a capture thread per source, one transcriber behind
   dictation, blocks saved as they change and sent as `MeetingUpdate` events).
   `diarize.rs` is the lab's `--diarize-file` check (speaker turns from a Sortformer GGUF, offline
   and live, no text) and the live diarizer a meeting runs on system audio when

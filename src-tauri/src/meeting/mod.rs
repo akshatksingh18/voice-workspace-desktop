@@ -4,6 +4,7 @@
 
 pub mod blocks;
 pub mod diarize;
+pub mod echo;
 pub mod runtime;
 pub mod segmenter;
 pub mod session;
