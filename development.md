@@ -91,16 +91,18 @@ Voice Workspace is a cross-platform desktop speech-to-text application built wit
   - `lang_id.rs`, `hinglish.rs` - Language identification and the dormant Hindi-script converter
 - `local_cleanup.rs` - Local Cleanup: posts gated text to Spokenly Cleanup 1 on a loopback
   llama.cpp server's `/completion` and returns the guarded answer or nothing
-- `local_cleanup_server.rs` - Runs that server from `Data/local-cleanup/` (free port, random API
-  key, a Windows job object), or falls back to one started by hand on `127.0.0.1:8189`
+- `local_cleanup_server.rs` - Runs the llama.cpp servers from `Data/local-cleanup/`'s llama.cpp
+  (free port, random API key, a Windows job object, all stopped when the app quits): the cleanup
+  model's, which falls back to one started by hand on `127.0.0.1:8189`, and the voice edit's
 - `local_cleanup_install.rs` - The opt-in download of llama.cpp and the model into
   `Data/local-cleanup/` (pinned URLs, sizes and SHA-256; Windows `tar.exe` unpacks), with
   progress, cancel and remove
 - `pinned_download.rs` - Fetches a file pinned to a URL, size and SHA-256 through a `.part` file,
   for the opt-in downloads
-- `voice_edit.rs` - Selected-text voice edit, in progress: the prompt and checks on a local
-  instruction model's answer (Granite 4.0 H Micro, pinned); `src/overlay/wordDiff.ts` marks the
-  change for the preview
+- `voice_edit.rs` - Selected-text voice edit, in progress: the prompt, the request to the edit
+  server and checks on the answer, and the opt-in download of Granite 4.0 H Micro (pinned) into
+  `Data/voice-edit/`; `clipboard::copy_selection` reads the selection and keeps the clipboard;
+  `src/overlay/wordDiff.ts` marks the change for the preview
 - `commands/` - Tauri command handlers for frontend communication
 - `cli.rs` - CLI argument definitions (clap derive)
 - `shortcut.rs` - Global keyboard shortcut handling

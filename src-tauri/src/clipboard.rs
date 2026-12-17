@@ -137,6 +137,49 @@ fn paste_via_clipboard(
     })
 }
 
+/// How long the selection copy waits for the focused app to fill the clipboard.
+const COPY_WAIT: Duration = Duration::from_millis(400);
+
+/// Copies the focused app's selection for the voice edit and puts the user's
+/// clipboard back. `None` when nothing was selected (the clipboard never
+/// changed). Call it once the shortcut's keys are up: a held Shift would turn
+/// the copy into another chord.
+#[allow(dead_code)] // The voice edit action calls it (next piece).
+pub fn copy_selection(app_handle: &AppHandle) -> Result<Option<String>, String> {
+    let _paste = PASTE_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
+    let clipboard = app_handle.clipboard();
+    let saved_text = clipboard.read_text().ok().filter(|t| !t.is_empty());
+    let saved_image = if saved_text.is_none() {
+        clipboard.read_image().ok().map(|image| image.to_owned())
+    } else {
+        None
+    };
+
+    // A marker no selection can equal shows whether the copy landed.
+    let marker = format!("\u{2063}voice-edit-{}", std::process::id());
+    write_text_to_clipboard(app_handle, &marker)?;
+    let copied = with_enigo(app_handle, input::send_copy).and_then(|()| {
+        let started = std::time::Instant::now();
+        loop {
+            std::thread::sleep(Duration::from_millis(25));
+            match clipboard.read_text() {
+                Ok(text) if text != marker => return Ok(Some(text).filter(|t| !t.is_empty())),
+                _ if started.elapsed() >= COPY_WAIT => return Ok(None),
+                _ => {}
+            }
+        }
+    });
+
+    if let Some(text) = saved_text {
+        let _ = write_text_to_clipboard(app_handle, &text);
+    } else if let Some(image) = saved_image {
+        let _ = clipboard.write_image(&image);
+    } else {
+        let _ = clipboard.clear();
+    }
+    copied
+}
+
 /// Attempts to send a key combination using Linux-native tools.
 /// Returns `Ok(true)` if a native tool handled it, `Ok(false)` to fall back to enigo.
 #[cfg(target_os = "linux")]
