@@ -1524,6 +1524,20 @@ mod tests {
         assert!(!older.spoken_corrections_enabled);
     }
 
+    /// Telling speakers apart stays on, also for a store saved before the
+    /// switch existed; it only acts once the speaker model is downloaded.
+    #[test]
+    fn meeting_speakers_are_on_unless_turned_off() {
+        assert!(get_default_settings().meeting_speakers_enabled);
+        let mut stored = default_settings_json();
+        stored
+            .as_object_mut()
+            .unwrap()
+            .remove("meeting_speakers_enabled");
+        let older: AppSettings = serde_json::from_value(stored).unwrap();
+        assert!(older.meeting_speakers_enabled);
+    }
+
     /// Every field must survive a partial store: a missing key must never fail
     /// the whole-settings parse (#1619). `json!({})` is the extreme case.
     #[test]

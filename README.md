@@ -4,8 +4,8 @@ A private, offline desktop dictation app. Hold a shortcut, speak, let go, and
 the text is pasted where your cursor is. Speech is recognized on your own
 computer; nothing is uploaded.
 
-This is Akshat's Voice Workspace app: dictation and personal notes today, with
-bot-free meeting notes planned in the same app. It started from
+This is Akshat's Voice Workspace app: dictation, personal notes and bot-free
+live meeting transcripts in one app. It started from
 [Handy](https://github.com/cjpais/Handy) by CJ Pais (MIT License) and is now
 maintained on its own, with its own name, icons and release process. It no
 longer tracks Handy's code or downloads anything from Handy's servers.
@@ -30,6 +30,10 @@ longer tracks Handy's code or downloads anything from Handy's servers.
 - Optional AI cleanup through a provider you configure, and an experimental
   Local Cleanup that sends messy dictation to a local llama.cpp server the
   app runs from files it downloads only when you ask; both off by default.
+- **Notes** with tags and search, and **meetings** transcribed live from your
+  microphone ("You") and what the computer plays ("Others"), started by hand
+  with no bot joining the call. An optional speaker model, downloaded only when
+  you ask, tells the voices in "Others" apart as Speaker 1, Speaker 2 and so on.
 
 The interface is English only. There is no self-updater: new versions are
 built on GitHub Actions and installed by hand.
@@ -39,7 +43,8 @@ built on GitHub Actions and installed by hand.
 Windows is the tested platform, on two laptops: x64 with an NVIDIA GPU
 (Vulkan) and Snapdragon X ARM64 (CPU). The macOS and Linux code is kept from
 Handy but neither is a target: CI compiles and unit-tests the app on Linux,
-nothing is packaged or run there, and macOS is not built.
+nothing is packaged or run there, and a manual CI workflow builds an unsigned
+macOS app that has not been run on a Mac.
 
 ## Build and run
 
