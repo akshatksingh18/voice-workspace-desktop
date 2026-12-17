@@ -8,7 +8,7 @@ Open items only, highest priority first; finished items are in Git history. Proj
 
 Both laptops:
 
-- [ ] Accept one build: v0.13.0 (v0.12.4's dictation and Notes plus the Meetings page with live
+- [ ] Accept one build: v0.13.1 (v0.12.4's dictation and Notes plus the Meetings page with live
       transcripts and speakers, the Dictionary page, Snippets, per-app Styles, the Light cleanup
       preset, and Local Cleanup and voice edit in Experimental; features.md). It is installed on
       the ARM64 laptop; install it on the x64 one too (lab setup.md records what each runs) and
@@ -54,8 +54,8 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
 - [ ] Select capture module and define versioned audio/session/segment contracts.
 - [ ] Manual meeting start/pause/stop, gap reporting, durable transcript and human speaker locks.
 - [ ] Test echo/duplicates/overlap/devices/sleep/crash/disk-full before confidential meetings.
-      Echo on laptop speakers passes for a synthetic call with echo handling (main, after v0.13.0,
-      which repeated every "Others" line as "You"; lab performance.md); a real call is still open.
+      Echo on laptop speakers passes for a synthetic call with echo handling (since v0.13.1;
+      v0.13.0 repeated every "Others" line as "You"; lab performance.md); a real call is open.
 - [ ] Live transcript MVP: live blocks labelled "You" and "Others", copy-per-block, history +
       search, renaming a label, all local (D5); acceptance list in the meeting-notes plan. Built
       (features.md, Meetings); needs Akshat's live test on a real call.
@@ -74,7 +74,7 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
       with Local Cleanup, then deciding whether Local Cleanup joins the default. Structured mode,
       validation, local failure fallback and undo are still open.
 - [ ] Selected-text voice edit (Experimental; v0.13.0; features.md): preview card,
-      Enter/Esc and a changed-window check are built; next is Akshat's live test (v0.13.0 is installed on the ARM64 laptop).
+      Enter/Esc and a changed-window check are built; next is Akshat's live test (v0.13.1 is installed on the ARM64 laptop).
       The edited text itself is not re-checked before replacing.
 - [ ] Bounded opt-in correction learning: a History edit offers its fixes as Word Replacements, added
       only by a click (v0.13.0; features.md); next is a live check.

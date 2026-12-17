@@ -564,7 +564,7 @@ sentence lacked its final period, which the final-period rule above addresses.
 
 ## Meetings
 
-Released in v0.13.0 (echo handling below is on main, unreleased), not tested on a real call:
+Released in v0.13.0 (echo handling below since v0.13.1), not tested on a real call:
 live meeting transcripts (M1), Windows only for now (elsewhere Start says they need Windows). No
 summaries, by design.
 
@@ -584,7 +584,7 @@ summaries, by design.
   every 1.5 s while someone speaks and a final one after 0.7 s of silence. One transcriber with
   the selected model, behind dictation: dictation always goes first, and the model stays loaded
   while a meeting runs. A failed utterance becomes a gap row instead of vanishing.
-- **Echo** (`meeting/echo.rs`, in `blocks.rs`; main, unreleased): on laptop speakers the
+- **Echo** (`meeting/echo.rs`, in `blocks.rs`; since v0.13.1): on laptop speakers the
   microphone also hears the call. A microphone utterance is dropped when system audio within
   1.5 s of it said at least 70% of its words in the same order (in a stretch at most two words
   longer); one shown first is taken out of its "You" block when the call's words arrive, and the

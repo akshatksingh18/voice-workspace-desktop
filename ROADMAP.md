@@ -51,8 +51,9 @@ speakers in system audio, with the speaker model downloaded from the start card)
 built (Completed iterations 89–96; features.md). Item 3, the voice edit, follows Akshat's mockup
 A (the change marked inline, Enter replaces, Esc keeps the original) and sits in Advanced →
 Experimental until he tests it live. Iteration 97 was polish; Iteration 98 closed item 5 as
-rejected. All of it shipped in v0.13.0 (`5ef52fdf`), installed on the ARM64 laptop. Iteration
-99 fixed the echo the v0.13.0 meeting check found (main, unreleased; passed on speakers).
+rejected. All of it shipped in v0.13.0 (`5ef52fdf`). Iteration 99 fixed the echo the v0.13.0
+meeting check found (passed on speakers), released in v0.13.1 (`e563bfcc`), installed on the
+ARM64 laptop.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
 ## Completed iterations
@@ -403,6 +404,7 @@ Waiting on Akshat: his first live meeting test and voice edit test.
     moment, most of its words in order, is now dropped or taken out of its block, and the
     interrupted "Others" block continues (`meeting/echo.rs`, 11 new unit tests). Rerun on the
     laptop speakers with a CI build: no "You" block and all the call's text (lab performance.md).
+    Released in v0.13.1.
 
 ## Backlog
 
