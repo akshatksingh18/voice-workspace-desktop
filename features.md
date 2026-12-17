@@ -249,7 +249,15 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   words as recognized; the English final period and punctuation fixes stay. _Light_ turns the
   first three on, and Local Cleanup too once its files are downloaded. Any other mix shows
   _Custom_. A new install's defaults read as Light without Local Cleanup; making Local Cleanup
-  part of the default waits for Akshat's live test. `cleanupPreset.test.ts` covers the mapping.
+  part of the default waits for Akshat's live test. _Structured_ is Light plus _Paragraphs_
+  (Advanced → Transcription, off by default; `audio_toolkit/paragraphs.rs`): a dictation of 60
+  words or more with no line breaks gets a blank line before a sentence that opens a new topic
+  ("Also", "Next", "Moving on", "Finally", "As for"…) once its paragraph has two sentences; only
+  line breaks change, and email layout wins. `cleanupPreset.test.ts` covers the mapping.
+- **Cleanup safeguards (CI-tested, not live-tested):** a Local Cleanup or AI cleanup answer that
+  changes a number, drops a name or adds or removes a "not" is not used; the app's own text is
+  pasted (`edit_check::keeps_meaning`). AI cleanup requests time out after 20 s (5 s to connect)
+  and keep the app's text. _Use the original text instead_ in History also undoes a cleanup.
 - **Spoken corrections** (`audio_toolkit/spoken_repair.rs`, Settings → Advanced → Transcription;
   English only; opt-in in v0.12.4, on for new installs since v0.13.0; not live-tested). v0.12.4
   has the restating cues, "Scratch that" and the in-place "7 pm, sorry, 6 pm"; the rest (Wispr-style
@@ -510,7 +518,10 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   another window is in front by then, the edit goes to the clipboard with the "not pasted"
   notice. With the overlay off, or on Linux, the edit is pasted at once. No selection, a missing
   model, an over-long selection or a failed or unchanged answer each shows a notice; the spoken
-  instruction is not kept in History. Unit-, compile- and Playwright-tested (the Settings row);
+  instruction is not kept in History. Before replacing, the answer is checked against the
+  selection (`edit_check.rs`): a number, name or "not" that changed without the instruction
+  asking is listed on the card under _Check:_, and with no card such an edit goes to the clipboard
+  instead of being pasted. Unit-, compile- and Playwright-tested (the Settings row);
   not yet live-tested.
 - **Roman Hinglish (dormant):** local Hindi-script conversion before and after optional cleanup,
   fail-closed on unsupported symbols, never combined with translation. History shows delivery
@@ -524,6 +535,12 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
 ## Notes
 
 In v0.11.0 and later, live-tested: personal notes (N1) and their page.
+
+- **Keeping and deleting (CI-tested, not live-tested):** Advanced → Notes and meetings sets
+  _Keep meetings_, _Keep notes_ (older notes go to Trash) and _Empty Notes Trash_ to Keep
+  forever (the default), 1 year, 90, 30 or 7 days. Choosing a shorter period asks first; it is
+  applied then and at each start. `notes.db` and `history.db` use SQLite `secure_delete`.
+  [security.md](security.md) owns the other privacy controls (logs, egress test, CSP).
 
 - **Page** (`src/components/notes/`), in the sidebar after History: a list with search, tags and
   Trash, and one note at a time with Dictate, its dictations as transcribed, export, title, tags and

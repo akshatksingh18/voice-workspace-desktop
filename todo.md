@@ -71,11 +71,13 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
 - [ ] Later explicit previous-insertion correction: verify target and unchanged text, preview/fallback
       and exact undo; never blind backspaces or global typing surveillance.
 - [ ] Raw and Light cleanup presets are built (features.md); next is Akshat's live test of Light
-      with Local Cleanup, then deciding whether Local Cleanup joins the default. Structured mode,
-      validation, local failure fallback and undo are still open.
+      with Local Cleanup, then deciding whether Local Cleanup joins the default. The Structured
+      preset, the meaning check, the cleanup time limits and History undo are built; next is a
+      live check of each.
 - [ ] Selected-text voice edit (Experimental; v0.13.0; features.md): preview card,
-      Enter/Esc and a changed-window check are built; next is Akshat's live test (v0.13.1 is installed on the ARM64 laptop).
-      The edited text itself is not re-checked before replacing.
+      Enter/Esc, a changed-window check and a number/name/negation check of the answer are built;
+      next is Akshat's live test (v0.13.1 is installed on the ARM64 laptop; the check is not
+      released yet).
 - [ ] Bounded opt-in correction learning: a History edit offers its fixes as Word Replacements, added
       only by a click (v0.13.0; features.md); next is a live check.
 - [ ] Wispr Flow-style Snippets, per-app Styles and the no-sound warning (v0.13.0;
@@ -90,9 +92,14 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
       setting a kind from that name changes the next dictation's style there.
 - [ ] Back up `Data/notes.db` and `Data/settings_store.json`: add both to the workspace
       local-only vault list beside the history entry (a workspace `.claude` change, outside this
-      repo).
-- [ ] Retention/deletion/backup scope, content-redacted logs, egress tests and security review.
-- [ ] Sustained meeting soak tests, signed packaging/update provenance and recovery exercise.
+      repo; Akshat approved it, but the workspace hook blocks this repo's sessions from making it).
+- [ ] Keep-for settings, secure delete, count-only logs, the egress test, the CSP and the
+      security review are built ([security.md](security.md)); next is checking the CSP and History
+      playback in a real build, then the open findings there (API keys in the OS keychain needs a
+      new crate and Akshat's OK).
+- [ ] Releases carry GitHub build provenance and About has Check for updates; Authenticode
+      signing needs a paid certificate and an automatic updater a new crate and a signing secret,
+      each Akshat's decision. Sustained meeting soak tests and a recovery exercise are open.
 
 ## Deferred / requires another decision
 

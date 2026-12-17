@@ -41,6 +41,9 @@ const ALLOWED: &[(&str, &str)] = &[
     // Never contacted: documentation links, XML names and test addresses.
     ("api-docs.deepseek.com", "a comment's documentation link"),
     ("schema.tauri.app", "the config file's schema name"),
+    // The web view's own schemes in the CSP; they never leave the app.
+    ("asset.localhost", "the asset protocol, in the CSP"),
+    ("ipc.localhost", "the app's IPC, in the CSP"),
     ("www.w3.org", "SVG namespace"),
     ("example.com", "test address"),
     ("example.test", "test address"),

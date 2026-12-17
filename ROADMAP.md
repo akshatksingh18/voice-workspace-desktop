@@ -405,6 +405,13 @@ Waiting on Akshat: his first live meeting test and voice edit test.
     interrupted "Others" block continues (`meeting/echo.rs`, 11 new unit tests). Rerun on the
     laptop speakers with a CI build: no "You" block and all the call's text (lab performance.md).
     Released in v0.13.1.
+100. **Iteration 100** (features; Akshat's gap list): the voice edit's answer is checked for a
+     changed number, name or "not" (`d9550a0f`); cleanup safeguards: the same check on Local and
+     AI cleanup, an AI cleanup time limit, History undo of a cleanup and the Structured preset
+     (`fc554537`); keep-for settings for meetings, notes and the trash, secure delete, count-only
+     settings logs and the egress test (`a40005b4`); the CSP, a recordings-only asset scope and
+     `security.md` (`b0966a3b`); build provenance on release zips and About's Check for updates
+     (`32d018cd`). CI green after a format and allowlist fix. Not released or live-tested.
 
 ## Backlog
 

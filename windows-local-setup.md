@@ -36,7 +36,9 @@ no secrets.
   on the version and that its tag is new, runs both builds above, verifies their checksums, zips
   each folder with a `VERSION.txt` as `voice-workspace-windows-arm64.zip` and
   `voice-workspace-windows-x64.zip`, and publishes GitHub Release `v<version>` with a
-  `SHA256SUMS.txt` for the zips. Only its publish job gets `contents: write`. The fixed asset
+  `SHA256SUMS.txt` for the zips, after attesting the zips' build provenance (check one with
+  `gh attestation verify <zip> --repo akshatksingh18/voice-workspace-desktop`). Only its publish
+  job gets `contents: write`, `id-token: write` and `attestations: write`. The fixed asset
   names keep `releases/latest/download/<zip>` stable for the install script.
 
 Releases are unsigned and there is no installer; Handy's signing and installer workflows were
