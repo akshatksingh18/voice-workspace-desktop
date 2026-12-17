@@ -46,13 +46,14 @@ transcripts together, in this order within each run:
 Not in this batch: other languages (English only stays Akshat's decision) and the iPhone app (its
 own project).
 
-**Where the batch stands (Iteration 92):** items 1 (the Meetings page, live transcripts and
-speakers in system audio), 2 and 4 are built (Completed iterations 89–90; features.md), and
-item 3's lab comparison is done (Iteration 92). Waiting on Akshat: his first live meeting test
-(an installed build) and his picks of two mockups in the lab's ignored `runtime/mockups/`:
-`meetings-speakers-92.html` (where the speaker model downloads: A, a row under the sources, is
-recommended) and `voice-edit-92.html` (how an edit is previewed: A, changes marked inline with
-Enter/Esc, is recommended). Tone by kind (5) needs a larger meaning check first.
+**Where the batch stands (Iteration 93):** items 1 (the Meetings page, live transcripts and
+speakers in system audio, with the speaker model downloaded from the start card), 2 and 4 are
+built (Completed iterations 89–93; features.md). Item 3 is under way: Akshat picked mockup A
+(the change marked inline, Enter replaces, Esc keeps the original); the prompt, answer checks,
+pinned Granite file and the preview's word diff are built (`voice_edit.rs`, `wordDiff.ts`), and
+next come its server and download, the shortcut that reads the selection and the preview card.
+Iteration 94 is polish. Waiting on Akshat: his first live meeting test (an installed build).
+Tone by kind (5) needs a larger meaning check first.
 
 ## Completed iterations
 
@@ -373,6 +374,11 @@ Enter/Esc, is recommended). Tone by kind (5) needs a larger meaning check first.
     performance.md): of five local instruction models, Granite 4.0 H Micro (Apache-2.0, 1.9 GB)
     passed 24/28 synthetic edits at about 1.6 s on the Snapdragon CPU, so it is the candidate,
     always behind a preview; mockups for the edit preview and the speaker-model download.
+93. **Iteration 93** (features; Akshat picked option A of both mockups): the start card's
+    speakers row downloads the Sortformer model on a click (139 MB, pinned revision and SHA-256,
+    NVIDIA Open Model License and notice beside it), then switches it on or off
+    (`meeting_speakers_enabled`); downloads share `pinned_download.rs`; the voice edit's first
+    pieces (prompt, answer checks, pinned Granite file, word diff for the preview).
 
 ## Backlog
 
