@@ -13,6 +13,7 @@ import i18n, { syncLanguageFromSettings } from "@/i18n";
 import type { ModelStateEvent } from "@/lib/types/events";
 import { getLanguageDirection } from "@/lib/utils/rtl";
 import { SILENCE_WARN_MS, hasSound } from "./silence";
+import { wordDiff } from "./wordDiff";
 
 /** Short notices, mostly failures; they hide themselves. */
 const NOTICE_KEYS = {
@@ -23,6 +24,10 @@ const NOTICE_KEYS = {
   "transcription-failed": "overlay.transcriptionFailed",
   "note-failed": "overlay.noteFailed",
   "note-added": "overlay.noteAdded",
+  "nothing-selected": "overlay.nothingSelected",
+  "edit-unavailable": "overlay.editUnavailable",
+  "edit-failed": "overlay.editFailed",
+  "selection-too-long": "overlay.selectionTooLong",
 } as const;
 type NoticeState = keyof typeof NOTICE_KEYS;
 const isNotice = (state: string): state is NoticeState => state in NOTICE_KEYS;
@@ -32,7 +37,11 @@ type OverlayState =
   | "streaming"
   | "transcribing"
   | "processing"
+  | "voice-edit"
   | NoticeState;
+
+/** The voice edit's preview: what was said, and the text before and after. */
+type EditPreview = { instruction: string; before: string; after: string };
 
 // The paste shortcut named in the "not pasted" notice.
 const PASTE_KEYS = /mac/i.test(navigator.userAgent) ? "⌘V" : "Ctrl+V";
@@ -83,6 +92,7 @@ const RecordingOverlay: React.FC = () => {
   // True once live text overflows the cap. A top overlay fades its top edge only
   // while overflowing, so the resting first line stays crisp flush under the pill.
   const [overflowing, setOverflowing] = useState(false);
+  const [editPreview, setEditPreview] = useState<EditPreview | null>(null);
 
   const smoothedLevelsRef = useRef<number[]>(Array(16).fill(0));
   // Whether any sound has arrived since capture began, and whether the
@@ -144,6 +154,12 @@ const RecordingOverlay: React.FC = () => {
         setIsVisible(false);
         setCaptureReady(false);
       });
+
+      // Sent just before the overlay shows the "voice-edit" state.
+      const unlistenEdit = await listen<EditPreview>(
+        "voice-edit-preview",
+        (event) => setEditPreview(event.payload),
+      );
 
       const unlistenReady = await listen("recording-ready", () => {
         setElapsed(0);
@@ -211,6 +227,7 @@ const RecordingOverlay: React.FC = () => {
       return () => {
         unlistenShow();
         unlistenHide();
+        unlistenEdit();
         unlistenReady();
         unlistenLevel();
         unlistenStream();
@@ -388,6 +405,44 @@ const RecordingOverlay: React.FC = () => {
                 true,
               )
             : listeningRow(open, true)}
+        </div>
+      </div>
+    );
+  }
+
+  // ---- Voice edit preview (mockup A): the change marked inline; Enter (or
+  // Replace) pastes it over the selection, Esc (or Keep original) leaves it.
+  if (state === "voice-edit" && editPreview) {
+    return (
+      <div dir={direction} className={`ov-stage ${position}`}>
+        <div className="scard eedit" role="dialog" aria-live="polite">
+          <div className="esaid">
+            {t("overlay.voiceEdit.said")} <b>{editPreview.instruction}</b>
+          </div>
+          <p className="ediff">
+            {wordDiff(editPreview.before, editPreview.after).map((piece, i) =>
+              piece.kind === "removed" ? (
+                <del key={i}>{piece.text}</del>
+              ) : piece.kind === "added" ? (
+                <ins key={i}>{piece.text}</ins>
+              ) : (
+                <span key={i}>{piece.text}</span>
+              ),
+            )}
+          </p>
+          <div className="ekeys">
+            <button className="ekey" onClick={() => commands.rejectVoiceEdit()}>
+              <kbd>{t("overlay.voiceEdit.keepKey")}</kbd>{" "}
+              {t("overlay.voiceEdit.keep")}
+            </button>
+            <button
+              className="ekey primary"
+              onClick={() => commands.acceptVoiceEdit()}
+            >
+              <kbd>{t("overlay.voiceEdit.replaceKey")}</kbd>{" "}
+              {t("overlay.voiceEdit.replace")}
+            </button>
+          </div>
         </div>
       </div>
     );

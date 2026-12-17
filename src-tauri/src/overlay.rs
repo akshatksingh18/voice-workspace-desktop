@@ -53,9 +53,22 @@ const OVERLAY_HEIGHT: f64 = 50.0;
 const OVERLAY_STREAM_WIDTH: f64 = 400.0;
 const OVERLAY_STREAM_HEIGHT: f64 = 120.0;
 
+/// The states shown in the larger panel: live text and the voice edit's preview.
+fn is_large(state: &str) -> bool {
+    state == "streaming" || state == VOICE_EDIT_STATE
+}
+
+/// The overlay state of the voice edit's preview card.
+pub const VOICE_EDIT_STATE: &str = "voice-edit";
+
+/// The voice edit's card: the instruction, the marked change and the keys.
+const OVERLAY_EDIT_HEIGHT: f64 = 176.0;
+
 /// Overlay window size (logical) for a given UI state.
 fn overlay_dimensions(state: &str) -> (f64, f64) {
-    if state == "streaming" {
+    if state == VOICE_EDIT_STATE {
+        (OVERLAY_STREAM_WIDTH, OVERLAY_EDIT_HEIGHT)
+    } else if is_large(state) {
         (OVERLAY_STREAM_WIDTH, OVERLAY_STREAM_HEIGHT)
     } else {
         (OVERLAY_WIDTH, OVERLAY_HEIGHT)
@@ -288,6 +301,8 @@ fn current_overlay_logical_size(window: &tauri::webview::WebviewWindow) -> Optio
 
 #[cfg(target_os = "windows")]
 static WINDOWS_OVERLAY_IS_STREAMING: AtomicBool = AtomicBool::new(false);
+#[cfg(target_os = "windows")]
+static WINDOWS_OVERLAY_IS_EDIT: AtomicBool = AtomicBool::new(false);
 
 /// Windows accessibility text size (Settings > Accessibility > Text size), a
 /// separate axis from display scaling that WebView2 applies as a document zoom.
@@ -538,7 +553,10 @@ fn show_overlay_state_on_main(app_handle: &AppHandle, state: &str) {
             let _ =
                 overlay_window.set_size(tauri::Size::Logical(tauri::LogicalSize { width, height }));
             #[cfg(target_os = "windows")]
-            WINDOWS_OVERLAY_IS_STREAMING.store(state == "streaming", Ordering::Relaxed);
+            {
+                WINDOWS_OVERLAY_IS_STREAMING.store(is_large(state), Ordering::Relaxed);
+                WINDOWS_OVERLAY_IS_EDIT.store(state == VOICE_EDIT_STATE, Ordering::Relaxed);
+            }
             let size_elapsed = size_started.elapsed();
 
             let pos_started = std::time::Instant::now();
@@ -652,6 +670,14 @@ pub enum OverlayNotice {
     NoteFailed,
     /// A quick note was added (nothing was pasted).
     NoteAdded,
+    /// The voice edit found no selected text.
+    NothingSelected,
+    /// The voice edit needs its model (or Local Cleanup Files' llama.cpp).
+    EditUnavailable,
+    /// The voice edit's model failed, was too slow or changed nothing.
+    EditFailed,
+    /// The selection is longer than the voice edit takes.
+    SelectionTooLong,
 }
 
 impl OverlayNotice {
@@ -665,6 +691,10 @@ impl OverlayNotice {
             Self::TranscriptionFailed => "transcription-failed",
             Self::NoteFailed => "note-failed",
             Self::NoteAdded => "note-added",
+            Self::NothingSelected => "nothing-selected",
+            Self::EditUnavailable => "edit-unavailable",
+            Self::EditFailed => "edit-failed",
+            Self::SelectionTooLong => "selection-too-long",
         }
     }
 }
@@ -689,6 +719,24 @@ pub fn show_notice_overlay(app_handle: &AppHandle, notice: OverlayNotice) {
     });
 }
 
+/// Shows the voice edit's preview card: `payload` (the text before and after)
+/// first, then the panel. With the overlay turned off nothing shows, and the
+/// caller keeps the original.
+pub fn show_voice_edit_overlay<P: serde::Serialize + Clone + Send + 'static>(
+    app_handle: &AppHandle,
+    payload: P,
+) -> bool {
+    if settings::get_settings(app_handle).overlay_style == OverlayStyle::None {
+        return false;
+    }
+    let handle = app_handle.clone();
+    let _ = app_handle.run_on_main_thread(move || {
+        let _ = handle.emit_to("recording_overlay", "voice-edit-preview", payload);
+        show_overlay_state_on_main(&handle, VOICE_EDIT_STATE);
+    });
+    true
+}
+
 /// Updates the overlay window position based on current settings
 pub fn update_overlay_position(app_handle: &AppHandle) {
     // Positioning queries monitors/cursor (GDK/Xlib on Linux) and moves the
@@ -711,7 +759,9 @@ fn update_overlay_position_on_main(app_handle: &AppHandle) {
 
         #[cfg(target_os = "windows")]
         {
-            let state = if WINDOWS_OVERLAY_IS_STREAMING.load(Ordering::Relaxed) {
+            let state = if WINDOWS_OVERLAY_IS_EDIT.load(Ordering::Relaxed) {
+                VOICE_EDIT_STATE
+            } else if WINDOWS_OVERLAY_IS_STREAMING.load(Ordering::Relaxed) {
                 "streaming"
             } else {
                 "recording"
@@ -828,6 +878,20 @@ pub fn emit_levels(app_handle: &AppHandle, levels: &[f32]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_voice_edit_card_gets_the_large_window() {
+        assert!(is_large(VOICE_EDIT_STATE));
+        assert!(is_large("streaming"));
+        assert!(!is_large("recording"));
+        let (width, height) = overlay_dimensions(VOICE_EDIT_STATE);
+        assert_eq!(width, OVERLAY_STREAM_WIDTH);
+        assert!(height > OVERLAY_STREAM_HEIGHT);
+        assert_eq!(
+            overlay_dimensions("transcribing"),
+            (OVERLAY_WIDTH, OVERLAY_HEIGHT)
+        );
+    }
 
     #[test]
     fn monitor_hit_test_uses_half_open_physical_bounds() {

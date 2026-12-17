@@ -10,16 +10,15 @@
 //! right on 24 of 28 synthetic edits (median 1.6 s on the Snapdragon CPU) and
 //! never obeyed an instruction hidden in the selection.
 //!
-//! Built so far: the prompt and the checks on the model's answer, the model's
-//! opt-in download into `Data/voice-edit/` (it runs on the llama.cpp that
-//! Local Cleanup Files installs), its server (`local_cleanup_server::EDIT`)
-//! and the request ([`edit`]). Still to come: the shortcut that reads the
-//! selection and records the instruction, and the preview card.
-
-#![cfg_attr(not(test), allow(dead_code))]
+//! The model is an opt-in download into `Data/voice-edit/` and runs on the
+//! llama.cpp that Local Cleanup Files installs (`local_cleanup_server::EDIT`).
+//! The `voice_edit` shortcut (`actions.rs`) copies the selection when it
+//! stops, sends it with the spoken instruction to [`edit`], then shows the
+//! preview here; with the overlay turned off the change is pasted at once.
 
 use crate::local_cleanup_server::{self, Endpoint, EDIT};
 use crate::pinned_download::{self, Pin};
+use crate::settings::ShortcutBinding;
 use log::{info, warn};
 use once_cell::sync::Lazy;
 use regex::Regex;
@@ -27,7 +26,8 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use specta::Type;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter};
 
@@ -213,6 +213,162 @@ pub async fn edit(
     answer_from(&reply, selection).map_err(EditError::Refused)
 }
 
+// The preview: Enter replaces the selection, Esc keeps it.
+
+/// Shortcuts registered only while a preview shows.
+pub const ACCEPT_BINDING: &str = "voice_edit_accept";
+pub const REJECT_BINDING: &str = "voice_edit_reject";
+const PREVIEW_KEYS: [(&str, &str); 2] = [(ACCEPT_BINDING, "enter"), (REJECT_BINDING, "escape")];
+/// A preview left alone goes away and keeps the original.
+const PREVIEW_LIMIT: Duration = Duration::from_secs(30);
+
+#[derive(Clone, Serialize)]
+struct Preview {
+    instruction: String,
+    before: String,
+    after: String,
+}
+
+/// The window the selection was copied from: its executable and title.
+pub type Target = Option<(String, String)>;
+
+/// The replacement waiting for Enter.
+struct Pending {
+    /// Which preview it belongs to (a timeout ends only its own).
+    id: u64,
+    text: String,
+    target: Target,
+}
+
+static PENDING: Mutex<Option<Pending>> = Mutex::new(None);
+static PREVIEW_ID: AtomicU64 = AtomicU64::new(0);
+/// Whether Enter and Esc are registered now.
+static KEYS_REGISTERED: Mutex<bool> = Mutex::new(false);
+
+fn pending() -> std::sync::MutexGuard<'static, Option<Pending>> {
+    PENDING.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The model and llama.cpp are both in place.
+pub fn ready(app: &AppHandle) -> bool {
+    let status = status(app);
+    status.installed && status.llama_installed
+}
+
+/// Shows the change before anything is pasted; with the overlay off it is
+/// pasted now (Ctrl+Z in the app undoes it).
+pub fn show_preview(
+    app: &AppHandle,
+    target: Target,
+    instruction: String,
+    before: String,
+    after: String,
+) {
+    let id = PREVIEW_ID.fetch_add(1, Ordering::SeqCst) + 1;
+    *pending() = Some(Pending {
+        id,
+        text: after.clone(),
+        target,
+    });
+    // Linux registers no keys while a dictation runs (unstable there), so it
+    // pastes at once like an overlay turned off.
+    if cfg!(target_os = "linux")
+        || !crate::overlay::show_voice_edit_overlay(
+            app,
+            Preview {
+                instruction,
+                before,
+                after,
+            },
+        )
+    {
+        accept(app);
+        return;
+    }
+    reconcile_keys(app);
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(PREVIEW_LIMIT);
+        if pending().as_ref().is_some_and(|shown| shown.id == id) {
+            reject(&app);
+        }
+    });
+}
+
+fn take(app: &AppHandle) -> Option<Pending> {
+    let taken = pending().take();
+    if taken.is_some() {
+        reconcile_keys(app);
+        crate::overlay::hide_recording_overlay(app);
+    }
+    taken
+}
+
+/// Whether the window in front is still the one the selection came from. An
+/// unknown window (no permission, Linux) counts as the same.
+fn same_target(then: &Target, now: &Target) -> bool {
+    then.is_none() || now.is_none() || then == now
+}
+
+/// Enter: replaces the selection with the edit, or puts the edit on the
+/// clipboard (with the "not pasted" notice) if another window is in front.
+pub fn accept(app: &AppHandle) {
+    let Some(Pending { text, target, .. }) = take(app) else {
+        return;
+    };
+    let app = app.clone();
+    // Off the shortcut thread: the paste waits between its steps.
+    std::thread::spawn(move || {
+        // Let Enter come up first, or the app may read Ctrl+Enter.
+        std::thread::sleep(Duration::from_millis(80));
+        if !same_target(&target, &crate::app_style::foreground_app()) {
+            info!("The window changed; the voice edit goes to the clipboard");
+            crate::actions::report_paste_failure(&app, &text);
+        } else if let Err(error) = crate::clipboard::paste_replacement(&text, &app) {
+            warn!("The voice edit could not paste ({error})");
+            crate::actions::report_paste_failure(&app, &text);
+        }
+    });
+}
+
+/// Esc (or no answer in time): keeps the original.
+pub fn reject(app: &AppHandle) {
+    let _ = take(app);
+}
+
+/// Registers Enter and Esc while a preview waits, and frees them after.
+/// Spawned passes may run in any order, so each applies the current state.
+fn reconcile_keys(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let mut registered = KEYS_REGISTERED
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let wanted = pending().is_some();
+        if wanted == *registered {
+            return;
+        }
+        for (id, key) in PREVIEW_KEYS {
+            let binding = ShortcutBinding {
+                id: id.to_string(),
+                name: id.to_string(),
+                description: String::new(),
+                default_binding: key.to_string(),
+                current_binding: key.to_string(),
+            };
+            let result = if wanted {
+                crate::shortcut::register_shortcut(&app, binding)
+            } else {
+                crate::shortcut::unregister_shortcut(&app, binding)
+            };
+            if let Err(error) = result {
+                warn!("Voice edit key {key}: {error}");
+            }
+        }
+        *registered = wanted;
+    });
+}
+
 // The model's opt-in download.
 
 static DOWNLOADING: AtomicBool = AtomicBool::new(false);
@@ -307,6 +463,20 @@ pub fn remove(app: &AppHandle) -> Result<(), String> {
     }
     info!("Voice edit model removed");
     Ok(())
+}
+
+/// The preview card's Replace button (Enter).
+#[tauri::command]
+#[specta::specta]
+pub fn accept_voice_edit(app: AppHandle) {
+    accept(&app);
+}
+
+/// The preview card's Keep original button (Esc).
+#[tauri::command]
+#[specta::specta]
+pub fn reject_voice_edit(app: AppHandle) {
+    reject(&app);
 }
 
 #[tauri::command]
@@ -451,5 +621,31 @@ mod tests {
             answer_from(&reply("Surely we ship today.", "stop"), selection),
             Ok("Surely we ship today.".to_string())
         );
+    }
+
+    #[test]
+    fn the_shortcut_and_preview_keys_register_on_both_keyboards() {
+        let shortcut = crate::settings::get_default_settings().bindings["voice_edit"]
+            .current_binding
+            .clone();
+        for key in std::iter::once(shortcut.as_str()).chain(PREVIEW_KEYS.map(|(_, key)| key)) {
+            assert!(
+                crate::shortcut::tauri_impl::validate_shortcut(key).is_ok(),
+                "{key}"
+            );
+            assert!(key.parse::<handy_keys::Hotkey>().is_ok(), "{key}");
+        }
+    }
+
+    #[test]
+    fn a_changed_window_is_not_pasted_into() {
+        let editor = Some(("C:/Apps/editor.exe".to_string(), "notes.txt".to_string()));
+        let browser = Some(("C:/Apps/browser.exe".to_string(), "Mail".to_string()));
+        let other_tab = Some(("C:/Apps/editor.exe".to_string(), "plan.txt".to_string()));
+        assert!(same_target(&editor, &editor.clone()));
+        assert!(!same_target(&editor, &browser));
+        assert!(!same_target(&editor, &other_tab));
+        assert!(same_target(&None, &browser));
+        assert!(same_target(&editor, &None));
     }
 }

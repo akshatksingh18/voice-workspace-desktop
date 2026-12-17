@@ -144,7 +144,6 @@ const COPY_WAIT: Duration = Duration::from_millis(400);
 /// clipboard back. `None` when nothing was selected (the clipboard never
 /// changed). Call it once the shortcut's keys are up: a held Shift would turn
 /// the copy into another chord.
-#[allow(dead_code)] // The voice edit action calls it (next piece).
 pub fn copy_selection(app_handle: &AppHandle) -> Result<Option<String>, String> {
     let _paste = PASTE_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
     let clipboard = app_handle.clipboard();
@@ -178,6 +177,27 @@ pub fn copy_selection(app_handle: &AppHandle) -> Result<Option<String>, String> 
         let _ = clipboard.clear();
     }
     copied
+}
+
+/// Pastes `text` over the selection exactly as it is, for the voice edit: no
+/// trailing space and no auto-submit, through the clipboard (with the user's
+/// paste keys when they are clipboard keys) so one Ctrl+Z undoes it.
+pub fn paste_replacement(text: &str, app_handle: &AppHandle) -> Result<(), String> {
+    let _paste = PASTE_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
+    let settings = get_settings(app_handle);
+    let paste_method = match settings.paste_method {
+        method @ (PasteMethod::CtrlV | PasteMethod::CtrlShiftV | PasteMethod::ShiftInsert) => {
+            method
+        }
+        _ => PasteMethod::CtrlV,
+    };
+    paste_via_clipboard(
+        text,
+        app_handle,
+        &paste_method,
+        settings.paste_delay_ms,
+        settings.paste_delay_after_ms,
+    )
 }
 
 /// Attempts to send a key combination using Linux-native tools.

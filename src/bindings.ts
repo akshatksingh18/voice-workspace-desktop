@@ -527,6 +527,18 @@ async removeLocalCleanup() : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * The preview card's Replace button (Enter).
+ */
+async acceptVoiceEdit() : Promise<void> {
+    await TAURI_INVOKE("accept_voice_edit");
+},
+/**
+ * The preview card's Keep original button (Esc).
+ */
+async rejectVoiceEdit() : Promise<void> {
+    await TAURI_INVOKE("reject_voice_edit");
+},
 async voiceEditModelStatus() : Promise<VoiceEditModelStatus> {
     return await TAURI_INVOKE("voice_edit_model_status");
 },

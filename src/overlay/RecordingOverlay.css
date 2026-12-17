@@ -425,3 +425,68 @@
   color: var(--s-muted);
   border: 1.5px solid currentColor;
 }
+
+/* Voice edit preview (mockup A): what was said, the selection with removed
+   words struck out and new ones in green, then Esc / Enter. */
+.scard.eedit {
+  --e-add: var(--color-moss);
+  width: var(--ov-open-w);
+  border-radius: 14px;
+  padding: 10px 12px;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--color-text);
+}
+.esaid {
+  font-size: 12px;
+  color: var(--s-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.esaid b {
+  color: var(--s-muted);
+  font-weight: 500;
+}
+.ediff {
+  margin: 0;
+  line-height: 1.45;
+  max-height: 76px; /* four lines; a longer change scrolls */
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ediff del {
+  color: var(--color-error);
+  text-decoration: line-through;
+}
+.ediff ins {
+  color: var(--e-add);
+  text-decoration: none;
+  background: color-mix(in srgb, var(--e-add) 14%, transparent);
+  border-radius: 3px;
+}
+.ekeys {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.ekey {
+  font: inherit;
+  font-size: 12px;
+  color: var(--s-muted);
+  background: none;
+  border: 1px solid var(--s-border);
+  border-radius: 6px;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+.ekey kbd {
+  font: inherit;
+  font-weight: 600;
+}
+.ekey.primary {
+  background: var(--s-accent);
+  border-color: var(--s-accent);
+  color: #fff;
+}

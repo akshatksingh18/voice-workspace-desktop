@@ -30,6 +30,9 @@ longer tracks Handy's code or downloads anything from Handy's servers.
 - Optional AI cleanup through a provider you configure, and an experimental
   Local Cleanup that sends messy dictation to a local llama.cpp server the
   app runs from files it downloads only when you ask; both off by default.
+- An experimental **voice edit**: select text, press the shortcut and say what
+  to change; a local model rewrites it and a card shows the change before it
+  replaces the selection.
 - **Notes** with tags and search, and **meetings** transcribed live from your
   microphone ("You") and what the computer plays ("Others"), started by hand
   with no bot joining the call. An optional speaker model, downloaded only when

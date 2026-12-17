@@ -499,6 +499,19 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   Through a lab bench copy running its own server, 17 of 28 messy clips came out exact and
   0 of 78 clean texts changed; a sent text took a median 465 ms. Killing the app ended
   its server.
+- **Voice edit (experimental; main, unreleased):** select text in any app, press **Voice Edit**
+  (`alt+shift+e`) and say what to change. When the shortcut stops the app copies the selection
+  (Ctrl+C, then the clipboard is put back; `clipboard::copy_selection`) and notes the window, and
+  Granite 4.0 H Micro (Apache-2.0, 1.9 GB, pinned, downloaded only from Advanced → Experimental's
+  **Voice Edit Model** row and run on Local Cleanup Files' llama.cpp as a second server) rewrites
+  it (`voice_edit.rs`). The overlay's card shows what was said and the change marked inline
+  (`wordDiff.ts`); Enter or Replace pastes it over the selection without a trailing space or
+  auto-submit, Esc or Keep original (or 30 s) leaves it, and Ctrl+Z in the app undoes it. If
+  another window is in front by then, the edit goes to the clipboard with the "not pasted"
+  notice. With the overlay off, or on Linux, the edit is pasted at once. No selection, a missing
+  model, an over-long selection or a failed or unchanged answer each shows a notice; the spoken
+  instruction is not kept in History. Unit-, compile- and Playwright-tested (the Settings row);
+  not yet live-tested.
 - **Roman Hinglish (dormant):** local Hindi-script conversion before and after optional cleanup,
   fail-closed on unsupported symbols, never combined with translation. History shows delivery
   text; _Show raw recognition (recovery only)_ reveals the preserved ASR.

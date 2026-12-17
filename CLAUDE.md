@@ -35,7 +35,7 @@ the hands-on sitting in the lab's `testing-guide.md`, then meeting notes ([todo.
 - `windows-local-setup.md` — CI workflows, Windows build recipes, verified runs and limits; read
   before rebuilding.
 - `features.md` — what the app does now (English profile, full-recording mode, idle re-warm,
-  early phrases, diagnostics, notes, meetings) and its evidence; read before feature changes.
+  early phrases, diagnostics, voice edit, notes, meetings) and its evidence; read before feature changes.
 - `docs/troubleshooting.md` — platform notes and troubleshooting carried over from Handy's README;
   the in-app Linux and Secure Input help links point here.
 - `src-tauri/` — Rust/Tauri backend, transcription pipeline, packaging config and icons.

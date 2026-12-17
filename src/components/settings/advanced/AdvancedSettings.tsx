@@ -12,6 +12,8 @@ import { ClipboardHandlingSetting } from "../ClipboardHandling";
 import { AutoSubmit } from "../AutoSubmit";
 import { PostProcessingToggle } from "../PostProcessingToggle";
 import { LocalCleanup } from "../LocalCleanup";
+import { VoiceEditModel } from "../VoiceEditModel";
+import { ShortcutInput } from "../ShortcutInput";
 import { AppendTrailingSpace } from "../AppendTrailingSpace";
 import { HistoryLimit } from "../HistoryLimit";
 import { RecordingRetentionPeriodSelector } from "../RecordingRetentionPeriod";
@@ -73,6 +75,8 @@ export const AdvancedSettings: React.FC = () => {
         <SettingsGroup title={t("settings.advanced.groups.experimental")}>
           <PostProcessingToggle descriptionMode="tooltip" grouped={true} />
           <LocalCleanup descriptionMode="tooltip" grouped={true} />
+          <VoiceEditModel descriptionMode="tooltip" grouped={true} />
+          <ShortcutInput shortcutId="voice_edit" grouped={true} />
           <KeyboardImplementationSelector
             descriptionMode="tooltip"
             grouped={true}

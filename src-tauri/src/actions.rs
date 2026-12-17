@@ -69,6 +69,8 @@ pub const NOTE_BINDING: &str = "dictate_to_note";
 /// The binding ID of the quick-note shortcut: a dictation that goes into the
 /// note titled [`QUICK_NOTE_TITLE`] instead of the focused app.
 pub const QUICK_NOTE_BINDING: &str = "quick_note";
+/// Speaks an instruction for the selected text (`voice_edit.rs`).
+pub const VOICE_EDIT_BINDING: &str = "voice_edit";
 pub const QUICK_NOTE_TITLE: &str = "Quick notes";
 
 /// The quick-notes note, made on first use.
@@ -201,6 +203,8 @@ struct TranscribeAction {
     post_process: bool,
     /// The text goes into a note instead of the focused app.
     to_note: bool,
+    /// The speech is an instruction for the voice edit of the selected text.
+    voice_edit: bool,
 }
 
 /// Field name for structured output JSON schema
@@ -624,6 +628,11 @@ impl ShortcutAction for TranscribeAction {
             };
             set_note_target(note_id);
         }
+        if self.voice_edit && !crate::voice_edit::ready(app) {
+            warn!("Not starting a voice edit without its model");
+            utils::show_notice_overlay(app, OverlayNotice::EditUnavailable);
+            return;
+        }
 
         // Load model in the background
         let tm = app.state::<Arc<TranscriptionManager>>();
@@ -854,11 +863,12 @@ impl ShortcutAction for TranscribeAction {
         let binding_id = binding_id.to_string(); // Clone binding_id for the async task
         let post_process = self.post_process;
         let to_note = self.to_note;
+        let voice_edit = self.voice_edit;
         let note_id = if to_note { take_note_target() } else { None };
         // The app in front now is the one the text will be pasted into.
         // Read once: History records the program, and Styles (when on) sort it.
         let style_settings = get_settings(app);
-        let foreground = if to_note {
+        let foreground = if to_note || voice_edit {
             None
         } else {
             crate::app_style::foreground_app()
@@ -866,7 +876,7 @@ impl ShortcutAction for TranscribeAction {
         let app_name = foreground
             .as_ref()
             .and_then(|(executable, _)| crate::app_style::app_display_name(executable));
-        let app_kind = (!to_note && style_settings.app_styles_enabled).then(|| {
+        let app_kind = (!to_note && !voice_edit && style_settings.app_styles_enabled).then(|| {
             foreground
                 .as_ref()
                 .map(|(executable, title)| {
@@ -886,6 +896,17 @@ impl ShortcutAction for TranscribeAction {
                 "Starting async transcription task for binding: {}",
                 binding_id
             );
+            // The voice edit copies the selection while the speech is
+            // transcribed, once the shortcut's keys are up.
+            let selection = voice_edit.then(|| {
+                let ah = ah.clone();
+                tauri::async_runtime::spawn_blocking(move || {
+                    wait_for_modifier_release();
+                    let target = crate::app_style::foreground_app();
+                    crate::clipboard::copy_selection(&ah)
+                        .map(|copied| copied.map(|text| (text, target)))
+                })
+            });
 
             let stop_recording_time = Instant::now();
             if let Some(samples) = rm.stop_recording(&binding_id, cancel_generation) {
@@ -976,6 +997,17 @@ impl ShortcutAction for TranscribeAction {
                                 utils::redact_text(&transcription)
                             );
 
+                            if voice_edit {
+                                // An instruction, not a dictation: kept out of History.
+                                let _ = std::fs::remove_file(hm.recordings_dir().join(&file_name));
+                                let outcome =
+                                    finish_voice_edit(&ah, &transcription, selection, || {
+                                        rm.was_cancelled_since(cancel_generation)
+                                    })
+                                    .await;
+                                emit_transcription_complete(&ah, outcome, sample_count, stop_time);
+                                return;
+                            }
                             if post_process {
                                 if use_streaming_overlay {
                                     tm.emit_stream_working(StreamWorkKind::Polishing);
@@ -1172,7 +1204,9 @@ impl ShortcutAction for TranscribeAction {
                             // message is also in voice-workspace.log via the line above.
                             let _ = ah.emit("transcription-error", err.to_string());
                             // Save entry with empty text so user can retry
-                            if wav_saved {
+                            if voice_edit {
+                                let _ = std::fs::remove_file(hm.recordings_dir().join(&file_name));
+                            } else if wav_saved {
                                 if let Err(save_err) = hm.save_entry(
                                     file_name,
                                     String::new(),
@@ -1215,6 +1249,95 @@ impl ShortcutAction for TranscribeAction {
     }
 }
 
+/// Ends the voice edit: copies the selection the task started copying, asks
+/// the edit model and shows the preview, or says why not.
+async fn finish_voice_edit(
+    ah: &AppHandle,
+    instruction: &str,
+    selection: Option<
+        tauri::async_runtime::JoinHandle<
+            Result<Option<(String, crate::voice_edit::Target)>, String>,
+        >,
+    >,
+    is_cancelled: impl Fn() -> bool,
+) -> TranscriptionOutcome {
+    use crate::voice_edit::EditError;
+    let notice = |notice: OverlayNotice| {
+        utils::show_notice_overlay(ah, notice);
+        set_tray_state(ah, TrayIconState::Idle);
+    };
+    let copied = match selection {
+        Some(task) => task
+            .await
+            .map_err(|e| e.to_string())
+            .and_then(|copied| copied),
+        None => Ok(None),
+    };
+    let (selection, target) = match copied {
+        Ok(Some((selection, target))) if !selection.trim().is_empty() => (selection, target),
+        Ok(_) => {
+            notice(OverlayNotice::NothingSelected);
+            return TranscriptionOutcome::Empty;
+        }
+        Err(error) => {
+            error!("The voice edit could not copy the selection: {error}");
+            notice(OverlayNotice::EditFailed);
+            return TranscriptionOutcome::Failed;
+        }
+    };
+    if is_blank_transcription(instruction) {
+        utils::hide_recording_overlay(ah);
+        set_tray_state(ah, TrayIconState::Idle);
+        return TranscriptionOutcome::Empty;
+    }
+    show_processing_overlay(ah);
+    let edited = crate::voice_edit::edit(ah, &selection, instruction).await;
+    if is_cancelled() {
+        utils::hide_recording_overlay(ah);
+        set_tray_state(ah, TrayIconState::Idle);
+        return TranscriptionOutcome::Empty;
+    }
+    match edited {
+        Ok(after) => {
+            set_tray_state(ah, TrayIconState::Idle);
+            crate::voice_edit::show_preview(
+                ah,
+                target,
+                instruction.trim().to_string(),
+                selection,
+                after,
+            );
+            TranscriptionOutcome::Typed
+        }
+        Err(error) => {
+            warn!("Voice edit: {error}");
+            notice(match error {
+                EditError::NotInstalled => OverlayNotice::EditUnavailable,
+                EditError::TooLong => OverlayNotice::SelectionTooLong,
+                EditError::Unavailable(_) | EditError::Refused(_) => OverlayNotice::EditFailed,
+            });
+            TranscriptionOutcome::Failed
+        }
+    }
+}
+
+/// Enter or Esc while the voice edit's preview shows.
+struct VoiceEditKey {
+    accept: bool,
+}
+
+impl ShortcutAction for VoiceEditKey {
+    fn start(&self, app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {
+        if self.accept {
+            crate::voice_edit::accept(app);
+        } else {
+            crate::voice_edit::reject(app);
+        }
+    }
+
+    fn stop(&self, _app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {}
+}
+
 // Cancel Action
 struct CancelAction;
 
@@ -1244,7 +1367,7 @@ fn copy_after_failed_paste(app: &AppHandle, text: &str) -> bool {
 /// Tells the user a paste failed where they are looking: the overlay shows a
 /// short notice and the text goes to the clipboard. The main window, usually
 /// hidden, still gets the event for its toast.
-fn report_paste_failure(app: &AppHandle, text: &str) {
+pub(crate) fn report_paste_failure(app: &AppHandle, text: &str) {
     if copy_after_failed_paste(app, text) {
         utils::show_notice_overlay(app, OverlayNotice::PasteFailed);
     } else {
@@ -1338,6 +1461,7 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
         Arc::new(TranscribeAction {
             post_process: false,
             to_note: false,
+            voice_edit: false,
         }) as Arc<dyn ShortcutAction>,
     );
     map.insert(
@@ -1345,6 +1469,7 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
         Arc::new(TranscribeAction {
             post_process: true,
             to_note: false,
+            voice_edit: false,
         }) as Arc<dyn ShortcutAction>,
     );
     map.insert(
@@ -1352,6 +1477,7 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
         Arc::new(TranscribeAction {
             post_process: false,
             to_note: true,
+            voice_edit: false,
         }) as Arc<dyn ShortcutAction>,
     );
     map.insert(
@@ -1359,7 +1485,24 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
         Arc::new(TranscribeAction {
             post_process: false,
             to_note: true,
+            voice_edit: false,
         }) as Arc<dyn ShortcutAction>,
+    );
+    map.insert(
+        VOICE_EDIT_BINDING.to_string(),
+        Arc::new(TranscribeAction {
+            post_process: false,
+            to_note: false,
+            voice_edit: true,
+        }) as Arc<dyn ShortcutAction>,
+    );
+    map.insert(
+        crate::voice_edit::ACCEPT_BINDING.to_string(),
+        Arc::new(VoiceEditKey { accept: true }) as Arc<dyn ShortcutAction>,
+    );
+    map.insert(
+        crate::voice_edit::REJECT_BINDING.to_string(),
+        Arc::new(VoiceEditKey { accept: false }) as Arc<dyn ShortcutAction>,
     );
     map.insert(
         "cancel".to_string(),

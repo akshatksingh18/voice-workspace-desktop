@@ -521,6 +521,10 @@
           "quick_note": {
             "name": "Quick Note",
             "description": "Dictates into your Quick notes note instead of pasting, for thoughts you want to keep. The note is made the first time."
+          },
+          "voice_edit": {
+            "name": "Voice Edit",
+            "description": "Select text, press this and say what to change; a card shows the change before it replaces the selection. Needs the Voice Edit Model (Advanced, Experimental)."
           }
         },
         "errors": {
@@ -821,6 +825,16 @@
           "installed": "Installed",
           "remove": "Remove"
         }
+      },
+      "voiceEdit": {
+        "title": "Voice Edit Model",
+        "description": "Select text in any app, press the Voice Edit shortcut and say what to change (\"make it shorter\", \"change Tuesday to Friday\"). Granite 4.0 H Micro by IBM (Apache-2.0, from Hugging Face, checked against its published checksum) rewrites it on this computer, and a card shows the change first: Enter replaces, Esc keeps the original, Ctrl+Z in the app undoes it. It runs on the llama.cpp from Local Cleanup Files. Nothing is downloaded until you click.",
+        "needsLlama": "Download Local Cleanup Files first",
+        "download": "Download ({{size}})",
+        "downloading": "Downloading… {{percent}}%",
+        "cancel": "Cancel",
+        "installed": "Installed",
+        "remove": "Remove"
       },
       "spokenCorrections": {
         "title": "Spoken Corrections",
@@ -1248,7 +1262,18 @@
     "transcriptionFailed": "Transcription failed",
     "noteFailed": "Not added to the note",
     "noteAdded": "Added to Quick notes",
-    "noSound": "No sound from the mic yet"
+    "noSound": "No sound from the mic yet",
+    "nothingSelected": "Select some text first",
+    "editUnavailable": "Get the edit model in Settings",
+    "editFailed": "Couldn't edit — text unchanged",
+    "selectionTooLong": "Select less text to edit",
+    "voiceEdit": {
+      "said": "You said:",
+      "keep": "Keep original",
+      "keepKey": "Esc",
+      "replace": "Replace",
+      "replaceKey": "Enter"
+    }
   },
   "secureInput": {
     "blockedWithCulprit_one": "{{name}} may be blocking 1 shortcut",

@@ -779,6 +779,8 @@ pub fn run(cli_args: CliArgs) {
             local_cleanup_install::download_local_cleanup,
             local_cleanup_install::cancel_local_cleanup_download,
             local_cleanup_install::remove_local_cleanup,
+            voice_edit::accept_voice_edit,
+            voice_edit::reject_voice_edit,
             voice_edit::voice_edit_model_status,
             voice_edit::download_voice_edit_model,
             voice_edit::cancel_voice_edit_download,

@@ -71,7 +71,9 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
 - [ ] Raw and Light cleanup presets are built (features.md); next is Akshat's live test of Light
       with Local Cleanup, then deciding whether Local Cleanup joins the default. Structured mode,
       validation, local failure fallback and undo are still open.
-- [ ] Add explicit selected-text edit preview and stale-target revalidation.
+- [ ] Selected-text voice edit (Experimental; main, unreleased; features.md): preview card,
+      Enter/Esc and a changed-window check are built; next is Akshat's live test after a release.
+      The edited text itself is not re-checked before replacing.
 - [ ] Bounded opt-in correction learning: a History edit offers its fixes as Word Replacements, added
       only by a click (main, unreleased; features.md); next is a release and a live check.
 - [ ] Wispr Flow-style Snippets, per-app Styles and the no-sound warning (main, unreleased;

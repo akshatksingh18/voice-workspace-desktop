@@ -84,6 +84,7 @@ const installBackend = (options: { spoken: string[] }) => {
       cancel: binding("cancel", "escape"),
       paste_last: binding("paste_last", "alt+shift+z"),
       quick_note: binding("quick_note", "alt+shift+n"),
+      voice_edit: binding("voice_edit", "alt+shift+e"),
     },
   };
   const backend = {
@@ -111,6 +112,12 @@ const installBackend = (options: { spoken: string[] }) => {
     download_bytes: 666_000_000,
   };
   backend.localCleanupDownloads = 0;
+  backend.voiceEdit = {
+    installed: false,
+    downloading: false,
+    download_bytes: 1_942_564_800,
+  };
+  backend.voiceEditDownloads = 0;
   w.backend = backend;
   // The backend's History filter: Saved, then search over title, text and app.
   const shown = (e: any, search: string | null, savedOnly: boolean) =>
@@ -247,6 +254,20 @@ const installBackend = (options: { spoken: string[] }) => {
     },
     remove_local_cleanup: () => {
       backend.localCleanup = { ...backend.localCleanup, installed: false };
+      return null;
+    },
+    // The voice edit's model runs on Local Cleanup's llama.cpp.
+    voice_edit_model_status: () => ({
+      ...backend.voiceEdit,
+      llama_installed: backend.localCleanup.installed,
+    }),
+    download_voice_edit_model: () => {
+      backend.voiceEditDownloads += 1;
+      backend.voiceEdit = { ...backend.voiceEdit, installed: true };
+      return null;
+    },
+    remove_voice_edit_model: () => {
+      backend.voiceEdit = { ...backend.voiceEdit, installed: false };
       return null;
     },
     "plugin:event|listen": ({ event, handler }) => {
@@ -623,6 +644,35 @@ test.describe("Everyday screens", () => {
     await expect(
       page.getByRole("button", { name: "Download (666 MB)" }),
     ).toBeVisible();
+  });
+
+  test("the voice edit model waits for Local Cleanup Files, then downloads on a click", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await goTo(page, "Advanced");
+    await page
+      .getByRole("checkbox", { name: "Experimental Features" })
+      .dispatchEvent("click");
+    const needsLlama = page.getByText("Download Local Cleanup Files first");
+    await expect(needsLlama).toBeVisible();
+    await page.getByRole("button", { name: "Download (666 MB)" }).click();
+    // The row reads its status when it opens: leave the page and come back.
+    await goTo(page, "General");
+    await goTo(page, "Advanced");
+    const button = page.getByRole("button", { name: "Download (1943 MB)" });
+    await expect(button).toBeVisible();
+    expect(
+      await page.evaluate(() => (window as any).backend.voiceEditDownloads),
+    ).toBe(0);
+    await button.scrollIntoViewIfNeeded();
+    await shot(page, "voice edit model");
+    await button.click();
+    // Both rows now say Installed.
+    await expect(page.getByText("Installed", { exact: true })).toHaveCount(2);
+    expect(
+      await page.evaluate(() => (window as any).backend.voiceEditDownloads),
+    ).toBe(1);
   });
 
   test("history search and recording lengths", async ({ page }) => {
