@@ -98,7 +98,7 @@ default; the app downloads llama.cpp and the model only when asked and runs the 
 (ROADMAP accuracy item 1; the lab's performance.md).
 Do not hardcode the test sentence or equate normal completion with semantic safety.
 
-Spoken self-correction is a requested behavior, now built as Spoken Corrections (on for new installs after v0.12.4)
+Spoken self-correction is a requested behavior, now built as Spoken Corrections (on for new installs since v0.13.0)
 (features.md), keeping the uncorrected words in History, and not yet live-tested. First slice:
 while the user holds the recording shortcut, keep ASR text provisional, recognize explicit
 backtracking and replace only the clearly superseded clause before the one final paste. Full

@@ -52,8 +52,8 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   ordinary preceding words when a better suffix match exists ("a post-Gree SQL" → "a
   PostgreSQL"). The test profile seeds PostgreSQL, Kubernetes and REST API at threshold 0.18;
   this is manual, not learning.
-  The sound match treats first letters that sound alike as one (C/K/Q, S/Z, G/J; main after
-  v0.12.4), so "Cuba Ernets" now becomes "Kubernetes" without a Word Replacement while
+  The sound match treats first letters that sound alike as one (C/K/Q, S/Z, G/J; since
+  v0.13.0), so "Cuba Ernets" now becomes "Kubernetes" without a Word Replacement while
   "cabinets", "Cuban food" and "Cube nets" stay (Rust tests). A first vowel counts as any vowel
   (`b173518e`): "Alama" → Ollama and "Ukshut" → Akshat; lab Custom Words clips 31/36 terms with
   12/12 controls kept; rare look-alikes such as "Alma" can become a listed "Ollama".
@@ -103,7 +103,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   now end with a period, the two ending in `--release` stay as spoken and the other 43 clips are
   unchanged. Not live-tested.
 - **Questions and clock times** (`audio_toolkit/punctuation.rs`, after the final period; English,
-  always on; main after v0.12.4, CI-tested only): a sentence the recognizer ends with "." gets "?"
+  always on; since v0.13.0, CI-tested only): a sentence the recognizer ends with "." gets "?"
   when it opens like a question: an auxiliary before its subject ("Did the build pass", "Can
   you", "Is John", "Is 5"; not "Will Smith"), a question word before an auxiliary ("What is",
   "What time is"), "Why not", "What about", a whole-sentence check-in ("Any questions", "Sound
@@ -145,7 +145,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   "Thanks for the help I got" and "a chance to talk" stay; with their commas removed, no sentence
   of the eight books changes.
 - **Spoken punctuation** (`audio_toolkit/spoken_punctuation.rs`, before Spoken Corrections;
-  English, always on; main after v0.12.4, CI-tested only):
+  English, always on; since v0.13.0, CI-tested only):
   - _Marks:_ "comma", "period" or "full stop", "question mark", "exclamation point" or "exclamation
     mark", "colon" and "semicolon" become the mark, replacing the recognizer's own mark beside them,
     and a sentence mark capitalizes the next word, as Wispr Flow documents ("Thanks comma Priya
@@ -204,7 +204,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     "Dot dot dot" is not a fixture: the recognizer writes it as one "dot", and it drops words around
     a spoken "em dash" used as a noun ("an em dash between the clauses" → "an M-clauses").
 - **Everyday-use additions (v0.12.0 and later; not live-tested):**
-  - _Word Replacements_ (the Dictionary page since main after v0.12.4, Advanced before;
+  - _Word Replacements_ (the Dictionary page since v0.13.0, Advanced before;
     `apply_word_replacements` in
     `audio_toolkit/text.rs`): exact phrase fixes run before Custom Words, ignoring case and the
     spaces or hyphens between words ("Cuba Ernets" → "Kubernetes"); longer phrases first, an
@@ -243,7 +243,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     full-recording mode re-warmed in 380 and 317 ms, and all five notices fit the overlay. The
     microphone test was not run there (it records room audio), and no real failure was forced.
 
-- **Cleanup preset (main after v0.12.4; CI pending, not live-tested):** Settings → Advanced →
+- **Cleanup preset (since v0.13.0; CI pending, not live-tested):** Settings → Advanced →
   Transcription → _Cleanup_ sets the switches below it together. _Raw_ turns off filler removal,
   technical formatting (spoken layout included), spoken corrections and Local Cleanup, keeping the
   words as recognized; the English final period and punctuation fixes stay. _Light_ turns the
@@ -251,10 +251,10 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   _Custom_. A new install's defaults read as Light without Local Cleanup; making Local Cleanup
   part of the default waits for Akshat's live test. `cleanupPreset.test.ts` covers the mapping.
 - **Spoken corrections** (`audio_toolkit/spoken_repair.rs`, Settings → Advanced → Transcription;
-  English only; opt-in in v0.12.4, on for new installs on main after it; not live-tested). v0.12.4
+  English only; opt-in in v0.12.4, on for new installs since v0.13.0; not live-tested). v0.12.4
   has the restating cues, "Scratch that" and the in-place "7 pm, sorry, 6 pm"; the rest (Wispr-style
   Backtrack: "Wait,", follow-on cues, swaps without commas, number-only sentences, "Never mind",
-  number words, units, weekdays, false starts) is on main, unreleased. Within one recording, before
+  number words, units, weekdays, false starts) came in v0.13.0. Within one recording, before
   filler removal:
   - _Restating:_ a sentence that opens with "Sorry,", "I mean,", "No wait,", "Wait,",
     "Correction:" or "Actually," replaces the sentence before it when it restates it (two or more
@@ -320,8 +320,8 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     variant (none for C06) and History showed them. The dictation path that saves them is covered
     only by CI, not a live recording. Playwright checks the switch is saved (as is the Technical &
     Shortcut Formatting switch, which had no save command before) and History's button.
-- **Dictionary, learning from edits, usage and the Saved filter (on `main` after v0.12.4,
-  unreleased; not live-tested):**
+- **Dictionary, learning from edits, usage and the Saved filter (since v0.13.0;
+  not live-tested):**
   - _Dictionary_ page in the sidebar holds Custom Words and Word Replacements (moved out of
     Advanced). A rule can be edited in place (Edit fills the boxes; Save writes over it, Esc
     cancels), and a filter box appears above eight rules.
@@ -338,7 +338,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     Words: "Ukshut" → "Akshat"), not only a sentence start's capital, not a Custom
     Word yet), the prompt also offers "Add “Redis” to Custom Words", which catches the
     recognizer's other spellings too, like Wispr Flow's auto-learned words but only on a click
-    (main after v0.12.4; bun and Playwright tests).
+    (since v0.13.0; bun and Playwright tests).
   - _Last 7 days_ on the Status panel (today and the six local days before it): dictations (not
     file transcripts) and delivered words that History still keeps, a bar of words for each day
     (Wispr Flow's Insights), the speaking speed in words a minute from the recordings still kept
@@ -369,8 +369,8 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   Dictionary page with rule editing, the Saved filter, an edit that offers and adds a rule, the
   usage row) are added; their CI result is recorded in [ROADMAP.md](ROADMAP.md).
 
-- **Snippets, dictionary files, pasted rules, restoring the original and per-app Style (on
-  `main` after v0.12.4, unreleased; not live-tested):**
+- **Snippets, dictionary files, pasted rules, restoring the original and per-app Style (since
+  v0.13.0; not live-tested):**
   - _Snippets_ (Dictionary page): a dictation that is only a saved cue ("my address", ignoring
     case, punctuation and an "um") writes the saved text as typed, line breaks included; it is
     checked first in the text pipeline and skips every later step. A cue inside a longer sentence
@@ -427,7 +427,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   is Windows-only code, compiled by the Windows ARM64 build (`99c5c6b7`); it has not run against
   real apps yet.
 
-- **Email layout** (`audio_toolkit/email_layout.rs`, main after v0.12.4, `5d4c4adc`; not
+- **Email layout** (`audio_toolkit/email_layout.rs`, since v0.13.0, `5d4c4adc`; not
   live-tested; on with technical formatting): as Wispr Flow's Email style does, a dictation that
   opens with a greeting naming someone ("Hi Sam,", "Dear Priya,", "Hello team,", or "Good morning"
   alone) and ends with a sign-off ("Thanks, Alex.", "Best regards, Alex.", "Thank you.") is laid
@@ -457,7 +457,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   expected on `38223d5a`; before it, a spoken comma before "new line" was lost and two
   "period"s beside "new paragraph" stayed words.
 - **Spoken numbered lists** (`audio_toolkit/numbered_list.rs`, first step of the technical
-  formatter; main after v0.12.4, CI-tested only): markers counting up from one become "1. …"
+  formatter; since v0.13.0, CI-tested only): markers counting up from one become "1. …"
   lines after the lead-in, which gets a colon, as Wispr Flow documents. "number one … number two"
   needs two items; the digits the recognizer writes for "one … two … three" and "first … second
   … third" need three. The recognizer's joining commas, a trailing "and" and item periods are
@@ -475,7 +475,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   in the hidden ARM64 copy of `07b014ca` existing settings gained the shortcut, General lists it
   and the message fits the overlay. The shortcut itself was not pressed (that needs the keyboard).
 
-- **Local Cleanup (experimental, off by default; main after v0.12.4, CI-tested and bench-tested
+- **Local Cleanup (experimental, off by default; since v0.13.0, CI-tested and bench-tested
   only):** Advanced → Experimental → Local Cleanup sends dictation that the messy-text gate flags
   (fillers, spoken corrections, false starts, run-ons; `audio_toolkit/cleanup_gate.rs`) to
   Spokenly Cleanup 1 by Spokenly on a llama.cpp server (`local_cleanup.rs`). When llama.cpp
@@ -499,7 +499,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   Through a lab bench copy running its own server, 17 of 28 messy clips came out exact and
   0 of 78 clean texts changed; a sent text took a median 465 ms. Killing the app ended
   its server.
-- **Voice edit (experimental; main, unreleased):** select text in any app, press **Voice Edit**
+- **Voice edit (experimental; since v0.13.0, not live-tested):** select text in any app, press **Voice Edit**
   (`alt+shift+e`) and say what to change. When the shortcut stops the app copies the selection
   (Ctrl+C, then the clipboard is put back; `clipboard::copy_selection`) and notes the window, and
   Granite 4.0 H Micro (Apache-2.0, 1.9 GB, pinned, downloaded only from Advanced → Experimental's

@@ -51,200 +51,200 @@ speakers in system audio, with the speaker model downloaded from the start card)
 built (Completed iterations 89–96; features.md). Item 3, the voice edit, follows Akshat's mockup
 A (the change marked inline, Enter replaces, Esc keeps the original) and sits in Advanced →
 Experimental until he tests it live. Iteration 97 was polish; Iteration 98 closed item 5 as
-rejected. Waiting on Akshat: a release, then his first live meeting test and voice edit test (an
-installed build). Nothing else in this batch is open.
+rejected. All of it shipped in v0.13.0 (`5ef52fdf`), installed on the ARM64 laptop. Waiting on
+Akshat: his first live meeting test and voice edit test. Nothing else in this batch is open.
 
 ## Completed iterations
 
 1. **Iteration 1** (`73231575`, CI green: code quality, Rust tests, Playwright): Dictionary page
    with rule editing and a filter; editing History text with Word Replacement suggestions added
    only by a click; Last 7 days usage on Status; a Saved filter in History; Spoken Corrections
-   timing in the log. Playwright screenshots checked. Unreleased. On the next release the lab's
+   timing in the log. Playwright screenshots checked. In v0.13.0. On the next release the lab's
    `testing-guide.md` and `test-cases.md` must say Dictionary instead of Advanced → Custom Words.
 2. **Iteration 2** (`58f06360`, `99c5c6b7`; CI green: code quality, Rust tests, Playwright and
    the Windows ARM64 build): Snippets; pasting several Word Replacements; "Use the original text
    instead" in History; Ctrl+F; the Style page (Wispr Flow's Styles, Windows, opt-in). Playwright
-   screenshots of the Style page and Snippets checked. Unreleased.
+   screenshots of the Style page and Snippets checked. In v0.13.0.
 3. **Iteration 3** (`633c63bb`, consolidation; CI green: code quality, Playwright): the
    Snippets heading reads "Saved text", text boxes honor a lighter weight, the Excited card fits
    one line, and todo.md has the live check for Snippets and Styles.
 4. **Iteration 4** (`5c844fd5`, `ac7ac490`; CI green: code quality, Rust tests, Playwright):
    Snippets inside a sentence (cues of two or more words), Dictionary export and import, All
    time words and day streak on Status, adding selected History words to Custom Words.
-   Playwright screenshots of Status, Dictionary and Snippets checked. Unreleased.
+   Playwright screenshots of Status, Dictionary and Snippets checked. In v0.13.0.
 5. **Iteration 5** (`2001fe29`; CI green: code quality, Rust tests, Playwright; benchmarked
    against Wispr Flow's desktop releases to December 2026): the overlay's no-sound warning
    after 3 seconds of silence (Wispr added one in October 2026), several Custom Words at once
    with repeats found ignoring case, a Custom Words filter above 20 words, and dictations in
    All time. Wispr's other recent desktop changes (meeting notes, cloud sync, its own models,
-   other languages) are outside this loop's limits. Unreleased.
+   other languages) are outside this loop's limits. In v0.13.0.
 6. **Iteration 6** (`b953e029`, consolidation; CI green: code quality, Rust tests, Playwright):
    the Custom Words placeholder fits its box, the Snippets page leaves out "um" and other
    hesitations when comparing cues (as the backend does), and History's add-word and the
    inline two-word rule reuse the shared Custom Words and `cue_can_be_inline` rules.
 7. **Iteration 7** (`123823f0`; CI green: code quality, Rust tests, Playwright; Wispr Flow's
    Insights): speaking speed from the recordings still kept, a words-per-day strip for the
-   week, and Last 7 days counted by local calendar day. Status screenshot checked. Unreleased.
+   week, and Last 7 days counted by local calendar day. Status screenshot checked. In v0.13.0.
 8. **Iteration 8** (`7f47fa2b`; CI green: code quality, Rust tests, Playwright; Wispr Flow's
    Styles): your own apps and sites put into a kind, checked before the built-in lists, with
-   the same name cleaning in Rust and on the page. Style screenshot checked. Unreleased.
+   the same name cleaning in Rust and on the page. Style screenshot checked. In v0.13.0.
 9. **Iteration 9** (polish; `38664b71`; CI green: code quality, Playwright): Your own apps and
    sites moved under the switch, each kind lists the apps added to it, and todo.md's live check
-   covers own apps and the Status speed and week strip. Style screenshot checked. Unreleased.
+   covers own apps and the Status speed and week strip. Style screenshot checked. In v0.13.0.
 10. **Iteration 10** (`7c7f35be`; CI green: code quality, Rust tests, Playwright; Wispr Flow's
     Snippets): `{date}`, `{day}`, `{time}` and `{isodate}` in snippet text are filled with the
-    local date and time when written, with a hint under the text box. Unreleased.
+    local date and time when written, with a hint under the text box. In v0.13.0.
 11. **Iteration 11** (`353cbbeb`; CI green: code quality, Rust tests, Playwright): History's
     Export writes the entries the page shows (search and Saved filter) to a Markdown file with
-    local times. Unreleased.
+    local times. In v0.13.0.
 12. **Iteration 12** (polish; `1f7bfae9`; CI green: code quality, Playwright): snippet wording
     after fields, the duplicate notice names the saved snippet, History Export tooltip, doc
-    audit of Iterations 10–11. Unreleased.
+    audit of Iterations 10–11. In v0.13.0.
 13. **Iteration 13** (`b2afc1dc`, `7169b354`; CI green: code quality, Rust tests, Playwright):
     History's _Delete shown_ deletes the entries the page lists (search and Saved filter, saved
     ones included) and their recordings after a dialog naming the count, stopping their
-    transcriptions first (benchmark: Wispr Flow's delete-all history). Unreleased.
+    transcriptions first (benchmark: Wispr Flow's delete-all history). In v0.13.0.
 14. **Iteration 14** (`cc981873`; CI green: code quality, Rust tests, Playwright): the
     Dictionary file also carries Style's own apps and sites (version 2; version 1 files still
     import; names already set keep their kind; at most 50), so one file moves the setup to the
-    other laptop. Unreleased.
+    other laptop. In v0.13.0.
 15. **Iteration 15** (polish; `2a1077b6`; CI green: code quality, Rust tests, Playwright):
     _Delete shown_ deletes only if the count still matches the one its dialog named (a dictation
     arriving meanwhile cancels it with a notice); Style's own apps and sites say they move with
-    the Dictionary file; over-long lines in features.md and todo.md rewrapped. Unreleased.
+    the Dictionary file; over-long lines in features.md and todo.md rewrapped. In v0.13.0.
 16. **Iteration 16** (`48dbb18d`; CI green: code quality, Rust tests, Playwright): History
     records the program each dictation went into (Windows; executable name only, in a new
     nullable `app_name` column), shows it beside the time, and search, _Delete shown_ and
-    Export include it. Unreleased.
+    Export include it. In v0.13.0.
 17. **Iteration 17** (`1e588f4e`; CI green: code quality, Rust tests, Playwright): History's
     program name opens _Style for …_ to put that program into a kind (browsers point to the
     Style page); the Style switch, `app_style.rs` and features.md no longer say the app name is
-    never saved (History keeps the program name, never the title). Unreleased.
+    never saved (History keeps the program name, never the title). In v0.13.0.
 18. **Iteration 18** (polish; `fe096dd1`; CI green: code quality, Playwright): _Style for …_
     wording ("Slack counts as:", the Styles-off note), the dialog mounts only when opened, and
-    CLAUDE.md's tests line and todo.md's live check cover Iterations 16–17. Unreleased.
+    CLAUDE.md's tests line and todo.md's live check cover Iterations 16–17. In v0.13.0.
 19. **Iteration 19** (`c32dd280`; CI green: code quality, Rust tests, Playwright): Status's
     _Last 7 days_ names the three programs dictated into most ("Most dictated into: Slack (70
-    words), …"); the Playwright stand-in filters History the backend's way. Unreleased.
+    words), …"); the Playwright stand-in filters History the backend's way. In v0.13.0.
 20. **Iteration 20** (`077a741b`; CI green: code quality, Rust tests): questions the recognizer
     ends with "." get "?" (auxiliary or question-word openings, tag endings) and decimal clock
     times get a colon ("3.30 pm", "Thursday at 3.30"), from the lab's T07 and E01 failures;
-    `audio_toolkit/punctuation.rs`, with must-stay prose tests. Unreleased; not live-tested.
+    `audio_toolkit/punctuation.rs`, with must-stay prose tests. Released in v0.13.0; not live-tested.
 21. **Iteration 21** (polish; `82524445` Rust tests green, formatting fixed in `29096106`): the
     question rule also takes a name or number as the subject ("Is John coming", "Is 5 enough";
     not "Will Smith is here") and whole-sentence check-ins ("Any questions", "Sound good"; not
     "Sounds good"); Styles keep "?"; code quality now also runs on Markdown-only pushes, since
-    its Prettier check covers Markdown. Unreleased; not live-tested.
+    its Prettier check covers Markdown. Released in v0.13.0; not live-tested.
 22. **Iteration 22** (`93eb3f4e`; CI green: code quality, Rust tests): Backtrack parity in
     `audio_toolkit/spoken_repair.rs`: "Never mind." / "Forget that." drop the sentence before,
     inline number swaps ("coffee at 2 actually 3"), cue-and-number sentences ("No, 6.") and
-    "Wait,"; 14 repair tests, 14 must-stay sentences. Unreleased; not live-tested.
+    "Wait,"; 14 repair tests, 14 must-stay sentences. Released in v0.13.0; not live-tested.
 23. **Iteration 23** (accuracy; `d3a75655`, `bf186c15`, `ad7f67a0`, CI green): recognizer and
     punctuation-model comparison (lab performance.md; the punctuation model is not adopted, no
     engine change yet); Custom Words match first letters that sound alike ("Cuba Ernets" →
     Kubernetes); Spoken Corrections on for new installs; the formatter writes NumPy, PyTorch,
     FastAPI and "CI slash CD" as CI/CD. The `93eb3f4e` build measured on the lab clips: clock
-    times fixed, nothing else changed. Unreleased; not live-tested.
+    times fixed, nothing else changed. Released in v0.13.0; not live-tested.
 24. **Iteration 24** (polish; `4131185d`, CI green: code quality, Rust tests, Playwright):
     Settings and its Playwright stand-in show Spoken Corrections on as new installs have it; a
     Rust test pins the default (saved settings without the key stay off); market research adds
     Voice Arena's Dictation Bench and the lab scorer counts ready-to-send clips. The `6e0c67d9`
     build on the lab clips: Kubernetes, NumPy, FastAPI and CI/CD now right, WER 0.9% synthetic
-    and 0.0% on Akshat's three, ready to send 64/70 (was 56/70 for v0.12.4). Unreleased.
+    and 0.0% on Akshat's three, ready to send 64/70 (was 56/70 for v0.12.4). In v0.13.0.
 25. **Iteration 25** (features; `fd98f8cb`, CI green: code quality, Rust tests): spoken
     punctuation ("comma", "period" / "full stop", "question mark", "exclamation point" / "mark",
-    "colon", "semicolon") becomes marks, as Wispr documents; naming words stay. Unreleased; not
+    "colon", "semicolon") becomes marks, as Wispr documents; naming words stay. Released in v0.13.0; not
     live-tested.
 26. **Iteration 26** (features; `e89c3f67`, CI green: code quality, Rust tests): spoken numbered
     lists ("number one …", the recognizer's digits, "first … second … third") become "1. …"
     lines after a lead-in with a colon, as Wispr documents; number words alone and lone markers
-    stay. Unreleased; not live-tested.
+    stay. Released in v0.13.0; not live-tested.
 27. **Iteration 27** (polish; `4e80546d`, CI green: code quality, Rust tests): the `3bef962a`
     ARM64 build changed none of the lab's 101 outputs and wrote 34/40 spoken-formatting clips as
     expected (was 14/40); "Kama" now counts as a comma beside another spoken mark. The lab gained
-    `formatting.txt` and `check_formatting.py`. Unreleased.
+    `formatting.txt` and `check_formatting.py`. In v0.13.0.
 28. **Iteration 28** (features; `4f9b2d03`, CI green: code quality, Playwright): after an edit in
     History, a name or term written over a mishearing is offered as "Add “X” to Custom Words"
     beside the Word Replacement (`learnFromEdit.ts` `suggestCustomWords`; Bun and Playwright
-    tests). Unreleased.
+    tests). In v0.13.0.
 29. **Iteration 29** (features; `382f7805`, `111d0f7f`, CI green: code quality, Rust tests, ARM64
     build): `transcribe-cpp` 0.6.0 sends Custom Words into Parakeet's decoder as phrase boosting,
     with fuzzy matching still after it (skipped only for Whisper's prompt). The 101 lab clips
     scored as before; the boost alone wrote 16/36 Custom Words terms and changed no control.
-    Unreleased.
+    In v0.13.0.
 30. **Iteration 30** (polish; `acd979c3`, CI green): fuzzy Custom Words leave a single common
     English word alone (ESDB size 35 list, `common_words.txt`), so the 12 sound-alike controls
-    all stay while 28/36 terms are still written; the 101 lab outputs are unchanged. Unreleased.
+    all stay while 28/36 terms are still written; the 101 lab outputs are unchanged. In v0.13.0.
 31. **Iteration 31** (features; `aceafb57`, `256f76df`, `8b0cc99a`, CI green): spoken email
     addresses ("priya at gmail dot com", Indian English "at the rate") and web paths ("example
     dot com slash docs") are written in the technical formatter; a plain "at" after a common
     word with no email cue stays prose. Address clips 5/16 → 14/16; nothing else changed.
-    Unreleased.
+    In v0.13.0.
 32. **Iteration 32** (features; `62b0972e`, CI green): spoken numbers measured on 24 synthetic
     clips (Parakeet already writes money, percentages, decimals, dates and phone digits); the one
     fix spaces a time from am/pm ("5:30pm" → "5:30 pm"). Two saved recordings gained only that
-    space. Unreleased.
+    space. In v0.13.0.
 33. **Iteration 33** (polish; `1117e393`, CI green): the recognizer's "Kamma" counts like "Kama"
     beside another spoken mark and "semicol and" is the semicolon; formatting clips 74/80; the
-    technical formatter entry in features.md rewritten by topic. Unreleased.
+    technical formatter entry in features.md rewritten by topic. In v0.13.0.
 34. **Iteration 34** (features; `b173518e`, CI green): Custom Words count a first vowel as any
     vowel ("Alama" → Ollama, "Ukshut" → Akshat): Custom Words clips 31/36 (was 28) with 12/12
-    controls kept; the 101 lab outputs unchanged. Unreleased.
+    controls kept; the 101 lab outputs unchanged. In v0.13.0.
 35. **Iteration 35** (features; `1713a16f`, `881314d3`, `bca76df4`, CI green): Spoken
     Corrections measured on 18 synthetic speech clips and fixed for the recognizer's output:
     number words, a carried unit ("5 p.m., actually 6" → "6 p.m."), weekday swaps and a
     comma-less "Scratch that"; "at eleven: thirty" → "at 11:30". Correction clips 26/36 → 36/36;
-    the 101 lab outputs unchanged. Unreleased.
+    the 101 lab outputs unchanged. In v0.13.0.
 36. **Iteration 36** (polish, docs `d0dd1fe2`): the Spoken Corrections entry in features.md
     rewritten by topic with v0.12.4 kept apart from main; Wispr's December changelog researched.
 37. **Iteration 37** (features; `9c1e8da5`, CI green): a false start with no cue ("Let's meet at
     the, let's meet in the lobby") keeps only the restart; checked first on 43,164 book
     sentences and 2,365 lab outputs (none changed); new clips 20/20, the 101 lab outputs
-    unchanged. Unreleased.
+    unchanged. In v0.13.0.
 38. **Iteration 38** (features; `e58c7482`, `1d6196a5`, CI green): spoken punctuation on
     recognizer output: "Kama" with "period", spoken quotes, prose parentheses, a spoken period
     over the question rule, lowercase after a stray "Kama." break. Formatting clips 150/158; the
-    101 lab outputs unchanged. Unreleased.
+    101 lab outputs unchanged. In v0.13.0.
 39. **Iteration 39** (polish; `69d3d82c`, CI green): Windows voice typing research, the Spoken
     punctuation entry by topic, spoken marks read in one pass. No behavior change.
 40. **Iteration 40** (features; `e0e59e20`, CI green): "ellipsis" writes "...", the
     recognizer's "well-hyphen known" and glued "m-" em dash become "well-known" and "—". New
-    clips 10/10, formatting 160/168; the 101 lab outputs unchanged. Unreleased.
+    clips 10/10, formatting 160/168; the 101 lab outputs unchanged. In v0.13.0.
 41. **Iteration 41** (features; `81845b25`, `38223d5a`, CI green): spoken layout measured for
     the first time (F88–F94); a comma spoken before "new line" is kept and two "period"s beside
     a layout command count. Layout clips 14/14, formatting 174/182; the 101 lab outputs
-    unchanged. Unreleased.
+    unchanged. In v0.13.0.
 42. **Iteration 42** (polish; `0b1f549d`, CI green): cross-platform spoken-command research,
     the spoken punctuation module docs by topic. No behavior change.
 43. **Iteration 43** (features; `80ed1a40`, `e3a6e672`, CI green): Mac and iPhone's bare "quote
     … end quote", quotes paired in order, the final period after a closing quote. New clips
-    10/10, formatting 184/192; the 101 lab outputs unchanged. Unreleased.
+    10/10, formatting 184/192; the 101 lab outputs unchanged. In v0.13.0.
 44. **Iteration 44** (features; `5379bff9`, CI green): a name or month swapped in mid-sentence
     ("flying to Boston, sorry, Denver"). New clips 12/12, formatting 196/204; the 101 lab outputs
-    unchanged; one of 43,164 book sentences changed, itself a correction. Unreleased.
+    unchanged; one of 43,164 book sentences changed, itself a correction. In v0.13.0.
 45. **Iteration 45** (polish; `f026f0e9`, CI green): market research refreshed with Wispr's
     December changes, spoken repair module docs by kind of repair. No behavior change.
 46. **Iteration 46** (features; `96f515eb`, CI green): a bare spoken "dash" between words, or the
     recognizer's glued "-I", writes an em dash. Formatting 204/214; the 101 lab outputs
-    unchanged. Unreleased.
+    unchanged. In v0.13.0.
 47. **Iteration 47** (features; `119dd364`, CI green): a dictation's last spoken "period" counts
     on its own unless it is a noun ("the grace period"). Formatting 217/226; the 101 lab outputs
-    unchanged. Unreleased.
+    unchanged. In v0.13.0.
 48. **Iteration 48** (polish; `0b86c6d6`, CI green): market research (Superwhisper's import from
     rivals), spoken punctuation module docs regrouped. No behavior change.
 49. **Iteration 49** (features; `4609f613`, CI green): a bare spoken "period" before a word that
     opens a clause counts ("update period I will review it"). Formatting 225/234; the 101 lab
-    outputs unchanged. Unreleased.
+    outputs unchanged. In v0.13.0.
 50. **Iteration 50** (features; `55abc7b8`, CI green): a flag the recognizer glues to its command
     is split off ("git commit-m" → "git commit -m"); a product name before a final "period" ends
-    the sentence. Formatting 232/242; the 101 lab outputs unchanged. Unreleased.
+    the sentence. Formatting 232/242; the 101 lab outputs unchanged. In v0.13.0.
 51. **Iteration 51** (polish; `7efacbce`, CI green): market research (Wispr's Email style,
     Superwhisper's open S1-mini cleanup model), features.md rewrapped, formatter docs. No behavior
     change.
 52. **Iteration 52** (features; `5d4c4adc`, CI green): a dictation that opens with a greeting
     naming someone and ends with a sign-off is laid out as an email (greeting, body, sign-off and
     name on their own lines); in an email app the greeting alone is enough. Lab F125–F130 12/12;
-    formatting 244/254; the 101 lab outputs unchanged. Unreleased.
+    formatting 244/254; the 101 lab outputs unchanged. In v0.13.0.
 53. **Iteration 53** (features, lab only; lab `494f82b`): local cleanup-model bake-off on 28
     messy synthetic clips: Superwhisper S1-mini 18/28 at about 0.55 s on the Snapdragon CPU, the
     app's rules 5/28, Qwen3-1.7B with a generic prompt 5/28. On clean text S1-mini rewrites number
@@ -253,7 +253,7 @@ installed build). Nothing else in this batch is open.
     module map lists the text stages. No behavior change.
 55. **Iteration 55** (features; `97deb434`, CI green): a repaired false start keeps the abandoned
     start's lowercase words when the recognizer capitalizes the restart ("Let's Meet in the
-    lobby"). Messy clips 5/28 → 7/28; the 101 lab outputs unchanged. Unreleased.
+    lobby"). Messy clips 5/28 → 7/28; the 101 lab outputs unchanged. In v0.13.0.
 56. **Iteration 56** (features, lab only; lab `134409f`): a messy-text gate and a format guard
     around S1-mini: messy clips 17/28 exact (7/28 for the rules), clean text left alone. No app
     code changed.

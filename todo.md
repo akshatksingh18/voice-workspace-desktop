@@ -8,11 +8,11 @@ Open items only, highest priority first; finished items are in Git history. Proj
 
 Both laptops:
 
-- [ ] Accept one build: v0.12.4 (the formatter's prose fixes, Escape cancelling while a
-      push-to-talk shortcut with a modifier is held, Notes, the final-period rule, the
-      everyday-use additions, the smaller review fixes, spoken layout, the quick-note shortcut,
-      Export all and opt-in Spoken Corrections in features.md); install it on both laptops (lab
-      setup.md records what each runs) and accept on that build.
+- [ ] Accept one build: v0.13.0 (v0.12.4's dictation and Notes plus the Meetings page with live
+      transcripts and speakers, the Dictionary page, Snippets, per-app Styles, the Light cleanup
+      preset, and Local Cleanup and voice edit in Experimental; features.md). It is installed on
+      the ARM64 laptop; install it on the x64 one too (lab setup.md records what each runs) and
+      accept on that build.
 - [ ] Run the hands-on sitting in the lab's testing-guide.md; it covers the next four items and the
       plugged-in timing.
 - [ ] Broaden technical/punctuation fixtures (T01–T07 written, not yet spoken) and measure live
@@ -26,7 +26,7 @@ Both laptops:
       keep subjective speed acceptance distinct from the proposed numeric/p95 gate and cold/first run.
 - [ ] Test other missed vocabulary one variable at a time; no automatic learning implemented.
 - [ ] Prove a safe spoken-repair implementation: the deterministic Spoken Corrections rule is
-      built (on for new installs after v0.12.4, features.md) and keeps the uncorrected words;
+      built (on for new installs since v0.13.0, features.md) and keeps the uncorrected words;
       live-test C01–C08 with it
       on and off, with added latency.
 - [ ] Prepare OpenWhispr offline comparison profile only after reviewing released onboarding/egress.
@@ -71,13 +71,13 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
 - [ ] Raw and Light cleanup presets are built (features.md); next is Akshat's live test of Light
       with Local Cleanup, then deciding whether Local Cleanup joins the default. Structured mode,
       validation, local failure fallback and undo are still open.
-- [ ] Selected-text voice edit (Experimental; main, unreleased; features.md): preview card,
-      Enter/Esc and a changed-window check are built; next is Akshat's live test after a release.
+- [ ] Selected-text voice edit (Experimental; v0.13.0; features.md): preview card,
+      Enter/Esc and a changed-window check are built; next is Akshat's live test (v0.13.0 is installed on the ARM64 laptop).
       The edited text itself is not re-checked before replacing.
 - [ ] Bounded opt-in correction learning: a History edit offers its fixes as Word Replacements, added
-      only by a click (main, unreleased; features.md); next is a release and a live check.
-- [ ] Wispr Flow-style Snippets, per-app Styles and the no-sound warning (main, unreleased;
-      features.md): after a release, live-check a whole and an inline snippet cue (one with
+      only by a click (v0.13.0; features.md); next is a live check.
+- [ ] Wispr Flow-style Snippets, per-app Styles and the no-sound warning (v0.13.0;
+      features.md): live-check a whole and an inline snippet cue (one with
       `{date}`), each style in a chat, Slack-type and email app and in an app or site added under
       Your own apps and sites, that a muted microphone (and only a muted one) shows the no-sound
       warning, that Status shows a believable speaking speed and today's bar after a few
