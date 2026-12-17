@@ -779,6 +779,10 @@ pub fn run(cli_args: CliArgs) {
             local_cleanup_install::download_local_cleanup,
             local_cleanup_install::cancel_local_cleanup_download,
             local_cleanup_install::remove_local_cleanup,
+            voice_edit::voice_edit_model_status,
+            voice_edit::download_voice_edit_model,
+            voice_edit::cancel_voice_edit_download,
+            voice_edit::remove_voice_edit_model,
             shortcut::change_chinese_script_setting,
             shortcut::change_app_language_setting,
             shortcut::change_keyboard_implementation_setting,
@@ -1267,8 +1271,8 @@ pub fn run(cli_args: CliArgs) {
             }
             show_main_window(app);
         }
-        // The cleanup server holds the model's memory; end it with the app.
-        tauri::RunEvent::Exit => local_cleanup_server::stop(),
+        // The llama.cpp servers hold their models' memory; end them with the app.
+        tauri::RunEvent::Exit => local_cleanup_server::stop_all(),
         // No transcription teardown on exit: transcribe.cpp runs only in the
         // worker process, which exits by itself as soon as this process's end
         // of its stdin closes, even if it is hung. Waiting on an unload here

@@ -527,6 +527,28 @@ async removeLocalCleanup() : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+async voiceEditModelStatus() : Promise<VoiceEditModelStatus> {
+    return await TAURI_INVOKE("voice_edit_model_status");
+},
+async downloadVoiceEditModel() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("download_voice_edit_model") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async cancelVoiceEditDownload() : Promise<void> {
+    await TAURI_INVOKE("cancel_voice_edit_download");
+},
+async removeVoiceEditModel() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("remove_voice_edit_model") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async changeChineseScriptSetting(script: ChineseScript) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("change_chinese_script_setting", { script }) };
@@ -2091,6 +2113,15 @@ words_per_minute: number | null;
  */
 top_apps: AppWords[] }
 export type VadBackend = "silero" | "earshot"
+export type VoiceEditModelStatus = { 
+/**
+ * llama.cpp is in place (from Local Cleanup Files); the edit needs it.
+ */
+llama_installed: boolean; 
+/**
+ * The model is in place (checked by size; the download checked its hash).
+ */
+installed: boolean; downloading: boolean; download_bytes: number }
 export type WindowsMicrophonePermissionStatus = { supported: boolean; overall_access: PermissionAccess; device_access: PermissionAccess; app_access: PermissionAccess; desktop_app_access: PermissionAccess }
 /**
  * A spoken phrase the recognizer gets wrong, and the text to write instead.

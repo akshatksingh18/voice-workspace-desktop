@@ -10,19 +10,33 @@
 //! right on 24 of 28 synthetic edits (median 1.6 s on the Snapdragon CPU) and
 //! never obeyed an instruction hidden in the selection.
 //!
-//! Built so far: the prompt, the checks on the model's answer and the pinned
-//! model file. Still to come: the shortcut that reads the selection and
-//! records the instruction, the server, the download and the preview card.
+//! Built so far: the prompt and the checks on the model's answer, the model's
+//! opt-in download into `Data/voice-edit/` (it runs on the llama.cpp that
+//! Local Cleanup Files installs), its server (`local_cleanup_server::EDIT`)
+//! and the request ([`edit`]). Still to come: the shortcut that reads the
+//! selection and records the instruction, and the preview card.
 
 #![cfg_attr(not(test), allow(dead_code))]
 
-use crate::pinned_download::Pin;
+use crate::local_cleanup_server::{self, Endpoint, EDIT};
+use crate::pinned_download::{self, Pin};
+use log::{info, warn};
 use once_cell::sync::Lazy;
 use regex::Regex;
+use serde::Serialize;
 use serde_json::{json, Value};
+use specta::Type;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+use tauri::{AppHandle, Emitter};
 
+/// The folder under the app's data folder that holds the model.
+pub const FOLDER: &str = "voice-edit";
 /// The model's file name, as Unsloth publishes it.
 pub const MODEL_FILE: &str = "granite-4.0-h-micro-Q4_K_M.gguf";
+/// The event that carries download progress.
+pub const PROGRESS_EVENT: &str = "voice-edit-download-progress";
 
 pub static MODEL: Pin = Pin {
     url: concat!(
@@ -119,12 +133,235 @@ pub fn answer_from(reply: &Value, selection: &str) -> Result<String, Refusal> {
     Ok(answer)
 }
 
+/// Why an edit has no answer to preview.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EditError {
+    /// The model or llama.cpp is not downloaded.
+    NotInstalled,
+    /// The selection is over [`MAX_SELECTION_CHARS`].
+    TooLong,
+    /// The server did not start, answer or answer in time.
+    Unavailable(String),
+    Refused(Refusal),
+}
+
+impl std::fmt::Display for EditError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            EditError::NotInstalled => write!(f, "The voice edit model is not downloaded"),
+            EditError::TooLong => write!(f, "The selection is too long to edit by voice"),
+            EditError::Unavailable(why) => write!(f, "The voice edit model did not answer ({why})"),
+            EditError::Refused(Refusal::Unchanged) => write!(f, "Nothing to change"),
+            EditError::Refused(_) => write!(f, "The voice edit model gave no usable answer"),
+        }
+    }
+}
+
+/// The first answer waits for the model to load (a few seconds); later ones
+/// take about 2 s, 5 s for the slowest the lab saw.
+const LOAD_LIMIT: Duration = Duration::from_secs(30);
+const ANSWER_LIMIT: Duration = Duration::from_secs(20);
+
+/// Rewrites `selection` as `instruction` asks, on the app's own server
+/// (started here if it is not running). No text is logged.
+pub async fn edit(
+    app: &AppHandle,
+    selection: &str,
+    instruction: &str,
+) -> Result<String, EditError> {
+    if selection.chars().count() > MAX_SELECTION_CHARS {
+        return Err(EditError::TooLong);
+    }
+    let data_dir = crate::portable::app_data_dir(app)
+        .map_err(|e| EditError::Unavailable(format!("no data folder: {e}")))?;
+    match EDIT.start(&data_dir) {
+        Ok(true) => {}
+        Ok(false) => return Err(EditError::NotInstalled),
+        Err(error) => return Err(EditError::Unavailable(error)),
+    }
+    if !EDIT.wait_ready(LOAD_LIMIT).await {
+        return Err(EditError::Unavailable("it did not load".into()));
+    }
+    let Some(Endpoint { port, key }) = EDIT.endpoint() else {
+        return Err(EditError::Unavailable("it stopped".into()));
+    };
+    let client = reqwest::Client::builder()
+        .timeout(ANSWER_LIMIT)
+        .no_proxy()
+        .build()
+        .map_err(|e| EditError::Unavailable(e.to_string()))?;
+    let mut request = client
+        .post(format!("http://127.0.0.1:{port}/v1/chat/completions"))
+        .json(&request_body(selection, instruction));
+    if let Some(key) = key {
+        request = request.bearer_auth(key);
+    }
+    let reply: Value = request
+        .send()
+        .await
+        .and_then(|response| response.error_for_status())
+        .map_err(|e| {
+            EditError::Unavailable(if e.is_timeout() {
+                "too slow".into()
+            } else {
+                "no answer".into()
+            })
+        })?
+        .json()
+        .await
+        .map_err(|_| EditError::Unavailable("unreadable answer".into()))?;
+    answer_from(&reply, selection).map_err(EditError::Refused)
+}
+
+// The model's opt-in download.
+
+static DOWNLOADING: AtomicBool = AtomicBool::new(false);
+static CANCELLED: AtomicBool = AtomicBool::new(false);
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct VoiceEditModelStatus {
+    /// llama.cpp is in place (from Local Cleanup Files); the edit needs it.
+    pub llama_installed: bool,
+    /// The model is in place (checked by size; the download checked its hash).
+    pub installed: bool,
+    pub downloading: bool,
+    pub download_bytes: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct VoiceEditProgress {
+    pub downloaded: u64,
+    pub total: u64,
+}
+
+fn folder(app: &AppHandle) -> Result<PathBuf, String> {
+    crate::portable::app_data_dir(app)
+        .map(|dir| dir.join(FOLDER))
+        .map_err(|e| format!("no data folder: {e}"))
+}
+
+fn model_installed(path: &std::path::Path) -> bool {
+    std::fs::metadata(path).is_ok_and(|meta| meta.len() == MODEL.size)
+}
+
+pub fn status(app: &AppHandle) -> VoiceEditModelStatus {
+    let data_dir = crate::portable::app_data_dir(app).ok();
+    VoiceEditModelStatus {
+        llama_installed: data_dir
+            .as_deref()
+            .and_then(local_cleanup_server::llama_server)
+            .is_some(),
+        installed: data_dir
+            .map(|dir| model_installed(&dir.join(FOLDER).join(MODEL_FILE)))
+            .unwrap_or(false),
+        downloading: DOWNLOADING.load(Ordering::SeqCst),
+        download_bytes: MODEL.size,
+    }
+}
+
+pub async fn download(app: &AppHandle) -> Result<(), String> {
+    if DOWNLOADING.swap(true, Ordering::SeqCst) {
+        return Err("The voice edit model is already downloading".into());
+    }
+    CANCELLED.store(false, Ordering::SeqCst);
+    let result = download_model(app).await;
+    DOWNLOADING.store(false, Ordering::SeqCst);
+    match &result {
+        Ok(()) => info!("Voice edit model downloaded and verified"),
+        Err(error) => warn!("Voice edit model download failed: {error}"),
+    }
+    result
+}
+
+async fn download_model(app: &AppHandle) -> Result<(), String> {
+    let dir = folder(app)?;
+    std::fs::create_dir_all(&dir).map_err(|e| format!("could not create {FOLDER}: {e}"))?;
+    let target = dir.join(MODEL_FILE);
+    if pinned_download::matches(&target, &MODEL) {
+        return Ok(());
+    }
+    // A running server holds the model open.
+    EDIT.stop();
+    let client = pinned_download::client()?;
+    pinned_download::fetch(&client, &MODEL, &target, &CANCELLED, |got| {
+        let _ = app.emit(
+            PROGRESS_EVENT,
+            VoiceEditProgress {
+                downloaded: got,
+                total: MODEL.size,
+            },
+        );
+    })
+    .await
+}
+
+/// Stops the server and deletes the model.
+pub fn remove(app: &AppHandle) -> Result<(), String> {
+    if DOWNLOADING.load(Ordering::SeqCst) {
+        return Err("Cancel the download first".into());
+    }
+    EDIT.stop();
+    let dir = folder(app)?;
+    if dir.exists() {
+        std::fs::remove_dir_all(&dir).map_err(|e| format!("could not delete {FOLDER}: {e}"))?;
+    }
+    info!("Voice edit model removed");
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn voice_edit_model_status(app: AppHandle) -> VoiceEditModelStatus {
+    status(&app)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn download_voice_edit_model(app: AppHandle) -> Result<(), String> {
+    download(&app).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn cancel_voice_edit_download() {
+    CANCELLED.store(true, Ordering::SeqCst);
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn remove_voice_edit_model(app: AppHandle) -> Result<(), String> {
+    remove(&app)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn reply(content: &str, finish: &str) -> Value {
         json!({ "choices": [{ "message": { "content": content }, "finish_reason": finish }] })
+    }
+
+    #[test]
+    fn errors_read_as_sentences() {
+        assert_eq!(
+            EditError::Refused(Refusal::Unchanged).to_string(),
+            "Nothing to change"
+        );
+        assert_eq!(
+            EditError::Unavailable("too slow".into()).to_string(),
+            "The voice edit model did not answer (too slow)"
+        );
+    }
+
+    #[test]
+    fn a_partial_model_is_not_installed() {
+        let dir = std::env::temp_dir().join(format!("vw-edit-model-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(MODEL_FILE);
+        assert!(!model_installed(&path));
+        std::fs::write(&path, b"partial").unwrap();
+        assert!(!model_installed(&path));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

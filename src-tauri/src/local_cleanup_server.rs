@@ -10,6 +10,10 @@
 //! listening on `127.0.0.1:8189` (the lab's hand-started one), with no key.
 //!
 //! The model loads in about 2 s; a dictation before that keeps its own text.
+//!
+//! The voice edit's model (`crate::voice_edit`) runs on a second server of
+//! the same kind ([`EDIT`]), from the same llama.cpp, started when an edit
+//! needs it.
 
 use log::{info, warn};
 use std::collections::hash_map::RandomState;
@@ -47,103 +51,187 @@ struct Running {
     _job: job::Job,
 }
 
-static RUNNING: Mutex<Option<Running>> = Mutex::new(None);
+/// One llama.cpp server the app runs: which model, from where, and its
+/// process while it runs.
+pub struct Server {
+    /// For the log.
+    name: &'static str,
+    /// The model's folder under the app's data folder, and its file name.
+    folder: &'static str,
+    model_file: &'static str,
+    /// Context size in tokens.
+    context: u32,
+    /// More llama-server arguments.
+    extra: &'static [&'static str],
+    running: Mutex<Option<Running>>,
+}
+
+static CLEANUP: Server = Server {
+    name: "Local cleanup",
+    folder: FOLDER,
+    model_file: MODEL_FILE,
+    context: 2048,
+    extra: &[],
+    running: Mutex::new(None),
+};
+
+/// The voice edit's server: Granite from `Data/voice-edit/`, on the
+/// llama.cpp Local Cleanup Files installed.
+pub static EDIT: Server = Server {
+    name: "Voice edit",
+    folder: crate::voice_edit::FOLDER,
+    model_file: crate::voice_edit::MODEL_FILE,
+    context: 4096,
+    // The chat template, so `/v1/chat/completions` formats Granite's turns.
+    extra: &["--jinja"],
+    running: Mutex::new(None),
+};
+
+/// llama-server, installed with Local Cleanup Files.
+pub fn llama_server(data_dir: &Path) -> Option<PathBuf> {
+    let server = data_dir.join(FOLDER).join("llama").join(SERVER_EXE);
+    server.is_file().then_some(server)
+}
 
 /// llama-server and the model, if both are installed under `data_dir`.
 pub fn installed(data_dir: &Path) -> Option<(PathBuf, PathBuf)> {
-    let folder = data_dir.join(FOLDER);
-    let server = folder.join("llama").join(SERVER_EXE);
-    let model = folder.join(MODEL_FILE);
-    (server.is_file() && model.is_file()).then_some((server, model))
+    CLEANUP.installed(data_dir)
 }
 
 /// The running server's port and key, or the hand-started server's port.
 pub fn endpoint() -> Endpoint {
-    let mut running = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(server) = running.as_mut() {
-        match server.child.try_wait() {
-            Ok(None) => {
-                return Endpoint {
-                    port: server.port,
-                    key: Some(server.key.clone()),
-                }
-            }
-            Ok(Some(status)) => warn!("Local cleanup server exited ({status})"),
-            Err(error) => warn!("Local cleanup server state unknown ({error})"),
-        }
-        *running = None;
-    }
-    Endpoint {
+    CLEANUP.endpoint().unwrap_or(Endpoint {
         port: MANUAL_PORT,
         key: None,
-    }
+    })
 }
 
 /// Starts the server if it is installed and not running. `Ok(false)` means
 /// it is not installed.
 pub fn start(data_dir: &Path) -> Result<bool, String> {
-    let Some((server, model)) = installed(data_dir) else {
+    let started = CLEANUP.start(data_dir)?;
+    if !started {
         info!(
             "Local cleanup: no llama.cpp or model in {FOLDER}/; using a server on 127.0.0.1:{MANUAL_PORT} if one runs"
         );
-        return Ok(false);
-    };
-    let mut running = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(current) = running.as_mut() {
-        if matches!(current.child.try_wait(), Ok(None)) {
-            return Ok(true);
-        }
     }
-    let port = free_port().map_err(|e| format!("no free loopback port: {e}"))?;
-    let key = new_key();
-    let mut command = Command::new(&server);
-    command
-        .arg("-m")
-        .arg(&model)
-        .args(["--host", "127.0.0.1", "--port", &port.to_string()])
-        .args(["-c", "2048", "--temp", "0", "-np", "1"])
-        .args(["--no-webui", "--no-slots", "--offline", "--log-disable"])
-        .env("LLAMA_API_KEY", &key)
-        .current_dir(server.parent().unwrap_or(data_dir))
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        command.creation_flags(CREATE_NO_WINDOW);
-    }
-    let mut child = command
-        .spawn()
-        .map_err(|e| format!("could not start llama-server: {e}"))?;
-    #[cfg(windows)]
-    let job = match job::Job::killing_on_close(&child) {
-        Ok(job) => job,
-        Err(error) => {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(format!("could not tie llama-server to the app: {error}"));
-        }
-    };
-    info!("Local cleanup server started on 127.0.0.1:{port}");
-    *running = Some(Running {
-        child,
-        port,
-        key,
-        #[cfg(windows)]
-        _job: job,
-    });
-    Ok(true)
+    Ok(started)
 }
 
-/// Stops the server if the app started one.
+/// Stops the cleanup server if the app started one.
 pub fn stop() {
-    let taken = RUNNING.lock().unwrap_or_else(|e| e.into_inner()).take();
-    if let Some(mut server) = taken {
-        let _ = server.child.kill();
-        let _ = server.child.wait();
-        info!("Local cleanup server stopped");
+    CLEANUP.stop();
+}
+
+/// Stops every server the app started (when the app quits).
+pub fn stop_all() {
+    CLEANUP.stop();
+    EDIT.stop();
+}
+
+impl Server {
+    /// llama-server and this server's model, if both are installed.
+    pub fn installed(&self, data_dir: &Path) -> Option<(PathBuf, PathBuf)> {
+        let model = data_dir.join(self.folder).join(self.model_file);
+        llama_server(data_dir)
+            .filter(|_| model.is_file())
+            .map(|server| (server, model))
+    }
+
+    /// The port and key of this server while it runs.
+    pub fn endpoint(&self) -> Option<Endpoint> {
+        let mut running = self.running.lock().unwrap_or_else(|e| e.into_inner());
+        let server = running.as_mut()?;
+        match server.child.try_wait() {
+            Ok(None) => {
+                return Some(Endpoint {
+                    port: server.port,
+                    key: Some(server.key.clone()),
+                })
+            }
+            Ok(Some(status)) => warn!("{} server exited ({status})", self.name),
+            Err(error) => warn!("{} server state unknown ({error})", self.name),
+        }
+        *running = None;
+        None
+    }
+
+    /// Starts the server if it is installed and not running. `Ok(false)`
+    /// means it is not installed.
+    pub fn start(&self, data_dir: &Path) -> Result<bool, String> {
+        let Some((server, model)) = self.installed(data_dir) else {
+            return Ok(false);
+        };
+        let mut running = self.running.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(current) = running.as_mut() {
+            if matches!(current.child.try_wait(), Ok(None)) {
+                return Ok(true);
+            }
+        }
+        let port = free_port().map_err(|e| format!("no free loopback port: {e}"))?;
+        let key = new_key();
+        let mut command = Command::new(&server);
+        command
+            .arg("-m")
+            .arg(&model)
+            .args(["--host", "127.0.0.1", "--port", &port.to_string()])
+            .args(["-c", &self.context.to_string(), "--temp", "0", "-np", "1"])
+            .args(["--no-webui", "--no-slots", "--offline", "--log-disable"])
+            .args(self.extra)
+            .env("LLAMA_API_KEY", &key)
+            .current_dir(server.parent().unwrap_or(data_dir))
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            command.creation_flags(CREATE_NO_WINDOW);
+        }
+        let mut child = command
+            .spawn()
+            .map_err(|e| format!("could not start llama-server: {e}"))?;
+        #[cfg(windows)]
+        let job = match job::Job::killing_on_close(&child) {
+            Ok(job) => job,
+            Err(error) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(format!("could not tie llama-server to the app: {error}"));
+            }
+        };
+        info!("{} server started on 127.0.0.1:{port}", self.name);
+        *running = Some(Running {
+            child,
+            port,
+            key,
+            #[cfg(windows)]
+            _job: job,
+        });
+        Ok(true)
+    }
+
+    /// Stops the server if the app started one.
+    pub fn stop(&self) {
+        let taken = self
+            .running
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take();
+        if let Some(mut server) = taken {
+            let _ = server.child.kill();
+            let _ = server.child.wait();
+            info!("{} server stopped", self.name);
+        }
+    }
+
+    /// Waits until this server answers `/health`, up to `limit`.
+    pub async fn wait_ready(&self, limit: Duration) -> bool {
+        match self.endpoint() {
+            Some(Endpoint { port, .. }) => health_within(port, limit).await,
+            None => false,
+        }
     }
 }
 
@@ -163,9 +251,12 @@ pub fn sync(app: &tauri::AppHandle) {
     }
 }
 
-/// Waits until the server answers `/health`, up to `limit`.
+/// Waits until the cleanup server answers `/health`, up to `limit`.
 pub async fn wait_ready(limit: Duration) -> bool {
-    let Endpoint { port, .. } = endpoint();
+    health_within(endpoint().port, limit).await
+}
+
+async fn health_within(port: u16, limit: Duration) -> bool {
     let Ok(client) = reqwest::Client::builder()
         .timeout(Duration::from_millis(500))
         .no_proxy()
@@ -278,6 +369,28 @@ mod tests {
                 key: None
             }
         );
+    }
+
+    #[test]
+    fn the_edit_server_needs_llama_and_its_model() {
+        let dir = std::env::temp_dir().join(format!("vw-edit-server-{}", new_key()));
+        std::fs::create_dir_all(dir.join(crate::voice_edit::FOLDER)).unwrap();
+        std::fs::write(
+            dir.join(crate::voice_edit::FOLDER)
+                .join(crate::voice_edit::MODEL_FILE),
+            b"x",
+        )
+        .unwrap();
+        // The model alone is not enough: llama.cpp comes with Local Cleanup Files.
+        assert_eq!(EDIT.installed(&dir), None);
+        assert_eq!(EDIT.start(&dir), Ok(false));
+        assert_eq!(EDIT.endpoint(), None);
+        std::fs::create_dir_all(dir.join(FOLDER).join("llama")).unwrap();
+        std::fs::write(dir.join(FOLDER).join("llama").join(SERVER_EXE), b"x").unwrap();
+        assert!(EDIT.installed(&dir).is_some());
+        // Cleanup's own model is still missing.
+        assert_eq!(installed(&dir), None);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

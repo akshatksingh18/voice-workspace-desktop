@@ -100,8 +100,9 @@ source-linked review is `voice-workspace-research.md` in the lab repository's Gi
 - Diarization: streaming Sortformer through transcribe-cpp (no new crate) is the measured choice on
   synthetic calls (lab performance.md); Sherpa-onnx stays the fallback if real calls disagree.
   Its GGUF is under the NVIDIA Open Model License (commercial use and redistribution with the
-  licence and notice; the app fetches both beside it). Review each further model's licence and
-  access conditions, as well as library code, before the app downloads it.
+  licence and notice; the app fetches both beside it). The voice edit's Granite 4.0 H Micro GGUF
+  is Apache-2.0 (its repositories ship no licence file, so none is fetched). Review each further
+  model's licence and access conditions, as well as library code, before the app downloads it.
 
 ## Proposed module seams
 
