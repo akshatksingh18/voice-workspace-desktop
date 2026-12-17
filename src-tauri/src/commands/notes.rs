@@ -1,9 +1,10 @@
 use crate::actions::{note_source, NOTE_BINDING};
 use crate::managers::audio::AudioRecordingManager;
 use crate::managers::notes::{
-    export_file_name, Note, NoteDictation, NoteFilter, NotePage, NoteSave, NotesStore,
+    export_file_name, Note, NoteDictation, NoteFilter, NotePage, NoteSave, NotesStore, Removed,
     EXPORT_FOLDER,
 };
+use crate::settings::KeepFor;
 use crate::TranscriptionCoordinator;
 use std::sync::Arc;
 use tauri::{AppHandle, State};
@@ -13,6 +14,47 @@ type Notes<'a> = State<'a, Arc<NotesStore>>;
 
 fn message(e: anyhow::Error) -> String {
     format!("{e:#}")
+}
+
+/// Deletes what the "keep for" settings no longer keep. Logs counts only.
+pub fn apply_retention(app: &AppHandle, notes: &NotesStore) -> anyhow::Result<()> {
+    let settings = crate::settings::get_settings(app);
+    let removed = notes.apply_retention(
+        crate::managers::notes::now_ms(),
+        settings.meeting_retention.days(),
+        settings.note_retention.days(),
+        settings.note_trash_retention.days(),
+    )?;
+    if removed != Removed::default() {
+        log::info!(
+            "Retention: deleted {} meeting(s), moved {} note(s) to the trash, deleted {} from the trash",
+            removed.meetings,
+            removed.notes_trashed,
+            removed.notes_deleted
+        );
+    }
+    Ok(())
+}
+
+/// Sets how long meetings (`target` "meetings"), notes ("notes") or the notes
+/// trash ("trash") are kept, and applies it at once.
+#[tauri::command]
+#[specta::specta]
+pub async fn update_content_retention(
+    app: AppHandle,
+    notes: Notes<'_>,
+    target: String,
+    keep: KeepFor,
+) -> Result<(), String> {
+    let mut settings = crate::settings::get_settings(&app);
+    match target.as_str() {
+        "meetings" => settings.meeting_retention = keep,
+        "notes" => settings.note_retention = keep,
+        "trash" => settings.note_trash_retention = keep,
+        _ => return Err(format!("Unknown retention target: {target}")),
+    }
+    crate::settings::write_settings(&app, settings);
+    apply_retention(&app, &notes).map_err(message)
 }
 
 #[tauri::command]

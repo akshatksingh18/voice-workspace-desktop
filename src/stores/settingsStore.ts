@@ -14,7 +14,7 @@ import type {
   AppStyles,
   AppStyleApp,
 } from "@/bindings";
-import { commands } from "@/bindings";
+import { commands, type KeepFor } from "@/bindings";
 import { toast } from "sonner";
 
 interface SettingsStore {
@@ -130,6 +130,12 @@ const settingUpdaters: {
     ),
   recording_retention_period: (value) =>
     commands.updateRecordingRetentionPeriod(value as string),
+  meeting_retention: (value) =>
+    commands.updateContentRetention("meetings", value as KeepFor),
+  note_retention: (value) =>
+    commands.updateContentRetention("notes", value as KeepFor),
+  note_trash_retention: (value) =>
+    commands.updateContentRetention("trash", value as KeepFor),
   translate_to_english: async (value) => {
     const result = await commands.changeTranslateToEnglishSetting(
       value as boolean,

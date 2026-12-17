@@ -1228,6 +1228,18 @@ async updateRecordingRetentionPeriod(period: string) : Promise<Result<null, stri
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Sets how long meetings (`target` "meetings"), notes ("notes") or the notes
+ * trash ("trash") are kept, and applies it at once.
+ */
+async updateContentRetention(target: string, keep: KeepFor) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_content_retention", { target, keep }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async createNote(title: string, body: string, tags: string[]) : Promise<Result<Note, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("create_note", { title, body, tags }) };
@@ -1560,7 +1572,19 @@ local_cleanup_enabled?: boolean;
  * speaker moves to a new point (`audio_toolkit/paragraphs.rs`). Off by
  * default; only line breaks are added.
  */
-structured_paragraphs_enabled?: boolean; roman_hinglish_enabled?: boolean; preload_model?: boolean; prefer_batch_transcription?: boolean; early_chunk_recognition?: boolean;
+structured_paragraphs_enabled?: boolean; 
+/**
+ * Finished meetings older than this are deleted.
+ */
+meeting_retention?: KeepFor; 
+/**
+ * Notes unchanged for this long go to the trash.
+ */
+note_retention?: KeepFor; 
+/**
+ * Notes in the trash this long are deleted for good.
+ */
+note_trash_retention?: KeepFor; roman_hinglish_enabled?: boolean; preload_model?: boolean; prefer_batch_transcription?: boolean; early_chunk_recognition?: boolean;
 /**
  * Meetings tell the voices in "Others" apart once the speaker model is
  * downloaded; this switch turns that off.
@@ -1916,6 +1940,11 @@ export type RecordingPhase =
  * The session was cancelled.
  */
 "cancelled"
+/**
+ * How long notes, meetings or the notes trash are kept. Forever is the
+ * default; the shorter choices delete on the app's start and when changed.
+ */
+export type KeepFor = "forever" | "year1" | "days90" | "days30" | "days7"
 export type RecordingRetentionPeriod = "never" | "preserve_limit" | "days_3" | "weeks_2" | "months_3"
 export type RecordingStateEvent = { phase: RecordingPhase;
 /**

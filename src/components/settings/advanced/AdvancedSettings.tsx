@@ -29,6 +29,7 @@ import { CleanupPresetSetting } from "../CleanupPresetSetting";
 import { TechnicalFormatting } from "../TechnicalFormatting";
 import { SpokenCorrections } from "../SpokenCorrections";
 import { StructuredParagraphs } from "../StructuredParagraphs";
+import { ContentRetention } from "../ContentRetention";
 import { VadBackendSelector } from "../VadBackendSelector";
 
 export const AdvancedSettings: React.FC = () => {
@@ -71,6 +72,12 @@ export const AdvancedSettings: React.FC = () => {
           descriptionMode="tooltip"
           grouped={true}
         />
+      </SettingsGroup>
+
+      <SettingsGroup title={t("settings.advanced.groups.notesAndMeetings")}>
+        <ContentRetention target="meetings" grouped={true} />
+        <ContentRetention target="notes" grouped={true} />
+        <ContentRetention target="trash" grouped={true} />
       </SettingsGroup>
 
       {experimentalEnabled && (

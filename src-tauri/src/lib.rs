@@ -11,6 +11,8 @@ pub mod cli;
 mod clipboard;
 mod commands;
 mod edit_check;
+#[cfg(test)]
+mod egress_check;
 pub mod engine_supervisor;
 mod helpers;
 mod input;
@@ -222,13 +224,20 @@ fn initialize_core_logic(app_handle: &AppHandle) {
             .expect("Failed to find the app data directory")
             .join("notes.db"),
     ));
-    // Meetings a crash left open end at their last block.
+    // Meetings a crash left open end at their last block; then the "keep
+    // for" settings delete what they no longer keep.
     {
         let notes = notes_store.clone();
-        std::thread::spawn(move || match notes.close_unfinished_meetings() {
-            Ok(0) => {}
-            Ok(closed) => log::info!("Closed {closed} unfinished meeting(s)"),
-            Err(e) => log::warn!("Could not close unfinished meetings: {e:#}"),
+        let app = app_handle.clone();
+        std::thread::spawn(move || {
+            match notes.close_unfinished_meetings() {
+                Ok(0) => {}
+                Ok(closed) => log::info!("Closed {closed} unfinished meeting(s)"),
+                Err(e) => log::warn!("Could not close unfinished meetings: {e:#}"),
+            }
+            if let Err(e) = commands::notes::apply_retention(&app, &notes) {
+                log::warn!("Could not apply the notes and meetings retention: {e:#}");
+            }
         });
     }
 
@@ -863,6 +872,7 @@ pub fn run(cli_args: CliArgs) {
             commands::history::transcribe_file,
             commands::history::update_history_limit,
             commands::history::update_recording_retention_period,
+            commands::notes::update_content_retention,
             commands::notes::create_note,
             commands::notes::get_note,
             commands::notes::save_note,

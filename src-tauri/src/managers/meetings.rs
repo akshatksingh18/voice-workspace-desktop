@@ -449,6 +449,35 @@ mod tests {
     }
 
     #[test]
+    fn retention_deletes_only_finished_meetings_older_than_its_days() {
+        let store = store();
+        let day = 24 * 60 * 60 * 1000;
+        let done = store.start_meeting("Done", &[Source::Mic], "").unwrap();
+        store
+            .save_block(done.id, &block(1, Source::Mic, "you", "Hello", 0))
+            .unwrap();
+        store.end_meeting(done.id, &[]).unwrap();
+        let running = store.start_meeting("Running", &[Source::Mic], "").unwrap();
+        let now = now_ms() + 100 * day;
+        assert_eq!(
+            store
+                .apply_retention(now, Some(365), None, None)
+                .unwrap()
+                .meetings,
+            0
+        );
+        assert_eq!(
+            store
+                .apply_retention(now, Some(90), None, None)
+                .unwrap()
+                .meetings,
+            1
+        );
+        assert!(store.meeting_transcript(done.id).is_err());
+        assert!(store.meeting_transcript(running.id).is_ok());
+    }
+
+    #[test]
     fn naming_a_speaker_applies_to_the_whole_meeting_only() {
         let store = store();
         let first = store.start_meeting("Standup", &[Source::Mic], "").unwrap();

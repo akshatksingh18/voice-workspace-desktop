@@ -292,6 +292,36 @@ pub enum RecordingRetentionPeriod {
     Months3,
 }
 
+/// How long notes, meetings or the notes trash are kept. Forever is the
+/// default; the shorter choices delete on the app's start and when changed.
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Type, Default)]
+pub enum KeepFor {
+    #[default]
+    #[serde(rename = "forever")]
+    Forever,
+    #[serde(rename = "year1")]
+    Year1,
+    #[serde(rename = "days90")]
+    Days90,
+    #[serde(rename = "days30")]
+    Days30,
+    #[serde(rename = "days7")]
+    Days7,
+}
+
+impl KeepFor {
+    /// The days kept, or `None` for forever.
+    pub fn days(self) -> Option<i64> {
+        match self {
+            KeepFor::Forever => None,
+            KeepFor::Year1 => Some(365),
+            KeepFor::Days90 => Some(90),
+            KeepFor::Days30 => Some(30),
+            KeepFor::Days7 => Some(7),
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Type)]
 #[serde(rename_all = "snake_case")]
 pub enum KeyboardImplementation {
@@ -609,6 +639,15 @@ pub struct AppSettings {
     /// default; only line breaks are added.
     #[serde(default)]
     pub structured_paragraphs_enabled: bool,
+    /// Finished meetings older than this are deleted.
+    #[serde(default)]
+    pub meeting_retention: KeepFor,
+    /// Notes unchanged for this long go to the trash.
+    #[serde(default)]
+    pub note_retention: KeepFor,
+    /// Notes in the trash this long are deleted for good.
+    #[serde(default)]
+    pub note_trash_retention: KeepFor,
     /// Meetings tell the voices in "Others" apart once the speaker model is
     /// downloaded; this switch turns that off.
     #[serde(default = "default_meeting_speakers_enabled")]
@@ -1164,6 +1203,9 @@ pub fn get_default_settings() -> AppSettings {
         spoken_corrections_enabled: true,
         local_cleanup_enabled: false,
         structured_paragraphs_enabled: false,
+        meeting_retention: KeepFor::Forever,
+        note_retention: KeepFor::Forever,
+        note_trash_retention: KeepFor::Forever,
         meeting_speakers_enabled: default_meeting_speakers_enabled(),
         custom_filler_words: None,
         chinese_script: default_chinese_script(),
@@ -1207,11 +1249,17 @@ impl AppSettings {
 }
 
 /// Startup entry point. Same load-or-create/salvage/migrate behavior as
-/// `get_settings`; kept as a named alias for call-site clarity, plus a
-/// one-time debug dump of the loaded settings.
+/// `get_settings`; kept as a named alias for call-site clarity. The settings
+/// themselves are not logged: custom words, snippets, replacements and
+/// prompts are the user's own text.
 pub fn load_or_create_app_settings(app: &AppHandle) -> AppSettings {
     let settings = get_settings(app);
-    debug!("Loaded settings: {:?}", settings);
+    debug!(
+        "Loaded settings ({} custom words, {} snippets, {} word replacements)",
+        settings.custom_words.len(),
+        settings.snippets.len(),
+        settings.word_replacements.len()
+    );
     settings
 }
 

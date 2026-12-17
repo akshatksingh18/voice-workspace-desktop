@@ -141,6 +141,14 @@ pub struct NoteDictation {
     pub created_at: i64,
 }
 
+/// What one retention pass removed (counts only; no text is logged).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Removed {
+    pub meetings: usize,
+    pub notes_trashed: usize,
+    pub notes_deleted: usize,
+}
+
 /// The only writer to `notes.db`.
 pub struct NotesStore {
     db_path: PathBuf,
@@ -168,6 +176,9 @@ impl NotesStore {
     fn open(path: &Path) -> Result<Connection> {
         let mut conn = Connection::open(path)?;
         conn.pragma_update(None, "foreign_keys", true)?;
+        // Deleted notes and meetings are overwritten in the file, not only
+        // unlinked, so their text cannot be read back from free pages.
+        conn.pragma_update(None, "secure_delete", true)?;
         Migrations::new(MIGRATIONS.to_vec()).to_latest(&mut conn)?;
         Ok(conn)
     }
@@ -402,6 +413,45 @@ impl NotesStore {
         })
     }
 
+    /// Applies the "keep for" settings at `now`: finished meetings that ended
+    /// more than `meetings` days ago are deleted, notes unchanged for `notes`
+    /// days go to the trash, and notes in the trash for `trash` days are
+    /// deleted for good. `None` keeps them forever.
+    pub fn apply_retention(
+        &self,
+        now: i64,
+        meetings: Option<i64>,
+        notes: Option<i64>,
+        trash: Option<i64>,
+    ) -> Result<Removed> {
+        let before = |days: i64| now - days * 24 * 60 * 60 * 1000;
+        self.with(|conn| {
+            let tx = conn.transaction()?;
+            let mut removed = Removed::default();
+            if let Some(days) = trash {
+                removed.notes_deleted = tx.execute(
+                    "DELETE FROM notes WHERE deleted_at IS NOT NULL AND deleted_at < ?1",
+                    [before(days)],
+                )?;
+            }
+            if let Some(days) = notes {
+                removed.notes_trashed = tx.execute(
+                    "UPDATE notes SET deleted_at = ?2, revision = revision + 1
+                     WHERE deleted_at IS NULL AND updated_at < ?1",
+                    params![before(days), now],
+                )?;
+            }
+            if let Some(days) = meetings {
+                removed.meetings = tx.execute(
+                    "DELETE FROM meetings WHERE ended_at IS NOT NULL AND ended_at < ?1",
+                    [before(days)],
+                )?;
+            }
+            tx.commit()?;
+            Ok(removed)
+        })
+    }
+
     /// Writes the note as Markdown. The file is complete or untouched.
     pub fn export_markdown(&self, id: i64, path: &Path) -> Result<()> {
         let note = self.get(id)?;
@@ -468,7 +518,7 @@ fn unique_file_name(name: &str, used: &mut HashSet<String>) -> String {
     candidate
 }
 
-pub(super) fn now_ms() -> i64 {
+pub(crate) fn now_ms() -> i64 {
     Utc::now().timestamp_millis()
 }
 
@@ -626,6 +676,44 @@ mod tests {
 
     fn store() -> NotesStore {
         NotesStore::new(PathBuf::from(":memory:"))
+    }
+
+    #[test]
+    fn retention_trashes_old_notes_and_empties_an_old_trash() {
+        let store = store();
+        let day = 24 * 60 * 60 * 1000;
+        let old = store.create("Old", "kept long ago", &[]).unwrap();
+        let fresh = store.create("Fresh", "today", &[]).unwrap();
+        let binned = store.create("Binned", "", &[]).unwrap();
+        store.trash(binned.id).unwrap();
+        let now = now_ms() + 40 * day;
+        store
+            .with(|conn| {
+                conn.execute(
+                    "UPDATE notes SET updated_at = ?2 WHERE id = ?1",
+                    params![fresh.id, now],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+        // Keep forever changes nothing.
+        assert_eq!(
+            store.apply_retention(now, None, None, None).unwrap(),
+            Removed::default()
+        );
+        let removed = store
+            .apply_retention(now, None, Some(30), Some(30))
+            .unwrap();
+        assert_eq!(removed.notes_deleted, 1);
+        assert_eq!(removed.notes_trashed, 1);
+        assert!(store.get(binned.id).is_err());
+        assert!(store.get(old.id).unwrap().deleted_at.is_some());
+        assert!(store.get(fresh.id).unwrap().deleted_at.is_none());
+        // The note just trashed stays in the trash until its own time is up.
+        let again = store
+            .apply_retention(now, None, Some(30), Some(30))
+            .unwrap();
+        assert_eq!(again, Removed::default());
     }
 
     fn tags(list: &[&str]) -> Vec<String> {

@@ -471,6 +471,34 @@
     "lockedWhileTranscribing": "You can switch models once History finishes transcribing."
   },
   "settings": {
+    "retention": {
+      "options": {
+        "forever": "Keep forever",
+        "year1": "1 year",
+        "days90": "90 days",
+        "days30": "30 days",
+        "days7": "7 days"
+      },
+      "confirm": "Delete older ones",
+      "meetings": {
+        "title": "Keep Meetings",
+        "description": "Finished meetings older than this are deleted with their transcript and speaker names, now and each time the app starts. A meeting in progress is never deleted. Deleted text is overwritten on disk.",
+        "confirmTitle": "Keep meetings for {{period}}?",
+        "confirmBody": "Finished meetings older than this are deleted now and each time the app starts. This can't be undone; export any you want to keep first."
+      },
+      "notes": {
+        "title": "Keep Notes",
+        "description": "Notes not changed for this long move to the trash, now and each time the app starts. You can restore them from the trash until it is emptied.",
+        "confirmTitle": "Keep notes for {{period}}?",
+        "confirmBody": "Notes not changed for this long move to the trash now and each time the app starts. You can restore them from the trash."
+      },
+      "trash": {
+        "title": "Empty Notes Trash",
+        "description": "Notes in the trash this long are deleted for good, now and each time the app starts. Deleted text is overwritten on disk.",
+        "confirmTitle": "Delete notes in the trash after {{period}}?",
+        "confirmBody": "Notes that have been in the trash this long are deleted now and each time the app starts. This can't be undone."
+      }
+    },
     "voiceWorkspace": {
       "title": "Voice Workspace (experimental)",
       "preferBatch": {
@@ -640,6 +668,7 @@
         "output": "Output",
         "transcription": "Transcription",
         "history": "History",
+        "notesAndMeetings": "Notes and meetings",
         "experimental": "Experimental"
       },
       "experimentalToggle": {
