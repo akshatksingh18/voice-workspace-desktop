@@ -54,7 +54,7 @@ Experimental until he tests it live. Iteration 97 was polish; Iteration 98 close
 rejected. All of it shipped in v0.13.0 (`5ef52fdf`). Iteration 99 fixed the echo the v0.13.0
 meeting check found (passed on speakers), released in v0.13.1 (`e563bfcc`), installed on the
 ARM64 laptop. Iteration 100 closed Akshat's gap list (safeguards, privacy, security review,
-release provenance), released in v0.13.2, not installed.
+release provenance), released in v0.13.2 and installed on the ARM64 laptop.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
 ## Completed iterations
@@ -414,8 +414,8 @@ Waiting on Akshat: his first live meeting test and voice edit test.
      `security.md` (`b0966a3b`); build provenance on release zips and About's Check for updates
      (`32d018cd`). CI green after a format and allowlist fix. A bench copy of the v0.13.2 build
      loaded every page, played History audio and checked for updates with no CSP violation or
-     error. Released in v0.13.2 (`c62ae247`; both zips' provenance verifies); not installed or
-     live-tested.
+     error. Released in v0.13.2 (`c62ae247`; both zips' provenance verifies) and installed on the
+     ARM64 laptop; not live-tested.
 
 ## Backlog
 
