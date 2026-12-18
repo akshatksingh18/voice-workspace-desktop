@@ -76,8 +76,8 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
       live check of each.
 - [ ] Selected-text voice edit (Experimental; v0.13.0; features.md): preview card,
       Enter/Esc, a changed-window check and a number/name/negation check of the answer are built;
-      next is Akshat's live test (v0.13.1 is installed on the ARM64 laptop; the check is not
-      released yet).
+      next is Akshat's live test (the check is in v0.13.2, released but not installed; the ARM64
+      laptop runs v0.13.1).
 - [ ] Bounded opt-in correction learning: a History edit offers its fixes as Word Replacements, added
       only by a click (v0.13.0; features.md); next is a live check.
 - [ ] Wispr Flow-style Snippets, per-app Styles and the no-sound warning (v0.13.0;
@@ -94,10 +94,10 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
       local-only vault list beside the history entry (a workspace `.claude` change, outside this
       repo; Akshat approved it, but the workspace hook blocks this repo's sessions from making it).
 - [ ] Keep-for settings, secure delete, count-only logs, the egress test, the CSP and the
-      security review are built ([security.md](security.md)); next is checking the CSP and History
-      playback in a real build, then the open findings there (API keys in the OS keychain needs a
-      new crate and Akshat's OK).
-- [ ] Releases carry GitHub build provenance and About has Check for updates; Authenticode
+      security review are in v0.13.2 ([security.md](security.md)); a bench copy of its build
+      loaded every page and played History audio with no CSP violation. Next are the open findings
+      there (API keys in the OS keychain needs a new crate and Akshat's OK).
+- [ ] Releases carry GitHub build provenance (v0.13.2's zips verify) and About has Check for updates; Authenticode
       signing needs a paid certificate and an automatic updater a new crate and a signing secret,
       each Akshat's decision. Sustained meeting soak tests and a recovery exercise are open.
 
