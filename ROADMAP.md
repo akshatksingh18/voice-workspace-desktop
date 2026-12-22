@@ -55,7 +55,7 @@ rejected. All of it shipped in v0.13.0 (`5ef52fdf`). Iteration 99 fixed the echo
 meeting check found (passed on speakers), released in v0.13.1 (`e563bfcc`), installed on the
 ARM64 laptop. Iteration 100 closed Akshat's gap list (safeguards, privacy, security review,
 release provenance), released in v0.13.2 and installed on the ARM64 laptop. Iteration 101 tested
-that release and fixed the two problems it found; both fixes are pushed, not released.
+that release and fixed the two problems it found, released in v0.13.3 and installed there.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
 ## Completed iterations
@@ -423,6 +423,8 @@ Waiting on Akshat: his first live meeting test and voice edit test.
      against 18/24 without it; it now lets go what the speaker took back or repeated
      (`28db1a63`): 18/24, and the fix changed no clean text (the lab's performance.md). Keep-for settings,
      their start-up run, _Use the original text instead_ and Paragraphs passed in a bench copy.
+     Released in v0.13.3 (`89f86d08`; both zips' provenance verifies) and installed on the ARM64
+     laptop; not live-tested.
 
 ## Backlog
 
