@@ -35,7 +35,7 @@ attacker who already runs code as the user (they can read the app's files direct
 | Clipboard | Text the app pastes is excluded from Windows clipboard history and cloud clipboard                                                                                                     | `paste_tx/windows.rs`                      |
 | Deletion  | `notes.db` and `history.db` use SQLite `secure_delete`, and the notes and meetings search index FTS5 `secure-delete`, so deleted text is overwritten                                   | `managers/notes.rs`, `managers/history.rs` |
 | Retention | Keep Meetings, Keep Notes and Empty Notes Trash (default Keep forever) delete on start and when changed, after a confirmation                                                          | notes and meetings store tests             |
-| Meaning   | Cleanup and voice-edit answers that change a number, drop a name or flip a "not" are not used (cleanup) or flagged (voice edit)                                                        | `edit_check.rs` tests                      |
+| Meaning   | Cleanup and voice-edit answers that change a number, drop a name or flip a "not" are not used (cleanup, unless the speaker took it back or repeated it) or flagged (voice edit)        | `edit_check.rs` tests                      |
 
 ## Open findings
 

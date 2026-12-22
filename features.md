@@ -256,7 +256,9 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   line breaks change, and email layout wins. `cleanupPreset.test.ts` covers the mapping.
 - **Cleanup safeguards (since v0.13.2; CI-tested, not live-tested):** a Local Cleanup or AI cleanup answer that
   changes a number, drops a name or adds or removes a "not" is not used; the app's own text is
-  pasted (`edit_check::keeps_meaning`). AI cleanup requests time out after 20 s (5 s to connect)
+  pasted (`edit_check::keeps_meaning`). After v0.13.2 it lets go what the speaker took back or
+  repeated: a number or name with a correction word and its replacement right after it ("five,
+  actually, seven"; "Mark, or rather, Lisa"), and a phrase said twice; v0.13.2 refuses those too. AI cleanup requests time out after 20 s (5 s to connect)
   and keep the app's text. _Use the original text instead_ in History also undoes a cleanup.
 - **Spoken corrections** (`audio_toolkit/spoken_repair.rs`, Settings → Advanced → Transcription;
   English only; opt-in in v0.12.4, on for new installs since v0.13.0; not live-tested). v0.12.4

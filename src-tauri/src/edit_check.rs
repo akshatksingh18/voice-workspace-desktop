@@ -5,7 +5,8 @@
 //! `scripts/tone-check/`). For a voice edit the checks only warn: the preview
 //! card shows them, and with no card the edit goes to the clipboard instead of
 //! being pasted. Cleanup has no instruction, so any check keeps the app's own
-//! text ([`keeps_meaning`]).
+//! text, unless what went missing is what the speaker took back or said twice
+//! ([`keeps_meaning`]).
 
 use std::collections::HashSet;
 
@@ -148,9 +149,184 @@ pub fn check(before: &str, instruction: &str, after: &str) -> Vec<EditCheck> {
 }
 
 /// Whether a cleanup with no instruction (Local Cleanup, AI cleanup) kept
-/// every number, name and "not" of `before`.
+/// every number, name and "not" of `before`. What the speaker replaced ("at 7,
+/// sorry, at 6") or repeated ("I don't, um, I don't") may go; nothing may be
+/// added.
 pub fn keeps_meaning(before: &str, after: &str) -> bool {
-    check(before, "", after).is_empty()
+    let mut lost = HashSet::new();
+    for found in check(before, "", after) {
+        match found {
+            EditCheck::Numbers { added, .. } if !added.is_empty() => return false,
+            EditCheck::Numbers { lost: numbers, .. } => lost.extend(numbers),
+            EditCheck::Names { lost: names } => {
+                lost.extend(names.iter().map(|name| name.to_lowercase()));
+            }
+            EditCheck::Negation => {}
+        }
+    }
+    if lost.is_empty() && negations(before) == negations(after) {
+        return true;
+    }
+
+    let (was, now) = (tokens(before), tokens(after));
+    let kept = kept_tokens(&was, &now);
+    let mut dropped_nots = 0;
+    for (i, token) in was.iter().enumerate().filter(|&(i, _)| !kept[i]) {
+        let negation = token.kind == Kind::Negation;
+        if !negation && !lost.contains(&token.key) {
+            continue;
+        }
+        if !is_repeat(&was, &kept, i)
+            && !is_replaced(&was, &kept, i)
+            && !(negation && is_correction_no(&was, &kept, i))
+        {
+            return false;
+        }
+        dropped_nots += usize::from(negation);
+    }
+    negations(before) == negations(after) + dropped_nots
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Kind {
+    Number,
+    Name,
+    Negation,
+    Other,
+}
+
+/// A word or number, as it is compared: "five" is "5" and "Priya" is "priya".
+struct Token {
+    key: String,
+    kind: Kind,
+}
+
+static TOKEN: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"\d(?:[\d,.:]*\d)?|[\p{L}\p{N}][\p{L}\p{N}'’-]*").unwrap());
+
+/// Spoken words that take back what was said just before them.
+const CORRECTION_CUES: [&[&str]; 9] = [
+    &["no"],
+    &["sorry"],
+    &["wait"],
+    &["actually"],
+    &["rather"],
+    &["oops"],
+    &["i", "mean"],
+    &["make", "that"],
+    &["scratch", "that"],
+];
+const FILLERS: [&str; 6] = ["um", "uh", "er", "erm", "ah", "hmm"];
+/// How many words after a cue its replacement may come.
+const REPLACEMENT_WITHIN: usize = 8;
+
+fn tokens(text: &str) -> Vec<Token> {
+    let names: HashSet<String> = names(text).iter().map(|n| n.to_lowercase()).collect();
+    TOKEN
+        .find_iter(text)
+        .map(|m| {
+            let lower = m.as_str().to_lowercase().replace('’', "'");
+            if lower.starts_with(|c: char| c.is_ascii_digit()) {
+                return Token {
+                    key: lower.replace(',', ""),
+                    kind: Kind::Number,
+                };
+            }
+            if let Some(value) = NUMBER_WORDS.iter().position(|w| *w == lower) {
+                return Token {
+                    key: value.to_string(),
+                    kind: Kind::Number,
+                };
+            }
+            let kind = if NEGATIONS.contains(&lower.as_str()) || lower.ends_with("n't") {
+                Kind::Negation
+            } else if names.contains(&lower) {
+                Kind::Name
+            } else {
+                Kind::Other
+            };
+            Token { key: lower, kind }
+        })
+        .collect()
+}
+
+/// Which words of `was` are still in `now`, in order (the longest common
+/// subsequence; of words said twice, the first is the kept one).
+fn kept_tokens(was: &[Token], now: &[Token]) -> Vec<bool> {
+    let mut common = vec![vec![0_u32; now.len() + 1]; was.len() + 1];
+    for i in (0..was.len()).rev() {
+        for j in (0..now.len()).rev() {
+            common[i][j] = if was[i].key == now[j].key {
+                common[i + 1][j + 1] + 1
+            } else {
+                common[i + 1][j].max(common[i][j + 1])
+            };
+        }
+    }
+    let mut kept = vec![false; was.len()];
+    let (mut i, mut j) = (0, 0);
+    while i < was.len() && j < now.len() {
+        if was[i].key == now[j].key {
+            kept[i] = true;
+            i += 1;
+            j += 1;
+        } else if common[i + 1][j] >= common[i][j + 1] {
+            i += 1;
+        } else {
+            j += 1;
+        }
+    }
+    kept
+}
+
+/// The unbroken run of dropped words around the dropped word `i`.
+fn dropped_run(kept: &[bool], i: usize) -> (usize, usize) {
+    let start = (0..i).rev().take_while(|&k| !kept[k]).last().unwrap_or(i);
+    let end = (i..kept.len()).take_while(|&k| !kept[k]).count() + i;
+    (start, end)
+}
+
+/// The dropped run says again, word for word, what was kept just before it.
+fn is_repeat(was: &[Token], kept: &[bool], i: usize) -> bool {
+    let (start, end) = dropped_run(kept, i);
+    let spoken = |range: std::ops::Range<usize>| -> Vec<&str> {
+        let keys = range.map(|k| was[k].key.as_str());
+        keys.filter(|key| !FILLERS.contains(key)).collect()
+    };
+    spoken(0..start).ends_with(&spoken(start..end))
+}
+
+/// The number of words of a correction cue at `i`, if one is there.
+fn cue_at(was: &[Token], i: usize) -> Option<usize> {
+    CORRECTION_CUES
+        .iter()
+        .find(|cue| {
+            cue.iter()
+                .enumerate()
+                .all(|(k, word)| was.get(i + k).is_some_and(|token| token.key == *word))
+        })
+        .map(|cue| cue.len())
+}
+
+/// The dropped number or name `i` was taken back: a cue follows it in the
+/// dropped run, and a kept word of the same kind soon after the cue.
+fn is_replaced(was: &[Token], kept: &[bool], i: usize) -> bool {
+    if !matches!(was[i].kind, Kind::Number | Kind::Name) {
+        return false;
+    }
+    let (_, end) = dropped_run(kept, i);
+    let Some((cue, length)) = (i + 1..end).find_map(|k| Some((k, cue_at(was, k)?))) else {
+        return false;
+    };
+    (cue + length..was.len())
+        .take(REPLACEMENT_WITHIN)
+        .any(|k| kept[k] && was[k].kind == was[i].kind)
+}
+
+/// The dropped "no" `i` is itself the cue that took back a number or a name.
+fn is_correction_no(was: &[Token], kept: &[bool], i: usize) -> bool {
+    let (start, _) = dropped_run(kept, i);
+    was[i].key == "no" && (start..i).any(|k| is_replaced(was, kept, k))
 }
 
 fn dedup<'a>(items: impl Iterator<Item = &'a String>) -> Vec<String> {
@@ -186,6 +362,77 @@ mod tests {
             before,
             "I think we should not ship on 5 May."
         ));
+    }
+
+    #[test]
+    fn a_cleanup_may_drop_what_the_speaker_took_back() {
+        for (before, after) in [
+            (
+                "So uh we need five actually we need seven laptops.",
+                "We need seven laptops.",
+            ),
+            (
+                "Um tell Mark or rather tell Lisa that it is ready.",
+                "Tell Lisa that it is ready.",
+            ),
+            (
+                "We we should ship it on Monday uh no on Wednesday I guess.",
+                "We should ship it on Wednesday, I guess.",
+            ),
+            (
+                "The flight lands at 6:30, I mean at 7:15 in the morning.",
+                "The flight lands at 7:15 in the morning.",
+            ),
+            (
+                "Uh ask Priya no wait ask Daniel if the the build is green.",
+                "Ask Daniel if the build is green.",
+            ),
+            (
+                "Um version 2.4 No 2.5 is the one with the fix.",
+                "Version 2.5 is the one with the fix.",
+            ),
+        ] {
+            assert!(keeps_meaning(before, after), "{before}");
+        }
+    }
+
+    #[test]
+    fn a_cleanup_may_drop_a_repeated_not_only_once() {
+        let before = "I I don't think um I don't think we should merge this.";
+        assert!(keeps_meaning(before, "I don't think we should merge this."));
+        assert!(!keeps_meaning(before, "I think we should merge this."));
+        assert!(!keeps_meaning(
+            "I don't like it and I don't want it.",
+            "I like it and I don't want it."
+        ));
+    }
+
+    #[test]
+    fn a_number_name_or_not_with_no_replacement_must_stay() {
+        for (before, after) in [
+            // No cue: a list of numbers, not a correction.
+            ("We have 10 12 maybe 15 left.", "We have 10-15 left."),
+            ("We need 5 chairs and 7 desks.", "We need 7 desks."),
+            // A cue word that corrects nothing.
+            (
+                "The 5 people actually need 7 chairs.",
+                "The people need 7 chairs.",
+            ),
+            ("Tell Mark I am sorry for the delay.", "Tell the delay."),
+            (
+                "There is no meeting with Sam.",
+                "There is a meeting with Sam.",
+            ),
+            (
+                "No, we should not ship on Friday.",
+                "We should ship on Friday.",
+            ),
+            // The corrected value itself may not go, nor a new one come in.
+            ("Meet at 7 sorry at 6.", "Meet at 7."),
+            ("Meet at 7 sorry at 6.", "Meet at 8."),
+        ] {
+            assert!(!keeps_meaning(before, after), "{before}");
+        }
     }
 
     #[test]

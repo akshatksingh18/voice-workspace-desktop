@@ -87,7 +87,8 @@ pub async fn clean_up(text: &str) -> Option<String> {
             return None;
         }
     };
-    // The guard, then the meaning check: no number, name or "not" may change.
+    // The guard, then the meaning check: no number, name or "not" may change,
+    // except one the speaker took back or repeated.
     let guarded = answer_from(&reply)
         .and_then(|answer| guard_cleanup(text, answer))
         .filter(|cleaned| crate::edit_check::keeps_meaning(text, cleaned));
