@@ -610,19 +610,7 @@ fn apply_app_style(
         return;
     }
     // Names the user taught the app keep their capital in Very casual.
-    let keep: Vec<String> = settings
-        .custom_words
-        .iter()
-        .map(String::as_str)
-        .chain(
-            settings
-                .word_replacements
-                .iter()
-                .map(|rule| rule.to.as_str()),
-        )
-        .flat_map(str::split_whitespace)
-        .map(str::to_string)
-        .collect();
+    let keep = crate::app_style::taught_names(settings);
     let styled = crate::app_style::apply_style(&processed.final_text, style, &keep);
     if styled != processed.final_text {
         info!("Style: {:?} for {}", style, kind.label());
@@ -697,6 +685,9 @@ impl ShortcutAction for TranscribeAction {
         let plan_started = Instant::now();
         let settings = get_settings(app);
         let is_always_on = settings.always_on_microphone;
+        if !self.to_note && !self.voice_edit {
+            crate::cursor_text::warm_up(&settings);
+        }
 
         let selected_model_info = app
             .state::<Arc<ModelManager>>()
@@ -1160,6 +1151,12 @@ impl ShortcutAction for TranscribeAction {
 
                                         // Kept to copy if the paste fails.
                                         let paste_text = final_text.clone();
+                                        // Only the paste fits the cursor; History and a
+                                        // copy keep the text as its own sentence.
+                                        let final_text = crate::cursor_text::fit_for_paste(
+                                            &get_settings(&ah_clone),
+                                            final_text,
+                                        );
                                         let outcome =
                                             match utils::paste(final_text, ah_clone.clone()) {
                                                 Ok(()) => {

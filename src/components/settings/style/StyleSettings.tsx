@@ -34,6 +34,60 @@ export const normalizeAppName = (name: string) => {
     .slice(0, MAX_APP_NAME);
 };
 
+/** Fitting a paste to the text at the cursor, and the apps it never reads. */
+const CursorTextGroup: React.FC = () => {
+  const { t } = useTranslation();
+  const { getSetting, updateSetting, isUpdating } = useSettings();
+  const supported = useOsType() === "windows";
+  const saved = (getSetting("cursor_text_excluded_apps") ?? []).join(", ");
+  const [draft, setDraft] = useState<string | null>(null);
+
+  const saveExcluded = () => {
+    if (draft === null) return;
+    const names = draft.split(",").map(normalizeAppName).filter(Boolean);
+    setDraft(null);
+    if (names.join(", ") !== saved)
+      updateSetting("cursor_text_excluded_apps", [...new Set(names)]);
+  };
+
+  return (
+    <SettingsGroup>
+      <ToggleSwitch
+        checked={getSetting("fit_cursor_text_enabled") ?? true}
+        onChange={(next) => updateSetting("fit_cursor_text_enabled", next)}
+        isUpdating={isUpdating("fit_cursor_text_enabled")}
+        disabled={!supported}
+        label={t("style.cursor.toggle")}
+        description={
+          supported
+            ? t("style.cursor.description")
+            : t("style.cursor.unsupported")
+        }
+        descriptionMode="inline"
+        grouped
+      />
+      {supported && (
+        <label className="flex flex-wrap items-center gap-2 px-4 py-3 text-sm">
+          <span>{t("style.cursor.excluded")}</span>
+          <Input
+            type="text"
+            className="min-w-56 flex-1"
+            value={draft ?? saved}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={saveExcluded}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") saveExcluded();
+            }}
+            placeholder={t("style.cursor.excludedPlaceholder")}
+            variant="compact"
+            maxLength={2000}
+          />
+        </label>
+      )}
+    </SettingsGroup>
+  );
+};
+
 /**
  * Wispr Flow-style Styles: the app in front when dictation stops picks a kind
  * (personal messages, work messages, email or other), and each kind has its
@@ -98,6 +152,7 @@ export const StyleSettings: React.FC = () => {
           grouped
         />
       </SettingsGroup>
+      <CursorTextGroup />
       <SettingsGroup
         title={t("style.own.title")}
         description={t("style.own.description")}

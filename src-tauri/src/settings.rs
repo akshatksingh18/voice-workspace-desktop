@@ -561,6 +561,13 @@ pub struct AppSettings {
     /// Apps and sites the user assigned to a kind; checked before the built-in lists.
     #[serde(default)]
     pub app_style_apps: Vec<AppStyleApp>,
+    /// Fit each paste to the text around the cursor (Windows only; read on
+    /// this computer, never saved).
+    #[serde(default = "default_fit_cursor_text")]
+    pub fit_cursor_text_enabled: bool,
+    /// Apps whose text is never read for that, by executable name.
+    #[serde(default)]
+    pub cursor_text_excluded_apps: Vec<String>,
     #[serde(default)]
     pub model_unload_timeout: ModelUnloadTimeout,
     #[serde(default = "default_word_correction_threshold")]
@@ -767,6 +774,10 @@ fn default_chinese_script() -> ChineseScript {
 
 fn default_debug_mode() -> bool {
     false
+}
+
+fn default_fit_cursor_text() -> bool {
+    true
 }
 
 fn default_log_level() -> LogLevel {
@@ -1170,6 +1181,8 @@ pub fn get_default_settings() -> AppSettings {
         app_styles_enabled: false,
         app_styles: AppStyles::default(),
         app_style_apps: Vec::new(),
+        fit_cursor_text_enabled: default_fit_cursor_text(),
+        cursor_text_excluded_apps: Vec::new(),
         model_unload_timeout: ModelUnloadTimeout::default(),
         word_correction_threshold: default_word_correction_threshold(),
         history_limit: default_history_limit(),

@@ -919,6 +919,23 @@ pub fn update_app_style_apps(
     Ok(saved)
 }
 
+/// Turns fitting a paste to the text at the cursor on or off and saves the
+/// apps it never reads, cleaned; returns the saved list.
+#[tauri::command]
+#[specta::specta]
+pub fn update_cursor_text_setting(
+    app: AppHandle,
+    enabled: bool,
+    excluded_apps: Vec<String>,
+) -> Result<Vec<String>, String> {
+    let mut settings = settings::get_settings(&app);
+    settings.fit_cursor_text_enabled = enabled;
+    settings.cursor_text_excluded_apps = crate::cursor_text::clean_excluded_apps(excluded_apps);
+    let saved = settings.cursor_text_excluded_apps.clone();
+    settings::write_settings(&app, settings);
+    Ok(saved)
+}
+
 /// The kind a program from History is sorted into now (the user's own
 /// apps first), and whether it is a browser, whose kind follows the site.
 #[derive(serde::Serialize, specta::Type, Debug, Clone)]

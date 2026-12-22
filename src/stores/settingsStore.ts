@@ -178,6 +178,17 @@ const settingUpdaters: {
       useSettingsStore.getState().settings?.app_styles_enabled ?? false,
       value as AppStyles,
     ),
+  // One command saves both here too.
+  fit_cursor_text_enabled: (value) =>
+    commands.updateCursorTextSetting(
+      value as boolean,
+      useSettingsStore.getState().settings?.cursor_text_excluded_apps ?? [],
+    ),
+  cursor_text_excluded_apps: (value) =>
+    commands.updateCursorTextSetting(
+      useSettingsStore.getState().settings?.fit_cursor_text_enabled ?? true,
+      value as string[],
+    ),
   word_correction_threshold: (value) =>
     commands.changeWordCorrectionThresholdSetting(value as number),
   paste_delay_ms: (value) =>

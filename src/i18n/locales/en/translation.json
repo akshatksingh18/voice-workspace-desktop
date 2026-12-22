@@ -1337,6 +1337,13 @@
     "dismiss": "Dismiss"
   },
   "style": {
+    "cursor": {
+      "toggle": "Fit the text at the cursor",
+      "description": "Continues your sentence in lowercase, adds a missing space and leaves out a period in the middle of a sentence. Reads a few words around the cursor just before pasting, on this computer only; they are never saved. Password boxes, terminals and password managers are never read.",
+      "unsupported": "Works on Windows for now.",
+      "excluded": "Never read these apps",
+      "excludedPlaceholder": "Program names, separated by commas"
+    },
     "intro": "Write the way you would in each app. When dictation stops, the app in front decides the style: casual for chats, formal for email, or whatever you pick below. Pasting into anything else uses Other apps.",
     "toggle": "Match the style to the app",
     "toggleDescription": "Reads which app is in front, on this computer only, to pick the style. History keeps the program's name with each dictation (never the window title); nothing is logged or leaves this computer. Notes and Snippets are always written as is.",

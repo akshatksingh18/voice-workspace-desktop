@@ -260,7 +260,7 @@ fn site_kind(parts: &[String]) -> AppKind {
 }
 
 /// Words never lowercased at a sentence start: "I" and its contractions.
-fn keeps_capital(word: &str, keep: &[String]) -> bool {
+pub fn keeps_capital(word: &str, keep: &[String]) -> bool {
     let bare: String = word
         .chars()
         .filter(|c| c.is_alphanumeric() || *c == '\'' || *c == '’')
@@ -304,7 +304,7 @@ fn lowercase_sentence_starts(text: &str, keep: &[String]) -> String {
 
 /// Drops one final period, keeping an ellipsis and abbreviations such as
 /// "p.m." whose other dots show the period belongs to the word.
-fn drop_final_period(text: &str) -> String {
+pub fn without_final_period(text: &str) -> String {
     let trimmed = text.trim_end();
     let Some(body) = trimmed.strip_suffix('.') else {
         return text.to_string();
@@ -316,15 +316,33 @@ fn drop_final_period(text: &str) -> String {
     body.to_string()
 }
 
+/// Words the user taught the app (Custom Words and replacement targets),
+/// which keep their capital wherever they stand.
+pub fn taught_names(settings: &crate::settings::AppSettings) -> Vec<String> {
+    settings
+        .custom_words
+        .iter()
+        .map(String::as_str)
+        .chain(
+            settings
+                .word_replacements
+                .iter()
+                .map(|rule| rule.to.as_str()),
+        )
+        .flat_map(str::split_whitespace)
+        .map(str::to_string)
+        .collect()
+}
+
 /// Applies a style to finished dictation text. `keep` lists words that keep
 /// their capital at a sentence start (Custom Words and replacement targets).
 pub fn apply_style(text: &str, style: DictationStyle, keep: &[String]) -> String {
     match style {
         DictationStyle::Formal => text.to_string(),
-        DictationStyle::Casual => drop_final_period(text),
-        DictationStyle::VeryCasual => drop_final_period(&lowercase_sentence_starts(text, keep)),
+        DictationStyle::Casual => without_final_period(text),
+        DictationStyle::VeryCasual => without_final_period(&lowercase_sentence_starts(text, keep)),
         DictationStyle::Excited => {
-            let dropped = drop_final_period(text);
+            let dropped = without_final_period(text);
             if dropped.len() < text.trim_end().len() {
                 format!("{dropped}!")
             } else {

@@ -237,6 +237,11 @@ const installBackend = (options: { spoken: string[] }) => {
         ? { kind: "work", browser: false }
         : { kind: "other", browser: name.toLowerCase() === "chrome" };
     },
+    update_cursor_text_setting: ({ enabled, excludedApps }) => {
+      settings.fit_cursor_text_enabled = enabled;
+      settings.cursor_text_excluded_apps = excludedApps;
+      return excludedApps;
+    },
     update_app_style_apps: ({ apps }) => {
       settings.app_style_apps = apps;
       return apps;
@@ -553,6 +558,31 @@ test.describe("Everyday screens", () => {
       personal.getByRole("radio", { name: /Very casual/ }),
     ).toHaveAttribute("aria-checked", "true");
     await shot(page, "style");
+  });
+
+  test("fitting the text at the cursor can be turned off or limited", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await goTo(page, "Style");
+    const stored = () =>
+      page.evaluate(() => {
+        const s = (window as any).backend.settings;
+        return [s.fit_cursor_text_enabled, s.cursor_text_excluded_apps];
+      });
+    const toggle = page.getByRole("checkbox", {
+      name: "Fit the text at the cursor",
+    });
+    // On by default, also for settings saved before it existed.
+    await expect(toggle).toBeChecked();
+    const excluded = page.getByLabel("Never read these apps");
+    await excluded.fill("C:\\Apps\\Bank.exe, Notion,, notion");
+    await excluded.press("Enter");
+    await expect.poll(stored).toEqual([true, ["bank", "notion"]]);
+    await expect(excluded).toHaveValue("bank, notion");
+    await shot(page, "style-cursor");
+    await toggle.dispatchEvent("click");
+    await expect.poll(stored).toEqual([false, ["bank", "notion"]]);
   });
 
   test("your own apps and sites can be put into a kind", async ({ page }) => {

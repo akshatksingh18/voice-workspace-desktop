@@ -10,6 +10,7 @@ mod chinese_script;
 pub mod cli;
 mod clipboard;
 mod commands;
+mod cursor_text;
 mod edit_check;
 #[cfg(test)]
 mod egress_check;
@@ -773,6 +774,7 @@ pub fn run(cli_args: CliArgs) {
             shortcut::update_snippets,
             shortcut::update_app_styles,
             shortcut::update_app_style_apps,
+            shortcut::update_cursor_text_setting,
             shortcut::program_style_kind,
             shortcut::suspend_all_bindings,
             shortcut::resume_all_bindings,
