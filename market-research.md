@@ -83,13 +83,57 @@ Cleanup change "meant to tighten formatting", some dictations running on older m
 conservative on corrections, one too aggressive about changing words), and infrastructure strain.
 Fixes: rollback, one current model for everyone, broader regression benchmarks and A/B tests.
 User complaints otherwise: cloud-only privacy (screen context is sent), weak in noisy rooms and on
-laptop microphones, word caps on the free plan, no Linux.
+laptop microphones, word caps on the free plan, a heavy Windows app (Linux since December 16, 2026).
 
 **Lessons for this app.** Over-eager cleanup costs more trust than missing punctuation; keep each
 fix narrow, deterministic and tested against prose that must stay, keep the raw words in History,
 and run the fixture benchmark before each release.
 
+## Wispr Flow against this app
+
+From Wispr's help pages and this app's code, December 2026. "Has it" means built and checked in CI
+or on a bench copy; almost none of it is accepted with live speech (todo.md G1), so this compares
+features, not quality.
+
+| Area               | Wispr Flow                                                                                                                       | This app                                                                                                                |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Text at the cursor | Reads it to match capitals, spacing and punctuation (on the device even with Context Awareness off) and to spell on-screen names | Missing: every dictation is written as a fresh sentence                                                                 |
+| Learning           | Learns words from corrections made in other apps                                                                                 | From History edits only, on a click                                                                                     |
+| Cleanup            | On for every dictation, by level, with undo                                                                                      | Rules always; the local model is off by default until tested live; undo in History                                      |
+| Voice commands     | Edits a selection, or writes new text at the cursor when nothing is selected                                                     | Edits a selection, with a preview; with no selection it says "Select some text first"                                   |
+| Saved rewrites     | Transforms: Polish, Prompt Engineer and own prompts, each with a shortcut                                                        | Missing                                                                                                                 |
+| Microphones        | Ranked list, lid-closed switch, no-sound warning                                                                                 | One choice plus the system default, no-sound warning                                                                    |
+| Shortcuts          | Four per action, mouse buttons, double-tap hands-free                                                                            | One per action, hold or tap for hands-free; the key library reports mouse buttons, recording one as a shortcut untested |
+| Coding             | File tagging and variable names from the editor                                                                                  | Spoken cases, flags, operators and file names; nothing read from the editor                                             |
+| Chat apps          | Drops the final period by itself                                                                                                 | Built as a Style, but every kind starts as Formal                                                                       |
+| Meetings           | Detects calls, calendar, full second pass after the call, summaries, questions, folders                                          | Started by hand; live transcript only (no summaries by Akshat's choice); no second pass                                 |
+| Platforms          | Mac, Windows, Linux, iPhone, iPad, Android, with sync                                                                            | Windows tested; Mac and Linux only built                                                                                |
+| Languages          | 100+                                                                                                                             | English                                                                                                                 |
+| Privacy and cost   | Cloud only; free tier with a weekly cap, Pro $15 a month                                                                         | Everything on the device, works offline, free, no cap                                                                   |
+
+Limits Wispr documents: 20 minutes per dictation, no text context in Google Docs on Windows, no
+context in banking apps, password fields skipped, and no direct paste into WSL or remote windows.
+
 ## Competitors
+
+What others do that neither Wispr nor this app does as well (vendor pages, December 2026):
+
+- **OpenWhispr** (the closest rival: open source, local, Windows) learns words from corrections by
+  watching the pasted field through Windows UI Automation, so reading text after a paste is
+  possible locally. It pastes into the app where the recording started, detects calls, and trained
+  its own local models: Ribbon 1 (speech, 509 MB, 25 languages) and Text Edit (cleanup, 0.8B, 2B
+  and 4B GGUF). Their license is AGPL-3.0; not measured here.
+- **Aqua Voice**: "send it" ends a dictation and submits it; Screenshot pen (circle something, the
+  picture is pasted after the words); a microphone blacklist; 122 ms microphone start on Windows.
+- **Superwhisper**: the text from Cohere is formatted while speaking, so it is ready at the stop;
+  double-tap shortcuts; imports from four rivals. On Windows ARM it runs only Parakeet locally.
+- **Spokenly**: modes switched by a spoken trigger word; when no text box is focused the text stays
+  on screen to copy or drag; dictated text kept out of clipboard history.
+- **VoiceTypr**: "undo that" removes the last sentence and "send" submits.
+- **Handy** (upstream, 0.10.3): warns when the window in front runs as administrator, where a paste
+  is blocked. This app does not.
+- **Windows Fluid Dictation** (Voice Access): free, on-device cleanup on Copilot+ PCs. The baseline
+  a local app has to beat.
 
 | App                          | Platforms              | Speech                                                                 | Cleanup                                | Notable                                                                          |
 | ---------------------------- | ---------------------- | ---------------------------------------------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------- |
@@ -252,7 +296,11 @@ its loopback port; the app also gives it a random API key.
 
 ## Sources
 
-Wispr: wisprflow.ai/post/technical-challenges, wisprflow.ai/whats-new (the changelog),
+Comparison pass: docs.wisprflow.ai (Context Awareness, Transforms, Command Mode, hands-free,
+shortcuts, dictionary, external audio devices, terminals, IDEs, Notetaker pages), openwhispr.com/changelog,
+aquavoice.com/changelog, superwhisper.com/changelog and its Windows page, spokenly.app/changelog,
+voicetypr.com, github.com/cjpais/Handy/releases, support.microsoft.com (Fluid dictation), digitaltrends.com
+(Wispr feedback, July 2026), Hugging Face OpenWhispr. Wispr: wisprflow.ai/post/technical-challenges, wisprflow.ai/whats-new (the changelog),
 wisprflow.ai/research/voice-arena (Dictation Bench, Nov 2026), docs.wisprflow.ai (Smart Formatting &
 Backtrack; Teach Flow your words with the dictionary; Transcription suddenly got worse; How do I
 bulk import dictionary items and snippets), 9to5mac.com (Canto-2, Nov 2026), wisprflow.ai/features

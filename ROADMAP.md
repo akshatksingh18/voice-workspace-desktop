@@ -467,10 +467,39 @@ Waiting on Akshat: his first live meeting test and voice edit test.
    decides whether its speed outweighs Parakeet's Custom Words boost and the few formatting
    clips. Parakeet TDT v2 and Canary 1B v2 (ONNX) stay behind it.
 
-**Other:**
+**Catching up with Wispr Flow (proposed, ranked; Akshat picks; comparison in market-research.md):**
 
-- Dictionary import from a CSV of words or `misspelling,correction` pairs (Wispr's bulk-import
-  format), for people switching apps; Superwhisper imports from four rivals.
+Before all of it: the G1 live test with Local Cleanup on. It costs no building and shows which
+gaps matter in real use.
+
+1. **Fit the text at the cursor.** Read the text around the cursor through Windows UI Automation
+   (the `windows` crate already in use, so likely only a new feature flag) to continue a sentence in
+   lowercase, add or skip the space, and leave out a final period mid-sentence; pass it to Local
+   Cleanup's `before:` key. On the device, never logged or saved, never from password fields, with
+   a switch and a list of excluded apps. First a probe: which of Akshat's apps expose the text and
+   how fast. Needs Akshat's yes to reading text in other apps.
+2. **Learn from fixes made in other apps.** With item 1's reader, compare the pasted span a little
+   later and offer "Add … to Custom Words" on a click; nothing is learned silently.
+3. **Voice Edit without a selection, and saved rewrites.** Write new text at the cursor from an
+   instruction, and give own prompts ("make this a clear AI prompt", "turn into a list") a shortcut
+   each. Always previewed, since Granite sometimes changes meaning. The new screen needs a mockup.
+4. **Everyday reliability.** A ranked microphone list with fallback; a warning when the window in
+   front runs as administrator; paste into the app where the dictation started; spoken "send it"
+   (off by default); a check that mouse buttons can be recorded as shortcuts.
+5. **Lab test of OpenWhispr's local models** (Text Edit 0.8B and 2B against Spokenly Cleanup 1,
+   Ribbon 1 against Parakeet). AGPL-3.0: measure first, then decide whether a separate download is
+   acceptable.
+6. **Meetings.** Offer to start when a call begins (never automatic), and re-transcribe the
+   whole call afterwards for a better transcript; meeting audio is not kept today, so that needs a
+   retention choice. Only after a real call has been tested (G2/G3).
+7. **Smaller:** on-screen names as one-dictation Custom Words (after item 1); dictionary import from
+   a CSV of words or `misspelling,correction` pairs (Wispr's bulk-import format); website rules by
+   URL rather than tab title; file tagging in Cursor and VS Code chats.
+
+Left out on purpose: cloud sync, calendar and app connectors, leaderboards and pets, 100+
+languages, and meeting summaries or questions (N2, unless Akshat reopens them).
+
+**Other:**
 
 - **Phone (Wispr Flow's iPhone keyboard).** Wispr's keyboard now records by itself once Full
   Access is on and its app has the microphone permission (it began by hopping to its app for each
@@ -478,12 +507,11 @@ Waiting on Akshat: his first live meeting test and voice edit test.
   plus a keyboard extension with an on-device English model, sideloaded like the other iPhone
   apps; whether a model fits a keyboard's memory limit has to be measured first. A separate
   project and plan, started only once Akshat decides it, after the laptop app passes G1.
-- Website rules by URL rather than tab title (Wispr reads the page address).
 
 ## Rejected ideas
 
-- Silent auto-learning from edits in other apps: the app cannot read text after it pastes, and
-  learning without a click breaks the opt-in rule.
+- Silent auto-learning from edits in other apps: learning without a click
+  breaks the opt-in rule. (Offering a word on a click is item 2 of the catch-up list.)
 - A separate misheard-form list for Custom Words (Sarvam's `sounds_like`): a History edit already
   offers the exact Word Replacement ("Quinn" → "Qwen") beside "Add to Custom Words".
 - Tone by kind through a local model (Wispr's Styles rewrite): Granite changed or padded about
