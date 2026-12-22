@@ -10,7 +10,10 @@ Dictation audio and text, History, notes, meetings (transcripts and speaker name
 snippets and prompts, and AI-provider keys. All of it stays on this computer: speech is recognized
 locally, and the only outside connections are downloads the user clicks for and the opt-in AI
 cleanup providers (Experimental, off by default, the user's own key). About's Check for updates
-asks GitHub for the latest version only when clicked and downloads nothing.
+asks GitHub for the latest version only when clicked and downloads nothing. On Windows, Microsoft's
+WebView2 runtime, which draws the window, also keeps its own connection to Microsoft; the app does
+not make it and cannot see what it carries. The v0.13.2 bench run's network log had only the app's
+own addresses in it, and turning off WebView2's background networking did not stop the connection.
 
 Threats in scope: a web page or file content reaching the app's web view (script injection), text
 leaking into logs or crash reports, a hidden network call, deleted text that can still be read from
@@ -30,7 +33,7 @@ attacker who already runs code as the user (they can read the app's files direct
 | Files     | The fs plugin may read only the app's data folder; exports go only where the user picks                                                                                                | `capabilities/default.json`                |
 | Logs      | Dictated text is `[REDACTED]` in release logs; settings are logged as counts only; cleanup and edit checks log counts                                                                  | source audit                               |
 | Clipboard | Text the app pastes is excluded from Windows clipboard history and cloud clipboard                                                                                                     | `paste_tx/windows.rs`                      |
-| Deletion  | `notes.db` and `history.db` use SQLite `secure_delete`, so deleted text is overwritten                                                                                                 | `managers/notes.rs`, `managers/history.rs` |
+| Deletion  | `notes.db` and `history.db` use SQLite `secure_delete`, and the notes and meetings search index FTS5 `secure-delete`, so deleted text is overwritten                                   | `managers/notes.rs`, `managers/history.rs` |
 | Retention | Keep Meetings, Keep Notes and Empty Notes Trash (default Keep forever) delete on start and when changed, after a confirmation                                                          | notes and meetings store tests             |
 | Meaning   | Cleanup and voice-edit answers that change a number, drop a name or flip a "not" are not used (cleanup) or flagged (voice edit)                                                        | `edit_check.rs` tests                      |
 

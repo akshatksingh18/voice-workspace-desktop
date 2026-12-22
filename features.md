@@ -539,7 +539,9 @@ In v0.11.0 and later, live-tested: personal notes (N1) and their page.
 - **Keeping and deleting (since v0.13.2; CI-tested, not live-tested):** Advanced → Notes and meetings sets
   _Keep meetings_, _Keep notes_ (older notes go to Trash) and _Empty Notes Trash_ to Keep
   forever (the default), 1 year, 90, 30 or 7 days. Choosing a shorter period asks first; it is
-  applied then and at each start. `notes.db` and `history.db` use SQLite `secure_delete`.
+  applied then and at each start. `notes.db` and `history.db` use SQLite `secure_delete`,
+  and the notes and meetings search index drops deleted words too (after v0.13.2; the first open also
+  clears what earlier versions left there).
   [security.md](security.md) owns the other privacy controls (logs, egress test, CSP).
 
 - **Page** (`src/components/notes/`), in the sidebar after History: a list with search, tags and

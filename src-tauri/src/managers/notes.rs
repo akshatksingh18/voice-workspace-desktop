@@ -180,6 +180,7 @@ impl NotesStore {
         // unlinked, so their text cannot be read back from free pages.
         conn.pragma_update(None, "secure_delete", true)?;
         Migrations::new(MIGRATIONS.to_vec()).to_latest(&mut conn)?;
+        forget_deleted_words(&mut conn)?;
         Ok(conn)
     }
 
@@ -670,6 +671,40 @@ pub fn export_file_name(title: &str) -> String {
     format!("{stem}.md")
 }
 
+/// The full-text search tables of notes and meetings.
+const SEARCH_TABLES: [&str; 3] = ["notes_fts", "meetings_fts", "meeting_blocks_fts"];
+
+/// Makes the search tables drop the words of deleted text. FTS5 otherwise only
+/// marks them as deleted, whatever `secure_delete` says, so they stay readable
+/// in the file. The setting is stored in the file; the first time, a rebuild
+/// also clears what earlier versions left. Not a migration, so an older app
+/// version can still open the database.
+fn forget_deleted_words(conn: &mut Connection) -> Result<()> {
+    for table in SEARCH_TABLES {
+        let set: bool = conn.query_row(
+            &format!(
+                "SELECT EXISTS (SELECT 1 FROM {table}_config WHERE k = 'secure-delete' AND v = 1)"
+            ),
+            [],
+            |row| row.get(0),
+        )?;
+        if set {
+            continue;
+        }
+        let tx = conn.transaction()?;
+        tx.execute(
+            &format!("INSERT INTO {table}({table}, rank) VALUES ('secure-delete', 1)"),
+            [],
+        )?;
+        tx.execute(
+            &format!("INSERT INTO {table}({table}) VALUES ('rebuild')"),
+            [],
+        )?;
+        tx.commit()?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -807,6 +842,64 @@ mod tests {
         );
         assert_eq!(note.tags, ["work"]);
         assert_eq!(note.revision, 1);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Which of `words` can be read in the database file, in any case.
+    fn readable(path: &Path, words: &[&'static str]) -> Vec<&'static str> {
+        let bytes = fs::read(path).unwrap().to_ascii_lowercase();
+        let found = |word: &str| {
+            bytes
+                .windows(word.len())
+                .any(|part| part == word.as_bytes())
+        };
+        words.iter().copied().filter(|word| found(word)).collect()
+    }
+
+    #[test]
+    fn deleted_and_replaced_words_cannot_be_read_in_the_file() {
+        let dir = temp_dir("forget");
+        let path = dir.join("notes.db");
+        let store = NotesStore::new(path.clone());
+        let gone = store.create("Zyxquorvath", "grommelspith", &[]).unwrap();
+        let kept = store.create("Kept", "brindlewexo", &[]).unwrap();
+        let meeting = store.start_meeting("Plimbratoo", &[], "").unwrap();
+        let words = ["zyxquorvath", "grommelspith", "brindlewexo", "plimbratoo"];
+        assert_eq!(readable(&path, &words), words);
+
+        store.trash(gone.id).unwrap();
+        store.delete_forever(gone.id).unwrap();
+        store
+            .save(kept.id, kept.revision, "Kept", "fenquilar", &[])
+            .unwrap();
+        store.delete_meeting(meeting.id).unwrap();
+        assert!(readable(&path, &words).is_empty());
+        assert_eq!(readable(&path, &["fenquilar"]), ["fenquilar"]);
+        assert_eq!(search(&store, "fenquilar").len(), 1);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn words_an_earlier_version_left_in_the_search_index_are_cleared() {
+        let dir = temp_dir("forget-old");
+        let path = dir.join("notes.db");
+        let mut conn = Connection::open(&path).unwrap();
+        conn.pragma_update(None, "secure_delete", true).unwrap();
+        Migrations::new(MIGRATIONS.to_vec())
+            .to_latest(&mut conn)
+            .unwrap();
+        conn.execute_batch(
+            "INSERT INTO notes (title, body, created_at, updated_at)
+             VALUES ('Old', 'grommelspith', 1, 1), ('Kept', 'fenquilar', 1, 1);
+             DELETE FROM notes WHERE title = 'Old';",
+        )
+        .unwrap();
+        drop(conn);
+        assert_eq!(readable(&path, &["grommelspith"]), ["grommelspith"]);
+
+        let store = NotesStore::new(path.clone());
+        assert_eq!(search(&store, "fenquilar").len(), 1);
+        assert!(readable(&path, &["grommelspith"]).is_empty());
         fs::remove_dir_all(dir).unwrap();
     }
 
