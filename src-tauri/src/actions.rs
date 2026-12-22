@@ -503,6 +503,7 @@ pub(crate) async fn process_transcription_output(
     app: &AppHandle,
     transcription: &str,
     post_process: bool,
+    at_cursor: bool,
 ) -> Result<ProcessedTranscription, String> {
     let settings = get_settings(app);
     let mut final_text = transcription.to_string();
@@ -519,7 +520,12 @@ pub(crate) async fn process_transcription_output(
     // Local cleanup runs on every dictation the gate calls messy; the
     // post-processing shortcut's own model takes its place there.
     if settings.local_cleanup_enabled && !post_process && !settings.roman_hinglish_enabled {
-        if let Some(cleaned) = crate::local_cleanup::clean_up(&final_text).await {
+        let before = || {
+            at_cursor
+                .then(|| crate::cursor_text::line_before(&settings))
+                .flatten()
+        };
+        if let Some(cleaned) = crate::local_cleanup::clean_up(&final_text, before).await {
             final_text = cleaned;
         }
     }
@@ -1031,7 +1037,12 @@ impl ShortcutAction for TranscribeAction {
                             }
                             let conversion_time = Instant::now();
                             let Some(processed_result) = complete_unless_cancelled(
-                                process_transcription_output(&ah, &transcription, post_process),
+                                process_transcription_output(
+                                    &ah,
+                                    &transcription,
+                                    post_process,
+                                    !to_note,
+                                ),
                                 || rm.was_cancelled_since(cancel_generation),
                             )
                             .await

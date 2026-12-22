@@ -112,6 +112,18 @@ pub fn warm_up(settings: &AppSettings) {
     }
 }
 
+/// The cursor's line up to the cursor, for Local Cleanup.
+pub fn line_before(settings: &AppSettings) -> Option<String> {
+    last_line(&read(settings)?.before)
+}
+
+fn last_line(before: &str) -> Option<String> {
+    let line = before.rsplit(is_break).next()?;
+    let line: String = line.chars().filter(|c| !is_invisible(*c)).collect();
+    let line = line.trim();
+    (!line.is_empty()).then(|| line.to_string())
+}
+
 /// The dictation as it should be pasted at the cursor.
 pub fn fit_for_paste(settings: &AppSettings, text: String) -> String {
     // A snippet is written exactly as saved.
@@ -275,6 +287,16 @@ fn fit(text: &str, around: &CursorText, keep: &[String], space_follows: bool) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cleanup_gets_only_the_cursors_line() {
+        assert_eq!(
+            last_line("Hi Priya,\r\nI think we should "),
+            Some("I think we should".to_string())
+        );
+        assert_eq!(last_line("Hi Priya,\n \u{200b}"), None);
+        assert_eq!(last_line(""), None);
+    }
 
     fn at(before: &str, after: &str, text: &str) -> String {
         let around = CursorText {

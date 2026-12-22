@@ -648,7 +648,8 @@ fn run_headless_transcription(app: &AppHandle, args: &CliArgs) -> i32 {
             std::time::Duration::from_secs(30),
         ));
         let t = Instant::now();
-        if let Some(cleaned) = tauri::async_runtime::block_on(crate::local_cleanup::clean_up(&text))
+        if let Some(cleaned) =
+            tauri::async_runtime::block_on(crate::local_cleanup::clean_up(&text, || None))
         {
             text = cleaned;
         }

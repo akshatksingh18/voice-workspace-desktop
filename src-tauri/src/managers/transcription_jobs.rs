@@ -311,6 +311,7 @@ impl TranscriptionJobManager {
             &self.app,
             &text,
             entry.post_process_requested,
+            false,
         ))
         .map_err(anyhow::Error::msg)?;
         // Post-processing can take a while; a cancel during it still wins.
