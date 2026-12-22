@@ -256,7 +256,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   line breaks change, and email layout wins. `cleanupPreset.test.ts` covers the mapping.
 - **Cleanup safeguards (since v0.13.2; CI-tested, not live-tested):** a Local Cleanup or AI cleanup answer that
   changes a number, drops a name or adds or removes a "not" is not used; the app's own text is
-  pasted (`edit_check::keeps_meaning`). After v0.13.2 it lets go what the speaker took back or
+  pasted (`edit_check::keeps_meaning`). Since v0.13.3 it lets go what the speaker took back or
   repeated: a number or name with a correction word and its replacement right after it ("five,
   actually, seven"; "Mark, or rather, Lisa"), and a phrase said twice; v0.13.2 refuses those too. AI cleanup requests time out after 20 s (5 s to connect)
   and keep the app's text. _Use the original text instead_ in History also undoes a cleanup.
@@ -542,7 +542,7 @@ In v0.11.0 and later, live-tested: personal notes (N1) and their page.
   _Keep meetings_, _Keep notes_ (older notes go to Trash) and _Empty Notes Trash_ to Keep
   forever (the default), 1 year, 90, 30 or 7 days. Choosing a shorter period asks first; it is
   applied then and at each start. `notes.db` and `history.db` use SQLite `secure_delete`,
-  and the notes and meetings search index drops deleted words too (after v0.13.2; the first open also
+  and the notes and meetings search index drops deleted words too (since v0.13.3; the first open also
   clears what earlier versions left there).
   [security.md](security.md) owns the other privacy controls (logs, egress test, CSP).
 
