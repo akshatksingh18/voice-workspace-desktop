@@ -94,8 +94,11 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
       repo; Akshat approved it, but the workspace hook blocks this repo's sessions from making it).
 - [ ] Keep-for settings, secure delete, count-only logs, the egress test, the CSP and the
       security review are in v0.13.2 ([security.md](security.md)); a bench copy of its build
-      loaded every page and played History audio with no CSP violation. Next are the open findings
-      there (API keys in the OS keychain needs a new crate and Akshat's OK).
+      loaded every page and played History audio with no CSP violation, and the keep-for settings,
+      confirmation and start-up run worked on seeded notes and meetings.
+- [ ] Release the two fixes made after v0.13.2 (deleted words in the search index, `c2efbd91`; the
+      meaning check refusing real spoken corrections, `28db1a63`): Akshat's OK. Then the open findings
+      in security.md (API keys in the OS keychain needs a new crate and Akshat's OK).
 - [ ] Releases carry GitHub build provenance (v0.13.2's zips verify) and About has Check for updates; Authenticode
       signing needs a paid certificate and an automatic updater a new crate and a signing secret,
       each Akshat's decision. Sustained meeting soak tests and a recovery exercise are open.

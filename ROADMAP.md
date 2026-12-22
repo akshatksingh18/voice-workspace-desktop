@@ -54,7 +54,8 @@ Experimental until he tests it live. Iteration 97 was polish; Iteration 98 close
 rejected. All of it shipped in v0.13.0 (`5ef52fdf`). Iteration 99 fixed the echo the v0.13.0
 meeting check found (passed on speakers), released in v0.13.1 (`e563bfcc`), installed on the
 ARM64 laptop. Iteration 100 closed Akshat's gap list (safeguards, privacy, security review,
-release provenance), released in v0.13.2 and installed on the ARM64 laptop.
+release provenance), released in v0.13.2 and installed on the ARM64 laptop. Iteration 101 tested
+that release and fixed the two problems it found; both fixes are pushed, not released.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
 ## Completed iterations
@@ -416,6 +417,12 @@ Waiting on Akshat: his first live meeting test and voice edit test.
      loaded every page, played History audio and checked for updates with no CSP violation or
      error. Released in v0.13.2 (`c62ae247`; both zips' provenance verifies) and installed on the
      ARM64 laptop; not live-tested.
+101. **Iteration 101** (testing v0.13.2 without speech): two problems found and fixed, CI green. The
+     search index kept the words of deleted notes and meetings readable in `notes.db`
+     (`c2efbd91`). The meaning check refused real spoken corrections, 4/24 correction clips exact
+     against 18/24 without it; it now lets go what the speaker took back or repeated
+     (`28db1a63`): 18/24, and the fix changed no clean text (the lab's performance.md). Keep-for settings,
+     their start-up run, _Use the original text instead_ and Paragraphs passed in a bench copy.
 
 ## Backlog
 
