@@ -65,18 +65,17 @@ type EditPreview = {
 // The paste shortcut named in the "not pasted" notice.
 const PASTE_KEYS = /mac/i.test(navigator.userAgent) ? "⌘V" : "Ctrl+V";
 
-// Number of reactive bars in the waveform (the simple, smoothed style shared by
-// every overlay form). Mic levels arrive as 16 FFT buckets; we take the first N.
-const WAVE_BARS = 9;
+// The level trace: one tick per moment, the newest at the end, so a pause shows
+// as a flat stretch. The small bar shows the last 24 or so, the open one all.
+const TRACE_TICKS = 72;
+const TRACE_EVERY_MS = 80;
+const NO_TRACE: number[] = Array(TRACE_TICKS).fill(0);
 
 // Only call out a model load in the Live preview once it has run this long.
 // Warm loads finish in well under this (~0.2s on Apple Silicon, ~1.5s on a
 // Windows CPU backend), so the common case never flashes a loading notice while
 // the user is speaking; cold loads can take 40s+.
 const SLOW_MODEL_LOAD_MS = 2000;
-
-// The small pill shows how long it has recorded once a dictation is this long.
-const LONG_RECORDING_S = 30;
 
 const RecordingOverlay: React.FC = () => {
   const { t } = useTranslation();
@@ -97,7 +96,7 @@ const RecordingOverlay: React.FC = () => {
   // Latched per Live session: once the loading notice has opened the panel, keep
   // it open after the load so it doesn't collapse and reopen when text arrives.
   const [loadNoticeShown, setLoadNoticeShown] = useState(false);
-  const [levels, setLevels] = useState<number[]>(Array(WAVE_BARS).fill(0));
+  const [trace, setTrace] = useState<number[]>(NO_TRACE);
   const [streamText, setStreamText] = useState<StreamTextEvent>({
     committed: "",
     tentative: "",
@@ -116,9 +115,10 @@ const RecordingOverlay: React.FC = () => {
   const [overflowing, setOverflowing] = useState(false);
   const [editPreview, setEditPreview] = useState<EditPreview | null>(null);
 
-  const smoothedLevelsRef = useRef<number[]>(Array(16).fill(0));
+  // The loudest level since the last tick, and when that tick was drawn.
+  const tickRef = useRef({ level: 0, at: 0 });
   // Whether any sound has arrived since capture began, and whether the
-  // microphone has stayed silent long enough to say so (Wispr Flow-style).
+  // microphone has stayed silent long enough to say so.
   const heardRef = useRef(false);
   const silenceTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [silent, setSilent] = useState(false);
@@ -142,8 +142,8 @@ const RecordingOverlay: React.FC = () => {
           setSilent(false);
           setCaptureReady(false);
           setElapsed(0);
-          smoothedLevelsRef.current = Array(16).fill(0);
-          setLevels(Array(WAVE_BARS).fill(0));
+          tickRef.current = { level: 0, at: 0 };
+          setTrace(NO_TRACE);
           setStreamText({ committed: "", tentative: "" });
         }
 
@@ -199,14 +199,13 @@ const RecordingOverlay: React.FC = () => {
           clearTimeout(silenceTimerRef.current);
           setSilent(false);
         }
-        // Exponential smoothing across the 16 buckets, then take the first N
-        // bars for the shared waveform.
-        const smoothed = smoothedLevelsRef.current.map((prev, i) => {
-          const target = newLevels[i] || 0;
-          return prev * 0.7 + target * 0.3;
-        });
-        smoothedLevelsRef.current = smoothed;
-        setLevels(smoothed.slice(0, WAVE_BARS));
+        const tick = tickRef.current;
+        tick.level = Math.max(tick.level, ...newLevels);
+        const now = performance.now();
+        if (now - tick.at < TRACE_EVERY_MS) return;
+        const level = tick.level;
+        tickRef.current = { level: 0, at: now };
+        setTrace((shown) => [...shown.slice(1), level]);
       });
 
       const unlistenStream = await events.streamTextEvent.listen((event) => {
@@ -310,13 +309,13 @@ const RecordingOverlay: React.FC = () => {
     : t("overlay.transcribing");
 
   // ---- Shared building blocks (one visual language for every overlay form) ----
-  const waveform = (
-    <div className={`swave ${captureReady ? "ready" : "arming"}`}>
-      {levels.map((v, i) => (
+  const levelTrace = (
+    <div className={`strace ${captureReady ? "ready" : "arming"}`}>
+      {trace.map((v, i) => (
         <i
           key={i}
           style={{
-            height: `${Math.max(3, Math.min(18, 3 + Math.pow(v, 0.7) * 15))}px`,
+            height: `${Math.max(2, Math.min(20, 2 + Math.pow(v, 0.7) * 18))}px`,
           }}
         />
       ))}
@@ -334,42 +333,35 @@ const RecordingOverlay: React.FC = () => {
           d="M4 4 L12 12 M12 4 L4 12"
           stroke="currentColor"
           strokeWidth="1.6"
-          strokeLinecap="round"
+          strokeLinecap="square"
         />
       </svg>
     </button>
   );
 
-  // dot (left) | waveform (center) | timer + cancel (right) — same structure for
-  // pill & panel, so the Live morph is a pure width change.
-  const listeningRow = (showTimer: boolean, showCancel: boolean) => (
+  // lamp | level trace | time + cancel — the same row in the small bar and the
+  // Live panel, so opening is a pure width change.
+  const listeningRow = (
     <div className="sbase">
-      <div className="sbase-l">
-        <span className={`sdot ${captureReady ? "ready" : "arming"}`} />
-      </div>
+      <span className={`sdot ${captureReady ? "ready" : "arming"}`} />
       {silent ? (
         <span className="swork-label" role="alert">
           {t("overlay.noSound")}
         </span>
       ) : (
-        waveform
+        levelTrace
       )}
-      <div className="sbase-r">
-        {showTimer && <span className="stimer">{fmtTime(elapsed)}</span>}
-        {showCancel && cancelBtn}
-      </div>
+      {!silent && <span className="stimer">{fmtTime(elapsed)}</span>}
+      {cancelBtn}
     </div>
   );
 
-  // spinner (left) | label (center) | cancel (right) — same 3-zone grid as the
-  // listening row, so the label is centered.
-  const workingRow = (label: string, showCancel: boolean) => (
+  // spinner | label | cancel, on the listening row's edges.
+  const workingRow = (label: string) => (
     <div className="sbase">
-      <div className="sbase-l">
-        <span className="sspinner" />
-      </div>
+      <span className="sspinner" />
       <span className="swork-label">{label}</span>
-      <div className="sbase-r">{showCancel && cancelBtn}</div>
+      {cancelBtn}
     </div>
   );
 
@@ -389,7 +381,7 @@ const RecordingOverlay: React.FC = () => {
     const collapsed = working && !hasText;
 
     return (
-      <div dir={direction} className={`ov-stage ${position}`}>
+      <div dir={direction} className={`ov-stage on-band ${position}`}>
         <div
           key={session}
           className={`scard ${open ? "open" : ""} ${collapsed ? "working" : ""} ${
@@ -425,9 +417,8 @@ const RecordingOverlay: React.FC = () => {
                 workKind === "polishing"
                   ? t("overlay.processing")
                   : transcribingLabel,
-                true,
               )
-            : listeningRow(open, true)}
+            : listeningRow}
         </div>
       </div>
     );
@@ -439,7 +430,7 @@ const RecordingOverlay: React.FC = () => {
   if (state === "voice-edit" && editPreview) {
     const newText = editPreview.before === "";
     return (
-      <div dir={direction} className={`ov-stage ${position}`}>
+      <div dir={direction} className={`ov-stage on-band ${position}`}>
         <div className="scard eedit" role="dialog" aria-live="polite">
           <div className="esaid">
             {editPreview.instruction ? (
@@ -494,12 +485,11 @@ const RecordingOverlay: React.FC = () => {
   }
 
   // ---- Minimal overlay: exactly one row at a time — waveform (recording), or a
-  // spinner + label (transcribing / processing). Never both. The pill animates its
-  // width between them; the cancel button is in both rows so it stays put.
+  // spinner + label (transcribing / processing). Never both. The bar keeps its
+  // width, and the cancel button is in both rows, so nothing moves.
   const working = state === "transcribing" || state === "processing";
   const workLabel =
     state === "processing" ? t("overlay.processing") : transcribingLabel;
-  const showTimer = elapsed >= LONG_RECORDING_S && !silent;
 
   // Something failed (a paste: the text is on the clipboard instead), or a
   // quick note or Custom Word was added. No cancel button; the notice hides itself.
@@ -508,26 +498,27 @@ const RecordingOverlay: React.FC = () => {
       state === "note-added" ||
       state === "word-added" ||
       state === "word-known" ||
+      state === "moment-marked" ||
       state === "nothing-to-fix";
     return (
       <div
         dir={direction}
-        className={`ov-stage ${position} ov-fade ${isVisible ? "show" : ""}`}
+        className={`ov-stage on-band ${position} ov-fade ${isVisible ? "show" : ""}`}
       >
         <div
           className="scard compact cnotice"
           role={added ? "status" : "alert"}
         >
           <div className="sbase">
-            <div className="sbase-l">
-              <span className="snotice" aria-hidden="true">
-                {added ? "✓" : "!"}
-              </span>
-            </div>
+            <span
+              className={`snotice ${added ? "done" : ""}`}
+              aria-hidden="true"
+            >
+              {added ? "✓" : "!"}
+            </span>
             <span className="swork-label">
               {t(NOTICE_KEYS[state], { keys: PASTE_KEYS })}
             </span>
-            <div className="sbase-r" />
           </div>
         </div>
       </div>
@@ -537,12 +528,10 @@ const RecordingOverlay: React.FC = () => {
   return (
     <div
       dir={direction}
-      className={`ov-stage ${position} ov-fade ${isVisible ? "show" : ""}`}
+      className={`ov-stage on-band ${position} ov-fade ${isVisible ? "show" : ""}`}
     >
-      <div
-        className={`scard compact ${(working || silent || showTimer) && isVisible ? "cworking" : ""}`}
-      >
-        {working ? workingRow(workLabel, true) : listeningRow(showTimer, true)}
+      <div className={`scard compact ${silent && !working ? "cnotice" : ""}`}>
+        {working ? workingRow(workLabel) : listeningRow}
       </div>
     </div>
   );

@@ -61,7 +61,7 @@ export const Chip: React.FC<{
     onClick={onClick}
     className={`cursor-pointer rounded-md border px-2 py-0.5 text-xs transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-logo-primary ${
       on
-        ? "border-logo-primary bg-logo-primary/80 text-text"
+        ? "border-background-ui bg-background-ui text-white"
         : "border-line-strong text-ink-2 hover:bg-wash"
     }`}
   >

@@ -114,11 +114,11 @@ export const SpeakerModel: React.FC = () => {
   }
 
   return (
-    <div className="flex items-center gap-2.5 rounded-lg border border-line-strong px-3 py-2">
+    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-lg border border-line-strong px-3 py-2">
       <span className="text-ink-2" aria-hidden="true">
         <Users className="h-4 w-4" />
       </span>
-      <span className="flex min-w-0 flex-1 flex-col">
+      <span className="flex min-w-0 flex-[1_1_11rem] flex-col">
         <span className="text-sm font-medium">
           {t("meetings.speakers.title")}
         </span>

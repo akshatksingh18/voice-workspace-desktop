@@ -58,7 +58,7 @@ const CursorTextGroup: React.FC = () => {
 };
 
 /**
- * Wispr Flow-style Styles: the app in front when dictation stops picks a kind
+ * Styles: the app in front when dictation stops picks a kind
  * (personal messages, work messages, email or other), and each kind has its
  * own style.
  */
@@ -105,8 +105,8 @@ export const StyleSettings: React.FC = () => {
   };
 
   return (
-    <div className="max-w-3xl w-full mx-auto space-y-6">
-      <p className="px-1 text-sm text-ink-2">{t("style.intro")}</p>
+    <div className="max-w-4xl w-full mx-auto space-y-6">
+      <p className="max-w-prose text-sm text-ink-2">{t("style.intro")}</p>
       <SettingsGroup>
         <ToggleSwitch
           checked={enabled}
@@ -121,7 +121,62 @@ export const StyleSettings: React.FC = () => {
           grouped
         />
       </SettingsGroup>
-      <CursorTextGroup />
+      <div
+        className={`sheet divide-y divide-line ${enabled ? "" : "opacity-60"}`}
+      >
+        {APP_KINDS.map((kind) => {
+          const current = styles[kind] ?? "formal";
+          return (
+            <section
+              key={kind}
+              className="grid gap-x-6 gap-y-3 px-4 py-4 min-[860px]:grid-cols-[13rem_minmax(0,1fr)]"
+            >
+              <div>
+                <h2 className="font-display text-[16px] font-semibold leading-snug">
+                  {t(`style.kinds.${kind}.title`)}
+                </h2>
+                <p className="mt-0.5 text-[13px] leading-snug text-ink-2">
+                  {kindDescription(kind)}
+                </p>
+              </div>
+              <div>
+                <div
+                  role="radiogroup"
+                  aria-label={t(`style.kinds.${kind}.title`)}
+                  className="grid grid-cols-4 rounded-lg border border-line-strong"
+                >
+                  {STYLES.map((style) => {
+                    const selected = current === style;
+                    return (
+                      <button
+                        key={style}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        disabled={busy}
+                        onClick={() => choose(kind, style)}
+                        className={`cursor-pointer border-line-strong px-2 py-1.5 text-center text-sm transition-colors first:rounded-s-[4px] last:rounded-e-[4px] not-first:border-s focus:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary disabled:cursor-not-allowed ${
+                          selected
+                            ? "bg-background-ui font-semibold text-white"
+                            : "hover:bg-wash"
+                        }`}
+                      >
+                        {t(`style.styles.${style}.name`)}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="mt-2.5 border-s-[3px] border-signal ps-3 text-[15px] leading-snug">
+                  {t(`style.styles.${current}.sample`)}
+                </p>
+                <p className="mt-1 ps-[15px] text-[13px] text-ink-2">
+                  {t(`style.styles.${current}.rule`)}
+                </p>
+              </div>
+            </section>
+          );
+        })}
+      </div>
       <SettingsGroup
         title={t("style.own.title")}
         description={t("style.own.description")}
@@ -170,11 +225,11 @@ export const StyleSettings: React.FC = () => {
           )}
         </div>
         {ownApps.length > 0 && (
-          <ul className="space-y-1 px-4 pb-3">
+          <ul className="divide-y divide-line border-t border-line px-4">
             {ownApps.map((app) => (
               <li
                 key={app.name}
-                className="flex items-center justify-between gap-2 text-sm"
+                className="flex items-center justify-between gap-2 py-2 text-sm"
               >
                 <span>
                   <span className="font-medium">{app.name}</span>
@@ -201,53 +256,7 @@ export const StyleSettings: React.FC = () => {
           </ul>
         )}
       </SettingsGroup>
-      {APP_KINDS.map((kind) => {
-        const current = styles[kind] ?? "formal";
-        return (
-          <SettingsGroup
-            key={kind}
-            title={t(`style.kinds.${kind}.title`)}
-            description={kindDescription(kind)}
-          >
-            <div
-              role="radiogroup"
-              aria-label={t(`style.kinds.${kind}.title`)}
-              className={`grid grid-cols-2 sm:grid-cols-4 gap-2 p-3 ${
-                enabled ? "" : "opacity-60"
-              }`}
-            >
-              {STYLES.map((style) => {
-                const selected = current === style;
-                return (
-                  <button
-                    key={style}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    disabled={busy}
-                    onClick={() => choose(kind, style)}
-                    className={`flex flex-col gap-1 rounded-lg border p-2 text-start transition-colors cursor-pointer disabled:cursor-not-allowed ${
-                      selected
-                        ? "border-logo-primary bg-logo-primary/10"
-                        : "border-line hover:border-logo-primary/60"
-                    }`}
-                  >
-                    <span className="text-sm font-medium">
-                      {t(`style.styles.${style}.name`)}
-                    </span>
-                    <span className="text-xs text-ink-3">
-                      {t(`style.styles.${style}.rule`)}
-                    </span>
-                    <span className="mt-1 rounded-md bg-wash px-2 py-1 text-xs">
-                      {t(`style.styles.${style}.sample`)}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </SettingsGroup>
-        );
-      })}
+      <CursorTextGroup />
     </div>
   );
 };

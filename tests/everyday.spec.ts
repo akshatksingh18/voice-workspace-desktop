@@ -1,7 +1,6 @@
 /**
  * The everyday screens in the whole app, with a stand-in for the Rust side:
- * the Status panel (microphone test, last dictation, the week's usage), the
- * Dictionary page, History search, the Saved filter, recording lengths, what
+ * the Dictation page (its status panel and microphone test, History search, the Saved filter, recording lengths, what
  * was said before Spoken Corrections, editing an entry and learning a Word
  * Replacement from it, and the Hindi option's visibility. Made-up data only.
  */
@@ -93,6 +92,7 @@ const installBackend = (options: { spoken: string[] }) => {
   };
   const backend = {
     settings,
+    model,
     micTest: { peak_db: -12.4, average_db: -30, silent: false },
     searches: [] as (string | null)[],
     exports: [] as { search: string | null; savedOnly: boolean }[],
@@ -419,8 +419,14 @@ const openApp = async (page: Page, spoken = ["en"]) => {
   await page.goto("/");
 };
 
-const goTo = (page: Page, name: string) =>
-  page.getByText(name, { exact: true }).first().click();
+// These open inside Settings; every other page has its own tab.
+const SETTINGS_PAGES = ["General", "Models", "Advanced", "About"];
+const goTo = async (page: Page, name: string) => {
+  if (SETTINGS_PAGES.includes(name)) {
+    await page.getByText("Settings", { exact: true }).first().click();
+  }
+  await page.getByText(name, { exact: true }).first().click();
+};
 
 const shot = async (page: Page, name: string) => {
   await test.info().attach(name, {
@@ -430,41 +436,117 @@ const shot = async (page: Page, name: string) => {
 };
 
 test.describe("Everyday screens", () => {
-  test("Status panel names the microphone and the last dictation", async ({
+  test("the first page shows the dictations and what the app is ready for", async ({
     page,
   }) => {
     await openApp(page);
-    await expect(page.getByText("Ready", { exact: true })).toBeVisible();
-    // Named in the panel and in the microphone list below it.
-    await expect(
-      page.getByText("Default (Desk Microphone)").first(),
-    ).toBeVisible();
+    const status = page.getByRole("complementary", {
+      name: "Dictation status",
+    });
+    await expect(status.getByText("Ready", { exact: true })).toBeVisible();
+    await expect(status.getByText("Default (Desk Microphone)")).toBeVisible();
+    // The main shortcut as keys, the others by name.
+    await expect(status.getByText("Space", { exact: true })).toBeVisible();
+    await expect(status.getByText("Quick Note", { exact: true })).toBeVisible();
+    await expect(status.getByText("Alt + Shift + N")).toBeVisible();
     await expect(
       page.getByText("Deploy the Kubernetes cluster tonight."),
     ).toBeVisible();
-    await expect(page.getByText(/pastes it again/)).toBeVisible();
-    await expect(page.getByText("Quick Note", { exact: true })).toBeVisible();
-    await expect(page.getByText("Alt + Shift + N")).toBeVisible();
-    // The last 7 days: 120 words is 3 minutes typed, 1 spoken at the measured 120 wpm.
-    await expect(page.getByText("3 dictations, 120 words")).toBeVisible();
-    // Speed measured from kept recordings, and words per day with today last.
-    await expect(page.getByText("about 120 words a minute")).toBeVisible();
-    // The programs dictated into most, from History's program names.
+    await shot(page, "dictation");
+
+    // The panel says when a recording runs, wherever it was started.
+    const phase = (phase: string) =>
+      page.evaluate(
+        (value) =>
+          (window as any).backend.emit("recording-state-event", {
+            phase: value,
+          }),
+        phase,
+      );
+    await phase("started");
+    await expect(status.getByText("Listening", { exact: true })).toBeVisible();
+    await phase("stopped");
+    await expect(status.getByText("Ready", { exact: true })).toBeVisible();
+  });
+
+  test("the first start goes from languages to trying it out", async ({
+    page,
+  }) => {
+    const problems: string[] = [];
+    page.on("pageerror", (error) => problems.push(error.message));
+    await page.setViewportSize({ width: 1040, height: 720 });
+    await page.addInitScript(installBackend, { spoken: ["en"] });
+    await page.addInitScript(() => {
+      const { backend } = window as any;
+      backend.settings.onboarding_completed = false;
+      // A model the app offers, so the model step has something to show.
+      backend.model.source = {
+        HuggingFace: {
+          repo_id: "handy-computer/parakeet-unified-en-0.6b-gguf",
+        },
+      };
+    });
+    await page.goto("/");
     await expect(
-      page.getByText("Most dictated into: Slack (70 words), WINWORD (1 word)"),
+      page.getByText("Speak instead of typing, in any app"),
     ).toBeVisible();
-    const week = page.getByRole("list", { name: "Words per day, this week" });
+    await shot(page, "start welcome");
+    // The flow takes up at the step it was left at.
+    for (const step of ["model", "demo", "try", "done"]) {
+      await page.evaluate((step) => {
+        const kept = JSON.parse(
+          localStorage.getItem("handy.onboarding") ?? "{}",
+        );
+        localStorage.setItem(
+          "handy.onboarding",
+          JSON.stringify({ ...kept, languages: ["en"], step }),
+        );
+      }, step);
+      await page.reload();
+      await expect(
+        page
+          .getByText(/^Step \d of \d$/)
+          .or(page.getByLabel(/^Step \d of \d$/))
+          .first(),
+      ).toBeAttached();
+      // The drawn laptop shows the dictation bar while it "listens".
+      if (step === "demo") {
+        await expect(page.locator('.demo-pill[data-state="rec"]')).toBeVisible({
+          timeout: 10_000,
+        });
+        await page.waitForTimeout(700);
+      }
+      await shot(page, `start ${step}`);
+    }
+    expect(problems).toEqual([]);
+  });
+
+  test("Insights counts the week and everything kept", async ({ page }) => {
+    await openApp(page);
+    await goTo(page, "Insights");
+    const figure = (label: string | RegExp) =>
+      page
+        .locator("dt", { hasText: label })
+        .locator("xpath=following-sibling::dd");
+    // The last 7 days: 120 words is 3 minutes typed, 1 spoken at the measured
+    // 120 words a minute. Then everything kept.
+    await expect(figure("Words dictated")).toHaveText(["120", "450"]);
+    await expect(figure("Dictations")).toHaveText(["3", "31"]);
+    await expect(figure(/^Words a minute/)).toHaveText("120");
+    await expect(figure("Minutes saved")).toHaveText("2");
+    await expect(figure("Days in a row")).toHaveText("4");
+    const week = page.getByRole("list", { name: "Words per day" });
     await expect(week.getByRole("listitem")).toHaveCount(7);
     await expect(week.getByRole("listitem").last()).toHaveAccessibleName(
       /: 60 words$/,
     );
+    // The programs dictated into most, from History's program names.
     await expect(
-      page.getByText("31 dictations · 450 words · 4 days in a row"),
-    ).toBeVisible();
-    await expect(
-      page.getByText("About 2 minutes saved against typing at 40 wpm"),
-    ).toBeVisible();
-    await shot(page, "status");
+      page
+        .getByRole("list", { name: "Where the words went" })
+        .getByRole("listitem"),
+    ).toHaveText(["Slack70 words", "WINWORD1 word"]);
+    await shot(page, "insights");
   });
 
   test("microphone test reports what it heard", async ({ page }) => {
@@ -489,10 +571,12 @@ test.describe("Everyday screens", () => {
     page,
   }) => {
     await openApp(page);
+    await goTo(page, "General");
     const stored = (key: string) =>
       page.evaluate((k) => (window as any).backend.settings[k], key);
     // The system default needs no backup.
     await expect(page.getByText("Backup Microphones")).toHaveCount(0);
+    await goTo(page, "Dictation");
     await page.evaluate(() => {
       const { settings } = (window as any).backend;
       settings.selected_microphone = "USB Mic";
@@ -505,19 +589,22 @@ test.describe("Everyday screens", () => {
         "Not connected. Desk Microphone is used until it is back.",
       ),
     ).toBeVisible();
+    await goTo(page, "General");
     await expect(
       page.getByRole("button", { name: "USB Mic (not connected)" }),
     ).toBeVisible();
     await page.getByRole("button", { name: "Add a backup..." }).click();
     await page.getByRole("button", { name: "Headset", exact: true }).click();
     await expect.poll(() => stored("backup_microphones")).toEqual(["Headset"]);
-    await expect(
-      page.getByText("Not connected. Headset is used until it is back."),
-    ).toBeVisible();
     await page
       .getByRole("list", { name: "Backup Microphones" })
       .scrollIntoViewIfNeeded();
     await shot(page, "backup microphones");
+    await goTo(page, "Dictation");
+    await expect(
+      page.getByText("Not connected. Headset is used until it is back."),
+    ).toBeVisible();
+    await goTo(page, "General");
     await page
       .getByRole("button", { name: "Remove the backup Headset" })
       .click();
@@ -526,6 +613,7 @@ test.describe("Everyday screens", () => {
 
   test("a mouse side button can be a shortcut", async ({ page }) => {
     await openApp(page);
+    await goTo(page, "General");
     await page.evaluate(() => {
       const { settings } = (window as any).backend;
       settings.keyboard_implementation = "handy_keys";
@@ -671,7 +759,7 @@ test.describe("Everyday screens", () => {
 
   test("snippets are added, edited and removed", async ({ page }) => {
     await openApp(page);
-    await goTo(page, "Dictionary");
+    await goTo(page, "Snippets");
     const stored = () =>
       page.evaluate(() => (window as any).backend.settings.snippets);
     await page.getByLabel("Snippet cue").fill("My address");
@@ -963,7 +1051,7 @@ test.describe("Everyday screens", () => {
 
   test("history search and recording lengths", async ({ page }) => {
     await openApp(page);
-    await goTo(page, "History");
+    await goTo(page, "Dictation");
     await expect(page.getByText("Lunch moved to noon.")).toBeVisible();
     // Lengths show before anything is played.
     await expect(page.getByText("0:04")).toBeVisible();
@@ -1003,7 +1091,7 @@ test.describe("Everyday screens", () => {
       history.forEach((e: any) => (e.timestamp = now));
       history[history.length - 1].timestamp = now - 86_400;
     });
-    await goTo(page, "History");
+    await goTo(page, "Dictation");
     await expect(page.getByRole("heading", { level: 3 })).toHaveText([
       "Today",
       "Yesterday",
@@ -1025,9 +1113,7 @@ test.describe("Everyday screens", () => {
       .toBe("hold_or_double_tap");
   });
 
-  test("the small overlay shows the time of a long recording", async ({
-    page,
-  }) => {
+  test("the small overlay shows how long it has recorded", async ({ page }) => {
     await page.clock.install();
     await page.setViewportSize({ width: 256, height: 46 });
     await page.addInitScript(installBackend, { spoken: ["en"] });
@@ -1047,13 +1133,11 @@ test.describe("Everyday screens", () => {
     await emit("recording-ready");
     await emit("mic-level", Array(16).fill(0.4));
     await page.clock.runFor(29_000);
-    await expect(page.getByText(/^0:/)).toHaveCount(0);
-    await page.clock.runFor(2_000);
-    await expect(page.getByText(/^0:3\d$/)).toBeVisible();
+    await expect(page.getByText(/^0:(29|3\d)$/)).toBeVisible();
     await shot(page, "overlay time");
-    // The next recording starts without it.
+    // The next recording starts from nothing.
     await emit("show-overlay", "recording");
-    await expect(page.getByText(/^0:/)).toHaveCount(0);
+    await expect(page.getByText("0:00", { exact: true })).toBeVisible();
   });
 
   test("closing the window stops a playing recording", async ({ page }) => {
@@ -1068,7 +1152,7 @@ test.describe("Everyday screens", () => {
         };
       }
     });
-    await goTo(page, "History");
+    await goTo(page, "Dictation");
     await page.getByRole("button", { name: "Play" }).first().click();
     const pause = page.getByRole("button", { name: "Pause" });
     await expect(pause).toHaveCount(1);
@@ -1200,11 +1284,11 @@ test.describe("Everyday screens", () => {
         backend.snippetDraft = text;
         backend.emit("snippet-draft", null);
       }, text);
-    // From another page, then with the Dictionary already open.
+    // From another page, then with Snippets already open.
     await highlight("Best,\nDana");
     await expect(page.getByLabel("Snippet text")).toHaveValue("Best,\nDana");
     await expect(page.getByLabel("Snippet cue")).toBeFocused();
-    await shot(page, "dictionary-snippet-draft");
+    await shot(page, "snippet-draft");
     await highlight("12 Main Street");
     await expect(page.getByLabel("Snippet text")).toHaveValue("12 Main Street");
     await expect(page.getByLabel("Snippet cue")).toHaveValue("");
@@ -1219,7 +1303,7 @@ test.describe("Everyday screens", () => {
         "C:\\talks\\conference.mp3": 3 * 3600 + 25 * 60,
       };
     });
-    await goTo(page, "History");
+    await goTo(page, "Dictation");
     await page.getByRole("button", { name: "Transcribe File" }).click();
     const asked = () =>
       page.evaluate(() => {
@@ -1273,7 +1357,7 @@ test.describe("Everyday screens", () => {
 
   test("selected words can be added to Custom Words", async ({ page }) => {
     await openApp(page);
-    await goTo(page, "History");
+    await goTo(page, "Dictation");
     const text = page.getByText("Deploy the Kubernetes cluster tonight.", {
       exact: true,
     });
@@ -1302,7 +1386,7 @@ test.describe("Everyday screens", () => {
 
   test("Saved filter shows only starred entries", async ({ page }) => {
     await openApp(page);
-    await goTo(page, "History");
+    await goTo(page, "Dictation");
     await expect(page.getByText("Lunch moved to noon.")).toBeVisible();
     const saved = page.getByRole("button", { name: "Saved", exact: true });
     await saved.click();
@@ -1342,7 +1426,7 @@ test.describe("Everyday screens", () => {
     page,
   }) => {
     await openApp(page);
-    await goTo(page, "History");
+    await goTo(page, "Dictation");
     await expect(page.getByTitle("Dictated into Slack")).toBeVisible();
     await expect(page.getByTitle(/Dictated into/)).toHaveCount(1);
     await page.getByPlaceholder("Search dictations").fill("slack");
@@ -1378,7 +1462,7 @@ test.describe("Everyday screens", () => {
     page,
   }) => {
     await openApp(page);
-    await goTo(page, "History");
+    await goTo(page, "Dictation");
     await expect(page.getByText("Lunch moved to noon.")).toBeVisible();
     await page.getByPlaceholder("Search dictations").fill("kubernetes");
     await expect(page.getByText("Lunch moved to noon.")).toHaveCount(0);
@@ -1433,7 +1517,7 @@ test.describe("Everyday screens", () => {
     page,
   }) => {
     await openApp(page);
-    await goTo(page, "History");
+    await goTo(page, "Dictation");
     await page.getByTitle("Edit text").first().click();
     const box = page.getByLabel("Edit the text");
     await expect(box).toHaveValue("Deploy the Kubernetes cluster tonight.");
@@ -1483,7 +1567,7 @@ test.describe("Everyday screens", () => {
     page,
   }) => {
     await openApp(page);
-    await goTo(page, "History");
+    await goTo(page, "Dictation");
     await page.getByTitle("Edit text").first().click();
     await page
       .getByLabel("Edit the text")
@@ -1516,6 +1600,7 @@ test.describe("Everyday screens", () => {
 
   test("Hindi option shows only for Hindi speakers", async ({ page }) => {
     await openApp(page);
+    await goTo(page, "General");
     await expect(
       page.getByText("Use full-recording recognition"),
     ).toBeVisible();
@@ -1526,6 +1611,7 @@ test.describe("Everyday screens", () => {
     page,
   }) => {
     await openApp(page, ["en", "hi"]);
+    await goTo(page, "General");
     await expect(page.getByText("Hindi in Roman Hinglish")).toBeVisible();
   });
 });

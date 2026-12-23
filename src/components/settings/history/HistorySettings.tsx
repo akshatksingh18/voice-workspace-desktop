@@ -116,12 +116,12 @@ const HeaderButton: React.FC<HeaderButtonProps> = ({
 }) => (
   <Button
     onClick={onClick}
-    variant="secondary"
+    variant="ghost"
     size="sm"
-    className="flex items-center gap-2"
+    className="flex items-center gap-1.5 text-ink-2 hover:text-text"
     title={hint ?? label}
   >
-    <Icon className="w-4 h-4" />
+    <Icon className="w-3.5 h-3.5" />
     <span>{label}</span>
   </Button>
 );
@@ -416,13 +416,13 @@ export const HistorySettings: React.FC = () => {
     formatDay(entry.timestamp * 1000, i18n.language);
   if (loading) {
     content = (
-      <div className="px-4 py-3 text-center text-ink-2">
+      <div className="px-4 py-8 text-center text-sm text-ink-2">
         {t("settings.history.loading")}
       </div>
     );
   } else if (entries.length === 0) {
     content = (
-      <div className="px-4 py-3 text-center text-ink-2">
+      <div className="px-4 py-8 text-center text-sm text-ink-2">
         {search
           ? t("settings.history.noMatches", { query: search })
           : savedOnly
@@ -441,7 +441,7 @@ export const HistorySettings: React.FC = () => {
               return (
                 <React.Fragment key={entry.id}>
                   {(!above || dayOf(above) !== day) && (
-                    <h3 className="bg-wash px-4 py-1.5 text-xs font-medium text-ink-2">
+                    <h3 className="sticky top-0 z-10 border-b border-line bg-background px-4 pb-1.5 pt-4 font-display text-[15px] font-semibold">
                       {day}
                     </h3>
                   )}
@@ -474,15 +474,13 @@ export const HistorySettings: React.FC = () => {
   }
 
   return (
-    <div className="max-w-3xl w-full mx-auto space-y-6">
-      <div className="space-y-2">
-        <div className="px-4 flex items-center justify-between">
-          <div>
-            <h2 className="text-xs font-medium text-ink-3 uppercase tracking-wide">
-              {t("settings.history.title")}
-            </h2>
-          </div>
-          <div className="flex items-center gap-2">
+    <div className="w-full">
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <h2 className="font-display text-[18px] font-semibold leading-snug">
+            {t("settings.history.title")}
+          </h2>
+          <div className="-me-2.5 flex items-center">
             <HeaderButton
               onClick={transcribeFile}
               label={t("settings.history.transcribeFile")}
@@ -501,7 +499,7 @@ export const HistorySettings: React.FC = () => {
             />
           </div>
         </div>
-        <div className="px-4 flex items-center gap-2">
+        <div className="flex items-center gap-2">
           <label className="relative block flex-1">
             <span className="sr-only">{t("settings.history.searchLabel")}</span>
             <Search
@@ -570,9 +568,7 @@ export const HistorySettings: React.FC = () => {
               : t("settings.history.deleteShownBody")}
           </p>
         </Dialog>
-        <div className="bg-background border border-line rounded-lg overflow-visible">
-          {content}
-        </div>
+        <div className="sheet overflow-visible">{content}</div>
       </div>
     </div>
   );
@@ -813,309 +809,316 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
   }
 
   return (
-    <div className="px-4 py-2 pb-5 flex flex-col gap-3">
-      <div className="flex justify-between items-center gap-3">
-        <div className="flex items-center gap-2 min-w-0">
-          <p className="text-sm font-medium shrink-0" title={formattedDate}>
-            {formatTime(entry.timestamp * 1000, i18n.language)}
-          </p>
-          {entry.source_name && (
-            <span
-              className="flex items-center gap-1 min-w-0 text-sm text-ink-3"
-              title={entry.source_name}
-            >
-              <FileAudio width={14} height={14} className="shrink-0" />
-              <span className="truncate">{entry.source_name}</span>
-            </span>
-          )}
-          {entry.app_name && (
-            <button
-              type="button"
-              className="flex items-center gap-1 min-w-0 rounded text-sm text-ink-3 hover:text-text hover:underline"
-              title={t("settings.history.pastedInto", { app: entry.app_name })}
-              aria-label={t("settings.history.appStyle.open", {
-                app: entry.app_name,
-              })}
-              onClick={() => setStyleApp(entry.app_name)}
-            >
-              <AppWindow
-                width={14}
-                height={14}
-                className="shrink-0"
-                aria-hidden="true"
-              />
-              <span className="truncate">{entry.app_name}</span>
-            </button>
-          )}
-          {styleApp !== null && (
-            <AppStyleDialog
-              appName={styleApp}
-              onClose={() => setStyleApp(null)}
-            />
-          )}
-        </div>
-        <div className="flex items-center shrink-0">
-          <IconButton
-            onClick={handleCopyText}
-            disabled={!hasTranscription || retrying}
-            title={t("settings.history.copyToClipboard")}
-          >
-            {showCopied ? (
-              <Check width={16} height={16} />
-            ) : (
-              <Copy width={16} height={16} />
-            )}
-          </IconButton>
-          <IconButton
-            onClick={startEdit}
-            disabled={!hasTranscription || retrying || draft !== null}
-            title={t("settings.history.edit")}
-          >
-            <Pencil width={16} height={16} />
-          </IconButton>
-          <IconButton
-            onClick={onToggleSaved}
-            active={entry.saved}
-            title={
-              entry.saved
-                ? t("settings.history.unsave")
-                : t("settings.history.save")
-            }
-          >
-            <Star
-              width={16}
-              height={16}
-              fill={entry.saved ? "currentColor" : "none"}
-            />
-          </IconButton>
-          {retrying ? (
-            <IconButton
-              onClick={() => {
-                setCancelling(true);
-                void cancelTranscription(entry.id);
+    <div className="group/entry grid grid-cols-[4.75rem_minmax(0,1fr)] gap-x-3 px-4 py-3">
+      <p
+        className="pt-1 font-display text-[14px] leading-6 text-ink-2"
+        title={formattedDate}
+      >
+        {formatTime(entry.timestamp * 1000, i18n.language)}
+      </p>
+      <div className="flex min-w-0 flex-col gap-2">
+        {draft !== null ? (
+          <div className="flex flex-col gap-2">
+            <Textarea
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setDraft(null);
+                if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) saveEdit();
               }}
-              disabled={cancelling}
-              title={t("settings.history.cancelTranscription")}
-            >
-              <X width={16} height={16} />
-            </IconButton>
-          ) : (
-            <IconButton
-              onClick={() => retryTranscription(entry.id)}
-              title={t("settings.history.retranscribe")}
-            >
-              <RotateCcw width={16} height={16} />
-            </IconButton>
-          )}
-          <IconButton
-            onClick={handleDeleteEntry}
-            title={t("settings.history.delete")}
-          >
-            <Trash2 width={16} height={16} />
-          </IconButton>
-        </div>
-      </div>
-
-      {draft !== null ? (
-        <div className="flex flex-col gap-2 pb-2">
-          <Textarea
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") setDraft(null);
-              if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) saveEdit();
-            }}
-            aria-label={t("settings.history.editLabel")}
-            variant="compact"
-            className="w-full font-normal"
-            autoFocus
-          />
-          <div className="flex items-center gap-2">
-            <Button
-              onClick={saveEdit}
-              disabled={savingEdit || !draft.trim()}
-              variant="primary"
-              size="sm"
-            >
-              {t("settings.history.saveEdit")}
-            </Button>
-            <Button
-              onClick={() => setDraft(null)}
-              variant="secondary"
-              size="sm"
-            >
-              {t("settings.history.cancelEdit")}
-            </Button>
-            <span className="text-xs text-ink-3">
-              {t("settings.history.editHint")}
-            </span>
+              aria-label={t("settings.history.editLabel")}
+              variant="compact"
+              className="w-full font-normal"
+              autoFocus
+            />
+            <div className="flex items-center gap-2">
+              <Button
+                onClick={saveEdit}
+                disabled={savingEdit || !draft.trim()}
+                variant="primary"
+                size="sm"
+              >
+                {t("settings.history.saveEdit")}
+              </Button>
+              <Button
+                onClick={() => setDraft(null)}
+                variant="secondary"
+                size="sm"
+              >
+                {t("settings.history.cancelEdit")}
+              </Button>
+              <span className="text-xs text-ink-3">
+                {t("settings.history.editHint")}
+              </span>
+            </div>
           </div>
-        </div>
-      ) : (
-        <div className="flex flex-col items-start gap-1 pb-2">
-          <p
-            ref={textRef}
-            onMouseUp={hasTranscription ? pickSelection : undefined}
-            onKeyUp={hasTranscription ? pickSelection : undefined}
-            className={`italic text-sm w-full ${
-              retrying
-                ? ""
-                : hasTranscription
-                  ? "text-text select-text cursor-text whitespace-pre-wrap break-words"
-                  : "text-ink-3"
-            }`}
-            style={
-              retrying
-                ? { animation: "transcribe-pulse 3s ease-in-out infinite" }
-                : folded
-                  ? {
-                      display: "-webkit-box",
-                      WebkitLineClamp: FOLDED_LINES,
-                      WebkitBoxOrient: "vertical",
-                      overflow: "hidden",
-                    }
-                  : undefined
-            }
-          >
-            {retrying && (
-              <style>{`
+        ) : (
+          <div className="flex flex-col items-start gap-1 pt-1">
+            <p
+              ref={textRef}
+              onMouseUp={hasTranscription ? pickSelection : undefined}
+              onKeyUp={hasTranscription ? pickSelection : undefined}
+              className={`w-full text-[15px] leading-6 ${
+                retrying
+                  ? ""
+                  : hasTranscription
+                    ? "text-text select-text cursor-text whitespace-pre-wrap break-words"
+                    : "text-ink-3"
+              }`}
+              style={
+                retrying
+                  ? { animation: "transcribe-pulse 3s ease-in-out infinite" }
+                  : folded
+                    ? {
+                        display: "-webkit-box",
+                        WebkitLineClamp: FOLDED_LINES,
+                        WebkitBoxOrient: "vertical",
+                        overflow: "hidden",
+                      }
+                    : undefined
+              }
+            >
+              {retrying && (
+                <style>{`
             @keyframes transcribe-pulse {
               0%, 100% { color: var(--color-ink-3); }
               50% { color: var(--color-text); }
             }
           `}</style>
+              )}
+              {retrying
+                ? progressText
+                : hasTranscription
+                  ? deliveryText
+                  : deliveryText === undefined
+                    ? t("settings.voiceWorkspace.retryRomanHistory")
+                    : entry.source_name
+                      ? // Cancelled, interrupted by a quit, or failed.
+                        t("settings.history.notTranscribed")
+                      : t("settings.history.transcriptionFailed")}
+            </p>
+            {hasTranscription && !retrying && (expanded || overflows) && (
+              <button
+                type="button"
+                onClick={() => setExpanded(!expanded)}
+                className="text-xs font-medium text-ink-3 hover:text-logo-primary cursor-pointer"
+              >
+                {expanded
+                  ? t("settings.history.showLess")
+                  : t("settings.history.showMore")}
+              </button>
             )}
-            {retrying
-              ? progressText
-              : hasTranscription
-                ? deliveryText
-                : deliveryText === undefined
-                  ? t("settings.voiceWorkspace.retryRomanHistory")
-                  : entry.source_name
-                    ? // Cancelled, interrupted by a quit, or failed.
-                      t("settings.history.notTranscribed")
-                    : t("settings.history.transcriptionFailed")}
-          </p>
-          {hasTranscription && !retrying && (expanded || overflows) && (
-            <button
-              type="button"
-              onClick={() => setExpanded(!expanded)}
-              className="text-xs font-medium text-ink-3 hover:text-logo-primary cursor-pointer"
+          </div>
+        )}
+
+        {picked && (
+          <div className="flex items-center gap-2">
+            <Button
+              onClick={addPicked}
+              disabled={isUpdating("custom_words")}
+              variant="secondary"
+              size="sm"
             >
-              {expanded
-                ? t("settings.history.showLess")
-                : t("settings.history.showMore")}
-            </button>
-          )}
-        </div>
-      )}
-
-      {picked && (
-        <div className="flex items-center gap-2">
-          <Button
-            onClick={addPicked}
-            disabled={isUpdating("custom_words")}
-            variant="secondary"
-            size="sm"
-          >
-            {t("settings.history.addWord", { word: picked })}
-          </Button>
-          <button
-            type="button"
-            onClick={() => setPicked(null)}
-            className="text-xs text-ink-3 hover:text-logo-primary cursor-pointer"
-          >
-            {t("settings.history.notNow")}
-          </button>
-        </div>
-      )}
-
-      {(suggestions.length > 0 || wordSuggestions.length > 0) && (
-        <div
-          className="rounded-md border border-line px-3 py-2 space-y-2"
-          role="status"
-        >
-          <p className="text-xs text-ink-2">
-            {t("settings.history.learnPrompt")}
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            {suggestions.map((rule) => (
-              <Button
-                key={rule.from}
-                onClick={() => learn(rule)}
-                disabled={isUpdating("word_replacements")}
-                variant="secondary"
-                size="sm"
-              >
-                {t("settings.history.learnRule", rule)}
-              </Button>
-            ))}
-            {wordSuggestions.map((word) => (
-              <Button
-                key={`word:${word}`}
-                onClick={() => learnWord(word)}
-                disabled={isUpdating("custom_words")}
-                variant="secondary"
-                size="sm"
-              >
-                {t("settings.history.addWord", { word })}
-              </Button>
-            ))}
+              {t("settings.history.addWord", { word: picked })}
+            </Button>
             <button
               type="button"
-              onClick={() => {
-                setSuggestions([]);
-                setWordSuggestions([]);
-              }}
+              onClick={() => setPicked(null)}
               className="text-xs text-ink-3 hover:text-logo-primary cursor-pointer"
             >
               {t("settings.history.notNow")}
             </button>
           </div>
-        </div>
-      )}
+        )}
 
-      {rawText && rawText !== deliveryText && (
-        <div className="pb-2">
-          <button
-            className="text-xs underline"
-            onClick={() => setShowRaw(!showRaw)}
+        {(suggestions.length > 0 || wordSuggestions.length > 0) && (
+          <div
+            className="rounded-md border border-line px-3 py-2 space-y-2"
+            role="status"
           >
-            {t(
-              entry.uncorrected_text
-                ? showRaw
-                  ? "settings.history.hideUncorrected"
-                  : "settings.history.showUncorrected"
-                : showRaw
-                  ? "settings.voiceWorkspace.hideRaw"
-                  : "settings.voiceWorkspace.showRaw",
-            )}
-          </button>
-          {showRaw && (
-            <>
-              <p className="text-sm whitespace-pre-wrap select-text">
-                {rawText}
-              </p>
-              {!retrying && deliveryText !== undefined && (
-                <button
-                  type="button"
-                  onClick={restoreOriginal}
-                  disabled={savingEdit}
-                  className="mt-1 text-xs font-medium text-ink-3 hover:text-logo-primary cursor-pointer disabled:cursor-not-allowed"
+            <p className="text-xs text-ink-2">
+              {t("settings.history.learnPrompt")}
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              {suggestions.map((rule) => (
+                <Button
+                  key={rule.from}
+                  onClick={() => learn(rule)}
+                  disabled={isUpdating("word_replacements")}
+                  variant="secondary"
+                  size="sm"
                 >
-                  {t("settings.history.restoreOriginal")}
-                </button>
-              )}
-            </>
-          )}
-        </div>
-      )}
+                  {t("settings.history.learnRule", rule)}
+                </Button>
+              ))}
+              {wordSuggestions.map((word) => (
+                <Button
+                  key={`word:${word}`}
+                  onClick={() => learnWord(word)}
+                  disabled={isUpdating("custom_words")}
+                  variant="secondary"
+                  size="sm"
+                >
+                  {t("settings.history.addWord", { word })}
+                </Button>
+              ))}
+              <button
+                type="button"
+                onClick={() => {
+                  setSuggestions([]);
+                  setWordSuggestions([]);
+                }}
+                className="text-xs text-ink-3 hover:text-logo-primary cursor-pointer"
+              >
+                {t("settings.history.notNow")}
+              </button>
+            </div>
+          </div>
+        )}
 
-      <AudioPlayer
-        onLoadRequest={handleLoadAudio}
-        knownDuration={recordingSeconds}
-        className="w-full"
-      />
+        {rawText && rawText !== deliveryText && (
+          <div>
+            <button
+              type="button"
+              className="cursor-pointer text-[13px] text-ink-2 underline decoration-line-strong underline-offset-2 hover:text-text"
+              onClick={() => setShowRaw(!showRaw)}
+            >
+              {t(
+                entry.uncorrected_text
+                  ? showRaw
+                    ? "settings.history.hideUncorrected"
+                    : "settings.history.showUncorrected"
+                  : showRaw
+                    ? "settings.voiceWorkspace.hideRaw"
+                    : "settings.voiceWorkspace.showRaw",
+              )}
+            </button>
+            {showRaw && (
+              <>
+                <p className="text-sm whitespace-pre-wrap select-text">
+                  {rawText}
+                </p>
+                {!retrying && deliveryText !== undefined && (
+                  <button
+                    type="button"
+                    onClick={restoreOriginal}
+                    disabled={savingEdit}
+                    className="mt-1 text-xs font-medium text-ink-3 hover:text-logo-primary cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    {t("settings.history.restoreOriginal")}
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        )}
+
+        <div className="flex min-h-7 flex-wrap items-center gap-x-4 gap-y-1">
+          <div className="flex max-w-40 min-w-0 items-center gap-2 empty:hidden">
+            {entry.source_name && (
+              <span
+                className="flex items-center gap-1 min-w-0 text-[13px] text-ink-2"
+                title={entry.source_name}
+              >
+                <FileAudio width={14} height={14} className="shrink-0" />
+                <span className="truncate">{entry.source_name}</span>
+              </span>
+            )}
+            {entry.app_name && (
+              <button
+                type="button"
+                className="flex items-center gap-1 min-w-0 rounded text-[13px] text-ink-2 hover:text-text hover:underline"
+                title={t("settings.history.pastedInto", {
+                  app: entry.app_name,
+                })}
+                aria-label={t("settings.history.appStyle.open", {
+                  app: entry.app_name,
+                })}
+                onClick={() => setStyleApp(entry.app_name)}
+              >
+                <AppWindow
+                  width={14}
+                  height={14}
+                  className="shrink-0"
+                  aria-hidden="true"
+                />
+                <span className="truncate">{entry.app_name}</span>
+              </button>
+            )}
+            {styleApp !== null && (
+              <AppStyleDialog
+                appName={styleApp}
+                onClose={() => setStyleApp(null)}
+              />
+            )}
+          </div>
+          <AudioPlayer
+            onLoadRequest={handleLoadAudio}
+            knownDuration={recordingSeconds}
+            className="min-w-36 max-w-72 flex-1"
+          />
+          <div className="-me-1.5 ms-auto flex shrink-0 items-center opacity-55 transition-opacity focus-within:opacity-100 group-hover/entry:opacity-100">
+            <IconButton
+              onClick={handleCopyText}
+              disabled={!hasTranscription || retrying}
+              title={t("settings.history.copyToClipboard")}
+            >
+              {showCopied ? (
+                <Check width={16} height={16} />
+              ) : (
+                <Copy width={16} height={16} />
+              )}
+            </IconButton>
+            <IconButton
+              onClick={startEdit}
+              disabled={!hasTranscription || retrying || draft !== null}
+              title={t("settings.history.edit")}
+            >
+              <Pencil width={16} height={16} />
+            </IconButton>
+            <IconButton
+              onClick={onToggleSaved}
+              active={entry.saved}
+              title={
+                entry.saved
+                  ? t("settings.history.unsave")
+                  : t("settings.history.save")
+              }
+            >
+              <Star
+                width={16}
+                height={16}
+                fill={entry.saved ? "currentColor" : "none"}
+              />
+            </IconButton>
+            {retrying ? (
+              <IconButton
+                onClick={() => {
+                  setCancelling(true);
+                  void cancelTranscription(entry.id);
+                }}
+                disabled={cancelling}
+                title={t("settings.history.cancelTranscription")}
+              >
+                <X width={16} height={16} />
+              </IconButton>
+            ) : (
+              <IconButton
+                onClick={() => retryTranscription(entry.id)}
+                title={t("settings.history.retranscribe")}
+              >
+                <RotateCcw width={16} height={16} />
+              </IconButton>
+            )}
+            <IconButton
+              onClick={handleDeleteEntry}
+              title={t("settings.history.delete")}
+            >
+              <Trash2 width={16} height={16} />
+            </IconButton>
+          </div>
+        </div>
+      </div>
     </div>
   );
 };

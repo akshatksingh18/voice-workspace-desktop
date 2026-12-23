@@ -39,7 +39,7 @@ export const NotesPage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-3xl w-full mx-auto flex-1 min-h-0 flex flex-col">
+    <div className="max-w-4xl w-full mx-auto flex-1 min-h-0 flex flex-col">
       {view.name === "list" && (
         <NoteList
           filter={filter}

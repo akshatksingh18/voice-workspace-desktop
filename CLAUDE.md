@@ -43,12 +43,13 @@ the hands-on sitting in the lab's `testing-guide.md`, then meeting notes ([todo.
 - `docs/troubleshooting.md` — platform notes and troubleshooting carried over from Handy's README;
   the in-app Linux and Secure Input help links point here.
 - `src-tauri/` — Rust/Tauri backend, transcription pipeline, packaging config and icons.
+- `scripts/make-icons.py` — draws every app and tray icon (needs Pillow); change it, not the PNGs.
 - `src/` — React/TypeScript interface; `src/lib/model-catalog/` is the vendored model catalog
   library (see its README for provenance and license).
 - `tests/` — Playwright tests against a stand-in backend: app smoke tests, the Notes and Meetings
-  pages and the everyday screens (Status panel, microphone test, Dictionary with Snippets and its
-  file, Style, History search, editing, learning, restoring, export, _Delete shown_, program
-  names, Saved Edits and the Voice Edit Model row).
+  pages and the everyday screens (first start, Dictation with its status panel, microphone test,
+  Insights, Dictionary and its file, Snippets, Style, History search, editing, learning, restoring,
+  export, _Delete shown_, program names, Saved Edits and the Voice Edit Model row).
 - `.github/workflows/` — code quality, Rust tests (on Linux), Playwright, the manual Windows
   ARM64 and x64 builds and macOS build, and `release.yml`, which builds the two Windows builds and
   publishes a GitHub Release.
@@ -71,8 +72,9 @@ the hands-on sitting in the lab's `testing-guide.md`, then meeting notes ([todo.
   purpose because nothing user-visible depends on them and renaming risks existing data:
   the `handy_app_lib` crate name, `HANDY_*` environment variables, the `handy_keys` module,
   `handy-*.wav` recording names, the `handy.png` tray resource names and the x64 laptop's
-  `%LOCALAPPDATA%\handy-build-deps` folder. The pink palette is inherited and kept; only the logos
-  are this project's own.
+  `%LOCALAPPDATA%\handy-build-deps` folder.
+- The look is this project's own (features.md, _Look and layout_): keep it unlike both Handy's and
+  Wispr Flow's.
 - Releases: bump the version in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` (and its
   lock entry) and `package.json` together, then run `release.yml`; it refuses an existing tag.
   Push nothing that changes `.github/workflows/` until it has published: GitHub then refuses to

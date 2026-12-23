@@ -71,8 +71,11 @@ const STILL_MS = 5000;
 
 /* ---------------- the recording pill ---------------- */
 
-const BARS = 9;
-const STILL_BARS = [5, 9, 14, 18, 12, 16, 10, 7, 4];
+const BARS = 24;
+const STILL_BARS = Array.from(
+  { length: BARS },
+  (_, i) => 4 + 12 * Math.abs(Math.sin(i * 1.3)),
+);
 
 const DemoPill: React.FC<{ state: PillState; still: boolean }> = ({
   state,
@@ -87,7 +90,14 @@ const DemoPill: React.FC<{ state: PillState; still: boolean }> = ({
     if (still) return set((i) => STILL_BARS[i]);
     const t0 = performance.now();
     let raf = 0;
+    let last = 0;
+    const levels: number[] = Array(BARS).fill(0);
     const loop = (now: number) => {
+      if (now - last < 80) {
+        raf = requestAnimationFrame(loop);
+        return;
+      }
+      last = now;
       const s = (now - t0) / 1000;
       const syllable = Math.max(
         0,
@@ -97,8 +107,9 @@ const DemoPill: React.FC<{ state: PillState; still: boolean }> = ({
       );
       const level = Math.min(1, 0.12 + syllable * 0.95);
       set((i) => {
-        const shape = 0.35 + 0.65 * Math.sin(((i + 0.5) / BARS) * Math.PI);
-        return Math.max(3, level * shape * (0.65 + Math.random() * 0.35) * 18);
+        // The newest sound is at the right, as on the real bar.
+        levels[i] = i === BARS - 1 ? level : (levels[i + 1] ?? 0);
+        return Math.max(2, levels[i] * 18);
       });
       raf = requestAnimationFrame(loop);
     };
@@ -108,26 +119,26 @@ const DemoPill: React.FC<{ state: PillState; still: boolean }> = ({
 
   const close = (
     <span className="flex items-center justify-self-end">
-      <span className="grid size-[22px] place-items-center rounded-full bg-line text-[14px] leading-none text-ink-3">
+      <span className="grid size-[22px] place-items-center rounded-[4px] bg-line text-[14px] leading-none text-ink-3">
         ×
       </span>
     </span>
   );
   return (
-    <div className="demo-pill" data-state={state} aria-hidden="true">
+    <div className="demo-pill on-band" data-state={state} aria-hidden="true">
       <div className="relative h-[40px] flex-none">
         <span className="demo-pill-layer is-rec">
           <span className="flex ps-[5px]">
             <span className="demo-pill-dot" />
           </span>
-          <span className="flex h-[18px] items-center gap-[3px] pe-[8px]">
+          <span className="flex h-[18px] items-center gap-[2px] pe-[8px]">
             {Array.from({ length: BARS }, (_, i) => (
               <i
                 key={i}
                 ref={(el) => {
                   bars.current[i] = el;
                 }}
-                className="h-[3px] w-[4px] rounded-[2px] bg-logo-primary transition-[height] duration-[80ms] ease-linear"
+                className="h-[3px] w-[2px] bg-band-signal"
               />
             ))}
           </span>

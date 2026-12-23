@@ -1,7 +1,12 @@
-/* Handy Colors: every color the app uses comes from here. Pick by job:
+/* Every color the app uses comes from here: petrol ink on cool paper, with
+ * marigold kept for the voice itself. Pick by job:
+ * desk is the window behind the sheets, background the sheet itself;
+ * band (+ band-ink, band-dim, band-line) is the dark petrol of the top bar,
+ * the console and the dictation bar, the same family in both themes;
+ * signal is live sound and the current tab, never a button or a warning;
  * greys (ink-2, ink-3, line-strong, line, wash) for text, edges and fills;
- * logo-primary / background-ui for brand and primary actions; plum for keys
- * and picks (onboarding); moss / warning / error (+ -wash) for status.
+ * logo-primary / background-ui for the accent and primary actions; plum for
+ * keys and picks (onboarding); moss / warning / error (+ -wash) for status.
  * demo-*, wordmark and mascot are illustration, not UI.
  */
 
@@ -9,24 +14,36 @@
   /* Palette source of truth. Each themed color is defined once as a
      light/dark pair; the active tokens below and the `data-theme` overrides
      in App.css reference these, so a hex value lives in exactly one place. */
-  --light-color-text: #0f0f0f;
-  --light-color-background: #fbfbfb;
-  --light-color-logo-primary: #faa2ca;
-  --light-color-logo-stroke: #382731;
+  --light-color-text: #10201f;
+  --light-color-background: #ffffff;
+  --light-color-desk: #edf1f0;
+  --light-color-logo-primary: #0f6b66;
+  --light-color-background-ui: #0f5c5a;
+  --light-color-logo-stroke: #14302e;
+  --light-color-mid-gray: #5b6d6a;
 
-  --dark-color-text: #fbfbfb;
-  --dark-color-background: #2c2b29;
-  --dark-color-logo-primary: #f28cbb;
+  --dark-color-text: #e6eeec;
+  --dark-color-background: #162321;
+  --dark-color-desk: #0d1615;
+  --dark-color-logo-primary: #56c4b6;
+  --dark-color-background-ui: #1a7a73;
+  --dark-color-mid-gray: #8da19d;
+
+  /* The dark band, and the marigold that only means "voice". */
+  --light-color-band: #0d3b39;
+  --dark-color-band: #123230;
+  --light-color-signal: #c98200;
+  --dark-color-signal: #f2b53c;
 
   /* Status colors. Each has a -wash tint below. */
-  --light-color-warning: #d97706;
-  --light-color-error: #dc2626;
-  --dark-color-warning: #fbbf24;
-  --dark-color-error: #f87171;
+  --light-color-warning: #b4530a;
+  --light-color-error: #c22f26;
+  --dark-color-warning: #f6a266;
+  --dark-color-error: #f58578;
 
-  /* Success. Pink already means "recording", so it gets its own hue. */
-  --light-color-moss: #2f7d5b;
-  --dark-color-moss: #86c9a4;
+  /* Success, greener than the petrol accent. */
+  --light-color-moss: #2e7a38;
+  --dark-color-moss: #90cf8c;
 
   /* Plum: the ink for keycaps and picked items. */
   --light-color-plum: var(--light-color-logo-stroke);
@@ -55,30 +72,30 @@
     ),
     radial-gradient(
       90% 80% at 5% -5%,
-      color-mix(in srgb, #c7b9ef 55%, #fbfbfb) 0%,
+      color-mix(in srgb, #f2c96b 55%, #fbfbfb) 0%,
       transparent 62%
     ),
-    color-mix(in srgb, #e9e1f3 60%, #fbfbfb);
+    color-mix(in srgb, #d5e6e2 60%, #fbfbfb);
   --dark-demo-wallpaper:
     radial-gradient(
       110% 80% at 90% 105%,
-      color-mix(in srgb, var(--dark-color-logo-primary) 26%, #1b1719) 0%,
+      color-mix(in srgb, var(--dark-color-logo-primary) 26%, #101a19) 0%,
       transparent 60%
     ),
     radial-gradient(
       90% 80% at 5% -5%,
-      color-mix(in srgb, #7c68c0 38%, #1b1719) 0%,
+      color-mix(in srgb, #b98420 34%, #101a19) 0%,
       transparent 62%
     ),
-    #1f1a1e;
+    #131f1e;
 
-  /* The wordmark. Dark mode outlines it in white to cut down on pinks. */
+  /* The wordmark. Dark mode outlines it in white. */
   --light-color-wordmark: var(--light-color-logo-primary);
   --light-color-wordmark-stroke: var(--light-color-logo-stroke);
   --dark-color-wordmark: var(--dark-color-logo-primary);
   --dark-color-wordmark-stroke: var(--dark-color-text);
 
-  /* Mascot outline and face; dark mode uses the background, not muddy plum. */
+  /* Mascot outline and face; dark mode uses the background. */
   --light-color-mascot-line: var(--light-color-logo-stroke);
   --dark-color-mascot-line: var(--dark-color-background);
 
@@ -123,14 +140,21 @@
     var(--dark-color-background)
   );
 
-  /* Tokens that do not change between light and dark */
-  --color-background-ui: #da5893;
-  --color-mid-gray: #808080;
+  /* Colours that do not change between light and dark: what sits on the band. */
+  --color-band-ink: #eaf3f0;
+  --color-band-dim: #a5c2bd;
+  --color-band-line: rgba(234, 243, 240, 0.16);
+  --color-band-signal: #f2b53c;
 
   /* Active palette — defaults to light, follows the OS via the media query
      below, or is forced by `data-theme` (see the overrides below). */
   --color-text: var(--light-color-text);
   --color-background: var(--light-color-background);
+  --color-desk: var(--light-color-desk);
+  --color-background-ui: var(--light-color-background-ui);
+  --color-mid-gray: var(--light-color-mid-gray);
+  --color-band: var(--light-color-band);
+  --color-signal: var(--light-color-signal);
   --color-logo-primary: var(--light-color-logo-primary);
   --color-warning: var(--light-color-warning);
   --color-error: var(--light-color-error);
@@ -169,6 +193,11 @@
   :root {
     --color-text: var(--dark-color-text);
     --color-background: var(--dark-color-background);
+    --color-desk: var(--dark-color-desk);
+    --color-background-ui: var(--dark-color-background-ui);
+    --color-mid-gray: var(--dark-color-mid-gray);
+    --color-band: var(--dark-color-band);
+    --color-signal: var(--dark-color-signal);
     --color-logo-primary: var(--dark-color-logo-primary);
     --color-warning: var(--dark-color-warning);
     --color-error: var(--dark-color-error);
@@ -193,7 +222,7 @@
  * Explicit theme override, driven by the `theme` setting via
  * `document.documentElement.dataset.theme`. When set, the higher-specificity
  * attribute selectors win over the `prefers-color-scheme` media query above,
- * so a user can keep Handy light or dark regardless of the OS setting.
+ * so a user can keep the app light or dark regardless of the OS setting.
  * `system` (or no attribute) leaves the OS in charge.
  *
  * Lives here (not in App.css) so every window that imports the shared palette —
@@ -202,6 +231,11 @@
 :root[data-theme="light"] {
   --color-text: var(--light-color-text);
   --color-background: var(--light-color-background);
+  --color-desk: var(--light-color-desk);
+  --color-background-ui: var(--light-color-background-ui);
+  --color-mid-gray: var(--light-color-mid-gray);
+  --color-band: var(--light-color-band);
+  --color-signal: var(--light-color-signal);
   --color-logo-primary: var(--light-color-logo-primary);
   --color-warning: var(--light-color-warning);
   --color-error: var(--light-color-error);
@@ -224,6 +258,11 @@
 :root[data-theme="dark"] {
   --color-text: var(--dark-color-text);
   --color-background: var(--dark-color-background);
+  --color-desk: var(--dark-color-desk);
+  --color-background-ui: var(--dark-color-background-ui);
+  --color-mid-gray: var(--dark-color-mid-gray);
+  --color-band: var(--dark-color-band);
+  --color-signal: var(--dark-color-signal);
   --color-logo-primary: var(--dark-color-logo-primary);
   --color-warning: var(--dark-color-warning);
   --color-error: var(--dark-color-error);
@@ -241,4 +280,26 @@
   --color-moss-wash: var(--dark-color-moss-wash);
   --color-warning-wash: var(--dark-color-warning-wash);
   --color-error-wash: var(--dark-color-error-wash);
+}
+
+/*
+ * On the dark petrol band (the Dictation page's console, the dictation bar):
+ * the same names, retuned for it, so shared controls work there unchanged.
+ * The band stays dark in the light theme too.
+ */
+.on-band {
+  --color-text: var(--color-band-ink);
+  --color-background: var(--color-band);
+  --color-ink-2: var(--color-band-dim);
+  --color-ink-3: var(--color-band-dim);
+  --color-line: var(--color-band-line);
+  --color-line-strong: rgba(234, 243, 240, 0.34);
+  --color-wash: rgba(234, 243, 240, 0.08);
+  --color-logo-primary: var(--dark-color-logo-primary);
+  --color-background-ui: var(--dark-color-background-ui);
+  --color-plum: var(--color-band-ink);
+  --color-moss: var(--dark-color-moss);
+  --color-warning: var(--dark-color-warning);
+  --color-error: var(--dark-color-error);
+  color: var(--color-text);
 }

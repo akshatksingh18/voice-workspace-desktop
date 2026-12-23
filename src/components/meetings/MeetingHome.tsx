@@ -80,7 +80,10 @@ const StartCard: React.FC<{ onStarted: (status: MeetingStatus) => void }> = ({
   };
 
   return (
-    <section className="flex flex-col gap-3 rounded-lg border border-line bg-background p-4">
+    <section className="on-band flex flex-col gap-3 rounded-xl bg-band p-4 min-[800px]:sticky min-[800px]:top-6 min-[800px]:w-[300px] min-[800px]:shrink-0">
+      <h2 className="font-display text-[20px] font-semibold leading-tight">
+        {t("meetings.newMeeting")}
+      </h2>
       <input
         value={title}
         maxLength={200}
@@ -93,7 +96,7 @@ const StartCard: React.FC<{ onStarted: (status: MeetingStatus) => void }> = ({
         aria-label={t("meetings.titleLabel")}
         className="w-full rounded-lg border border-line-strong bg-background px-3 py-1.5 text-sm focus:border-logo-primary focus:outline-none"
       />
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 min-[800px]:flex-col">
         <SourceChoice
           checked={microphone}
           onChange={setMicrophone}
@@ -110,32 +113,30 @@ const StartCard: React.FC<{ onStarted: (status: MeetingStatus) => void }> = ({
         />
       </div>
       {systemAudio && <SpeakerModel />}
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-xs text-ink-3">{t("meetings.startHint")}</p>
-        <div className="flex shrink-0 items-center gap-2">
-          <Button
-            variant="secondary"
-            size="md"
-            disabled={busy}
-            onClick={openRecording}
-            title={t("meetings.openRecordingHint")}
-            className="flex items-center gap-1.5"
-          >
-            <FileAudio className="h-4 w-4" aria-hidden="true" />
-            <span>
-              {reading ? t("meetings.reading") : t("meetings.openRecording")}
-            </span>
-          </Button>
-          <Button
-            variant="primary"
-            size="md"
-            disabled={busy || !(microphone || systemAudio)}
-            onClick={start}
-          >
-            {starting ? t("meetings.starting") : t("meetings.start")}
-          </Button>
-        </div>
-      </div>
+      <Button
+        variant="signal"
+        size="lg"
+        disabled={busy || !(microphone || systemAudio)}
+        onClick={start}
+      >
+        {starting ? t("meetings.starting") : t("meetings.start")}
+      </Button>
+      <p className="text-[13px] leading-snug text-ink-2">
+        {t("meetings.startHint")}
+      </p>
+      <Button
+        variant="secondary"
+        size="sm"
+        disabled={busy}
+        onClick={openRecording}
+        title={t("meetings.openRecordingHint")}
+        className="flex items-center justify-center gap-1.5"
+      >
+        <FileAudio className="h-4 w-4" aria-hidden="true" />
+        <span>
+          {reading ? t("meetings.reading") : t("meetings.openRecording")}
+        </span>
+      </Button>
     </section>
   );
 };
@@ -157,9 +158,11 @@ const MeetingRow: React.FC<{ meeting: MeetingSummary; onOpen: () => void }> = ({
     >
       <span className="flex items-baseline justify-between gap-3">
         <span className="truncate text-sm font-semibold">{meeting.title}</span>
-        <span className="shrink-0 text-xs text-ink-3">{date}</span>
+        <span className="shrink-0 font-display text-[13px] text-ink-2">
+          {date}
+        </span>
       </span>
-      <span className="mt-0.5 block text-xs text-ink-2">
+      <span className="mt-0.5 block text-[13px] text-ink-2">
         {meeting.ended_at === null
           ? t("meetings.unfinished")
           : duration(meeting.ended_at - meeting.started_at)}
@@ -252,90 +255,89 @@ export const MeetingHome: React.FC<{
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <h2 className="px-4 text-xs font-medium uppercase tracking-wide text-ink-3">
-        {t("meetings.title")}
-      </h2>
+    <div className="flex flex-col gap-6 min-[800px]:flex-row-reverse min-[800px]:items-start">
       <StartCard onStarted={onStarted} />
-      <div className="mt-2 flex items-center justify-between gap-3 px-4">
-        <h3 className="text-xs font-medium uppercase tracking-wide text-ink-3">
-          {t("meetings.past")}
-        </h3>
-        {(meetings.length > 0 || query || tag) && (
-          <Button
-            onClick={exportAll}
-            variant="secondary"
-            size="sm"
-            title={t("meetings.exportAllHint")}
-            className="flex items-center gap-2"
-          >
-            <Download className="h-4 w-4" aria-hidden="true" />
-            <span>{t("meetings.exportAll")}</span>
-          </Button>
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
+        <div className="flex min-h-8 items-center justify-between gap-3">
+          <h3 className="font-display text-[18px] font-semibold leading-snug">
+            {t("meetings.past")}
+          </h3>
+          {(meetings.length > 0 || query || tag) && (
+            <Button
+              onClick={exportAll}
+              variant="secondary"
+              size="sm"
+              title={t("meetings.exportAllHint")}
+              className="flex items-center gap-2"
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+              <span>{t("meetings.exportAll")}</span>
+            </Button>
+          )}
+        </div>
+        <input
+          type="search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder={t("meetings.search")}
+          aria-label={t("meetings.search")}
+          className="w-full rounded-lg border border-line-strong bg-background px-3 py-1.5 text-sm focus:border-logo-primary focus:outline-none"
+        />
+        {tags.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {tags.map((name) => (
+              <Chip
+                key={name}
+                on={tag === name}
+                onClick={() => setTag(tag === name ? null : name)}
+              >
+                {name}
+              </Chip>
+            ))}
+          </div>
+        )}
+        {state === "failed" ? (
+          <>
+            <Alert variant="error">{t("meetings.loadFailed")}</Alert>
+            <div>
+              <Button variant="secondary" size="sm" onClick={() => load(0)}>
+                {t("meetings.tryAgain")}
+              </Button>
+            </div>
+          </>
+        ) : (
+          state === "ready" && (
+            <div className="sheet min-h-0 overflow-y-auto">
+              {meetings.length === 0 ? (
+                <p className="p-6 text-center text-sm text-ink-2">
+                  {query || tag ? t("meetings.noMatch") : t("meetings.empty")}
+                </p>
+              ) : (
+                <div className="divide-y divide-line">
+                  {meetings.map((meeting) => (
+                    <MeetingRow
+                      key={meeting.id}
+                      meeting={meeting}
+                      onOpen={() => onOpen(meeting.id, query ?? undefined)}
+                    />
+                  ))}
+                </div>
+              )}
+              {hasMore && (
+                <div className="border-t border-line p-2 text-center">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => load(meetings.length)}
+                  >
+                    {t("meetings.showMore")}
+                  </Button>
+                </div>
+              )}
+            </div>
+          )
         )}
       </div>
-      <input
-        type="search"
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
-        placeholder={t("meetings.search")}
-        aria-label={t("meetings.search")}
-        className="w-full rounded-lg border border-line-strong bg-background px-3 py-1.5 text-sm focus:border-logo-primary focus:outline-none"
-      />
-      {tags.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {tags.map((name) => (
-            <Chip
-              key={name}
-              on={tag === name}
-              onClick={() => setTag(tag === name ? null : name)}
-            >
-              {name}
-            </Chip>
-          ))}
-        </div>
-      )}
-      {state === "failed" ? (
-        <>
-          <Alert variant="error">{t("meetings.loadFailed")}</Alert>
-          <div>
-            <Button variant="secondary" size="sm" onClick={() => load(0)}>
-              {t("meetings.tryAgain")}
-            </Button>
-          </div>
-        </>
-      ) : (
-        state === "ready" && (
-          <div className="min-h-0 overflow-y-auto rounded-lg border border-line bg-background">
-            {meetings.length === 0 ? (
-              <p className="p-6 text-center text-sm text-ink-2">
-                {query || tag ? t("meetings.noMatch") : t("meetings.empty")}
-              </p>
-            ) : (
-              <div className="divide-y divide-line">
-                {meetings.map((meeting) => (
-                  <MeetingRow
-                    key={meeting.id}
-                    meeting={meeting}
-                    onOpen={() => onOpen(meeting.id, query ?? undefined)}
-                  />
-                ))}
-              </div>
-            )}
-            {hasMore && (
-              <div className="border-t border-line p-2 text-center">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => load(meetings.length)}
-                >
-                  {t("meetings.showMore")}
-                </Button>
-              </div>
-            )}
-          </div>
-        )
-      )}
     </div>
   );
 };

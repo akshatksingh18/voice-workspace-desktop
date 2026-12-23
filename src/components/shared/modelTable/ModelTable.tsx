@@ -261,7 +261,7 @@ export const ModelTable: React.FC<ModelTableProps> = ({
     <ModelTableContext.Provider value={{ grading, actions, highlighted }}>
       <div
         ref={panelRef}
-        className={`group/list flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-panel bg-background text-start ${
+        className={`group/list flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-card bg-background text-start ${
           thinEdge ? "border border-line" : "border-[1.5px] border-line-strong"
         }`}
       >

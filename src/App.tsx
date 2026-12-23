@@ -30,7 +30,13 @@ import {
 } from "./components/onboarding/onboardingStore";
 import { DebugSettings, ModelsSettings } from "./components/settings";
 import { FileDropOverlay } from "./components/FileDropOverlay";
-import { Sidebar, SidebarSection, SECTIONS_CONFIG } from "./components/Sidebar";
+import {
+  SECTIONS_CONFIG,
+  SettingsList,
+  TopBar,
+  isSettingsSection,
+  type Section,
+} from "./components/Navigation";
 import { useSettings } from "./hooks/useSettings";
 import { useSettingsStore } from "./stores/settingsStore";
 import { commands } from "@/bindings";
@@ -46,11 +52,11 @@ type OnboardingStep =
   | "done";
 
 const renderSettingsContent = (
-  section: SidebarSection,
+  section: Section,
   onPreviewOnboarding: (step: OnboardingPreviewStep) => void,
   onRunOnboarding: () => void,
   onRunModelMigration: () => void,
-  onSectionChange: (section: SidebarSection) => void,
+  onSectionChange: (section: Section) => void,
 ) => {
   if (section === "models") {
     return (
@@ -68,12 +74,12 @@ const renderSettingsContent = (
   }
 
   const ActiveComponent =
-    SECTIONS_CONFIG[section]?.component || SECTIONS_CONFIG.general.component;
+    SECTIONS_CONFIG[section]?.component || SECTIONS_CONFIG.dictation.component;
   return <ActiveComponent />;
 };
 
 /** Sections that fill the window instead of scrolling the page. */
-const FILLS_WINDOW: SidebarSection[] = ["models", "notes"];
+const FILLS_WINDOW: Section[] = ["models", "notes"];
 
 function App() {
   const { t, i18n } = useTranslation();
@@ -85,9 +91,8 @@ function App() {
   // Set when a returning user's selected model is a retired (ONNX) model that
   // is still on disk: they must update it before the app can transcribe.
   const [migrationModelId, setMigrationModelId] = useState<string | null>(null);
-  const [currentSection, setCurrentSection] =
-    useState<SidebarSection>("general");
-  const showHistory = useCallback(() => setCurrentSection("history"), []);
+  const [currentSection, setCurrentSection] = useState<Section>("dictation");
+  const showHistory = useCallback(() => setCurrentSection("dictation"), []);
   const { settings, updateSetting } = useSettings();
   const direction = getLanguageDirection(i18n.language);
   const refreshAudioDevices = useSettingsStore(
@@ -192,7 +197,7 @@ function App() {
   // Text highlighted in another app is waiting to become a snippet there.
   useEffect(() => {
     const unlisten = listen("snippet-draft", () =>
-      setCurrentSection("dictionary"),
+      setCurrentSection("snippets"),
     );
     return () => {
       unlisten.then((fn) => fn());
@@ -375,7 +380,7 @@ function App() {
         unstyled: true,
         classNames: {
           toast:
-            "bg-background border border-line rounded-lg shadow-lg px-4 py-3 flex items-center gap-3 text-sm",
+            "bg-background border border-line border-s-[3px] border-s-logo-primary rounded-lg shadow-lg px-4 py-3 flex items-center gap-3 text-sm",
           title: "font-medium",
           description: "text-ink-3",
           actionButton:
@@ -442,18 +447,24 @@ function App() {
         dir={direction}
         className="h-screen flex flex-col select-none cursor-default"
       >
+        <TopBar
+          activeSection={currentSection}
+          onSectionChange={setCurrentSection}
+        />
         {/* Main content area that takes remaining space */}
         <div className="flex-1 flex overflow-hidden">
-          <Sidebar
-            activeSection={currentSection}
-            onSectionChange={setCurrentSection}
-          />
+          {isSettingsSection(currentSection) && (
+            <SettingsList
+              activeSection={currentSection}
+              onSectionChange={setCurrentSection}
+            />
+          )}
           {/* Scrollable content area */}
           <div className="flex-1 flex flex-col overflow-hidden">
             <div ref={settingsScrollRef} className="flex-1 overflow-y-auto">
               {/* Models and Notes fill the window: they scroll, not the page. */}
               <div
-                className={`flex flex-col items-center p-4 gap-4 ${FILLS_WINDOW.includes(currentSection) ? "h-full" : ""}`}
+                className={`flex flex-col items-center p-6 gap-4 ${FILLS_WINDOW.includes(currentSection) ? "h-full" : ""}`}
               >
                 <SecureInputWarning />
                 {renderSettingsContent(

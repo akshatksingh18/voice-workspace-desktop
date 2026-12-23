@@ -14,7 +14,6 @@ import { useSettings } from "../../../hooks/useSettings";
 import { VolumeSlider } from "../VolumeSlider";
 import { MuteWhileRecording } from "../MuteWhileRecording";
 import { ModelSettingsCard } from "./ModelSettingsCard";
-import { StatusPanel } from "./StatusPanel";
 import { ToggleSwitch } from "../../ui/ToggleSwitch";
 import { PreferredLanguages } from "../PreferredLanguages";
 import { ChineseScriptSetting } from "../ChineseScript";
@@ -36,8 +35,7 @@ export const GeneralSettings: React.FC = () => {
       (code) => code === "hi" || code.startsWith("hi-"),
     ) || romanHinglish;
   return (
-    <div className="max-w-3xl w-full mx-auto space-y-6">
-      <StatusPanel />
+    <div className="max-w-3xl w-full mx-auto space-y-8">
       <SettingsGroup title={t("settings.general.title")}>
         <ShortcutInput shortcutId="transcribe" grouped={true} />
         <ShortcutActivationSetting descriptionMode="tooltip" grouped={true} />

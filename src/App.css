@@ -8,6 +8,13 @@
 @theme inline {
   --color-text: var(--color-text);
   --color-background: var(--color-background);
+  --color-desk: var(--color-desk);
+  --color-band: var(--color-band);
+  --color-band-ink: var(--color-band-ink);
+  --color-band-dim: var(--color-band-dim);
+  --color-band-line: var(--color-band-line);
+  --color-band-signal: var(--color-band-signal);
+  --color-signal: var(--color-signal);
   --color-background-ui: var(--color-background-ui);
   --color-logo-primary: var(--color-logo-primary);
   --color-warning: var(--color-warning);
@@ -39,9 +46,10 @@
 /* Onboarding's scale in px (rem steps land on fractions at a 15px root).
    Names avoid Tailwind's defaults, which Settings still uses. */
 @theme {
+  /* Headings, times and figures: the engineering face each system ships. */
   --font-display:
-    ui-rounded, "SF Pro Rounded", system-ui, -apple-system,
-    "Segoe UI Variable Display", "Segoe UI", sans-serif;
+    "Bahnschrift", "DIN Alternate", "Segoe UI Variable Display", "Segoe UI",
+    system-ui, sans-serif;
   --font-ui:
     system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI", Roboto,
     "Noto Sans", sans-serif;
@@ -57,10 +65,14 @@
   --text-label: 12px; /* labels */
   --text-tag: 11px; /* tags, column codes, small grade chips */
 
-  --radius-panel: 16px; /* panels, the selected card */
-  --radius-card: 12px;
-  --radius-control: 10px; /* buttons, fields, table rows */
-  --radius-chip: 6px; /* grade chips */
+  --radius-panel: 8px; /* panels, the selected card */
+  --radius-card: 6px;
+  --radius-control: 5px; /* buttons, fields, table rows */
+  --radius-chip: 4px; /* grade chips */
+  /* Tailwind's own steps, squared off to match. */
+  --radius-md: 4px;
+  --radius-lg: 5px;
+  --radius-xl: 8px;
 
   /* Onboarding's side gutter. */
   --spacing-gutter: 64px;
@@ -200,7 +212,7 @@
 
   /* Apply colors */
   color: var(--color-text);
-  background-color: var(--color-background);
+  background-color: var(--color-desk);
 
   /* Without this, Windows draws a <select> popup white under light text. */
   color-scheme: light dark;
@@ -269,4 +281,13 @@
   fill: var(--color-wordmark-stroke);
   stroke: var(--color-wordmark-stroke);
   stroke-width: 1;
+}
+
+/* A page of the log: white paper under a heavy rule, no box around it. */
+@layer components {
+  .sheet {
+    background-color: var(--color-background);
+    border-top: 2px solid var(--color-text);
+    box-shadow: 0 1px 0 0 var(--color-line);
+  }
 }

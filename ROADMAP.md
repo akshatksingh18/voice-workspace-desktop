@@ -68,7 +68,8 @@ other apps, and Iteration 104 is the everyday-reliability batch; both released i
 (`720e52fd`) and installed there. Iterations 105 and 106 were released in v0.16.0
 (`4d7c78a3`) and installed there. Iteration 107 was released in v0.17.0 (`ed42e659`) and
 Iteration 108 in v0.18.0 (`0a58543d`), both installed there. Iterations 109
-and 110 are for v0.20.0; v0.19.0 was built but never published. Iteration 111 is for v0.21.0.
+and 110 were released in v0.20.0 (`2866f2cc`) and installed there; v0.19.0 was built but never
+published. Iterations 111 and 112 are for v0.21.0.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
 **Candidates for the next batch** (market-research.md, December looks): correcting a dictation on
@@ -483,20 +484,27 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
      another speaker, deleting a block, find in a transcript, the meeting's time in your notes,
      names given before, and Export all (features.md). CI green on the batch branch (602 Rust
      tests, 58 page tests, the Windows ARM64 build); in a bench copy all but the export's folder
-     picker worked and 161 clips came out unchanged. For v0.20.0; not live-tested.
+     picker worked and 161 clips came out unchanged. In v0.20.0; not live-tested.
 110. **Iteration 110** (market requests, meetings and the shortcut): Hold or double-tap, splitting
      and joining blocks, tags for meetings, no lone period, the time on the small overlay, and days
      in History (features.md). CI green on the batch branch (609 Rust tests, 63 page tests, the
      Windows ARM64 build); all of it worked in a bench copy (the shortcut option was only set
      and read back) and 161 clips came out unchanged (one hit the cleanup time limit while the
-     laptop was busy, and matched when run alone). For v0.20.0; not live-tested.
+     laptop was busy, and matched when run alone). In v0.20.0; not live-tested.
 111. **Iteration 111** (market requests, meetings and moving to another computer): a recording opened
      as a meeting, marks with a shortcut, talk time, a reminder in a quiet meeting, and settings
      saved to a file (features.md). It also takes the window library's fix for a freeze at sign-in,
      when Explorer builds the taskbar (Handy #2673; `tao` in `Cargo.toml`). In a bench copy a
      made-up four-person call of 2:16 became a meeting in 44 s with its four speakers; Pause and Stop
-     had waited for speech already read, and now act after the sentence in progress. For v0.21.0;
-     not live-tested.
+     had waited for speech already read, and now act after the sentence in progress. 161 clips
+     came out unchanged (two changed under load and matched when run alone). For v0.21.0; not
+     live-tested.
+112. **Iteration 112** (Akshat's request: an interface unlike Handy's and Wispr Flow's): the whole
+     look and layout redone (features.md, _Look and layout_): tabs across the top, Dictation as the
+     first page, Snippets and Insights on pages of their own, a new dictation bar, first start and
+     icons. CI green on the batch branch (618 Rust tests, 68 page tests, the Windows ARM64
+     build). In a bench copy all eleven pages opened without an error or sideways scrolling, and Pause
+     and Stop on an opened recording now act promptly. For v0.21.0; not live-tested.
 
 ## Backlog
 

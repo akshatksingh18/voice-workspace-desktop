@@ -43,7 +43,9 @@ const NoteRow: React.FC<{
       >
         <span className="flex items-baseline justify-between gap-3">
           <span className="truncate text-sm font-semibold">{heading}</span>
-          <span className="shrink-0 text-xs text-ink-3">{date}</span>
+          <span className="shrink-0 font-display text-[13px] text-ink-2">
+            {date}
+          </span>
         </span>
         {preview && (
           <span className="mt-0.5 block truncate text-sm text-ink-2">
@@ -203,40 +205,35 @@ export const NoteList: React.FC<NoteListProps> = ({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className="flex items-center justify-between px-4">
-        <h2 className="text-xs font-medium uppercase tracking-wide text-ink-3">
-          {t("notes.title")}
-        </h2>
-        <div className="flex items-center gap-2">
-          <Button
-            onClick={exportAll}
-            variant="secondary"
-            size="sm"
-            title={t("notes.exportAllHint")}
-            className="flex items-center gap-2"
-          >
-            <Download className="h-4 w-4" aria-hidden="true" />
-            <span>{t("notes.exportAll")}</span>
-          </Button>
-          <Button
-            onClick={onNew}
-            variant="secondary"
-            size="sm"
-            className="flex items-center gap-2"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>{t("notes.new")}</span>
-          </Button>
-        </div>
+      <div className="flex items-center gap-2">
+        <input
+          type="search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder={t("notes.search")}
+          aria-label={t("notes.search")}
+          className="min-w-0 flex-1 rounded-lg border border-line-strong bg-background px-3 py-1.5 text-sm focus:border-logo-primary focus:outline-none"
+        />
+        <Button
+          onClick={exportAll}
+          variant="secondary"
+          size="sm"
+          title={t("notes.exportAllHint")}
+          className="flex items-center gap-2"
+        >
+          <Download className="h-4 w-4" aria-hidden="true" />
+          <span>{t("notes.exportAll")}</span>
+        </Button>
+        <Button
+          onClick={onNew}
+          variant="primary"
+          size="sm"
+          className="flex items-center gap-2"
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          <span>{t("notes.new")}</span>
+        </Button>
       </div>
-      <input
-        type="search"
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
-        placeholder={t("notes.search")}
-        aria-label={t("notes.search")}
-        className="w-full rounded-lg border border-line-strong bg-background px-3 py-1.5 text-sm focus:border-logo-primary focus:outline-none"
-      />
       <div className="flex flex-wrap gap-1.5">
         {tags.map((tag) => (
           <Chip
@@ -269,10 +266,7 @@ export const NoteList: React.FC<NoteListProps> = ({
         </>
       ) : (
         state === "ready" && (
-          <div
-            ref={scrollRef}
-            className="min-h-0 overflow-y-auto rounded-lg border border-line bg-background"
-          >
+          <div ref={scrollRef} className="sheet min-h-0 overflow-y-auto">
             {notes.length === 0 ? (
               <p className="p-6 text-center text-sm text-ink-2">{emptyText}</p>
             ) : (

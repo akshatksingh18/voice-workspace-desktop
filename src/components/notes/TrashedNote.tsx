@@ -42,7 +42,7 @@ export const TrashedNote: React.FC<{ note: Note; onClose: () => void }> = ({
         <IconButton label={t("notes.back")} onClick={onClose}>
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         </IconButton>
-        <span className="text-xs font-medium uppercase tracking-wide text-ink-3">
+        <span className="font-display text-[15px] font-semibold">
           {t("notes.inTrash")}
         </span>
         <span className="flex-1" />

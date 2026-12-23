@@ -127,6 +127,9 @@ Voice Workspace is a cross-platform desktop speech-to-text application built wit
 
 - `App.tsx` - Main component with onboarding flow
 - `components/` - React UI components:
+  - `Navigation.tsx` - The top band's tabs, the Settings list and which page each one opens
+  - `dictation/` - First page: the dictations with the status panel (`Console.tsx`) beside them
+  - `insights/` - Usage figures; `usage.ts` does the arithmetic
   - `settings/` - Settings UI
   - `notes/` - Notes page; `noteDraft.ts` is the autosave and merge logic, with `noteDraft.test.ts`
   - `meetings/` - Meetings page (start, live view, past meetings); `meetingTranscript.ts` applies

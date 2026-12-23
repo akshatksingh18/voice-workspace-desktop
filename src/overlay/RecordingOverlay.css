@@ -1,34 +1,26 @@
 @import "../styles/theme.css";
 
-:root {
+/* The bar is the app's dark band in both themes: it sits on other people's
+   windows, so it looks the same everywhere. `.on-band` (theme.css), on the
+   stage, sets the text and line colours these are made from. */
+.ov-stage {
   --s-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  /* Near-opaque app surface (theme.css --color-background at 98%). Auto-flips
-     light/dark with --color-background, so no dark-mode override is needed. */
-  --s-surface: color-mix(in srgb, var(--color-background) 98%, transparent);
-  /* Accent = logo pink; flips automatically via --color-logo-primary. */
-  --s-accent: var(--color-logo-primary);
-  /* The rest come from theme.css, which already follows the theme setting. */
-  --s-accent-soft: color-mix(
-    in srgb,
-    var(--color-logo-primary) 20%,
-    transparent
-  );
+  --s-display: Bahnschrift, "DIN Alternate", "DIN Next", "Segoe UI", sans-serif;
+  --s-surface: var(--color-band);
+  /* Marigold is only ever the voice: the lamp, the trace, the caret. */
+  --s-accent: var(--color-band-signal);
+  --s-accent-soft: color-mix(in srgb, var(--s-accent) 24%, transparent);
   --s-muted: var(--color-ink-2);
-  --s-faint: var(--color-ink-3);
-  --s-border: var(--color-line);
+  --s-border: var(--color-line-strong);
   --s-hair: var(--color-wash);
 
   /* Card geometry — single source of truth for the visible overlay sizes. The
      native overlay window (overlay.rs) is sized from these: it must be at least
-     the card's max footprint (--ov-work-w for compact, --ov-open-w for Live),
+     the card's max footprint (--ov-notice-w for compact, --ov-open-w for Live),
      since the card is anchored flush to the screen edge in CSS. Keep overlay.rs
      in sync when these change. */
-  --ov-rest-w: 172px; /* resting compact pill (minimal, recording) -- roomy enough
-                         for the English working label before the grow starts */
-  --ov-pill-w: 184px; /* base width / Live pill before it opens or collapses */
-  --ov-work-w: 216px; /* working pill (transcribing / polishing) -- wide enough to
-                         center longer labels; shared by Live (collapsed) + minimal */
-  --ov-notice-w: 248px; /* "not pasted" notice; just inside the 256px compact window */
+  --ov-rest-w: 216px; /* listening and working alike, so nothing moves */
+  --ov-notice-w: 248px; /* notices; just inside the 256px compact window */
   --ov-open-w: 392px; /* Live panel, expanded */
   --ov-base-h: 40px; /* control-row height (.sbase) */
   --ov-cap-max-h: 64px; /* max height of the scrolling live-text region */
@@ -97,13 +89,13 @@
   margin: 0;
 }
 
-/* Shared base card. Flat: theme surface + hairline border, no shadow or blur. */
+/* Shared base card. Flat: the dark band + hairline border, no shadow or blur. */
 .scard {
-  width: var(--ov-pill-w);
+  width: var(--ov-rest-w);
   /* Never wider than the window: an unaccounted content zoom degrades to a
      narrower card instead of clipping. 2px = our border (no border-box reset). */
   max-width: calc(100vw - 2px);
-  border-radius: 24px;
+  border-radius: 8px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -112,11 +104,9 @@
   background: var(--s-surface);
   border: 1px solid var(--s-border);
   /* Flat: no drop shadow, no backdrop blur/saturate (was a glassy gradient look). */
-  /* pop-in plays on mount; morph (width/radius) is a transition */
+  /* pop-in plays on mount; morph (width) is a transition */
   animation: scard-pop 460ms cubic-bezier(0.22, 1, 0.36, 1);
-  transition:
-    width 460ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-radius 460ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: width 460ms cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform, width, opacity;
 }
 @keyframes scard-pop {
@@ -139,24 +129,11 @@
 }
 .scard.open {
   width: var(--ov-open-w);
-  border-radius: 16px;
-}
-.scard.working {
-  width: var(--ov-work-w);
-  border-radius: 18px;
 }
 
-/* Compact form: two fixed widths so the recording→working change is an animatable
-   width transition (intrinsic max-content can't be transitioned, and every label
-   is short enough to fit the resting pill, so content-sizing produced no visible
-   grow). The resting pill hugs the waveform; the working pill is roomy enough to
-   center the longest label — the .swork-label ellipsis is only a safety net past it. */
+/* Compact form: one width for listening and working. */
 .scard.compact {
   animation: none;
-  width: var(--ov-rest-w);
-}
-.scard.compact.cworking {
-  width: var(--ov-work-w);
 }
 .scard.compact.cnotice {
   width: var(--ov-notice-w);
@@ -192,7 +169,6 @@
   padding-left: 14px;
   padding-right: 14px;
   font-size: 15px;
-  font-style: italic;
   line-height: 1.35;
   letter-spacing: -0.003em;
   color: var(--color-text);
@@ -232,34 +208,18 @@
   }
 }
 
-/* base row — dot (left) | waveform (center) | timer + cancel (right).
-   Same structure for pill & panel; the dot stays anchored left in both. */
+/* base row — lamp | trace or label | time | cancel, in every form. */
 .sbase {
   height: var(--ov-base-h);
   flex: none; /* the control row never squashes; only the text region gives */
-  padding: 0 10px;
-  display: grid;
-  /* Equal side columns (min 22px to hold the cancel button) keep the center item
-     — waveform or label — centered whether the pill is at min width or content-
-     sized. */
-  grid-template-columns: minmax(22px, 1fr) auto minmax(22px, 1fr);
-  align-items: center;
-}
-.sbase-l {
-  display: flex;
-  padding-left: 5px;
-  align-items: center;
-  justify-self: start;
-}
-.sbase-r {
+  padding-inline: 13px 8px;
   display: flex;
   align-items: center;
   gap: 10px;
-  justify-self: end;
 }
 .sdot {
-  width: 7px;
-  height: 7px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   flex: none;
   box-sizing: border-box;
@@ -287,76 +247,48 @@
   }
 }
 .stimer {
-  font-size: 12px;
-  color: var(--s-faint);
+  flex: none;
+  min-width: 27px;
+  text-align: end;
+  font-family: var(--s-display);
+  font-size: 14px;
+  color: var(--color-text);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  opacity: 0;
-  transition: opacity 240ms ease 80ms;
-}
-.scard.open .stimer,
-.scard.compact .stimer {
-  opacity: 1;
 }
 
-/* Waveform — reactive only after the first microphone callback. While arming,
-   a muted travelling pulse acknowledges the shortcut without pretending that
-   audio levels are already being received. */
-.swave {
+/* The level trace scrolls like a chart recorder: new ticks enter at the end
+   and old ones leave under the lamp. Flat and faint until the first sample. */
+.strace {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 20px;
   display: flex;
   align-items: center;
-  gap: 3px;
-  padding-right: 8px;
-  height: 18px;
+  justify-content: flex-end;
+  gap: 2px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 24px);
+  mask-image: linear-gradient(to right, transparent 0, #000 24px);
+}
+[dir="rtl"] .strace {
+  -webkit-mask-image: linear-gradient(to left, transparent 0, #000 24px);
+  mask-image: linear-gradient(to left, transparent 0, #000 24px);
+}
+.strace i {
   flex: none;
-}
-.swave i {
-  width: 4px;
-  min-height: 3px;
-  max-height: 18px;
-  border-radius: 2px;
+  width: 2px;
   background: var(--s-accent);
-  transition:
-    height 80ms linear,
-    background-color 180ms ease,
-    opacity 180ms ease;
 }
-.swave.arming i {
-  height: 6px !important;
+.strace.arming i {
   background: var(--s-muted);
-  opacity: 0.35;
-  animation: swave-arming 900ms ease-in-out infinite;
+  opacity: 0.45;
 }
-.swave.arming i:nth-child(2),
-.swave.arming i:nth-child(8) {
-  animation-delay: 75ms;
-}
-.swave.arming i:nth-child(3),
-.swave.arming i:nth-child(7) {
-  animation-delay: 150ms;
-}
-.swave.arming i:nth-child(4),
-.swave.arming i:nth-child(6) {
-  animation-delay: 225ms;
-}
-.swave.arming i:nth-child(5) {
-  animation-delay: 300ms;
-}
-@keyframes swave-arming {
-  0%,
-  100% {
-    transform: scaleY(0.55);
-    opacity: 0.25;
-  }
-  50% {
-    transform: scaleY(1.5);
-    opacity: 0.7;
-  }
-}
+
 .sx {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
   flex: none;
   padding: 0;
   border: 0;
@@ -370,8 +302,7 @@
   cursor: pointer;
   transition:
     background-color 150ms ease,
-    color 150ms ease,
-    transform 100ms ease;
+    color 150ms ease;
 }
 .sx svg {
   width: 9px;
@@ -381,10 +312,10 @@
 .sx:hover {
   background: var(--s-accent-soft);
   color: var(--color-text);
-  transform: scale(1.05);
 }
-.sx:active {
-  transform: scale(0.95);
+.sx:focus-visible {
+  outline: 2px solid var(--s-accent);
+  outline-offset: -2px;
 }
 
 /* working state (transcribing / polishing) — spinner + label */
@@ -403,50 +334,54 @@
   }
 }
 .swork-label {
-  font-size: 12px;
-  color: var(--s-muted);
+  flex: 1 1 0;
+  font-size: 13px;
+  color: var(--color-text);
   white-space: nowrap;
-  padding: 0 8px; /* breathing room from the spinner / cancel when content-sized */
-  /* Safety net: ellipsize rather than clip if a label exceeds the max pill width. */
+  /* Safety net: ellipsize rather than clip if a label exceeds the bar. */
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/* "Not pasted" notice: a small mark where the spinner sits. */
+/* A notice's mark, where the lamp sits. */
 .snotice {
+  flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  font-size: 10px;
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  font-size: 11px;
   font-weight: 700;
-  color: var(--s-muted);
-  border: 1.5px solid currentColor;
+  color: var(--color-band);
+  background: var(--color-warning);
+}
+.snotice.done {
+  background: var(--color-moss);
 }
 
 /* Voice edit preview (mockup A): what was said, the selection with removed
    words struck out and new ones in green, then Esc / Enter. */
 .scard.eedit {
+  box-sizing: border-box; /* the padding counts, or it outgrows the window */
   --e-add: var(--color-moss);
   width: var(--ov-open-w);
-  border-radius: 14px;
-  padding: 10px 12px;
+  padding: 10px 14px;
   gap: 6px;
   font-size: 13px;
   color: var(--color-text);
 }
 .esaid {
   font-size: 12px;
-  color: var(--s-faint);
+  color: var(--s-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .esaid b {
-  color: var(--s-muted);
+  color: var(--color-text);
   font-weight: 500;
 }
 .ediff {
@@ -485,7 +420,7 @@
   color: var(--s-muted);
   background: none;
   border: 1px solid var(--s-border);
-  border-radius: 6px;
+  border-radius: 4px;
   padding: 2px 8px;
   cursor: pointer;
 }
@@ -496,5 +431,13 @@
 .ekey.primary {
   background: var(--s-accent);
   border-color: var(--s-accent);
-  color: #fff;
+  color: #10201f;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scard,
+  .sdot.ready,
+  .scaret {
+    animation: none;
+  }
 }

@@ -30,7 +30,11 @@ export const MeetingsPage: React.FC = () => {
   }, []);
 
   return (
-    <div className="max-w-3xl w-full mx-auto flex-1 min-h-0 flex flex-col">
+    <div
+      className={`w-full mx-auto flex-1 min-h-0 flex flex-col ${
+        view.name === "home" ? "max-w-[1180px]" : "max-w-4xl"
+      }`}
+    >
       {view.name === "home" && (
         <MeetingHome
           onStarted={(status) => setView({ name: "live", status })}

@@ -287,7 +287,7 @@ test.describe("Notes page", () => {
   test("unsaved text survives leaving the page", async ({ page }) => {
     await row(page, "Garden").click();
     await body(page).fill("Water the peas.");
-    await page.getByText("History", { exact: true }).first().click();
+    await page.getByText("Dictation", { exact: true }).first().click();
     const storedBody = async () => (await stored(page, 1)).body;
     await expect.poll(storedBody).toBe("Water the peas.");
   });
@@ -340,7 +340,7 @@ test.describe("Notes page", () => {
     await body(page).fill("Not lost");
     await expect(page.getByText(/Could not save/)).toBeVisible();
     await shot(page, "save failed");
-    await page.getByText("History", { exact: true }).first().click();
+    await page.getByText("Dictation", { exact: true }).first().click();
     await page.getByText("Notes", { exact: true }).first().click();
     await expect(body(page)).toHaveValue("Not lost");
     await page.evaluate(() => ((window as any).backend.failSaves = false));

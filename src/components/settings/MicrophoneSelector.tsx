@@ -46,7 +46,7 @@ export const MicrophoneDropdown: React.FC<{
     value: device.name,
     label:
       device.name === "Default" && systemDefault
-        ? t("settings.status.defaultMicrophone", { name: systemDefault })
+        ? t("console.defaultMicrophone", { name: systemDefault })
         : device.name,
   }));
   // Still the choice while it is unplugged: it is used again once it is back.

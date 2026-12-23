@@ -215,9 +215,9 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     again once the shortcut's modifier keys are up.
   - _History search_ (title, transcript and delivered text; `%` and `_` match literally); new
     installs keep 100 history entries instead of 5 (existing settings keep their limit).
-  - _Status_ panel at the top of General: ready state with the dictation shortcut, the
-    microphone in use (Default shows the system device's name, also in the microphone list) and
-    the last dictation with Copy.
+  - _Status panel_ (beside the dictations since v0.21.0, on General before): ready state with the
+    dictation shortcut and the microphone in use (Default shows the system device's name, also in
+    the microphone list).
     Rust tests (with new replacement and search tests), Playwright and code quality pass in CI
     (`679d24f5`, `01c264a4`). The ARM64 CI build of `f0cb39cb` ran as a hidden copy with synthetic
     clips: the existing settings gained the new shortcut, a rule added on the Advanced page turned
@@ -332,8 +332,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     Shortcut Formatting switch, which had no save command before) and History's button.
 - **Dictionary, learning from edits, usage and the Saved filter (since v0.13.0;
   not live-tested):**
-  - _Dictionary_ page in the sidebar holds Custom Words and Word Replacements (moved out of
-    Advanced). A rule can be edited in place (Edit fills the boxes; Save writes over it, Esc
+  - _Dictionary_ page holds Custom Words and Word Replacements (moved out of Advanced). A rule can be edited in place (Edit fills the boxes; Save writes over it, Esc
     cancels), and a filter box appears above eight rules.
   - _Edit in History_ (pencil): the delivered text can be corrected; History keeps what the app
     first wrote in `uncorrected_text` (a second edit keeps the first original), shown by "Show the
@@ -349,7 +348,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     Word yet), the prompt also offers "Add “Redis” to Custom Words", which catches the
     recognizer's other spellings too, like Wispr Flow's auto-learned words but only on a click
     (since v0.13.0; bun and Playwright tests).
-  - _Last 7 days_ on the Status panel (today and the six local days before it): dictations (not
+  - _Last 7 days_ on the Insights page (the Status panel before v0.21.0; today and the six local days before it): dictations (not
     file transcripts) and delivered words that History still keeps, a bar of words for each day
     (Wispr Flow's Insights), the speaking speed in words a minute from the recordings still kept
     (pauses count as time; shown once they add up to 30 seconds), and the minutes saved against
@@ -381,7 +380,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
 
 - **Snippets, dictionary files, pasted rules, restoring the original and per-app Style (since
   v0.13.0; not live-tested):**
-  - _Snippets_ (Dictionary page): a dictation that is only a saved cue ("my address", ignoring
+  - _Snippets_ (own page since v0.21.0, on Dictionary before): a dictation that is only a saved cue ("my address", ignoring
     case, punctuation and an "um") writes the saved text as typed, line breaks included; it is
     checked first in the text pipeline and skips every later step. A cue inside a longer sentence
     does nothing unless the snippet is marked "inside a sentence", which only a cue of two or
@@ -398,7 +397,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     what was added and skipped. _Import_ also reads a word list saved as CSV or text, one word or
     `misspelling,correction` a line (the format Wispr Flow imports; since v0.15.0). Files over
     2 MB and JSON files not marked as a Voice Workspace dictionary are refused.
-  - _All time_ on Status: dictations and words History keeps, and the run of days with a
+  - _All time_ on Insights: dictations and words History keeps, and the run of days with a
     dictation up to today (or yesterday), split at local midnight.
   - _Custom Words_ take several words at once, separated by commas, semicolons or line breaks;
     a word already there in any case is skipped and counted. A filter appears above 20 words.
@@ -508,7 +507,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   same box again once a second for up to two minutes (`learn_fixes.rs`, with the reader above).
   When a name was written over a mishearing in the pasted words ("readies" → "Redis"), the
   Dictionary page shows "You changed “readies” to “Redis”" with _Add “Redis” to Custom Words_ and
-  _Don't suggest_, and the sidebar counts the words waiting. Nothing is added without a click, and
+  _Don't suggest_, and its tab counts the words waiting. Nothing is added without a click, and
   a word turned down is not offered again.
   - What counts: one or two words, each with a capital that is not only the sentence's, spelled
     much like the up to four words they replaced and starting with the same sound; not a common
@@ -581,7 +580,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     always through the voice edit's card. An answer that is a different text (the model obeyed the
     selection or answered it) is refused. It misses some mistakes: 13 of 14 and 8 of 12 synthetic
     texts came out right (the lab's performance.md).
-  - _Save Highlighted Text_ shortcut (default Alt+Shift+S, Dictionary page; `add_snippet.rs`):
+  - _Save Highlighted Text_ shortcut (default Alt+Shift+S, Snippets page; `add_snippet.rs`):
     opens the selection as a new snippet there; it is saved once it has a cue.
   - _Copy a Recent Dictation_ in the tray menu: the last dictations by their first words; a click
     copies one.
@@ -691,7 +690,7 @@ In v0.11.0 and later, live-tested: personal notes (N1) and their page.
   clears what earlier versions left there).
   [security.md](security.md) owns the other privacy controls (logs, egress test, CSP).
 
-- **Page** (`src/components/notes/`), in the sidebar after History: a list with search, tags and
+- **Page** (`src/components/notes/`), the tab after Meetings: a list with search, tags and
   Trash, pinned notes first, and one note at a time with Dictate, its dictations as transcribed, export, title, tags and
   Trash. A new note is stored once it has text. Restore and Delete forever (asks first) are in
   Trash.
@@ -756,7 +755,8 @@ sentence lacked its final period, which the final-period rule above addresses.
     table of their own (`meeting_tags`), so an older app still opens `notes.db`.
   - _A transcript with no letter or digit_, such as a lone period the engine makes up from noise, is
     not pasted. A spoken "period" still pastes one.
-  - _Time on the small overlay:_ it shows how long it has recorded after 30 seconds.
+  - _Time on the small overlay:_ how long it has recorded (after 30 seconds at first; always since
+    v0.21.0).
   - _Days in History:_ entries are under Today, Yesterday or the date, and each shows its time (the
     full date on hover).
 - **Recordings as meetings, marks, and settings that move (since v0.21.0, not live-tested):**
@@ -777,13 +777,29 @@ sentence lacked its final period, which the final-period rule above addresses.
     gain entries. Not in the file: microphones, models, online keys and scripts, and how long things
     are kept, since a shorter time would delete what is there.
 
+## Look and layout
+
+Own design since v0.21.0, replacing the inherited Handy interface; not modelled on another app.
+
+- **Main window** (1040 by 720, at least 760 by 600): a dark green band across the top with a tab
+  for Dictation (the first page), Meetings, Notes, Dictionary, Snippets, Style and Insights, and
+  Settings at the right (General, Models, Advanced, About). Pages are white sheets under a dark
+  rule. Amber marks only the open tab and anything that is listening.
+- **Dictation** holds what used to be the History page, with the status panel beside it: ready or
+  listening, the shortcuts, the microphone and _Test microphone_.
+- **Dictation bar:** a dark block in both themes with a lamp, a trace of the last seconds of sound,
+  the running time and a cancel button. Notices, live text and the voice edit's card use it too.
+- **First start** uses the same band and sheet. App and tray icons are drawn by
+  `scripts/make-icons.py`.
+- Checked by Playwright at 900 by 750 and by eye in light and dark; 0 page errors.
+
 ## Meetings
 
 Released in v0.13.0 (echo handling below since v0.13.1), not tested on a real call:
 live meeting transcripts (M1), Windows only for now (elsewhere Start says they need Windows). No
 summaries, by design.
 
-- **Page** (`src/components/meetings/`), in the sidebar after Notes, one column like Notes: a
+- **Page** (`src/components/meetings/`), the tab after Dictation, one column like Notes: a
   start card (optional title, **You** = the microphone and **Others** = what the
   computer plays, each optional) above the past meetings with search. While recording: an editable
   title, a Recording/Paused pill with the running time, a level meter per source, Pause/Resume and

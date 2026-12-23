@@ -8,7 +8,6 @@ import { useSettings } from "../../../hooks/useSettings";
 import { ShortcutInput } from "../ShortcutInput";
 import { CustomWords } from "../CustomWords";
 import { WordReplacements } from "../WordReplacements";
-import { Snippets } from "../Snippets";
 import { LearnFixes } from "./LearnFixes";
 
 /** The words the app should know and the fixes it applies, on one page. */
@@ -60,9 +59,11 @@ export const DictionarySettings: React.FC = () => {
   };
 
   return (
-    <div className="max-w-3xl w-full mx-auto space-y-6">
-      <div className="flex items-start justify-between gap-4 px-1">
-        <p className="text-sm text-ink-2">{t("dictionary.intro")}</p>
+    <div className="max-w-4xl w-full mx-auto space-y-8">
+      <div className="flex items-start justify-between gap-6">
+        <p className="max-w-prose text-sm text-ink-2">
+          {t("dictionary.intro")}
+        </p>
         <div className="flex shrink-0 gap-2">
           <Button
             onClick={importDictionary}
@@ -91,10 +92,6 @@ export const DictionarySettings: React.FC = () => {
       </SettingsGroup>
       <SettingsGroup title={t("dictionary.fixesTitle")}>
         <WordReplacements descriptionMode="inline" grouped />
-      </SettingsGroup>
-      <SettingsGroup title={t("dictionary.snippetsTitle")}>
-        <Snippets descriptionMode="inline" grouped />
-        <ShortcutInput shortcutId="add_snippet" grouped />
       </SettingsGroup>
     </div>
   );

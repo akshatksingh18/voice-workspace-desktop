@@ -10,29 +10,21 @@
     "cancel": "Cancel",
     "secureInputWarning": "⚠ Shortcuts blocked by Secure Input"
   },
-  "sidebar": {
-    "general": "General",
-    "models": "Models",
-    "advanced": "Advanced",
-    "postProcessing": "Post Process",
-    "history": "History",
-    "notes": "Notes",
-    "meetings": "Meetings",
-    "dictionary": "Dictionary",
-    "debug": "Debug",
-    "about": "About",
-    "style": "Style"
-  },
   "meetings": {
-    "title": "Meetings",
     "titleLabel": "Meeting title",
     "titlePlaceholder": "Meeting title (optional)",
-    "source": { "mic": "You", "system": "Others" },
+    "source": {
+      "mic": "You",
+      "system": "Others"
+    },
     "sourceDetail": {
       "mic": "Your microphone",
       "system": "What your computer plays"
     },
-    "meter": { "mic": "You · Microphone", "system": "Others · System audio" },
+    "meter": {
+      "mic": "You · Microphone",
+      "system": "Others · System audio"
+    },
     "speakers": {
       "title": "Tell speakers apart in “Others”",
       "offer": "Downloads a {{size}} MB model once (Sortformer by NVIDIA, NVIDIA Open Model License). Labels appear about 10 s after the words.",
@@ -121,10 +113,10 @@
     "deleteBody": "Its transcript and speaker names are deleted. This cannot be undone. Your own notes stay on the Notes page.",
     "deleted": "Meeting deleted.",
     "cancel": "Cancel",
-    "failed": "Something went wrong: {{error}}"
+    "failed": "Something went wrong: {{error}}",
+    "newMeeting": "New meeting"
   },
   "notes": {
-    "title": "Notes",
     "new": "New note",
     "search": "Search notes",
     "trash": "Trash",
@@ -162,7 +154,7 @@
     "saved": "Saved {{time}}",
     "notSaved": "Not saved",
     "saveFailed": "Could not save. Your text is still here.",
-    "dictationFailed": "The dictation could not be added. Its recording is in History.",
+    "dictationFailed": "The dictation could not be added. Its recording is on the Dictation page.",
     "dictationEmpty": "Nothing was heard, so nothing was added.",
     "dismiss": "Dismiss",
     "conflict": "A dictation was added while you typed. Nothing was overwritten.",
@@ -177,7 +169,7 @@
     "failed": "That did not work: {{error}}"
   },
   "dictionary": {
-    "intro": "Teach the app your words. Custom Words help it recognize names and terms, Word Replacements fix what it keeps mishearing, and Snippets write saved text when you say a cue. Fixing an entry in History can suggest words and replacements.",
+    "intro": "Teach the app your words. Custom Words help it recognize names and terms, and Word Replacements fix what it keeps mishearing. Correcting an entry on the Dictation page can suggest both.",
     "wordsTitle": "Words to recognize",
     "boxNames": {
       "toggle": "Spell names as in the box I'm typing in",
@@ -1110,7 +1102,7 @@
       "showMore": "Show more",
       "showLess": "Show less",
       "dropTitle": "Drop to transcribe",
-      "dropDescription": "It'll show up in History.",
+      "dropDescription": "It'll show up on the Dictation page.",
       "searchLabel": "Search history",
       "searchPlaceholder": "Search dictations and apps",
       "noMatches": "No dictations match “{{query}}”",
@@ -1338,59 +1330,6 @@
           "details": "Voice Workspace started from Handy by CJ Pais and contributors, used under the MIT License."
         }
       }
-    },
-    "status": {
-      "title": "Status",
-      "dictation": "Dictation",
-      "ready": "Ready",
-      "pressToDictate": "press {{shortcut}} to dictate",
-      "noModel": "No speech model yet. Choose one on the Models page.",
-      "microphone": "Microphone",
-      "systemDefault": "System default",
-      "defaultMicrophone": "Default ({{name}})",
-      "microphoneAway": "Not connected. {{name}} is used until it is back.",
-      "lastDictation": "Last dictation",
-      "nothingYet": "Nothing yet. Your last dictation will show here.",
-      "copy": "Copy",
-      "copied": "Copied",
-      "pasteAgainHint": "{{shortcut}} pastes it again",
-      "micTest": {
-        "button": "Test microphone",
-        "listening": "Listening… say a few words",
-        "good": "Heard you clearly (loudest {{peak}} dB).",
-        "quiet": "Very quiet (loudest {{peak}} dB). Move closer or raise the input level in Windows sound settings.",
-        "loud": "Very loud (loudest {{peak}} dB); speech may distort. Lower the input level.",
-        "silent": "No sound at all. The microphone may be muted or blocked.",
-        "failed": "The test could not run: {{error}}"
-      },
-      "usage": {
-        "label": "Last 7 days",
-        "dictations_one": "{{count}} dictation",
-        "dictations_other": "{{count}} dictations",
-        "words_one": "{{count}} word",
-        "words_other": "{{count}} words",
-        "saved_one": "About {{count}} minute saved against typing at {{typing}} wpm",
-        "saved_other": "About {{count}} minutes saved against typing at {{typing}} wpm",
-        "none": "No dictations in the last 7 days.",
-        "speed_one": "about {{count}} word a minute",
-        "speed_other": "about {{count}} words a minute",
-        "day_one": "{{day}}: {{count}} word",
-        "day_other": "{{day}}: {{count}} words",
-        "week": "Words per day, this week",
-        "topApps": "Most dictated into: {{apps}}",
-        "appWords_one": "{{app}} ({{count}} word)",
-        "appWords_other": "{{app}} ({{count}} words)"
-      },
-      "totals": {
-        "label": "All time",
-        "words_one": "{{count}} word",
-        "words_other": "{{count}} words",
-        "streak_one": "{{count}} day in a row",
-        "streak_other": "{{count}} days in a row",
-        "note": "Counts the dictations History still keeps.",
-        "dictations_one": "{{count}} dictation",
-        "dictations_other": "{{count}} dictations"
-      }
     }
   },
   "common": {
@@ -1536,7 +1475,7 @@
     },
     "own": {
       "title": "Your own apps and sites",
-      "description": "Put an app or website into a kind yourself; it comes before the app lists below. Type the app's program name (Notion, Obsidian) or a site's name as it shows in the browser tab (Google Docs, Linear). The list moves with the Dictionary file (Export and Import on the Dictionary page).",
+      "description": "Put an app or website into a kind yourself; it comes before the app lists above. Type the app's program name (Notion, Obsidian) or a site's name as it shows in the browser tab (Google Docs, Linear). The list moves with the Dictionary file (Export and Import on the Dictionary page).",
       "placeholder": "App or site name",
       "nameLabel": "App or site name",
       "kindLabel": "Kind of app",
@@ -1545,6 +1484,66 @@
       "remove": "Remove {{name}}",
       "removeShort": "Remove",
       "yours": "yours: {{names}}"
+    }
+  },
+  "sections": {
+    "label": "Pages",
+    "settingsList": "Settings sections",
+    "dictation": "Dictation",
+    "meetings": "Meetings",
+    "notes": "Notes",
+    "dictionary": "Dictionary",
+    "snippets": "Snippets",
+    "style": "Style",
+    "insights": "Insights",
+    "settings": "Settings",
+    "general": "General",
+    "models": "Models",
+    "advanced": "Advanced",
+    "postProcessing": "Post Process",
+    "debug": "Debug",
+    "about": "About"
+  },
+  "console": {
+    "title": "Dictation status",
+    "ready": "Ready",
+    "listening": "Listening",
+    "notReady": "Not ready",
+    "noModel": "No speech model yet. Choose one under Settings, Models.",
+    "shortcuts": "Other shortcuts",
+    "microphone": "Microphone",
+    "systemDefault": "System default",
+    "defaultMicrophone": "Default ({{name}})",
+    "microphoneAway": "Not connected. {{name}} is used until it is back.",
+    "micTest": {
+      "button": "Test microphone",
+      "listening": "Listening… say a few words",
+      "good": "Heard you clearly (loudest {{peak}} dB).",
+      "quiet": "Very quiet (loudest {{peak}} dB). Move closer or raise the input level in Windows sound settings.",
+      "loud": "Very loud (loudest {{peak}} dB); speech may distort. Lower the input level.",
+      "silent": "No sound at all. The microphone may be muted or blocked.",
+      "failed": "The test could not run: {{error}}"
+    }
+  },
+  "insights": {
+    "wordsLabel": "Words dictated",
+    "dictationsLabel": "Dictations",
+    "speedLabel": "Words a minute",
+    "savedLabel": "Minutes saved against typing at {{typing}} words a minute",
+    "none": "No dictations in the last 7 days.",
+    "apps": "Where the words went",
+    "words_one": "{{count}} word",
+    "words_other": "{{count}} words",
+    "week": {
+      "heading": "Last 7 days",
+      "title": "Words per day",
+      "day_one": "{{day}}: {{count}} word",
+      "day_other": "{{day}}: {{count}} words"
+    },
+    "total": {
+      "heading": "All time",
+      "note": "Counts the dictations History still keeps.",
+      "streak": "Days in a row"
     }
   }
 }
