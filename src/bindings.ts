@@ -1650,6 +1650,19 @@ async exportMeeting(id: number, subtitles: boolean) : Promise<Result<boolean, st
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Asks for a folder and writes every finished meeting, as Markdown, into its
+ * "Voice Workspace meetings" folder. Returns how many were written, or
+ * nothing when the user cancels.
+ */
+async exportAllMeetings() : Promise<Result<number | null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("export_all_meetings") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async renameMeeting(id: number, title: string) : Promise<Result<Meeting, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("rename_meeting", { id, title }) };
@@ -1677,6 +1690,40 @@ async nameMeetingSpeaker(meetingId: number, speakerKey: string, name: string) : 
 async correctMeetingBlock(meetingId: number, blockId: number, text: string) : Promise<Result<string, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("correct_meeting_block", { meetingId, blockId, text }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Gives one block of a finished meeting to another speaker ("you", "others",
+ * "speaker-1").
+ */
+async moveMeetingBlock(meetingId: number, blockId: number, speakerKey: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("move_meeting_block", { meetingId, blockId, speakerKey }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Deletes one block of a finished meeting for good.
+ */
+async deleteMeetingBlock(meetingId: number, blockId: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_meeting_block", { meetingId, blockId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Names given to speakers in any meeting, the latest first.
+ */
+async listSpeakerNames() : Promise<Result<string[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_speaker_names") };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };

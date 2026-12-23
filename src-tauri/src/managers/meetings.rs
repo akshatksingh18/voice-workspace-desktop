@@ -6,16 +6,21 @@
 //! are stored per speaker key, so naming "Others" or "Speaker 2" relabels all
 //! of that speaker's blocks, earlier and later, in that meeting only.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::path::Path;
 
-use anyhow::{anyhow, Result};
+use anyhow::{anyhow, Context, Result};
 use chrono::{Local, TimeZone};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
-use super::notes::{fts_query, now_ms, telling_words, NotesStore};
+use super::notes::{
+    export_file_name, fts_query, now_ms, telling_words, unique_file_name, write_atomically,
+    NotesStore,
+};
 use crate::meeting::blocks::{Block, Source};
+use crate::meeting::export;
 
 /// The second `notes.db` migration.
 pub const MEETINGS_MIGRATION: &str = "CREATE TABLE meetings (
@@ -78,6 +83,10 @@ pub const MEETINGS_MIGRATION: &str = "CREATE TABLE meetings (
 const MAX_LIST: u32 = 200;
 const NAME_CHARS: usize = 60;
 const TITLE_CHARS: usize = 200;
+/// How many names from earlier meetings are offered.
+const KNOWN_NAMES: u32 = 50;
+/// The most speakers a meeting can hold.
+const MAX_SPEAKERS: u32 = 99;
 
 /// A stretch of a source's audio that is missing from the transcript, shown
 /// rather than hidden.
@@ -271,6 +280,85 @@ impl NotesStore {
             }
             Ok(text.to_string())
         })
+    }
+
+    /// Gives a block to another speaker, who may be new in this meeting.
+    pub fn move_block(&self, meeting_id: i64, block_id: u64, speaker_key: &str) -> Result<()> {
+        if !is_speaker_key(speaker_key) {
+            return Err(anyhow!("That speaker is not known"));
+        }
+        self.with(|conn| {
+            let changed = conn.execute(
+                "UPDATE meeting_blocks SET speaker_key = ?3
+                 WHERE meeting_id = ?1 AND block_id = ?2",
+                params![meeting_id, block_id as i64, speaker_key],
+            )?;
+            if changed == 0 {
+                return Err(anyhow!("That part of the meeting was not found"));
+            }
+            Ok(())
+        })
+    }
+
+    /// Names given to speakers in any meeting, the latest meeting's first.
+    pub fn speaker_names(&self) -> Result<Vec<String>> {
+        self.with(|conn| {
+            let names = conn
+                .prepare(
+                    "SELECT name FROM meeting_speakers GROUP BY name
+                     ORDER BY MAX(meeting_id) DESC, name LIMIT ?1",
+                )?
+                .query_map([KNOWN_NAMES], |row| row.get(0))?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            Ok(names)
+        })
+    }
+
+    /// A meeting as Markdown, with the user's own notes above the transcript.
+    pub fn meeting_markdown(&self, transcript: &MeetingTranscript) -> Result<String> {
+        let meeting = &transcript.meeting;
+        let own_notes = self
+            .meeting_notes(meeting.id)?
+            .iter()
+            .map(|note| note.body.trim())
+            .filter(|body| !body.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n\n");
+        Ok(export::markdown(
+            &meeting.title,
+            &local_time(meeting.started_at, "%B %-d, %Y, %-I:%M %p"),
+            &own_notes,
+            &transcript.blocks,
+            &transcript.names,
+        ))
+    }
+
+    /// Writes every finished meeting into `folder` as Markdown, one file each,
+    /// named after its day and title. A file with the same name is replaced;
+    /// nothing else in the folder is touched. Returns how many were written.
+    pub fn export_all_meetings(&self, folder: &Path) -> Result<usize> {
+        let ids = self.with(|conn| {
+            let ids = conn
+                .prepare(
+                    "SELECT id FROM meetings WHERE ended_at IS NOT NULL ORDER BY started_at, id",
+                )?
+                .query_map([], |row| row.get::<_, i64>(0))?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            Ok(ids)
+        })?;
+        std::fs::create_dir_all(folder).context("Could not create the export folder")?;
+        let mut used = HashSet::new();
+        for id in &ids {
+            let transcript = self.meeting_transcript(*id)?;
+            let meeting = &transcript.meeting;
+            let day = local_time(meeting.started_at, "%Y-%m-%d");
+            let name = export_file_name(&format!("{day} {}", meeting.title));
+            write_atomically(
+                &folder.join(unique_file_name(&name, &mut used)),
+                &self.meeting_markdown(&transcript)?,
+            )?;
+        }
+        Ok(ids.len())
     }
 
     pub fn meeting_transcript(&self, id: i64) -> Result<MeetingTranscript> {
@@ -469,6 +557,23 @@ fn clean(text: &str, max: usize) -> String {
         .collect()
 }
 
+/// "you", "others" or "speaker-3".
+fn is_speaker_key(key: &str) -> bool {
+    let numbered = |key: &str| {
+        let n = key.strip_prefix("speaker-")?.parse::<u32>().ok()?;
+        // Not "speaker-03" or "speaker-+3".
+        ((1..=MAX_SPEAKERS).contains(&n) && key == format!("speaker-{n}")).then_some(())
+    };
+    matches!(key, "you" | "others") || numbered(key).is_some()
+}
+
+fn local_time(ms: i64, format: &str) -> String {
+    match Local.timestamp_millis_opt(ms).single() {
+        Some(time) => time.format(format).to_string(),
+        None => String::new(),
+    }
+}
+
 /// "Meeting, Dec 16, 2026 14:05" in local time.
 fn default_title(started_at: i64) -> String {
     match Local.timestamp_millis_opt(started_at).single() {
@@ -602,6 +707,81 @@ mod tests {
         let all = store.list_meetings(None, 0, 1).unwrap();
         assert_eq!(all.meetings[0].id, launch.id, "newest first");
         assert!(all.has_more);
+    }
+
+    #[test]
+    fn a_block_moves_to_another_speaker() {
+        let store = store();
+        let meeting = store.start_meeting("Plan", &[Source::System], "").unwrap();
+        for id in 1..=2 {
+            store
+                .save_block(meeting.id, &block(id, Source::System, "others", "Hi.", id))
+                .unwrap();
+        }
+        store.move_block(meeting.id, 2, "speaker-3").unwrap();
+        let blocks = store.meeting_transcript(meeting.id).unwrap().blocks;
+        assert_eq!(blocks[0].speaker_key, "others");
+        assert_eq!(blocks[1].speaker_key, "speaker-3");
+        assert_eq!(blocks[1].source, Source::System);
+        assert!(store.move_block(meeting.id, 9, "you").is_err());
+        for key in [
+            "",
+            "speaker-",
+            "speaker-0",
+            "speaker-03",
+            "speaker-100",
+            "Sam",
+        ] {
+            assert!(store.move_block(meeting.id, 1, key).is_err(), "{key}");
+        }
+    }
+
+    #[test]
+    fn names_from_earlier_meetings_are_known_latest_first() {
+        let store = store();
+        assert!(store.speaker_names().unwrap().is_empty());
+        for names in [["Sam", "Kim"], ["Sam", "Ana"]] {
+            let meeting = store.start_meeting("", &[Source::System], "").unwrap();
+            for (key, name) in ["speaker-1", "speaker-2"].iter().zip(names) {
+                store.name_speaker(meeting.id, key, name).unwrap();
+            }
+        }
+        assert_eq!(store.speaker_names().unwrap(), ["Ana", "Sam", "Kim"]);
+    }
+
+    #[test]
+    fn every_finished_meeting_is_exported() {
+        let store = store();
+        let dir = std::env::temp_dir().join(format!("vw-meetings-{}", std::process::id()));
+        for (title, text) in [("Plan: A/B", "First."), ("Plan: A/B", "Second.")] {
+            let meeting = store.start_meeting(title, &[Source::Mic], "").unwrap();
+            store
+                .save_block(meeting.id, &block(1, Source::Mic, "you", text, 1000))
+                .unwrap();
+            store
+                .create_meeting_note(meeting.id, title, "Ask about it", &[])
+                .unwrap();
+            store.end_meeting(meeting.id, &[]).unwrap();
+        }
+        store.start_meeting("Running", &[Source::Mic], "").unwrap();
+        // Again replaces the copies instead of adding more.
+        for _ in 0..2 {
+            assert_eq!(store.export_all_meetings(&dir).unwrap(), 2);
+        }
+        let mut files: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .collect();
+        files.sort();
+        assert_eq!(files.len(), 2);
+        let all: String = files
+            .iter()
+            .map(|file| std::fs::read_to_string(file).unwrap())
+            .collect();
+        for text in ["# Plan: A/B", "Ask about it", "First.", "Second."] {
+            assert!(all.contains(text), "{text}");
+        }
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

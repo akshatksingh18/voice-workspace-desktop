@@ -1,6 +1,6 @@
 /** Start a meeting, or open a past one. */
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Mic, MonitorSpeaker } from "lucide-react";
+import { Download, Mic, MonitorSpeaker } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { commands, type Meeting, type MeetingSummary } from "@/bindings";
@@ -141,7 +141,7 @@ const MeetingRow: React.FC<{ meeting: MeetingSummary; onOpen: () => void }> = ({
 
 export const MeetingHome: React.FC<{
   onStarted: (meeting: Meeting) => void;
-  onOpen: (id: number) => void;
+  onOpen: (id: number, search?: string) => void;
 }> = ({ onStarted, onOpen }) => {
   const { t } = useTranslation();
   const [search, setSearch] = useState("");
@@ -187,6 +187,15 @@ export const MeetingHome: React.FC<{
     return () => clearTimeout(timer);
   }, [search, query]);
 
+  const exportAll = async () => {
+    try {
+      const count = ok(await commands.exportAllMeetings());
+      if (count !== null) toast.success(t("meetings.exportedAll", { count }));
+    } catch (error) {
+      toast.error(t("meetings.exportAllFailed", { error: errorText(error) }));
+    }
+  };
+
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <h2 className="px-4 text-xs font-medium uppercase tracking-wide text-ink-3">
@@ -197,6 +206,18 @@ export const MeetingHome: React.FC<{
         <h3 className="text-xs font-medium uppercase tracking-wide text-ink-3">
           {t("meetings.past")}
         </h3>
+        {(meetings.length > 0 || query) && (
+          <Button
+            onClick={exportAll}
+            variant="secondary"
+            size="sm"
+            title={t("meetings.exportAllHint")}
+            className="flex items-center gap-2"
+          >
+            <Download className="h-4 w-4" aria-hidden="true" />
+            <span>{t("meetings.exportAll")}</span>
+          </Button>
+        )}
       </div>
       <input
         type="search"
@@ -228,7 +249,7 @@ export const MeetingHome: React.FC<{
                   <MeetingRow
                     key={meeting.id}
                     meeting={meeting}
-                    onOpen={() => onOpen(meeting.id)}
+                    onOpen={() => onOpen(meeting.id, query ?? undefined)}
                   />
                 ))}
               </div>

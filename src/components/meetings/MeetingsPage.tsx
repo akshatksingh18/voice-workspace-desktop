@@ -8,7 +8,7 @@ import { PastMeeting } from "./PastMeeting";
 type View =
   | { name: "home" }
   | { name: "live"; status: MeetingStatus }
-  | { name: "past"; id: number };
+  | { name: "past"; id: number; search?: string };
 
 export const MeetingsPage: React.FC = () => {
   const [view, setView] = useState<View>({ name: "home" });
@@ -36,7 +36,7 @@ export const MeetingsPage: React.FC = () => {
           onStarted={(meeting) =>
             setView({ name: "live", status: { meeting, paused: false } })
           }
-          onOpen={(id) => setView({ name: "past", id })}
+          onOpen={(id, search) => setView({ name: "past", id, search })}
         />
       )}
       {view.name === "live" && (
@@ -47,7 +47,11 @@ export const MeetingsPage: React.FC = () => {
         />
       )}
       {view.name === "past" && (
-        <PastMeeting id={view.id} onClose={() => setView({ name: "home" })} />
+        <PastMeeting
+          id={view.id}
+          search={view.search}
+          onClose={() => setView({ name: "home" })}
+        />
       )}
     </div>
   );

@@ -347,8 +347,15 @@ From their changelogs; vendor claims, not tried here.
 - Fourth look (December 23, meeting apps): MacWhisper remembers speakers' voices across recordings,
   Char moves a transcript part to another speaker by hand, AirgapAI Transcribe renames a speaker
   everywhere, Summit and Hedy mark highlights in a meeting, and Steno folds notes typed during the
-  recording into its summary. Candidates for the next batch: moving a part to another speaker,
-  marking a moment in a live meeting, and tags for meetings.
+  recording into its summary. Taken in Iteration 109: moving a part to another speaker and the
+  meeting's time in your notes. Tags for meetings wait.
+- Fifth look (December 23, dictation): Wispr Flow had no new Windows dictation feature; it added a
+  Linux app, Logitech keys that start it, and one page for dictation and meeting statistics with
+  words per app. OpenWhispr 1.12.6 shows its pill on the screen in use (here already). Handy
+  0.10.1 to 0.10.3 stopped pasting a transcript that is only a period, reads Opus files (`.ogg`,
+  `.webm`), falls back to another sound buffer when Windows refuses one, and says when the
+  microphone sends only silence. Its most wanted ideas that are missing here: double-tap to
+  start, and a language or model for each shortcut.
 
 ## Sources
 

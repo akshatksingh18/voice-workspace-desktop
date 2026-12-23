@@ -728,6 +728,22 @@ never reached its microphone. Akshat's live test then passed on the installed v0
 the lab's performance.md): a sentence dictated into a note, Markdown export, and ordinary dictation still pasting; the dictated
 sentence lacked its final period, which the final-period rule above addresses.
 
+- **Working with a finished meeting (since v0.19.0, not live-tested):**
+  - _Give a block to someone else:_ the pencil also has **Spoken by**, with everyone in the
+    meeting and one new speaker. Only that block moves; the words and the time stay.
+  - _Delete a block_ from the same place. It asks first and cannot be undone.
+  - _Find in this transcript:_ the matches are marked and counted; Enter goes to the next one and
+    Shift+Enter back. A meeting opened from a search starts with the same words when its
+    transcript has them.
+  - _The meeting's time in your notes:_ during a meeting the clock beside your notes starts a new
+    line with it, `[12:34]`, the same time the transcript shows.
+  - _Names you gave before_ are offered while renaming a speaker. They come from the meetings
+    still kept; no voice is recognized or stored.
+  - _Export all_ saves every finished meeting as Markdown, with your notes, into a "Voice
+    Workspace meetings" folder where you choose. Exporting again replaces those files.
+  - Checked: rules in unit tests, the page tests, and all but Export all by hand in a bench copy
+    (its folder picker cannot be driven). Not checked: Export all from the real picker, a real call.
+
 ## Meetings
 
 Released in v0.13.0 (echo handling below since v0.13.1), not tested on a real call:
@@ -779,7 +795,7 @@ Evidence: 67 Rust unit tests (blocks with relabelling and echo, speaker choice, 
 queue, the store, level meter) in a standalone copy of the modules; the diarizer on synthetic
 calls in the lab's performance.md; and 1.5 s captured from each source on the Snapdragon laptop
 with no failures; `meetingTranscript.test.ts` (block changes applied in any order, Copy text) and
-`tests/meetings.spec.ts` (5 tests of the page against a stand-in backend, one the speaker model
+`tests/meetings.spec.ts` (tests of the page against a stand-in backend, one the speaker model
 download and switch) run in CI. The released v0.13.0 ran a whole meeting on the Snapdragon
 laptop, driven through its page in code while a synthetic three-voice call played on the laptop
 speakers (lab performance.md): the speaker model downloaded on a click, both meters moved, the

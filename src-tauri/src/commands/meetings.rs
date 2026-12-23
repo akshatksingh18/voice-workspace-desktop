@@ -7,6 +7,9 @@ use std::sync::Arc;
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
+/// The folder "Export all" makes inside the one the user picks.
+const EXPORT_FOLDER: &str = "Voice Workspace meetings";
+
 type Notes<'a> = State<'a, Arc<NotesStore>>;
 type Meetings<'a> = State<'a, MeetingManager>;
 
@@ -97,41 +100,22 @@ pub async fn export_meeting(
     id: i64,
     subtitles: bool,
 ) -> Result<bool, String> {
-    let MeetingTranscript {
-        meeting,
-        blocks,
-        names,
-    } = notes.meeting_transcript(id).map_err(message)?;
-    let name = crate::managers::notes::export_file_name(&meeting.title);
+    let transcript = notes.meeting_transcript(id).map_err(message)?;
+    let name = crate::managers::notes::export_file_name(&transcript.meeting.title);
     let (filter, extension, name, contents) = if subtitles {
         let stem = name.strip_suffix(".md").unwrap_or(&name);
         (
             "Subtitles",
             "srt",
             format!("{stem}.srt"),
-            export::srt(&blocks, &names),
+            export::srt(&transcript.blocks, &transcript.names),
         )
     } else {
-        let own_notes = notes
-            .meeting_notes(id)
-            .map_err(message)?
-            .iter()
-            .map(|note| note.body.trim())
-            .filter(|body| !body.is_empty())
-            .collect::<Vec<_>>()
-            .join("\n\n");
-        let when = chrono::DateTime::from_timestamp_millis(meeting.started_at)
-            .map(|time| {
-                time.with_timezone(&chrono::Local)
-                    .format("%B %-d, %Y, %-I:%M %p")
-                    .to_string()
-            })
-            .unwrap_or_default();
         (
             "Markdown",
             "md",
             name,
-            export::markdown(&meeting.title, &when, &own_notes, &blocks, &names),
+            notes.meeting_markdown(&transcript).map_err(message)?,
         )
     };
     let Some(path) = app
@@ -146,6 +130,22 @@ pub async fn export_meeting(
     let path = path.into_path().map_err(|e| e.to_string())?;
     std::fs::write(&path, contents).map_err(|e| e.to_string())?;
     Ok(true)
+}
+
+/// Asks for a folder and writes every finished meeting, as Markdown, into its
+/// "Voice Workspace meetings" folder. Returns how many were written, or
+/// nothing when the user cancels.
+#[tauri::command]
+#[specta::specta]
+pub async fn export_all_meetings(app: AppHandle, notes: Notes<'_>) -> Result<Option<u32>, String> {
+    let Some(folder) = app.dialog().file().blocking_pick_folder() else {
+        return Ok(None);
+    };
+    let folder = folder.into_path().map_err(|e| e.to_string())?;
+    let count = notes
+        .export_all_meetings(&folder.join(EXPORT_FOLDER))
+        .map_err(message)?;
+    Ok(Some(u32::try_from(count).unwrap_or(u32::MAX)))
 }
 
 #[tauri::command]
@@ -186,6 +186,47 @@ pub async fn correct_meeting_block(
     notes
         .correct_block(meeting_id, block_id, &text)
         .map_err(message)
+}
+
+/// Gives one block of a finished meeting to another speaker ("you", "others",
+/// "speaker-1").
+#[tauri::command]
+#[specta::specta]
+pub async fn move_meeting_block(
+    notes: Notes<'_>,
+    meetings: Meetings<'_>,
+    meeting_id: i64,
+    block_id: u64,
+    speaker_key: String,
+) -> Result<(), String> {
+    if meetings.is_recording(meeting_id) {
+        return Err("Stop the meeting before correcting it".to_string());
+    }
+    notes
+        .move_block(meeting_id, block_id, &speaker_key)
+        .map_err(message)
+}
+
+/// Deletes one block of a finished meeting for good.
+#[tauri::command]
+#[specta::specta]
+pub async fn delete_meeting_block(
+    notes: Notes<'_>,
+    meetings: Meetings<'_>,
+    meeting_id: i64,
+    block_id: u64,
+) -> Result<(), String> {
+    if meetings.is_recording(meeting_id) {
+        return Err("Stop the meeting before correcting it".to_string());
+    }
+    notes.remove_block(meeting_id, block_id).map_err(message)
+}
+
+/// Names given to speakers in any meeting, the latest first.
+#[tauri::command]
+#[specta::specta]
+pub async fn list_speaker_names(notes: Notes<'_>) -> Result<Vec<String>, String> {
+    notes.speaker_names().map_err(message)
 }
 
 #[tauri::command]

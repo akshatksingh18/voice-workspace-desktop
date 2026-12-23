@@ -181,7 +181,10 @@ const installBackend = () => {
       has_more: false,
       meetings: meetings
         .filter(
-          (m) => !search || m.meeting.title.toLowerCase().includes(search),
+          (m) =>
+            !search ||
+            m.meeting.title.toLowerCase().includes(search) ||
+            m.blocks.some((b: any) => b.text.toLowerCase().includes(search)),
         )
         .sort((a, b) => b.meeting.started_at - a.meeting.started_at)
         .map((m) => ({
@@ -216,6 +219,18 @@ const installBackend = () => {
       block.text = text;
       return text;
     },
+    move_meeting_block: ({ meetingId, blockId, speakerKey }) => {
+      const block = find(meetingId).blocks.find((b: any) => b.id === blockId);
+      block.speaker_key = speakerKey;
+      return null;
+    },
+    delete_meeting_block: ({ meetingId, blockId }) => {
+      const found = find(meetingId);
+      found.blocks = found.blocks.filter((b: any) => b.id !== blockId);
+      return null;
+    },
+    list_speaker_names: () => ["Ana", "Sam"],
+    export_all_meetings: () => meetings.length,
     get_meeting_note: ({ meetingId }) => {
       const note = backend.notes.find((n) => n.meeting_id === meetingId);
       return note ? { ...note } : null;
@@ -495,7 +510,7 @@ test.describe("Meetings page", () => {
   });
 
   test("own notes start in the meeting and stay with it", async ({ page }) => {
-    const notes = page.getByLabel("Your notes");
+    const notes = page.getByLabel("Your notes", { exact: true });
     const saved = () =>
       page.evaluate(() =>
         (window as any).backend.notes.map((n: any) => [n.title, n.body]),
@@ -526,7 +541,9 @@ test.describe("Meetings page", () => {
 
   test("an export has the notes typed just before it", async ({ page }) => {
     await page.getByRole("button", { name: /Design review/ }).click();
-    await page.getByLabel("Your notes").fill("Blue, not green");
+    await page
+      .getByLabel("Your notes", { exact: true })
+      .fill("Blue, not green");
     await page.getByRole("button", { name: "Text (.md)" }).click();
     await expect(page.getByText("Meeting saved.")).toBeVisible();
     expect((await backend(page)).calls).toContain("notes: Blue, not green");
@@ -568,6 +585,137 @@ test.describe("Meetings page", () => {
     // Copying uses the corrected words, and none of this selected a block.
     await page.getByRole("button", { name: "Copy all" }).click();
     expect((await backend(page)).copied).toContain("corners");
+  });
+
+  test("gives a block to another speaker, or deletes it", async ({ page }) => {
+    await page.getByRole("button", { name: /Design review/ }).click();
+    const pencils = page.getByRole("button", {
+      name: "Correct this text",
+      exact: true,
+    });
+    const blocks = async () =>
+      (await backend(page)).meetings[0].blocks.map((b: any) => [
+        b.speaker_key,
+        b.text,
+      ]);
+    const spokenBy = page.getByLabel("Spoken by");
+    await pencils.last().click();
+    await expect(spokenBy.locator("option")).toHaveText([
+      "You",
+      "Sam",
+      "New: Speaker 1",
+    ]);
+    await spokenBy.selectOption("speaker-1");
+    await shot(page, "moving a block");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(spokenBy).toHaveCount(0);
+    expect(await blocks()).toEqual([
+      ["you", "Shall we start with the header?"],
+      ["speaker-1", "Yes, the colours look off."],
+    ]);
+
+    // The new speaker can be named, with earlier meetings' names offered.
+    await page.getByRole("button", { name: "Speaker 1", exact: true }).click();
+    const name = page.getByLabel("New name for Speaker 1");
+    await expect(page.locator("datalist option")).toHaveCount(2);
+    await name.fill("Ana");
+    await name.press("Enter");
+    await expect(
+      page.getByRole("button", { name: "Ana", exact: true }),
+    ).toBeVisible();
+
+    // Deleting asks first.
+    const trash = page.getByRole("button", {
+      name: "Delete block",
+      exact: true,
+    });
+    await pencils.first().click();
+    await trash.click();
+    await page.getByRole("button", { name: "Keep it", exact: true }).click();
+    expect(await blocks()).toHaveLength(2);
+    await trash.click();
+    await shot(page, "deleting a block");
+    await trash.click();
+    await expect(page.getByText("Shall we start")).toHaveCount(0);
+    expect(await blocks()).toEqual([
+      ["speaker-1", "Yes, the colours look off."],
+    ]);
+  });
+
+  test("finds words in a transcript", async ({ page }) => {
+    // What the list was searched for is looked for in the meeting too.
+    await page.getByPlaceholder("Search meetings").fill("colours");
+    await expect(page.getByRole("button", { name: /Weekly sync/ })).toHaveCount(
+      0,
+    );
+    await page.getByRole("button", { name: /Design review/ }).click();
+    const find = page.getByLabel("Find in this transcript");
+    const marks = page.locator("mark");
+    await expect(find).toHaveValue("colours");
+    await expect(marks).toHaveText(["colours"]);
+    await expect(page.getByText("1 of 1")).toBeVisible();
+
+    await find.fill("THE");
+    await expect(marks).toHaveText(["the", "the"]);
+    await expect(page.getByText("1 of 2")).toBeVisible();
+    await shot(page, "finding words");
+    await find.press("Enter");
+    await expect(page.getByText("2 of 2")).toBeVisible();
+    await find.press("Enter");
+    await expect(page.getByText("1 of 2")).toBeVisible();
+    await page.getByRole("button", { name: "Previous match" }).click();
+    await expect(page.getByText("2 of 2")).toBeVisible();
+
+    // Signs are looked for as they are, not as a pattern.
+    await find.fill("off.");
+    await expect(marks).toHaveText(["off."]);
+    await find.fill(".*");
+    await expect(page.getByText("Not found")).toBeVisible();
+    await find.press("Escape");
+    await expect(find).toHaveValue("");
+    await expect(marks).toHaveCount(0);
+  });
+
+  test("adds the meeting's time to the notes", async ({ page }) => {
+    await page.getByRole("button", { name: "Start meeting" }).click();
+    const notes = page.getByLabel("Your notes", { exact: true });
+    const addTime = page.getByRole("button", {
+      name: "Add the meeting’s time to your notes",
+    });
+    await addTime.click();
+    await expect(notes).toBeFocused();
+    await page.keyboard.type("Budget");
+    await addTime.click();
+    await expect(notes).toBeFocused();
+    await page.keyboard.type("Dates");
+    await expect(notes).toHaveValue(
+      /^\[\d+:\d\d\] Budget\n\[\d+:\d\d\] Dates$/,
+    );
+    await shot(page, "time in notes");
+    // A finished meeting has no running time.
+    await page.getByRole("button", { name: "Stop" }).click();
+    await expect(
+      page.getByRole("button", { name: "All meetings" }),
+    ).toBeVisible();
+    await expect(notes).toHaveValue(/Dates$/);
+    await expect(addTime).toHaveCount(0);
+  });
+
+  test("a meeting found by its title opens without a search", async ({
+    page,
+  }) => {
+    await page.getByPlaceholder("Search meetings").fill("design");
+    await expect(page.getByRole("button", { name: /Weekly sync/ })).toHaveCount(
+      0,
+    );
+    await page.getByRole("button", { name: /Design review/ }).click();
+    await expect(page.getByLabel("Find in this transcript")).toHaveValue("");
+    await expect(page.getByText("Not found")).toHaveCount(0);
+  });
+
+  test("exports every meeting", async ({ page }) => {
+    await page.getByRole("button", { name: "Export all" }).click();
+    await expect(page.getByText("Exported 2 meetings to the")).toBeVisible();
   });
 
   test("renames and deletes a past meeting", async ({ page }) => {

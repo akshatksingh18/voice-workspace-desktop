@@ -1,4 +1,4 @@
-/** A finished meeting: read, copy, correct, rename speakers, or delete it. */
+/** A finished meeting: read, search, copy, correct, export or delete it. */
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Download, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -11,31 +11,41 @@ import { Dialog } from "../ui/Dialog";
 import { IconButton } from "../notes/IconButton";
 import { errorText, ok } from "../notes/noteBackend";
 import type { NoteDraft } from "../notes/noteDraft";
-import { duration } from "./meetingTranscript";
+import { duration, hasMatch } from "./meetingTranscript";
 import { CopyBar, TitleField } from "./meetingParts";
 import { MeetingNotes } from "./MeetingNotes";
-import { TranscriptView } from "./TranscriptView";
+import { FindBar } from "./FindBar";
+import { TranscriptView, type BlockActions } from "./TranscriptView";
 
-export const PastMeeting: React.FC<{ id: number; onClose: () => void }> = ({
-  id,
-  onClose,
-}) => {
+export const PastMeeting: React.FC<{
+  id: number;
+  /** What the list was searched for, looked for in the transcript too. */
+  search?: string;
+  onClose: () => void;
+}> = ({ id, search = "", onClose }) => {
   const { t, i18n } = useTranslation();
   const [saved, setSaved] = useState<MeetingTranscript | null>(null);
   const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
   const [asking, setAsking] = useState(false);
+  const [find, setFind] = useState(search);
+  const [match, setMatch] = useState<number | null>(null);
   const notes = useRef<NoteDraft | null>(null);
 
   const load = useCallback(async () => {
     setFailed(false);
     try {
-      setSaved(ok(await commands.getMeeting(id)));
+      const found = ok(await commands.getMeeting(id));
+      // The list may have matched the title, or words that are far apart.
+      if (!found.blocks.some((block) => hasMatch(block.text, search))) {
+        setFind("");
+      }
+      setSaved(found);
     } catch (error) {
       console.error("Failed to load the meeting:", error);
       setFailed(true);
     }
-  }, [id]);
+  }, [id, search]);
 
   useEffect(() => {
     load();
@@ -52,17 +62,37 @@ export const PastMeeting: React.FC<{ id: number; onClose: () => void }> = ({
     }
   };
 
-  const correct = async (block: Block, text: string) => {
-    const words = ok(await commands.correctMeetingBlock(id, block.id, text));
+  const change = (block: Block, fields: Partial<Block>) =>
     setSaved(
       (shown) =>
         shown && {
           ...shown,
           blocks: shown.blocks.map((other) =>
-            other.id === block.id ? { ...other, text: words } : other,
+            other.id === block.id ? { ...other, ...fields } : other,
           ),
         },
     );
+
+  const actions: BlockActions = {
+    correct: async (block, text) => {
+      const saved = await commands.correctMeetingBlock(id, block.id, text);
+      change(block, { text: ok(saved) });
+    },
+    move: async (block, speakerKey) => {
+      ok(await commands.moveMeetingBlock(id, block.id, speakerKey));
+      change(block, { speaker_key: speakerKey });
+    },
+    remove: async (block) => {
+      ok(await commands.deleteMeetingBlock(id, block.id));
+      setSelected((shown) => (shown === block.id ? null : shown));
+      setSaved(
+        (shown) =>
+          shown && {
+            ...shown,
+            blocks: shown.blocks.filter((other) => other.id !== block.id),
+          },
+      );
+    },
   };
 
   const save = async (subtitles: boolean) => {
@@ -154,6 +184,19 @@ export const PastMeeting: React.FC<{ id: number; onClose: () => void }> = ({
             selected={selected}
             onClear={() => setSelected(null)}
           />
+          {hasText && (
+            <FindBar
+              blocks={saved.blocks}
+              find={find}
+              onFind={(wanted) => {
+                setFind(wanted);
+                // A new search starts at its first match.
+                setMatch(null);
+              }}
+              match={match}
+              onMatch={setMatch}
+            />
+          )}
           <TranscriptView
             meetingId={id}
             blocks={saved.blocks}
@@ -162,7 +205,9 @@ export const PastMeeting: React.FC<{ id: number; onClose: () => void }> = ({
             onNames={(names) => setSaved({ ...saved, names })}
             selected={selected}
             onSelect={setSelected}
-            onCorrect={correct}
+            actions={actions}
+            find={find.trim()}
+            shownMatch={match}
             emptyText={t("meetings.nothingHeard")}
           />
           <MeetingNotes meeting={meeting} draftRef={notes} />

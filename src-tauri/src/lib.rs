@@ -948,9 +948,13 @@ pub fn run(cli_args: CliArgs) {
             commands::meetings::get_meeting,
             commands::meetings::get_meeting_text,
             commands::meetings::export_meeting,
+            commands::meetings::export_all_meetings,
             commands::meetings::rename_meeting,
             commands::meetings::name_meeting_speaker,
             commands::meetings::correct_meeting_block,
+            commands::meetings::move_meeting_block,
+            commands::meetings::delete_meeting_block,
+            commands::meetings::list_speaker_names,
             commands::meetings::delete_meeting,
             helpers::clamshell::is_laptop,
         ])

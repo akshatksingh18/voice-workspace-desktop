@@ -1,17 +1,29 @@
 /**
  * A meeting's blocks and gaps in time order. Click a block to select it for
  * Copy; click a speaker's name to rename that speaker in this meeting; the
- * pencil corrects a finished meeting's block.
+ * pencil corrects a finished meeting's block, gives it to another speaker or
+ * deletes it.
  */
-import React, { useLayoutEffect, useRef, useState } from "react";
-import { Pencil } from "lucide-react";
+import React, {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { Pencil, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { commands, type Block, type Gap } from "@/bindings";
 import { IconButton } from "../notes/IconButton";
 import { errorText, ok } from "../notes/noteBackend";
 import { Button } from "../ui/Button";
-import { speakerName, timestamp } from "./meetingTranscript";
+import {
+  speakerChoices,
+  speakerName,
+  splitAtMatches,
+  timestamp,
+} from "./meetingTranscript";
 
 export type Names = Partial<Record<string, string>>;
 
@@ -27,7 +39,16 @@ const SpeakerName: React.FC<{
 }> = ({ meetingId, speakerKey, names, onNames }) => {
   const { t } = useTranslation();
   const [editing, setEditing] = useState<string | null>(null);
+  const [known, setKnown] = useState<string[]>([]);
+  const listId = useId();
   const shown = speakerName(speakerKey, names);
+
+  const open = async () => {
+    setEditing(names[speakerKey] ?? "");
+    // Without them a name can still be typed.
+    const found = await commands.listSpeakerNames();
+    if (found.status === "ok") setKnown(found.data);
+  };
 
   const save = async () => {
     if (editing === null) return;
@@ -47,21 +68,29 @@ const SpeakerName: React.FC<{
 
   if (editing !== null) {
     return (
-      <input
-        autoFocus
-        value={editing}
-        maxLength={60}
-        placeholder={shown}
-        aria-label={t("meetings.renameSpeaker", { name: shown })}
-        onClick={(event) => event.stopPropagation()}
-        onChange={(event) => setEditing(event.target.value)}
-        onBlur={save}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") event.currentTarget.blur();
-          if (event.key === "Escape") setEditing(null);
-        }}
-        className="w-40 rounded-md border border-logo-primary bg-background px-1.5 text-sm font-semibold focus:outline-none"
-      />
+      <>
+        <input
+          autoFocus
+          list={listId}
+          value={editing}
+          maxLength={60}
+          placeholder={shown}
+          aria-label={t("meetings.renameSpeaker", { name: shown })}
+          onClick={(event) => event.stopPropagation()}
+          onChange={(event) => setEditing(event.target.value)}
+          onBlur={save}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") event.currentTarget.blur();
+            if (event.key === "Escape") setEditing(null);
+          }}
+          className="w-40 rounded-md border border-logo-primary bg-background px-1.5 text-sm font-semibold focus:outline-none"
+        />
+        <datalist id={listId}>
+          {known.map((name) => (
+            <option key={name} value={name} />
+          ))}
+        </datalist>
+      </>
     );
   }
   return (
@@ -70,7 +99,7 @@ const SpeakerName: React.FC<{
       title={t("meetings.renameHint")}
       onClick={(event) => {
         event.stopPropagation();
-        setEditing(names[speakerKey] ?? "");
+        void open();
       }}
       className={`cursor-pointer rounded-md text-sm font-semibold hover:underline focus:outline-none focus-visible:ring-1 focus-visible:ring-logo-primary ${
         speakerKey === "you" ? "text-text" : "text-plum"
@@ -81,29 +110,46 @@ const SpeakerName: React.FC<{
   );
 };
 
-/** A block's words being corrected: Enter saves, Escape leaves them. */
+/** What a finished meeting's block can be changed to; each rejects on failure. */
+export interface BlockActions {
+  correct: (block: Block, text: string) => Promise<void>;
+  move: (block: Block, speakerKey: string) => Promise<void>;
+  remove: (block: Block) => Promise<void>;
+}
+
+/** A block being corrected: Enter saves, Escape leaves it as it was. */
 const CorrectionField: React.FC<{
   block: Block;
-  onSave: (text: string) => Promise<void>;
+  blocks: Block[];
+  names: Names;
+  actions: BlockActions;
   onClose: () => void;
-}> = ({ block, onSave, onClose }) => {
+}> = ({ block, blocks, names, actions, onClose }) => {
   const { t } = useTranslation();
   const [text, setText] = useState(block.text);
+  const [speaker, setSpeaker] = useState(block.speaker_key);
+  const [asking, setAsking] = useState(false);
   const [saving, setSaving] = useState(false);
+  const { keys, added } = speakerChoices(blocks, names);
 
-  const save = async () => {
+  const run = async (change: () => Promise<void>) => {
     if (saving) return;
-    const words = text.trim();
-    if (!words || words === block.text) return onClose();
     setSaving(true);
     try {
-      await onSave(words);
+      await change();
       onClose();
     } catch (error) {
       setSaving(false);
       toast.error(t("meetings.failed", { error: errorText(error) }));
     }
   };
+
+  const save = () =>
+    run(async () => {
+      const words = text.trim();
+      if (words && words !== block.text) await actions.correct(block, words);
+      if (speaker !== block.speaker_key) await actions.move(block, speaker);
+    });
 
   return (
     <div onClick={(event) => event.stopPropagation()}>
@@ -124,14 +170,62 @@ const CorrectionField: React.FC<{
         }}
         className="mt-1 block w-full resize-y rounded-md border border-logo-primary bg-background px-2 py-1 text-sm leading-relaxed focus:outline-none"
       />
-      <div className="mt-1.5 flex items-center gap-2">
-        <Button variant="primary" size="sm" disabled={saving} onClick={save}>
-          {t("meetings.correctSave")}
-        </Button>
-        <Button variant="secondary" size="sm" onClick={onClose}>
-          {t("meetings.cancel")}
-        </Button>
-      </div>
+      {asking ? (
+        <div className="mt-1.5 flex flex-wrap items-center gap-2">
+          <p className="text-xs text-ink-2">{t("meetings.blockDeleteAsk")}</p>
+          <Button
+            variant="danger"
+            size="sm"
+            disabled={saving}
+            onClick={() => run(() => actions.remove(block))}
+          >
+            {t("meetings.blockDelete")}
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setAsking(false)}
+          >
+            {t("meetings.blockKeep")}
+          </Button>
+        </div>
+      ) : (
+        <div className="mt-1.5 flex flex-wrap items-center gap-2">
+          <Button variant="primary" size="sm" disabled={saving} onClick={save}>
+            {t("meetings.correctSave")}
+          </Button>
+          <Button variant="secondary" size="sm" onClick={onClose}>
+            {t("meetings.cancel")}
+          </Button>
+          <label className="ms-auto flex items-center gap-1.5 text-xs text-ink-2">
+            {t("meetings.spokenBy")}
+            <select
+              value={speaker}
+              disabled={saving}
+              onChange={(event) => setSpeaker(event.target.value)}
+              className="max-w-40 rounded-md border border-line-strong bg-background px-1.5 py-1 text-xs text-text focus:border-logo-primary focus:outline-none"
+            >
+              {keys.map((key) => (
+                <option key={key} value={key}>
+                  {speakerName(key, names)}
+                </option>
+              ))}
+              {added && (
+                <option value={added}>
+                  {t("meetings.newSpeaker", { name: speakerName(added, {}) })}
+                </option>
+              )}
+            </select>
+          </label>
+          <IconButton
+            label={t("meetings.blockDelete")}
+            disabled={saving}
+            onClick={() => setAsking(true)}
+          >
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+          </IconButton>
+        </div>
+      )}
     </div>
   );
 };
@@ -144,8 +238,11 @@ interface TranscriptViewProps {
   onNames: (names: Names) => void;
   selected: number | null;
   onSelect: (id: number | null) => void;
-  /** Saves corrected words; rejects when that failed. */
-  onCorrect?: (block: Block, text: string) => Promise<void>;
+  /** For a finished meeting: what its blocks can be changed to. */
+  actions?: BlockActions;
+  /** Words to mark, and the block to bring into view. */
+  find?: string;
+  shownMatch?: number | null;
   /** Follow new text while the view is scrolled to the end. */
   live?: boolean;
   emptyText: string;
@@ -159,7 +256,9 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
   onNames,
   selected,
   onSelect,
-  onCorrect,
+  actions,
+  find = "",
+  shownMatch = null,
   live = false,
   emptyText,
 }) => {
@@ -179,6 +278,13 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
     const scroll = scrollRef.current;
     if (live && scroll && atEnd.current) scroll.scrollTop = scroll.scrollHeight;
   }, [live, blocks, gaps]);
+
+  useEffect(() => {
+    if (shownMatch === null) return;
+    scrollRef.current
+      ?.querySelector(`[data-block="${shownMatch}"]`)
+      ?.scrollIntoView({ block: "nearest" });
+  }, [shownMatch, find]);
 
   return (
     <div
@@ -213,7 +319,7 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
                 })}
               </li>
             ) : (
-              <li key={row.block.id}>
+              <li key={row.block.id} data-block={row.block.id}>
                 <div
                   role="button"
                   tabIndex={0}
@@ -244,7 +350,7 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
                     <span className="text-xs tabular-nums text-ink-3">
                       {timestamp(row.block.start_ms)}
                     </span>
-                    {onCorrect && correcting !== row.block.id && (
+                    {actions && correcting !== row.block.id && (
                       <span
                         className="ms-auto self-start"
                         onClick={(event) => event.stopPropagation()}
@@ -258,10 +364,12 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
                       </span>
                     )}
                   </div>
-                  {onCorrect && correcting === row.block.id ? (
+                  {actions && correcting === row.block.id ? (
                     <CorrectionField
                       block={row.block}
-                      onSave={(text) => onCorrect(row.block, text)}
+                      blocks={blocks}
+                      names={names}
+                      actions={actions}
                       onClose={() => setCorrecting(null)}
                     />
                   ) : (
@@ -270,7 +378,23 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
                         row.block.is_final ? "text-text" : "text-ink-3"
                       }`}
                     >
-                      {row.block.text}
+                      {splitAtMatches(row.block.text, find).map(
+                        (piece, index) =>
+                          index % 2 ? (
+                            <mark
+                              key={index}
+                              className={`rounded-sm text-text ${
+                                row.block.id === shownMatch
+                                  ? "bg-logo-primary/50"
+                                  : "bg-logo-primary/20"
+                              }`}
+                            >
+                              {piece}
+                            </mark>
+                          ) : (
+                            piece
+                          ),
+                      )}
                       {!row.block.is_final && (
                         <span
                           aria-hidden="true"

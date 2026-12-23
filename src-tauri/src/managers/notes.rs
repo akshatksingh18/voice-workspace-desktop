@@ -582,7 +582,7 @@ impl NotesStore {
 }
 
 /// Writes through a temporary file, so a failed write never leaves half a note.
-fn write_atomically(path: &Path, contents: &str) -> Result<()> {
+pub(super) fn write_atomically(path: &Path, contents: &str) -> Result<()> {
     let file_name = path
         .file_name()
         .ok_or_else(|| anyhow!("The export path has no file name"))?;
@@ -593,11 +593,11 @@ fn write_atomically(path: &Path, contents: &str) -> Result<()> {
     if written.is_err() {
         let _ = fs::remove_file(&temp);
     }
-    written.context("Could not write the note")
+    written.context("Could not write the file")
 }
 
 /// "Plan.md", then "Plan (2).md", … ignoring case, as Windows does.
-fn unique_file_name(name: &str, used: &mut HashSet<String>) -> String {
+pub(super) fn unique_file_name(name: &str, used: &mut HashSet<String>) -> String {
     let stem = name.strip_suffix(".md").unwrap_or(name);
     let mut candidate = name.to_string();
     let mut n = 2;

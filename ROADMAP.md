@@ -67,11 +67,12 @@ released in v0.14.0 and installed there. Iteration 103, the second, suggests nam
 other apps, and Iteration 104 is the everyday-reliability batch; both released in v0.15.0
 (`720e52fd`) and installed there. Iterations 105 and 106 were released in v0.16.0
 (`4d7c78a3`) and installed there. Iteration 107 was released in v0.17.0 (`ed42e659`) and
-installed there.
+Iteration 108 in v0.18.0 (`0a58543d`), both installed there. Iteration 109 is for v0.19.0.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
-**Candidate for the next batch:** correcting a dictation on the overlay before it is pasted
-(market-research.md, third December look).
+**Candidates for the next batch** (market-research.md, third and fifth December looks): words per
+app on Status, Opus files in _Transcribe a file_, never pasting a lone period, double-tap to
+start, tags for meetings, and correcting a dictation on the overlay before it is pasted.
 
 ## Completed iterations
 
@@ -475,6 +476,11 @@ Waiting on Akshat: his first live meeting test and voice edit test.
      tests, 53 page tests, the Windows ARM64 build); in a bench copy every one of them worked (the
      lost-sound notice by a sent event) and 161 clips came out unchanged. In v0.18.0; not
      live-tested.
+109. **Iteration 109** (market requests, working with a finished meeting): moving a block to
+     another speaker, deleting a block, find in a transcript, the meeting's time in your notes,
+     names given before, and Export all (features.md). CI green on the batch branch (602 Rust
+     tests, 58 page tests, the Windows ARM64 build); in a bench copy all but the export's folder
+     picker worked and 161 clips came out unchanged. For v0.19.0; not live-tested.
 
 ## Backlog
 

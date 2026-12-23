@@ -238,7 +238,7 @@ export const LiveMeeting: React.FC<{
         live
         emptyText={paused ? t("meetings.pausedEmpty") : t("meetings.listening")}
       />
-      <MeetingNotes meeting={meeting} />
+      <MeetingNotes meeting={meeting} running />
     </div>
   );
 };

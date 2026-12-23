@@ -47,6 +47,41 @@ export const defaultName = (speakerKey: string): string => {
   return n ? `Speaker ${n}` : "Unknown speaker";
 };
 
+const MAX_SPEAKERS = 99;
+const speakerNumber = (key: string) =>
+  key.startsWith("speaker-") ? Number(key.slice(8)) || 0 : 0;
+
+/** Whom a block can be given to: everyone in the meeting, and one new voice. */
+export const speakerChoices = (
+  blocks: Block[],
+  names: Partial<Record<string, string>>,
+): { keys: string[]; added: string | null } => {
+  const numbered = new Set(
+    [...blocks.map((block) => block.speaker_key), ...Object.keys(names)].filter(
+      (key) => speakerNumber(key) > 0,
+    ),
+  );
+  const keys = [...numbered].sort(
+    (a, b) => speakerNumber(a) - speakerNumber(b),
+  );
+  const next = speakerNumber(keys[keys.length - 1] ?? "") + 1;
+  return {
+    keys: ["you", "others", ...keys],
+    added: next <= MAX_SPEAKERS ? `speaker-${next}` : null,
+  };
+};
+
+/** `text` cut at each place `wanted` is found: every second piece is a match. */
+export const splitAtMatches = (text: string, wanted: string): string[] =>
+  wanted
+    ? text.split(
+        new RegExp(`(${wanted.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`, "gi"),
+      )
+    : [text];
+
+export const hasMatch = (text: string, wanted: string) =>
+  splitAtMatches(text, wanted).length > 1;
+
 export const speakerName = (
   speakerKey: string,
   names: Partial<Record<string, string>>,
