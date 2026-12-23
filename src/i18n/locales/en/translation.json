@@ -141,7 +141,7 @@
     "wordsTitle": "Words to recognize",
     "learn": {
       "toggle": "Suggest words I correct in other apps",
-      "description": "When you fix a misheard name in the text the app just pasted, the name is offered here and added only when you click. For up to two minutes after a paste, the app looks at that same box again on this computer. It keeps only the corrected name and what it replaced. Password boxes, terminals, password managers and the apps under “Never read these apps” on the Style page are left out.",
+      "description": "Fix a misheard name in text the app just pasted, and it is offered here; nothing is added without your click. The app rereads that box for up to two minutes, on this computer, and keeps only the name and what it replaced. Never read: password boxes, terminals, password managers and the apps excluded on the Style page.",
       "unsupported": "Available on Windows only.",
       "waiting": "Words you corrected",
       "fixed": "You changed “{{heard}}” to “{{word}}”.",

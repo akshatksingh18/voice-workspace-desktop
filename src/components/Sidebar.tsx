@@ -155,22 +155,24 @@ export const Sidebar: React.FC<SidebarProps> = ({
               }`}
               onClick={() => onSectionChange(section.id)}
             >
-              <Icon width={24} height={24} className="shrink-0" />
+              <span className="relative shrink-0">
+                <Icon width={24} height={24} />
+                {section.id === "dictionary" && waiting > 0 && (
+                  <span
+                    className="absolute -end-1.5 -top-1.5 min-w-4 rounded-full border border-line bg-wash px-1 text-center text-[10px] leading-4"
+                    title={t("dictionary.learn.count", { count: waiting })}
+                    aria-label={t("dictionary.learn.count", { count: waiting })}
+                  >
+                    {waiting}
+                  </span>
+                )}
+              </span>
               <p
                 className="text-sm font-medium truncate"
                 title={t(section.labelKey)}
               >
                 {t(section.labelKey)}
               </p>
-              {section.id === "dictionary" && waiting > 0 && (
-                <span
-                  className="ms-auto rounded-full bg-line px-1.5 text-xs"
-                  title={t("dictionary.learn.count", { count: waiting })}
-                  aria-label={t("dictionary.learn.count", { count: waiting })}
-                >
-                  {waiting}
-                </span>
-              )}
             </div>
           );
         })}
