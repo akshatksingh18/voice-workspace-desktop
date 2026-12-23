@@ -75,7 +75,9 @@ comparable with Voice Arena's.
   for whether transcripts and audio are stored on Wispr's servers (this app stores nothing off
   the device); Dec 1 (PricingSaaS), MCP and app connectors added to Pro and the Growth seat split
   into $18 Limited and $26 Full; no dictation-accuracy, punctuation or Backtrack entries since
-  Canto-2 (Nov 24).
+  Canto-2 (Nov 24). Dec 15: Logitech keypad actions (start and stop, add the highlighted word to
+  the dictionary, highlighted text to a snippet, paste last) and a redesigned Insights page;
+  Dec 16: Linux.
 
 **What went wrong (useful lessons).** Jun–Jul 2026: months of complaints about choppy punctuation,
 missed course corrections and words swapped for ones never said. Wispr's stated causes: an Auto
@@ -102,8 +104,8 @@ features, not quality.
 | Cleanup            | On for every dictation, by level, with undo                                                                                      | Rules always; the local model is off by default until tested live; undo in History                                      |
 | Voice commands     | Edits a selection, or writes new text at the cursor when nothing is selected                                                     | Edits a selection, with a preview; with no selection it says "Select some text first"                                   |
 | Saved rewrites     | Transforms: Polish, Prompt Engineer and own prompts, each with a shortcut                                                        | Missing                                                                                                                 |
-| Microphones        | Ranked list, lid-closed switch, no-sound warning                                                                                 | One choice plus the system default, no-sound warning                                                                    |
-| Shortcuts          | Four per action, mouse buttons, double-tap hands-free                                                                            | One per action, hold or tap for hands-free; the key library reports mouse buttons, recording one as a shortcut untested |
+| Microphones        | Ranked list, lid-closed switch, no-sound warning                                                                                 | One choice with ranked backups (built after v0.14.0), then the system default; no-sound warning                         |
+| Shortcuts          | Four per action, mouse buttons, double-tap hands-free                                                                            | One per action, hold or tap for hands-free; middle and side mouse buttons (built after v0.14.0, not tried with a mouse) |
 | Coding             | File tagging and variable names from the editor                                                                                  | Spoken cases, flags, operators and file names; nothing read from the editor                                             |
 | Chat apps          | Drops the final period by itself                                                                                                 | Built as a Style, but every kind starts as Formal                                                                       |
 | Meetings           | Detects calls, calendar, full second pass after the call, summaries, questions, folders                                          | Started by hand; live transcript only (no summaries by Akshat's choice); no second pass                                 |
@@ -294,8 +296,24 @@ gained SSRF, CORS and DNS-rebinding hardening; the lab's b13341 (Dec 15) is late
 it. That matters for the app-managed server, which any local web page could otherwise reach on
 its loopback port; the app also gives it a random API key.
 
+## What users of the open-source apps ask for (December 2026)
+
+- **OpenWhispr 1.12.7 (Dec 14)** pastes into the app where recording started and recognizes a
+  microphone under another name; Dec 11 added `/` variables in snippets and Ribbon 1 as its
+  default local model; Dec 17 a Windows text monitor that learns corrections; Nov 24 picks up a
+  microphone that drops during a recording. Open requests: a paste-last key, hold and tap together,
+  a second shortcut that skips cleanup, a profile for each shortcut.
+- **Handy's most-wanted issues:** the clipboard's old content pasted instead of the text, mute
+  problems, one key for both hold and double-tap, and spoken punctuation.
+- Already here: paste-last, hold or tap on one key, spoken punctuation, dictations kept out of
+  Windows clipboard history. Taken in Iteration 104: paste where it started, backup microphones,
+  the highlighted-word shortcut. Next candidates: ROADMAP.md.
+
 ## Sources
 
+December follow-up: wisprflow.ai/whats-new, releasebot.io/updates/wispr-flow,
+producthunt.com/products/wisprflow, openwhispr.com/changelog, github.com/OpenWhispr/openwhispr/issues,
+github.com/cjpais/Handy/issues, getvoibe.com (best Windows dictation apps).
 Comparison pass: docs.wisprflow.ai (Context Awareness, Transforms, Command Mode, hands-free,
 shortcuts, dictionary, external audio devices, terminals, IDEs, Notetaker pages), openwhispr.com/changelog,
 aquavoice.com/changelog, superwhisper.com/changelog and its Windows page, spokenly.app/changelog,

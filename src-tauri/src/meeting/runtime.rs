@@ -199,7 +199,7 @@ impl MeetingManager {
             return Err("Choose the microphone, system audio or both".to_string());
         }
         let settings = get_settings(&self.app);
-        let model = settings.selected_model;
+        let model = settings.selected_model.clone();
         if model.is_empty() {
             return Err("Choose a speech model first".to_string());
         }

@@ -22,6 +22,12 @@ discussions, competitors, their architecture, new local models), then pick the b
 
 ## Current iteration
 
+**Continuous loop (Akshat, December 2026), from Iteration 104.** Each round tests the current
+version, refreshes the market research, builds five or more features together, tests them and
+releases when all of it passes. Akshat asked for this to run on the agent's own judgment, so a
+round may pick designs, release, and restart or update the installed app while it is idle; the
+other limits above stay.
+
 **Gap-closing and live-meeting batch (Akshat, December 2026), from Iteration 89.** Iterations
 89 and 90 are features, 91 polish, and so on. Close the Wispr Flow gaps and build live meeting
 transcripts together, in this order within each run:
@@ -58,7 +64,7 @@ release provenance), released in v0.13.2 and installed on the ARM64 laptop. Iter
 that release and fixed the two problems it found, released in v0.13.3 and installed there.
 Iteration 102, the first catch-up item, fits a paste to the text at the cursor,
 released in v0.14.0 and installed there. Iteration 103, the second, suggests names corrected in
-other apps; built, not released.
+other apps, and Iteration 104 is the everyday-reliability batch; both built, not released.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
 ## Completed iterations
@@ -439,6 +445,10 @@ Waiting on Akshat: his first live meeting test and voice edit test.
      `e564dfe2`). CI green (560 Rust tests, the page test, the Windows ARM64 build); the reader
      followed four kinds of box on an Edge test page. Not released, not tried in the real app
      window or with speech.
+104. **Iteration 104** (catch-up item 4 and market requests; `8658f639`): Backup Microphones, "Send
+     it" by voice, Paste Where I Started, the administrator-window notice, the Add Highlighted Word
+     shortcut, dictionary import from CSV and text lists, and mouse buttons as shortcuts
+     (features.md).
 
 ## Backlog
 
@@ -493,18 +503,18 @@ gaps matter in real use.
 3. **Voice Edit without a selection, and saved rewrites.** Write new text at the cursor from an
    instruction, and give own prompts ("make this a clear AI prompt", "turn into a list") a shortcut
    each. Always previewed, since Granite sometimes changes meaning. The new screen needs a mockup.
-4. **Everyday reliability.** A ranked microphone list with fallback; a warning when the window in
-   front runs as administrator; paste into the app where the dictation started; spoken "send it"
-   (off by default); a check that mouse buttons can be recorded as shortcuts.
+4. **Everyday reliability.** Built (Iteration 104; features.md). Left: a live test, picking up a
+   microphone that drops during a recording, and a hint while an administrator window is in front
+   (shortcuts do not reach the app there).
 5. **Lab test of OpenWhispr's local models** (Text Edit 0.8B and 2B against Spokenly Cleanup 1,
    Ribbon 1 against Parakeet). AGPL-3.0: measure first, then decide whether a separate download is
    acceptable.
 6. **Meetings.** Offer to start when a call begins (never automatic), and re-transcribe the
    whole call afterwards for a better transcript; meeting audio is not kept today, so that needs a
    retention choice. Only after a real call has been tested (G2/G3).
-7. **Smaller:** on-screen names as one-dictation Custom Words (after item 1); dictionary import from
-   a CSV of words or `misspelling,correction` pairs (Wispr's bulk-import format); website rules by
-   URL rather than tab title; file tagging in Cursor and VS Code chats.
+7. **Smaller:** on-screen names as one-dictation Custom Words (after item 1); website rules by
+   URL rather than tab title; file tagging in Cursor and VS Code chats; a second shortcut that
+   dictates without cleanup; highlighted text into a snippet.
 
 Left out on purpose: cloud sync, calendar and app connectors, leaderboards and pets, 100+
 languages, and meeting summaries or questions (N2, unless Akshat reopens them).

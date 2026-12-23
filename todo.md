@@ -85,6 +85,10 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
 - [ ] Bounded opt-in correction learning: a History edit offers its fixes as Word Replacements, added
       only by a click (v0.13.0; features.md); next is a live check. Names corrected in other apps
       are offered too, opt-in (built after v0.14.0).
+- [ ] Everyday reliability (built after v0.14.0; features.md): live-check a chosen headset unplugged
+      and plugged back in with a backup set, "Send it" in a chat, Paste Where I Started after
+      switching windows, Add Highlighted Word, a mouse side button as the dictation key, and a paste
+      into a window run as administrator.
 - [ ] Wispr Flow-style Snippets, per-app Styles and the no-sound warning (v0.13.0;
       features.md): live-check a whole and an inline snippet cue (one with
       `{date}`), each style in a chat, Slack-type and email app and in an app or site added under

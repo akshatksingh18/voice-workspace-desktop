@@ -395,8 +395,9 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     Style's own apps and sites as one JSON file (version 2; version 1 files still import) and add
     a file's new entries, keeping what is already there (words compare without case, rules by the
     phrase heard, snippets by cue, apps and sites by cleaned name, up to 50); the toast counts
-    what was added and skipped. Files over 2 MB or not marked as a Voice Workspace dictionary are
-    refused.
+    what was added and skipped. _Import_ also reads a word list saved as CSV or text, one word or
+    `misspelling,correction` a line (the format Wispr Flow imports; after v0.14.0). Files over
+    2 MB and JSON files not marked as a Voice Workspace dictionary are refused.
   - _All time_ on Status: dictations and words History keeps, and the run of days with a
     dictation up to today (or yesterday), split at local midnight.
   - _Custom Words_ take several words at once, separated by commas, semicolons or line breaks;
@@ -521,6 +522,35 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     box, where both fixes were found after the message was sent, the box was removed or its text
     redrawn, and the password box was refused (about 2 ms a look; 67 ms at 18,000 characters,
     hence the limit). Not checked: a spoken dictation corrected in a real app.
+- **Everyday reliability (built after v0.14.0, not live-tested):**
+  - _Backup Microphones_ (General → Sound, shown when a specific microphone is chosen): up to five,
+    used in order while the chosen one is not connected, before the system default; meetings use
+    the same order. The choice is kept while it is unplugged (it used to be reset to Default) and
+    is used again the next time the microphone opens. The Status panel and the microphone list say
+    when the chosen one is not connected and what stands in. A microphone unplugged in the middle
+    of a recording is not replaced in that recording.
+  - _Say "Send it" to Send_ (Advanced, off by default; `spoken_send.rs`): a dictation that ends
+    with "Send it" as a sentence of its own is pasted without it and the Auto Submit key is
+    pressed. Said alone, it only presses the key. Inside a sentence, or with no pause before it,
+    it is typed. History's _original text_ keeps the words.
+  - _Paste Where I Started_ (Advanced, Windows, off by default; `target_window.rs`): the window the
+    dictation started in comes back to the front for the paste. If it was closed or does not come
+    forward, the text goes to the clipboard with the "not pasted" notice.
+  - _Administrator windows_ (Windows): Windows drops keys sent to a program run as administrator
+    without an error, so the app no longer reports such a paste as done; the text goes to the
+    clipboard and the overlay says "Admin window — press Ctrl+V". Shortcuts do not reach the app
+    either while such a window is in front, so this shows for a dictation started elsewhere and for
+    the tray's paste-last.
+  - _Add Highlighted Word_ shortcut (default Alt+Shift+W, Dictionary page; `add_word.rs`): copies
+    the selection, puts the clipboard back and adds it to Custom Words when it is one to four words
+    on one line. The overlay says whether it was added, was there already or is not a word.
+  - _Mouse buttons as shortcuts_: the middle and side buttons can be recorded like a key and are
+    shown by name. The app in front does not get a button used this way. Needs the default Handy
+    Keys keyboard mode.
+  - Checked: rules in unit tests; "send it" on 20 synthetic clips (all 8 spoken after a pause came
+    out as a sentence of their own, none of the others triggered); bringing a window back from
+    behind another (98 ms) and from minimized (121 ms). Not checked: speech, a real microphone
+    unplugged, or a real mouse button.
 - **Local Cleanup (experimental, off by default; since v0.13.0, CI-tested and bench-tested
   only):** Advanced → Experimental → Local Cleanup sends dictation that the messy-text gate flags
   (fillers, spoken corrections, false starts, run-ons; `audio_toolkit/cleanup_gate.rs`) to
@@ -636,8 +666,8 @@ summaries, by design.
   finished meeting, which can be renamed, copied or deleted (asks first). Leaving the page does
   not stop a meeting; coming back shows it running.
 - **Capture and transcription** (`src-tauri/src/meeting/`): system audio by WASAPI loopback on
-  the default output and the microphone chosen in Settings (matched by name; the default
-  microphone when it is not connected) as the meeting's own stream, each cut into utterances by Silero VAD, with a provisional version
+  the default output and the microphone chosen in Settings (matched by name; its backups, then
+  the default microphone, when it is not connected) as the meeting's own stream, each cut into utterances by Silero VAD, with a provisional version
   every 1.5 s while someone speaks and a final one after 0.7 s of silence. One transcriber with
   the selected model, behind dictation: dictation always goes first, and the model stays loaded
   while a meeting runs. A failed utterance becomes a gap row instead of vanishing.
