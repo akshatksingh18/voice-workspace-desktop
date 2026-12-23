@@ -89,6 +89,9 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
       and plugged back in with a backup set, "Send it" in a chat, Paste Where I Started after
       switching windows, Add Highlighted Word, a mouse side button as the dictation key, and a paste
       into a window run as administrator.
+- [ ] Nothing lost, less noise (built after v0.15.0; features.md): once released, live-check a headset
+      unplugged in the middle of a dictation, the app ended from Task Manager during one (it should
+      be in History at the next start), music turned down and back, and the Word for Word shortcut.
 - [ ] Wispr Flow-style Snippets, per-app Styles and the no-sound warning (v0.13.0;
       features.md): live-check a whole and an inline snippet cue (one with
       `{date}`), each style in a chat, Slack-type and email app and in an app or site added under

@@ -309,6 +309,25 @@ its loopback port; the app also gives it a random API key.
   Windows clipboard history. Taken in Iteration 104: paste where it started, backup microphones,
   the highlighted-word shortcut. Next candidates: ROADMAP.md.
 
+## What rivals shipped, October to December 2026
+
+From their changelogs; vendor claims, not tried here.
+
+- **Willow:** 20-minute dictations with a countdown for the last 30 seconds, a microphone priority
+  list, dictionary import from other apps, and muting your microphone in Zoom or Meet while you
+  dictate.
+- **Spokenly:** turns system sound down instead of muting it, skips recordings with no microphone
+  signal, asks before transcribing files over an hour, shows cleanup time in History.
+- **Superwhisper (Mac):** turns other apps' sound down, hides recordings without speech from
+  History, imports vocabulary, double-tap shortcuts, drawing on the screen while talking.
+- **Aqua Voice:** Avalon 2.0 resolves fillers, repeats and self-corrections in the speech model;
+  dictionary words matched by sound; a command-line tool.
+- **OpenWhispr:** dictation audio survives a crash, a dropped microphone is picked up during the
+  recording, the cleanup model warms while you speak.
+- Taken in Iteration 105: the lost microphone, the crash copy, turning sound down, and leaving out
+  recordings without words. Not taken: muting calls (it changes another app's state), drawing on the
+  screen, and a dictation length limit (this app has none to count down to).
+
 ## Sources
 
 December follow-up: wisprflow.ai/whats-new, releasebot.io/updates/wispr-flow,

@@ -72,6 +72,8 @@ pub const NOTE_BINDING: &str = "dictate_to_note";
 pub const QUICK_NOTE_BINDING: &str = "quick_note";
 /// Speaks an instruction for the selected text (`voice_edit.rs`).
 pub const VOICE_EDIT_BINDING: &str = "voice_edit";
+/// A dictation without any text cleanup.
+pub const WORD_FOR_WORD_BINDING: &str = "word_for_word";
 pub const QUICK_NOTE_TITLE: &str = "Quick notes";
 
 /// The quick-notes note, made on first use.
@@ -192,6 +194,9 @@ struct RecordingErrorEvent {
     detail: Option<String>,
 }
 
+/// Samples (16 kHz) under which a recording without words is not kept: 3 s.
+const SHORT_RECORDING: usize = 3 * 16_000;
+
 /// Drop guard that finishes the transcription pipeline, including immediate
 /// model unloading on early exits.
 struct FinishGuard(AppHandle, Arc<TranscriptionManager>);
@@ -221,6 +226,8 @@ struct TranscribeAction {
     to_note: bool,
     /// The speech is an instruction for the voice edit of the selected text.
     voice_edit: bool,
+    /// No text cleanup, whatever the settings say.
+    word_for_word: bool,
 }
 
 /// Field name for structured output JSON schema
@@ -906,6 +913,7 @@ impl ShortcutAction for TranscribeAction {
         let post_process = self.post_process;
         let to_note = self.to_note;
         let voice_edit = self.voice_edit;
+        let word_for_word = self.word_for_word;
         let note_id = if to_note { take_note_target() } else { None };
         let start_window = if to_note || voice_edit {
             None
@@ -927,18 +935,21 @@ impl ShortcutAction for TranscribeAction {
         let app_name = foreground
             .as_ref()
             .and_then(|(executable, _)| crate::app_style::app_display_name(executable));
-        let app_kind = (!to_note && !voice_edit && style_settings.app_styles_enabled).then(|| {
-            foreground
-                .as_ref()
-                .map(|(executable, title)| {
-                    crate::app_style::app_kind_with(
-                        executable,
-                        title,
-                        &style_settings.app_style_apps,
-                    )
-                })
-                .unwrap_or(crate::app_style::AppKind::Other)
-        });
+        let app_kind =
+            (!to_note && !voice_edit && !word_for_word && style_settings.app_styles_enabled).then(
+                || {
+                    foreground
+                        .as_ref()
+                        .map(|(executable, title)| {
+                            crate::app_style::app_kind_with(
+                                executable,
+                                title,
+                                &style_settings.app_style_apps,
+                            )
+                        })
+                        .unwrap_or(crate::app_style::AppKind::Other)
+                },
+            );
         let cancel_generation = rm.cancel_generation();
 
         tauri::async_runtime::spawn(async move {
@@ -960,7 +971,10 @@ impl ShortcutAction for TranscribeAction {
             });
 
             let stop_recording_time = Instant::now();
-            if let Some(samples) = rm.stop_recording(&binding_id, cancel_generation) {
+            let stopped = rm.stop_recording(&binding_id, cancel_generation);
+            // The recording's copy on disk, deleted when this task ends.
+            let _unfinished = rm.take_unfinished();
+            if let Some(samples) = stopped {
                 let capture_ms = stop_recording_time.elapsed().as_millis();
                 // Read now: by the time transcribing ends, another take may
                 // have replaced it.
@@ -1003,7 +1017,7 @@ impl ShortcutAction for TranscribeAction {
                     // otherwise a batch run of the samples. A cancel is surfaced
                     // as an error, so it never starts a batch run.
                     let transcription_time = Instant::now();
-                    let transcription_result = tm.transcribe_recording(samples);
+                    let transcription_result = tm.transcribe_recording(samples, word_for_word);
                     let asr_ms = transcription_time.elapsed().as_millis();
 
                     // Await WAV save and verify
@@ -1082,12 +1096,22 @@ impl ShortcutAction for TranscribeAction {
                             }
                             let conversion_time = Instant::now();
                             let Some(processed_result) = complete_unless_cancelled(
-                                process_transcription_output(
-                                    &ah,
-                                    &transcription,
-                                    post_process,
-                                    !to_note,
-                                ),
+                                async {
+                                    if word_for_word {
+                                        return Ok(ProcessedTranscription {
+                                            final_text: transcription.clone(),
+                                            post_processed_text: None,
+                                            post_process_prompt: None,
+                                        });
+                                    }
+                                    process_transcription_output(
+                                        &ah,
+                                        &transcription,
+                                        post_process,
+                                        !to_note,
+                                    )
+                                    .await
+                                },
                                 || rm.was_cancelled_since(cancel_generation),
                             )
                             .await
@@ -1146,8 +1170,13 @@ impl ShortcutAction for TranscribeAction {
                                 uncorrected.clone().unwrap_or_else(|| transcription.clone())
                             });
 
-                            // Save to history if WAV was saved
-                            if wav_saved {
+                            // A moment without any words is not worth a place in
+                            // History; a longer one stays, to try again from there.
+                            let nothing_said =
+                                transcription.is_empty() && sample_count < SHORT_RECORDING;
+                            if nothing_said {
+                                let _ = std::fs::remove_file(hm.recordings_dir().join(&file_name));
+                            } else if wav_saved {
                                 if let Err(err) = hm.save_entry(
                                     file_name,
                                     transcription,
@@ -1618,6 +1647,7 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
             post_process: false,
             to_note: false,
             voice_edit: false,
+            word_for_word: false,
         }) as Arc<dyn ShortcutAction>,
     );
     map.insert(
@@ -1626,6 +1656,7 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
             post_process: true,
             to_note: false,
             voice_edit: false,
+            word_for_word: false,
         }) as Arc<dyn ShortcutAction>,
     );
     map.insert(
@@ -1634,6 +1665,7 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
             post_process: false,
             to_note: true,
             voice_edit: false,
+            word_for_word: false,
         }) as Arc<dyn ShortcutAction>,
     );
     map.insert(
@@ -1642,6 +1674,7 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
             post_process: false,
             to_note: true,
             voice_edit: false,
+            word_for_word: false,
         }) as Arc<dyn ShortcutAction>,
     );
     map.insert(
@@ -1650,6 +1683,16 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
             post_process: false,
             to_note: false,
             voice_edit: true,
+            word_for_word: false,
+        }) as Arc<dyn ShortcutAction>,
+    );
+    map.insert(
+        WORD_FOR_WORD_BINDING.to_string(),
+        Arc::new(TranscribeAction {
+            post_process: false,
+            to_note: false,
+            voice_edit: false,
+            word_for_word: true,
         }) as Arc<dyn ShortcutAction>,
     );
     map.insert(

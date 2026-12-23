@@ -562,6 +562,10 @@
             "name": "Quick Note",
             "description": "Dictates into your Quick notes note instead of pasting, for thoughts you want to keep. The note is made the first time."
           },
+          "word_for_word": {
+            "name": "Word for Word",
+            "description": "Dictates without any text cleanup, just this once: fillers, restarts and spoken corrections stay in. Custom Words, replacements and snippets still apply."
+          },
           "add_word": {
             "name": "Add Highlighted Word",
             "description": "Highlight a name or term in any app and press this to add it to Custom Words."
@@ -1148,8 +1152,11 @@
         "description": "Enable AI-powered text refinement after transcription"
       },
       "muteWhileRecording": {
-        "label": "Mute While Recording",
-        "description": "Mute system audio during recording"
+        "label": "Other Sound While Recording",
+        "description": "What happens to music, videos and calls while you dictate. The sound comes back when you stop.",
+        "off": "Leave as it is",
+        "lower": "Turn down",
+        "mute": "Mute"
       },
       "appendTrailingSpace": {
         "label": "Append Trailing Space",

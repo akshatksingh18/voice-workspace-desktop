@@ -528,7 +528,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     the same order. The choice is kept while it is unplugged (it used to be reset to Default) and
     is used again the next time the microphone opens. The Status panel and the microphone list say
     when the chosen one is not connected and what stands in. A microphone unplugged in the middle
-    of a recording is not replaced in that recording.
+    of a recording: see _Going on after a lost microphone_ below.
   - _Say "Send it" to Send_ (Advanced, off by default; `spoken_send.rs`): a dictation that ends
     with "Send it" as a sentence of its own is pasted without it and the Auto Submit key is
     pressed. Said alone, it only presses the key. Inside a sentence, or with no pause before it,
@@ -551,6 +551,25 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     out as a sentence of their own, none of the others triggered); bringing a window back from
     behind another (98 ms) and from minimized (121 ms). Not checked: speech, a real microphone
     unplugged, or a real mouse button.
+- **Nothing lost, less noise (built after v0.15.0, not released or live-tested):**
+  - _Going on after a lost microphone:_ when the microphone fails or is unplugged during a
+    dictation, the app keeps what it heard and goes on with the next microphone in the order above
+    (up to five times in one recording). If none opens within about two seconds, the dictation can
+    still be stopped and transcribed as far as it got, with the missing-microphone notice.
+  - _Dictations survive a crash:_ while recording, the audio is also written to
+    `recordings/unfinished-*.pcm` (`unfinished_audio.rs`), saved every second and deleted when the
+    dictation is done or cancelled. One left behind by a crash or power cut becomes a History entry
+    at the next start and is transcribed there; it is not pasted anywhere.
+  - _Other Sound While Recording_ (General → Sound; was Mute While Recording): leave it, turn it
+    down to a fifth (Windows; `lower_audio.rs`) or mute it. The volume comes back at the stop, unless
+    it was changed by hand meanwhile.
+  - _Word for Word_ shortcut (default Alt+Shift+X, General): one dictation without text cleanup, so
+    fillers, restarts and spoken corrections stay in. Custom Words, Word Replacements and Snippets
+    still apply; Styles and AI cleanup do not.
+  - _Accidental taps:_ a recording under three seconds with no words in it is no longer kept in
+    History.
+  - Checked: rules in unit tests; on the ARM64 laptop, turning the sound down (12 ms) and back
+    (3 ms). Not checked: a real microphone unplugged, a real crash, speech.
 - **Local Cleanup (experimental, off by default; since v0.13.0, CI-tested and bench-tested
   only):** Advanced → Experimental → Local Cleanup sends dictation that the messy-text gate flags
   (fillers, spoken corrections, false starts, run-ons; `audio_toolkit/cleanup_gate.rs`) to

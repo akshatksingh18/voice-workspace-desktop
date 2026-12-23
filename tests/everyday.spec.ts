@@ -86,6 +86,7 @@ const installBackend = (options: { spoken: string[] }) => {
       quick_note: binding("quick_note", "alt+shift+n"),
       voice_edit: binding("voice_edit", "alt+shift+e"),
       add_word: binding("add_word", "alt+shift+w"),
+      word_for_word: binding("word_for_word", "alt+shift+x"),
     },
   };
   const backend = {
@@ -211,6 +212,14 @@ const installBackend = (options: { spoken: string[] }) => {
     },
     change_spoken_send_setting: ({ enabled }) => {
       settings.spoken_send_enabled = enabled;
+      return null;
+    },
+    change_mute_while_recording_setting: ({ enabled }) => {
+      settings.mute_while_recording = enabled;
+      return null;
+    },
+    change_lower_while_recording_setting: ({ enabled }) => {
+      settings.lower_while_recording = enabled;
       return null;
     },
     change_paste_to_start_setting: ({ enabled }) => {
@@ -498,6 +507,32 @@ test.describe("Everyday screens", () => {
       ),
     ).toBe("mousex1");
     await shot(page, "mouse shortcut");
+  });
+
+  test("other sound can be turned down or muted while recording", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await goTo(page, "General");
+    const stored = () =>
+      page.evaluate(() => {
+        const s = (window as any).backend.settings;
+        return [s.mute_while_recording ?? false, s.lower_while_recording];
+      });
+    const pick = async (from: string, to: string) => {
+      const button = (name: string) =>
+        page.getByRole("button", { name, exact: true });
+      await button(from).first().click();
+      await button(to).last().click();
+    };
+    await pick("Leave as it is", "Turn down");
+    await expect.poll(stored).toEqual([true, true]);
+    await pick("Turn down", "Mute");
+    await expect.poll(stored).toEqual([true, false]);
+    await shot(page, "other sound");
+    await pick("Mute", "Leave as it is");
+    await expect.poll(stored).toEqual([false, false]);
+    await expect(page.getByText("Word for Word")).toBeVisible();
   });
 
   test("Send it and pasting where the dictation started are opt-in", async ({

@@ -1052,16 +1052,21 @@ impl TranscriptionManager {
     /// Transcribe a whole clip in batch: a re-transcribed history entry, or
     /// a file from the CLI.
     pub fn transcribe(&self, audio: Vec<f32>) -> Result<String> {
-        self.complete(Instant::now(), audio, None)
+        self.complete(Instant::now(), audio, None, false)
             .map(|final_text| final_text.text)
     }
 
     /// Transcribe a finished recording: what its live decode produced, or a
     /// batch run of the whole recording when there is no live result.
-    pub fn transcribe_recording(&self, samples: Vec<f32>) -> Result<FinalText> {
+    /// `word_for_word` leaves out every text cleanup.
+    pub fn transcribe_recording(
+        &self,
+        samples: Vec<f32>,
+        word_for_word: bool,
+    ) -> Result<FinalText> {
         let started = Instant::now();
         let live = self.finalize_live(samples.len())?;
-        self.complete(started, samples, live)
+        self.complete(started, samples, live, word_for_word)
     }
 
     /// The final text of one transcription, from its live result or else a
@@ -1071,6 +1076,7 @@ impl TranscriptionManager {
         started: Instant,
         audio: Vec<f32>,
         live: Option<RunOutcome>,
+        word_for_word: bool,
     ) -> Result<FinalText> {
         #[cfg(debug_assertions)]
         if std::env::var("HANDY_FORCE_TRANSCRIPTION_FAILURE").is_ok() {
@@ -1091,7 +1097,10 @@ impl TranscriptionManager {
             Some(outcome) => outcome,
             None => self.decode_batch(audio)?,
         };
-        let settings = get_settings(&self.app_handle);
+        let mut settings = get_settings(&self.app_handle);
+        if word_for_word {
+            settings = settings.without_cleanup();
+        }
         let final_result = finish_text(outcome, &settings);
 
         let translation_note = if settings.translate_to_english {

@@ -23,6 +23,7 @@ mod llm_client;
 mod local_cleanup;
 mod local_cleanup_install;
 mod local_cleanup_server;
+mod lower_audio;
 mod managers;
 mod meeting;
 mod memory;
@@ -40,6 +41,7 @@ mod target_window;
 mod transcription_coordinator;
 mod tray;
 mod tray_i18n;
+mod unfinished_audio;
 mod update_check;
 mod utils;
 mod voice_edit;
@@ -254,7 +256,20 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     app_handle.manage(history_manager.clone());
     app_handle.manage(notes_store);
     app_handle.manage(tray::TrayState::new());
-    app_handle.manage(TranscriptionJobManager::new(app_handle));
+    let jobs = TranscriptionJobManager::new(app_handle);
+    app_handle.manage(jobs.clone());
+    // A dictation a crash cut off goes to History and is transcribed.
+    {
+        let history = history_manager.clone();
+        let left = unfinished_audio::left_behind(history.recordings_dir());
+        std::thread::spawn(move || {
+            unfinished_audio::recover(left, |samples| {
+                let entry = history.save_recovered(&samples)?;
+                jobs.retry(entry.id);
+                Ok(())
+            });
+        });
+    }
     app_handle.manage(meeting::runtime::MeetingManager::new(app_handle));
 
     // Note: Shortcuts are NOT initialized here.
@@ -788,6 +803,7 @@ pub fn run(cli_args: CliArgs) {
             shortcut::suspend_all_bindings,
             shortcut::resume_all_bindings,
             shortcut::change_mute_while_recording_setting,
+            shortcut::change_lower_while_recording_setting,
             shortcut::change_append_trailing_space_setting,
             shortcut::change_lazy_stream_close_setting,
             shortcut::change_vad_enabled_setting,

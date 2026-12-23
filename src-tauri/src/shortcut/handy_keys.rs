@@ -44,7 +44,7 @@ use super::handler::handle_shortcut_event;
 
 /// Transcribe bindings whose modifiers can be held while recording, with the ID
 /// of the extra cancel shortcut registered for each.
-const HELD_CANCEL_IDS: [(&str, &str); 4] = [
+const HELD_CANCEL_IDS: [(&str, &str); 5] = [
     ("transcribe", "cancel_held_transcribe"),
     (
         "transcribe_with_post_process",
@@ -52,6 +52,7 @@ const HELD_CANCEL_IDS: [(&str, &str); 4] = [
     ),
     ("quick_note", "cancel_held_quick_note"),
     ("voice_edit", "cancel_held_voice_edit"),
+    ("word_for_word", "cancel_held_word_for_word"),
 ];
 
 /// The cancel shortcut as it looks while a push-to-talk shortcut is held.

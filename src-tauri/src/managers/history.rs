@@ -413,6 +413,13 @@ impl HistoryManager {
         Ok(entry)
     }
 
+    /// Saves the audio of a dictation that a crash cut off, without text.
+    pub fn save_recovered(&self, samples: &[f32]) -> Result<HistoryEntry> {
+        let file_name = format!("handy-{}-recovered.wav", Utc::now().timestamp_millis());
+        crate::audio_toolkit::save_wav_file(self.recordings_dir.join(&file_name), samples)?;
+        self.save_entry(file_name, String::new(), None, false, None, None, None)
+    }
+
     /// Save the entry for a file whose audio is already at `file_name`.
     /// Retention never removes it (only deleting it does); never
     /// post-processed.

@@ -447,7 +447,12 @@ Waiting on Akshat: his first live meeting test and voice edit test.
 104. **Iteration 104** (catch-up item 4 and market requests; `8658f639`): Backup Microphones, "Send
      it" by voice, Paste Where I Started, the administrator-window notice, the Add Highlighted Word
      shortcut, dictionary import from CSV and text lists, and mouse buttons as shortcuts
-     (features.md).
+     (features.md). CI green (566 Rust tests, 42 page tests, the Windows ARM64 build).
+     In v0.15.0; not live-tested.
+105. **Iteration 105** (market requests): a dictation goes on after a lost microphone and survives a
+     crash, other sound can be turned down instead of muted, a Word for Word shortcut, and
+     recordings without words are not kept (features.md). CI green on the batch branch (571 Rust
+     tests, the page tests). Not released.
 
 ## Backlog
 
@@ -502,8 +507,7 @@ gaps matter in real use.
 3. **Voice Edit without a selection, and saved rewrites.** Write new text at the cursor from an
    instruction, and give own prompts ("make this a clear AI prompt", "turn into a list") a shortcut
    each. Always previewed, since Granite sometimes changes meaning. The new screen needs a mockup.
-4. **Everyday reliability.** In v0.15.0 (Iteration 104; features.md). Left: a live test, picking up a
-   microphone that drops during a recording, and a hint while an administrator window is in front
+4. **Everyday reliability.** In v0.15.0 (Iteration 104; features.md). Left: a live test, and a hint while an administrator window is in front
    (shortcuts do not reach the app there).
 5. **Lab test of OpenWhispr's local models** (Text Edit 0.8B and 2B against Spokenly Cleanup 1,
    Ribbon 1 against Parakeet). AGPL-3.0: measure first, then decide whether a separate download is
@@ -512,8 +516,9 @@ gaps matter in real use.
    whole call afterwards for a better transcript; meeting audio is not kept today, so that needs a
    retention choice. Only after a real call has been tested (G2/G3).
 7. **Smaller:** on-screen names as one-dictation Custom Words (after item 1); website rules by
-   URL rather than tab title; file tagging in Cursor and VS Code chats; a second shortcut that
-   dictates without cleanup; highlighted text into a snippet.
+   URL rather than tab title; file tagging in Cursor and VS Code chats; highlighted text into a
+   snippet; a question before transcribing a very long file. (The cleanup model already stays
+   loaded, so warming it while speaking would gain nothing.)
 
 Left out on purpose: cloud sync, calendar and app connectors, leaderboards and pets, 100+
 languages, and meeting summaries or questions (N2, unless Akshat reopens them).

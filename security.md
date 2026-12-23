@@ -21,6 +21,10 @@ their accessibility tree, which can cost them a little memory while they run. A 
 an ordinary text box is not marked as a password, so it can be read like other text; it still stays
 in memory on this computer. The switch and the excluded apps are on the Style page.
 
+While a dictation is recorded its audio is also written to the recordings folder, so a crash does
+not lose it. That file is deleted when the dictation ends or is cancelled; after a crash it becomes
+a normal recording in History at the next start, and History's keep-for setting then applies to it.
+
 Threats in scope: a web page or file content reaching the app's web view (script injection), text
 leaking into logs or crash reports, a hidden network call, deleted text that can still be read from
 disk, a tampered download or release, and another program on the same account. Out of scope: an

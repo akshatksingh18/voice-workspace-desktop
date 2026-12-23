@@ -630,6 +630,10 @@ pub struct AppSettings {
     pub post_process_selected_prompt_id: Option<String>,
     #[serde(default)]
     pub mute_while_recording: bool,
+    /// With `mute_while_recording`, other sound is turned down instead of
+    /// muted (`lower_audio.rs`).
+    #[serde(default)]
+    pub lower_while_recording: bool,
     #[serde(default)]
     pub append_trailing_space: bool,
     #[serde(default = "default_app_language")]
@@ -1168,6 +1172,16 @@ pub fn get_default_settings() -> AppSettings {
         },
     );
     bindings.insert(
+        "word_for_word".to_string(),
+        ShortcutBinding {
+            id: "word_for_word".to_string(),
+            name: "Word for Word".to_string(),
+            description: "Dictates without any text cleanup, just this once.".to_string(),
+            default_binding: "alt+shift+x".to_string(),
+            current_binding: "alt+shift+x".to_string(),
+        },
+    );
+    bindings.insert(
         crate::add_word::BINDING.to_string(),
         ShortcutBinding {
             id: crate::add_word::BINDING.to_string(),
@@ -1245,6 +1259,7 @@ pub fn get_default_settings() -> AppSettings {
         post_process_prompts: default_post_process_prompts(),
         post_process_selected_prompt_id: None,
         mute_while_recording: false,
+        lower_while_recording: false,
         append_trailing_space: false,
         app_language: default_app_language(),
         theme: default_theme(),
@@ -1584,6 +1599,19 @@ pub fn write_settings(app: &AppHandle, settings: AppSettings) {
 }
 
 impl AppSettings {
+    /// These settings with every text cleanup off, for a word-for-word
+    /// dictation. Custom Words, replacements and snippets still apply.
+    pub fn without_cleanup(&self) -> AppSettings {
+        AppSettings {
+            filler_word_removal_enabled: false,
+            technical_formatting_enabled: false,
+            spoken_corrections_enabled: false,
+            local_cleanup_enabled: false,
+            structured_paragraphs_enabled: false,
+            ..self.clone()
+        }
+    }
+
     /// The microphones to look for, best first; empty for the system default.
     pub fn wanted_microphones(&self) -> Vec<String> {
         self.selected_microphone

@@ -1,5 +1,6 @@
 use crate::actions::{
     parse_note_source, ACTION_MAP, NOTE_BINDING, QUICK_NOTE_BINDING, VOICE_EDIT_BINDING,
+    WORD_FOR_WORD_BINDING,
 };
 use crate::managers::audio::AudioRecordingManager;
 use crate::settings::ShortcutActivation;
@@ -581,6 +582,7 @@ pub fn is_transcribe_binding(id: &str) -> bool {
         || id == "transcribe_with_post_process"
         || id == QUICK_NOTE_BINDING
         || id == VOICE_EDIT_BINDING
+        || id == WORD_FOR_WORD_BINDING
 }
 
 impl TranscriptionCoordinator {
