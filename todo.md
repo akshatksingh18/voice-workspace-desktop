@@ -15,6 +15,9 @@ Both laptops:
       accept on that build.
 - [ ] Live-check _Fit the text at the cursor_ (features.md) in Edge, a chat
       app and Notepad: mid-sentence, after a full sentence, on a new line and in an empty box.
+- [ ] Once released, live-check _Suggest words I correct in other apps_ (features.md): switch it on
+      (Dictionary page), dictate into Edge and a chat app, correct a misheard name, and look at
+      the Dictionary page a couple of minutes later.
 - [ ] Run the hands-on sitting in the lab's testing-guide.md; it covers the next four items and the
       plugged-in timing.
 - [ ] Broaden technical/punctuation fixtures (T01–T07 written, not yet spoken) and measure live
@@ -26,7 +29,7 @@ Both laptops:
 - [ ] Run 20 inserts, silence, Escape, clipboard and focus-change checks; capture aggregate results.
 - [ ] Pass English critical-word accuracy and quantitatively measure warm release-to-paste;
       keep subjective speed acceptance distinct from the proposed numeric/p95 gate and cold/first run.
-- [ ] Test other missed vocabulary one variable at a time; no automatic learning implemented.
+- [ ] Test other missed vocabulary one variable at a time; nothing is learned without a click.
 - [ ] Prove a safe spoken-repair implementation: the deterministic Spoken Corrections rule is
       built (on for new installs since v0.13.0, features.md) and keeps the uncorrected words;
       live-test C01–C08 with it
@@ -80,7 +83,8 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
       Enter/Esc, a changed-window check and a number/name/negation check of the answer are built;
       next is Akshat's live test (v0.14.0, with the check, is installed on the ARM64 laptop).
 - [ ] Bounded opt-in correction learning: a History edit offers its fixes as Word Replacements, added
-      only by a click (v0.13.0; features.md); next is a live check.
+      only by a click (v0.13.0; features.md); next is a live check. Names corrected in other apps
+      are offered too, opt-in (built after v0.14.0).
 - [ ] Wispr Flow-style Snippets, per-app Styles and the no-sound warning (v0.13.0;
       features.md): live-check a whole and an inline snippet cue (one with
       `{date}`), each style in a chat, Slack-type and email app and in an app or site added under

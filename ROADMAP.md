@@ -57,7 +57,8 @@ ARM64 laptop. Iteration 100 closed Akshat's gap list (safeguards, privacy, secur
 release provenance), released in v0.13.2 and installed on the ARM64 laptop. Iteration 101 tested
 that release and fixed the two problems it found, released in v0.13.3 and installed there.
 Iteration 102, the first catch-up item, fits a paste to the text at the cursor,
-released in v0.14.0 and installed there.
+released in v0.14.0 and installed there. Iteration 103, the second, suggests names corrected in
+other apps; built, not released.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
 ## Completed iterations
@@ -433,6 +434,11 @@ Waiting on Akshat: his first live meeting test and voice edit test.
      (the lab's performance.md). CI green (553 Rust tests, the page test); in a bench copy of the
      ARM64 build the switch and the excluded apps saved. Released in v0.14.0
      (`f0a748a1`; both zips' provenance verifies) and installed on the ARM64 laptop; not live-tested.
+103. **Iteration 103** (catch-up item 2, Akshat's yes): names corrected in other apps are offered
+     as Custom Words on the Dictionary page, opt-in (`88f8ff64`,
+     `e564dfe2`). CI green (560 Rust tests, the page test, the Windows ARM64 build); the reader
+     followed four kinds of box on an Edge test page. Not released, not tried in the real app
+     window or with speech.
 
 ## Backlog
 
@@ -482,8 +488,8 @@ gaps matter in real use.
 
 1. **Fit the text at the cursor.** In v0.14.0 (Iteration 102; features.md). Left: a live test
    with Akshat's speech in real apps.
-2. **Learn from fixes made in other apps.** With item 1's reader, compare the pasted span a little
-   later and offer "Add … to Custom Words" on a click; nothing is learned silently.
+2. **Learn from fixes made in other apps.** Built (Iteration 103; features.md), opt-in. Left: a
+   release and a live test in real apps.
 3. **Voice Edit without a selection, and saved rewrites.** Write new text at the cursor from an
    instruction, and give own prompts ("make this a clear AI prompt", "turn into a list") a shortcut
    each. Always previewed, since Granite sometimes changes meaning. The new screen needs a mockup.
@@ -515,7 +521,7 @@ languages, and meeting summaries or questions (N2, unless Akshat reopens them).
 ## Rejected ideas
 
 - Silent auto-learning from edits in other apps: learning without a click
-  breaks the opt-in rule. (Offering a word on a click is item 2 of the catch-up list.)
+  breaks the opt-in rule. (Offering a word on a click is built: Iteration 103.)
 - A separate misheard-form list for Custom Words (Sarvam's `sounds_like`): a History edit already
   offers the exact Word Replacement ("Quinn" → "Qwen") beside "Add to Custom Words".
 - Tone by kind through a local model (Wispr's Styles rewrite): Granite changed or padded about

@@ -341,8 +341,8 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   - _Learning from a fix_ (`history/learnFromEdit.ts`): after an edit, each replaced run of up to
     four words (not a pure addition, deletion, punctuation or sentence-start capital, and not a
     phrase that already has a rule) is offered as "Always write “X” for “Y”", at most three. Only a
-    click adds the Word Replacement; nothing is learned silently, and nothing outside History is
-    read. When the fix writes a name or term over a mishearing ("readies" → "Redis", "Akshit" →
+    click adds the Word Replacement; nothing is learned silently. (Fixes made in other apps have
+    their own opt-in, _Suggest words I correct in other apps_ below.) When the fix writes a name or term over a mishearing ("readies" → "Redis", "Akshit" →
     "Akshat", "cuba ernets" → "Kubernetes"; one or two words, each capitalized, starting with a
     letter that sounds like the misheard one (a first vowel counts as any vowel, as in Custom
     Words: "Ukshut" → "Akshat"), not only a sentence start's capital, not a Custom
@@ -502,6 +502,25 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     browser page (2–11 ms). The open Edge, Claude and ChatGPT windows expose their text; Wispr
     Flow's does not. In a bench copy of the ARM64
     build the switch and the list saved. Not checked: a spoken dictation into a real app.
+- **Suggest words I correct in other apps (Windows; off by default; built after v0.14.0, not
+  released):** a switch on the Dictionary page. After a dictation is pasted, the app looks at that
+  same box again once a second for up to two minutes (`learn_fixes.rs`, with the reader above).
+  When a name was written over a mishearing in the pasted words ("readies" → "Redis"), the
+  Dictionary page shows "You changed “readies” to “Redis”" with _Add “Redis” to Custom Words_ and
+  _Don't suggest_, and the sidebar counts the words waiting. Nothing is added without a click, and
+  a word turned down is not offered again.
+  - What counts: one or two words, each with a capital that is not only the sentence's, spelled
+    much like the up to four words they replaced and starting with the same sound; not a common
+    word, a day or a month, an address or a path, and not a Custom Word yet. Two looks in a row
+    must show it, so a half-typed word does not count. A fix still counts when the message is sent
+    right after, if it stood for two looks (about two seconds).
+  - Not followed: the boxes and apps the cursor reading leaves out, boxes with over 10,000
+    characters, and more than four pastes at a time. A box that is slow to answer is read less
+    often. At most 20 words wait; the oldest makes room.
+  - Checked: rules in CI and on the laptop; the reader on an Edge test page with four kinds of
+    box, where both fixes were found after the message was sent, the box was removed or its text
+    redrawn, and the password box was refused (about 2 ms a look; 67 ms at 18,000 characters,
+    hence the limit). Not checked: a spoken dictation corrected in a real app.
 - **Local Cleanup (experimental, off by default; since v0.13.0, CI-tested and bench-tested
   only):** Advanced → Experimental → Local Cleanup sends dictation that the messy-text gate flags
   (fillers, spoken corrections, false starts, run-ons; `audio_toolkit/cleanup_gate.rs`) to
