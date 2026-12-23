@@ -67,13 +67,16 @@ released in v0.14.0 and installed there. Iteration 103, the second, suggests nam
 other apps, and Iteration 104 is the everyday-reliability batch; both released in v0.15.0
 (`720e52fd`) and installed there. Iterations 105 and 106 were released in v0.16.0
 (`4d7c78a3`) and installed there. Iteration 107 was released in v0.17.0 (`ed42e659`) and
-Iteration 108 in v0.18.0 (`0a58543d`), both installed there. Iteration 109 is for v0.19.0.
+Iteration 108 in v0.18.0 (`0a58543d`), both installed there. Iteration 109 is for v0.19.0
+and Iteration 110 for v0.20.0.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
-**Candidates for the next batch** (market-research.md, third and fifth December looks): never
-pasting a lone period the engine made up (a spoken "period" must still paste one), double-tap to
-start, tags for meetings, and correcting a dictation on the overlay before it is pasted. Opus files
-in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need Akshat's OK.
+**Candidates for the next batch** (market-research.md, December looks): marking a block in a
+meeting; talk time per speaker; a reminder when a meeting has been silent for long; timestamps
+(`.srt`) for a transcribed file; settings saved to a file and loaded on the other laptop; and
+correcting a dictation on the overlay before it is pasted. Later: a model for each
+shortcut. Opus files in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they
+need Akshat's OK.
 
 ## Completed iterations
 
@@ -482,6 +485,10 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
      names given before, and Export all (features.md). CI green on the batch branch (602 Rust
      tests, 58 page tests, the Windows ARM64 build); in a bench copy all but the export's folder
      picker worked and 161 clips came out unchanged. For v0.19.0; not live-tested.
+110. **Iteration 110** (market requests, meetings and the shortcut): Hold or double-tap, splitting
+     and joining blocks, tags for meetings, no lone period, the time on the small overlay, and days
+     in History (features.md). CI green on the batch branch (609 Rust tests, 63 page tests); the
+     bench copy is next. For v0.20.0; not live-tested.
 
 ## Backlog
 

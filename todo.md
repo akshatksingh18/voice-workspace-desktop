@@ -103,6 +103,8 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
       sound_ after a good recording.
 - [ ] Working with a finished meeting (v0.19.0; features.md): live-check a block moved to another
       speaker, find in a long transcript, the clock beside your notes, and Export all.
+- [ ] Tidier meetings, calmer shortcuts (v0.20.0; features.md): live-check Hold or double-tap (a
+      single tap, a double tap, a hold), a block split between two speakers, and a tagged meeting.
 - [ ] Wispr Flow-style Snippets, per-app Styles and the no-sound warning (v0.13.0;
       features.md): live-check a whole and an inline snippet cue (one with
       `{date}`), each style in a chat, Slack-type and email app and in an app or site added under

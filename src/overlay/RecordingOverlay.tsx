@@ -72,6 +72,9 @@ const WAVE_BARS = 9;
 // the user is speaking; cold loads can take 40s+.
 const SLOW_MODEL_LOAD_MS = 2000;
 
+// The small pill shows how long it has recorded once a dictation is this long.
+const LONG_RECORDING_S = 30;
+
 const RecordingOverlay: React.FC = () => {
   const { t } = useTranslation();
   const [isVisible, setIsVisible] = useState(false);
@@ -135,6 +138,7 @@ const RecordingOverlay: React.FC = () => {
           heardRef.current = false;
           setSilent(false);
           setCaptureReady(false);
+          setElapsed(0);
           smoothedLevelsRef.current = Array(16).fill(0);
           setLevels(Array(WAVE_BARS).fill(0));
           setStreamText({ committed: "", tentative: "" });
@@ -157,7 +161,6 @@ const RecordingOverlay: React.FC = () => {
         if (overlayState === "streaming") {
           setPhase("listening");
           setWorkKind("transcribing");
-          setElapsed(0);
           setLoadNoticeShown(false);
           setSession((s) => s + 1); // remount the card fresh for this session
         }
@@ -259,7 +262,8 @@ const RecordingOverlay: React.FC = () => {
 
   // Elapsed capture timer starts only once microphone samples are flowing.
   useEffect(() => {
-    if (state !== "streaming" || !isVisible || !captureReady) return;
+    if (!isVisible || !captureReady) return;
+    if (state !== "streaming" && state !== "recording") return;
     const id = setInterval(() => setElapsed((e) => e + 1), 1000);
     return () => clearInterval(id);
   }, [state, isVisible, captureReady]);
@@ -492,6 +496,7 @@ const RecordingOverlay: React.FC = () => {
   const working = state === "transcribing" || state === "processing";
   const workLabel =
     state === "processing" ? t("overlay.processing") : transcribingLabel;
+  const showTimer = elapsed >= LONG_RECORDING_S && !silent;
 
   // Something failed (a paste: the text is on the clipboard instead), or a
   // quick note or Custom Word was added. No cancel button; the notice hides itself.
@@ -532,9 +537,9 @@ const RecordingOverlay: React.FC = () => {
       className={`ov-stage ${position} ov-fade ${isVisible ? "show" : ""}`}
     >
       <div
-        className={`scard compact ${(working || silent) && isVisible ? "cworking" : ""}`}
+        className={`scard compact ${(working || silent || showTimer) && isVisible ? "cworking" : ""}`}
       >
-        {working ? workingRow(workLabel, true) : listeningRow(false, true)}
+        {working ? workingRow(workLabel, true) : listeningRow(showTimer, true)}
       </div>
     </div>
   );

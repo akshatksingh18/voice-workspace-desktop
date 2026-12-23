@@ -16,6 +16,8 @@ use tauri_specta::Event;
 
 const DEBOUNCE: Duration = Duration::from_millis(30);
 const RELEASE_GRACE: Duration = Duration::from_millis(50);
+/// Hold-or-double-tap: how soon after a tap the second one must come.
+const DOUBLE_TAP: Duration = Duration::from_millis(400);
 
 /// Recording phase events for windows that follow along (onboarding's Try it).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -70,6 +72,15 @@ struct PendingRelease {
     /// Holds at least this long stop recording; shorter ones lock it on.
     /// Push-to-talk passes zero so every release stops.
     hold_threshold: Duration,
+    /// A tap locks only when a second one follows (hold-or-double-tap).
+    double_tap: bool,
+}
+
+/// Hold-or-double-tap: a first tap's recording, waiting for the second tap to
+/// lock it on. Without one by the deadline the recording is discarded.
+struct TapWait {
+    binding_id: String,
+    deadline: Instant,
 }
 
 /// A press that arrived while the pipeline was still busy processing the
@@ -87,12 +98,16 @@ struct PendingPress {
     /// within the threshold (a tap). An unlocked pending press is a key we
     /// believe is still held.
     locked: bool,
+    /// Hold-or-double-tap: tapped once, and a second tap by this time locks it.
+    tapped_until: Option<Instant>,
 }
 
 impl PendingPress {
     fn remembered(&self) -> Remembered {
         if self.locked {
             Remembered::Locked
+        } else if self.tapped_until.is_some() {
+            Remembered::Tapped
         } else {
             Remembered::Held
         }
@@ -106,6 +121,8 @@ enum Remembered {
     Held,
     /// A toggle press or a classified tap: it will start a locked session.
     Locked,
+    /// Tapped once in hold-or-double-tap: nothing starts without a second tap.
+    Tapped,
 }
 
 /// Bookkeeping for the key press that started the current recording.
@@ -147,13 +164,21 @@ fn classify_busy_input(
         // Hold modes: a press while busy means the user is holding the key —
         // start as soon as the pipeline drains. A press on a queued tap stops
         // it (parity); a press while the key is already down is a repeat.
-        (PushToTalk | HoldOrToggle, true, None) => BusyAction::Remember,
-        (PushToTalk | HoldOrToggle, true, Some(Remembered::Locked)) => BusyAction::Forget,
-        (PushToTalk | HoldOrToggle, true, Some(Remembered::Held)) => BusyAction::Ignore,
+        (PushToTalk | HoldOrToggle | HoldOrDoubleTap, true, None) => BusyAction::Remember,
+        (PushToTalk | HoldOrToggle | HoldOrDoubleTap, true, Some(Remembered::Locked)) => {
+            BusyAction::Forget
+        }
+        (PushToTalk | HoldOrToggle | HoldOrDoubleTap, true, Some(Remembered::Held)) => {
+            BusyAction::Ignore
+        }
+        // The press after a tap; `on_input` knows whether it came in time.
+        (PushToTalk | HoldOrToggle | HoldOrDoubleTap, true, Some(Remembered::Tapped)) => {
+            BusyAction::Remember
+        }
         // Releases of a held pending press are deferred by the grace window
         // before reaching here and resolved by `finish_pending_hold`; any
         // other release (no press remembered, or already locked) is noise.
-        (PushToTalk | HoldOrToggle, false, _) => BusyAction::Ignore,
+        (PushToTalk | HoldOrToggle | HoldOrDoubleTap, false, _) => BusyAction::Ignore,
     }
 }
 
@@ -183,7 +208,9 @@ impl InputEvent {
     /// The hold duration at or above which a release stops recording.
     fn effective_hold_threshold(&self) -> Duration {
         match self.mode {
-            ShortcutActivation::HoldOrToggle => self.hold_threshold,
+            ShortcutActivation::HoldOrToggle | ShortcutActivation::HoldOrDoubleTap => {
+                self.hold_threshold
+            }
             // Every release stops; toggle never defers releases at all.
             ShortcutActivation::PushToTalk | ShortcutActivation::Toggle => Duration::ZERO,
         }
@@ -203,6 +230,9 @@ enum Effect {
         binding_id: String,
         hotkey_string: String,
     },
+    /// Drop the recording as if it had been cancelled. The cancellation comes
+    /// back as [`Command::Cancel`], which is what ends the session here.
+    Discard,
 }
 
 /// How often a running recording checks whether the screen was locked. Two
@@ -251,19 +281,22 @@ fn classify_ptt_event(
 /// remember/forget, cancel, drain). Produces [`Effect`]s instead of touching
 /// the app, so unit tests exercise the real production logic.
 ///
-/// All three activation modes run through one machine. A recording starts on
+/// All activation modes run through one machine. A recording starts on
 /// key-down in every mode; what differs is how it ends:
 ///
 /// * push-to-talk — every release stops (hold threshold of zero)
 /// * toggle — releases are ignored, the next press stops (locked from the start)
 /// * hold-or-toggle — a release after a long hold stops; a release after a
 ///   short tap locks the session, and the next press stops
+/// * hold-or-double-tap — the same, but a tap locks only when a second one
+///   follows within [`DOUBLE_TAP`]; a single tap is discarded
 struct CoordinatorState {
     stage: Stage,
     hold: Option<Hold>,
     last_press: Option<Instant>,
     pending_release: Option<PendingRelease>,
     pending_press: Option<PendingPress>,
+    tap_wait: Option<TapWait>,
 }
 
 impl CoordinatorState {
@@ -274,12 +307,17 @@ impl CoordinatorState {
             last_press: None,
             pending_release: None,
             pending_press: None,
+            tap_wait: None,
         }
     }
 
-    /// Deadline of the deferred release, if any — drives `recv_timeout`.
+    /// Deadline of the deferred release or, failing one, of the wait for a
+    /// second tap — drives `recv_timeout`.
     fn grace_deadline(&self) -> Option<Instant> {
-        self.pending_release.as_ref().map(|p| p.deadline)
+        self.pending_release
+            .as_ref()
+            .map(|p| p.deadline)
+            .or_else(|| self.tap_wait.as_ref().map(|t| t.deadline))
     }
 
     /// Whether the current session (recording, or remembered for the drain)
@@ -335,6 +373,7 @@ impl CoordinatorState {
             PttAction::DeferRelease => {
                 self.pending_release = Some(PendingRelease {
                     hold_threshold: input.effective_hold_threshold(),
+                    double_tap: input.mode == ShortcutActivation::HoldOrDoubleTap,
                     binding_id: input.binding_id,
                     hotkey_string: input.hotkey_string,
                     deadline: now + RELEASE_GRACE,
@@ -384,9 +423,17 @@ impl CoordinatorState {
                         "Remembering press for '{}': pipeline busy",
                         input.binding_id
                     );
+                    // The second tap in time locks what the first one queued.
+                    let second_tap = input.mode == ShortcutActivation::HoldOrDoubleTap
+                        && self
+                            .pending_press
+                            .as_ref()
+                            .and_then(|p| p.tapped_until)
+                            .is_some_and(|until| now <= until);
                     self.pending_press = Some(PendingPress {
                         // Toggle never ends on a release: locked from the start.
-                        locked: input.mode == ShortcutActivation::Toggle,
+                        locked: second_tap || input.mode == ShortcutActivation::Toggle,
+                        tapped_until: None,
                         binding_id: input.binding_id,
                         hotkey_string: input.hotkey_string,
                         pressed_at: now,
@@ -423,6 +470,18 @@ impl CoordinatorState {
                     if self.is_locked() || input.mode == ShortcutActivation::Toggle {
                         return Some(self.begin_processing(input.binding_id, input.hotkey_string));
                     }
+                    if input.mode == ShortcutActivation::HoldOrDoubleTap && self.tap_wait.is_some()
+                    {
+                        debug!(
+                            "Second tap for '{}': recording locked on until the next press",
+                            input.binding_id
+                        );
+                        self.tap_wait = None;
+                        if let Some(hold) = &mut self.hold {
+                            hold.locked = true;
+                        }
+                        return None;
+                    }
                     // The key is still held (its release will end this
                     // recording), so a repeated press means nothing.
                     debug!("Ignoring press for '{}': key is held", input.binding_id);
@@ -438,22 +497,35 @@ impl CoordinatorState {
             // A release that was not deferred (one is already pending for this
             // binding): resolve it immediately rather than dropping it.
             let threshold = input.effective_hold_threshold();
-            return self.finish_hold(input.binding_id, input.hotkey_string, now, threshold);
+            let double_tap = input.mode == ShortcutActivation::HoldOrDoubleTap;
+            return self.finish_hold(
+                input.binding_id,
+                input.hotkey_string,
+                now,
+                threshold,
+                double_tap,
+            );
         }
         None
     }
 
     /// The `RELEASE_GRACE` window elapsed with no cancelling press arriving:
     /// resolve the deferred release against whatever that binding's key was
-    /// holding — the live recording, or a press remembered while busy.
+    /// holding — the live recording, or a press remembered while busy. Or no
+    /// second tap came in time, and the first one's recording is dropped.
     fn on_grace_expired(&mut self) -> Option<Effect> {
-        let pending = self.pending_release.take()?;
+        let Some(pending) = self.pending_release.take() else {
+            let tap = self.tap_wait.take()?;
+            debug!("Single tap for '{}': recording dropped", tap.binding_id);
+            return Some(Effect::Discard);
+        };
         match &self.stage {
             Stage::Recording(id) if *id == pending.binding_id => self.finish_hold(
                 pending.binding_id,
                 pending.hotkey_string,
                 pending.released_at,
                 pending.hold_threshold,
+                pending.double_tap,
             ),
             Stage::Processing => {
                 self.finish_pending_hold(&pending);
@@ -478,7 +550,9 @@ impl CoordinatorState {
         let held = release
             .released_at
             .saturating_duration_since(pending.pressed_at);
-        if held < release.hold_threshold {
+        if held < release.hold_threshold && release.double_tap {
+            pending.tapped_until = Some(release.released_at + DOUBLE_TAP);
+        } else if held < release.hold_threshold {
             debug!(
                 "Tap ({held:?}) for '{}' while busy: will start locked on when the pipeline drains",
                 release.binding_id
@@ -495,14 +569,20 @@ impl CoordinatorState {
 
     /// The key that started the current recording has been released for real.
     /// A hold at least `threshold` long stops recording; anything shorter was a
-    /// tap, which locks the session on until the next press.
+    /// tap, which locks the session on until the next press; with `double_tap`
+    /// only once a second tap follows.
     fn finish_hold(
         &mut self,
         binding_id: String,
         hotkey_string: String,
         released_at: Instant,
         threshold: Duration,
+        double_tap: bool,
     ) -> Option<Effect> {
+        if self.tap_wait.is_some() {
+            // A stray release after the tap, not the end of a hold.
+            return None;
+        }
         let held = self
             .hold
             .as_ref()
@@ -513,6 +593,13 @@ impl CoordinatorState {
         if held >= threshold {
             return Some(self.begin_processing(binding_id, hotkey_string));
         }
+        if double_tap {
+            self.tap_wait = Some(TapWait {
+                binding_id,
+                deadline: released_at + DOUBLE_TAP,
+            });
+            return None;
+        }
         if let Some(hold) = &mut self.hold {
             debug!("Tap ({held:?}) for '{binding_id}': recording locked on until the next press");
             hold.locked = true;
@@ -522,6 +609,7 @@ impl CoordinatorState {
 
     fn on_cancel(&mut self, recording_was_active: bool) {
         self.pending_release = None;
+        self.tap_wait = None;
         // An explicit cancel abandons any remembered start too — the user
         // asked for silence, not a deferred recording.
         self.pending_press = None;
@@ -537,7 +625,10 @@ impl CoordinatorState {
     fn on_processing_finished(&mut self) -> Option<Effect> {
         self.stage = Stage::Idle;
         self.hold = None;
-        let pending = self.pending_press.take()?;
+        let pending = self
+            .pending_press
+            .take()
+            .filter(|p| p.tapped_until.is_none())?;
         debug!(
             "Pipeline drained; starting remembered press for '{}'",
             pending.binding_id
@@ -556,6 +647,7 @@ impl CoordinatorState {
         if !started && matches!(&self.stage, Stage::Recording(id) if id == binding_id) {
             self.stage = Stage::Idle;
             self.hold = None;
+            self.tap_wait = None;
         }
     }
 
@@ -580,6 +672,7 @@ impl CoordinatorState {
     fn begin_processing(&mut self, binding_id: String, hotkey_string: String) -> Effect {
         self.stage = Stage::Processing;
         self.hold = None;
+        self.tap_wait = None;
         Effect::Stop {
             binding_id,
             hotkey_string,
@@ -700,7 +793,7 @@ impl TranscriptionCoordinator {
     }
 
     /// Send a keyboard input event for a transcribe binding. `hold_threshold`
-    /// only matters for [`ShortcutActivation::HoldOrToggle`].
+    /// only matters for the modes that tell a tap from a hold.
     pub fn send_input(
         &self,
         binding_id: &str,
@@ -798,6 +891,7 @@ fn run_effect(app: &AppHandle, state: &mut CoordinatorState, effect: Effect) {
             stop(app, &binding_id, &hotkey_string);
             emit_recording_phase(app, RecordingPhase::Stopped);
         }
+        Effect::Discard => crate::utils::cancel_current_operation(app),
     }
 }
 
@@ -939,11 +1033,14 @@ mod tests {
             (false, None, BusyAction::Ignore),
             (false, Some(Remembered::Held), BusyAction::Ignore),
             (false, Some(Remembered::Locked), BusyAction::Ignore),
+            (true, Some(Remembered::Tapped), BusyAction::Remember),
+            (false, Some(Remembered::Tapped), BusyAction::Ignore),
         ];
 
         for mode in [
             ShortcutActivation::PushToTalk,
             ShortcutActivation::HoldOrToggle,
+            ShortcutActivation::HoldOrDoubleTap,
         ] {
             for (is_pressed, remembered, expected) in cases {
                 assert_eq!(classify_busy_input(is_pressed, mode, remembered), expected);
@@ -1037,6 +1134,7 @@ mod tests {
             match effect {
                 Some(Effect::Start { .. }) => starts += 1,
                 Some(Effect::Stop { .. }) => stops += 1,
+                Some(Effect::Discard) => panic!("push-to-talk never discards"),
                 None => {}
             }
         }
@@ -1414,6 +1512,99 @@ mod tests {
         assert!(state.on_input(input(mode, false), t0 + ms(5080)).is_none());
         assert!(state.on_processing_finished().is_none());
         assert_eq!(state.stage, Stage::Idle);
+    }
+
+    /// Hold-or-double-tap: holding works as push-to-talk does.
+    #[test]
+    fn hold_or_double_tap_long_hold_stops_on_release() {
+        let mode = ShortcutActivation::HoldOrDoubleTap;
+        let mut state = CoordinatorState::new();
+        let t0 = Instant::now();
+        assert!(state.on_input(input(mode, true), t0).is_some());
+        assert!(state.on_input(input(mode, false), t0 + ms(800)).is_none());
+        assert!(matches!(
+            state.on_grace_expired(),
+            Some(Effect::Stop { .. })
+        ));
+    }
+
+    /// Hold-or-double-tap: a second tap in time keeps the recording that the
+    /// first one began; the next press stops it.
+    #[test]
+    fn hold_or_double_tap_locks_on_the_second_tap() {
+        let mode = ShortcutActivation::HoldOrDoubleTap;
+        let mut state = CoordinatorState::new();
+        let t0 = Instant::now();
+        assert!(matches!(
+            state.on_input(input(mode, true), t0),
+            Some(Effect::Start { .. })
+        ));
+        assert!(state.on_input(input(mode, false), t0 + ms(100)).is_none());
+        assert!(state.on_grace_expired().is_none());
+        assert!(!state.is_locked(), "one tap locks nothing");
+        assert_eq!(state.grace_deadline(), Some(t0 + ms(100) + DOUBLE_TAP));
+
+        assert!(state.on_input(input(mode, true), t0 + ms(250)).is_none());
+        assert!(state.is_recording_locked());
+        assert_eq!(state.grace_deadline(), None);
+        assert!(state.on_input(input(mode, false), t0 + ms(330)).is_none());
+        assert!(state.is_recording_locked());
+
+        assert!(matches!(
+            state.on_input(input(mode, true), t0 + ms(9000)),
+            Some(Effect::Stop { .. })
+        ));
+        assert!(state.on_input(input(mode, false), t0 + ms(9080)).is_none());
+        assert!(state.on_processing_finished().is_none());
+        assert_eq!(state.stage, Stage::Idle);
+    }
+
+    /// Hold-or-double-tap: one tap alone drops its recording, and the next
+    /// press starts afresh.
+    #[test]
+    fn hold_or_double_tap_discards_a_single_tap() {
+        let mode = ShortcutActivation::HoldOrDoubleTap;
+        let mut state = CoordinatorState::new();
+        let t0 = Instant::now();
+        assert!(state.on_input(input(mode, true), t0).is_some());
+        assert!(state.on_input(input(mode, false), t0 + ms(100)).is_none());
+        assert!(state.on_grace_expired().is_none());
+        assert!(matches!(state.on_grace_expired(), Some(Effect::Discard)));
+        assert!(state.on_grace_expired().is_none());
+
+        // The cancellation it asked for comes back as a command.
+        state.on_cancel(true);
+        assert_eq!(state.stage, Stage::Idle);
+        assert!(matches!(
+            state.on_input(input(mode, true), t0 + ms(2000)),
+            Some(Effect::Start { .. })
+        ));
+    }
+
+    /// Hold-or-double-tap while the last dictation is still being written: two
+    /// taps queue a locked start, one tap or a finished hold queues nothing.
+    #[test]
+    fn hold_or_double_tap_while_busy_needs_the_second_tap() {
+        let mode = ShortcutActivation::HoldOrDoubleTap;
+        let tap = |state: &mut CoordinatorState, at: Instant| {
+            assert!(state.on_input(input(mode, true), at).is_none());
+            assert!(state.on_input(input(mode, false), at + ms(80)).is_none());
+            if state.grace_deadline().is_some() {
+                assert!(state.on_grace_expired().is_none());
+            }
+        };
+        for (second, starts) in [(None, false), (Some(300), true), (Some(900), false)] {
+            let mut state = CoordinatorState::new();
+            let t0 = Instant::now();
+            drive_into_processing(&mut state, t0);
+            tap(&mut state, t0 + ms(1000));
+            if let Some(after) = second {
+                tap(&mut state, t0 + ms(1000 + after));
+            }
+            let effect = state.on_processing_finished();
+            assert_eq!(effect.is_some(), starts, "second tap after {second:?}");
+            assert_eq!(state.is_recording_locked(), starts);
+        }
     }
 
     /// Hold-or-toggle: a locked session ignores stray releases — only a press

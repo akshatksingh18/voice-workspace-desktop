@@ -1300,7 +1300,9 @@ fn finish_text(outcome: RunOutcome, settings: &AppSettings) -> FinalText {
 }
 
 /// The post-processed text and, when Spoken Corrections are on and changed
-/// it, the same text post-processed without them.
+/// it, the same text post-processed without them. Nothing when the engine
+/// heard no word: a lone "." is what silence can come out as (a spoken
+/// "period" still has its word here).
 fn post_process_keeping_uncorrected(
     raw: String,
     settings: &AppSettings,
@@ -1308,6 +1310,12 @@ fn post_process_keeping_uncorrected(
     output_language: &OutputLanguageEvidence,
     supported_languages: &[String],
 ) -> FinalText {
+    if !raw.chars().any(char::is_alphanumeric) {
+        return FinalText {
+            text: String::new(),
+            uncorrected: None,
+        };
+    }
     let text = post_process_transcription_text(
         raw.clone(),
         settings,
@@ -2314,6 +2322,26 @@ mod tests {
             run("Use my, booking link for Friday"),
             "Use my, https://example.com/book for Friday."
         );
+    }
+
+    #[test]
+    fn punctuation_without_a_word_is_nothing() {
+        let run = |raw: &str| {
+            post_process_keeping_uncorrected(
+                raw.to_string(),
+                &AppSettings::default(),
+                false,
+                &OutputLanguageEvidence::UserSelected("en".to_string()),
+                &languages(&["en"]),
+            )
+            .text
+        };
+        for raw in ["", ".", " . ", "...", "?", "\u{2026}"] {
+            assert_eq!(run(raw), "", "{raw:?}");
+        }
+        for raw in ["Yes.", "5", "Period."] {
+            assert_ne!(run(raw), "", "{raw:?}");
+        }
     }
 
     #[test]

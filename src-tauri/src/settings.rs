@@ -263,6 +263,9 @@ pub enum ShortcutActivation {
     /// (`hold_threshold_ms`).
     #[default]
     HoldOrToggle,
+    /// Hold to record and release to stop, or tap twice to keep recording
+    /// until the next press. A single tap records nothing.
+    HoldOrDoubleTap,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Type, Default)]

@@ -294,7 +294,8 @@
   opacity: 0;
   transition: opacity 240ms ease 80ms;
 }
-.scard.open .stimer {
+.scard.open .stimer,
+.scard.compact .stimer {
   opacity: 1;
 }
 

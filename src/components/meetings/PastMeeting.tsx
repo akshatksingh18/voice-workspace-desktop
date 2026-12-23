@@ -11,7 +11,8 @@ import { Dialog } from "../ui/Dialog";
 import { IconButton } from "../notes/IconButton";
 import { errorText, ok } from "../notes/noteBackend";
 import type { NoteDraft } from "../notes/noteDraft";
-import { duration, hasMatch } from "./meetingTranscript";
+import { TagField } from "../notes/TagField";
+import { duration, fromBlocks, hasMatch } from "./meetingTranscript";
 import { CopyBar, TitleField } from "./meetingParts";
 import { MeetingNotes } from "./MeetingNotes";
 import { FindBar } from "./FindBar";
@@ -93,6 +94,41 @@ export const PastMeeting: React.FC<{
           },
       );
     },
+    split: async (block, first, second) => {
+      const added = ok(
+        await commands.splitMeetingBlock(id, block.id, first, second),
+      );
+      change(block, { text: first.trim(), end_ms: added.start_ms });
+      setSaved(
+        (shown) =>
+          shown && {
+            ...shown,
+            blocks: fromBlocks([...shown.blocks, added]).blocks,
+          },
+      );
+      return added.id;
+    },
+    join: async (block) => {
+      const joined = ok(await commands.joinMeetingBlock(id, block.id));
+      setSelected((shown) => (shown === block.id ? null : shown));
+      change(joined, joined);
+      setSaved(
+        (shown) =>
+          shown && {
+            ...shown,
+            blocks: shown.blocks.filter((other) => other.id !== block.id),
+          },
+      );
+    },
+  };
+
+  const setTags = async (wanted: string[]) => {
+    try {
+      const tags = ok(await commands.tagMeeting(id, wanted));
+      setSaved((shown) => shown && { ...shown, tags });
+    } catch (error) {
+      toast.error(t("meetings.failed", { error: errorText(error) }));
+    }
   };
 
   const save = async (subtitles: boolean) => {
@@ -178,6 +214,7 @@ export const PastMeeting: React.FC<{
                 ` · ${duration(meeting.ended_at - meeting.started_at)}`}
             </span>
           </div>
+          <TagField tags={saved.tags} onChange={setTags} />
           <CopyBar
             blocks={saved.blocks}
             names={saved.names}

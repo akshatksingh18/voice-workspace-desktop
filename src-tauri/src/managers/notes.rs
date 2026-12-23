@@ -192,6 +192,7 @@ impl NotesStore {
         Migrations::new(MIGRATIONS.to_vec()).to_latest(&mut conn)?;
         forget_deleted_words(&mut conn)?;
         conn.execute_batch(PINS_TABLE)?;
+        conn.execute_batch(super::meetings::TAGS_TABLE)?;
         Ok(conn)
     }
 
@@ -396,16 +397,10 @@ impl NotesStore {
     /// Every tag in the inbox, alphabetically.
     pub fn tags(&self) -> Result<Vec<String>> {
         self.with(|conn| {
-            let mut stmt =
-                conn.prepare("SELECT tags FROM notes WHERE deleted_at IS NULL AND tags <> ''")?;
-            let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
-            let mut tags = Vec::new();
-            for row in rows {
-                tags.extend(split_tags(&row?));
-            }
-            tags.sort_by_cached_key(|tag| (tag.to_lowercase(), tag.clone()));
-            tags.dedup();
-            Ok(tags)
+            every_tag(
+                conn,
+                "SELECT tags FROM notes WHERE deleted_at IS NULL AND tags <> ''",
+            )
         })
     }
 
@@ -675,7 +670,7 @@ fn clean_tag(tag: &str) -> String {
 }
 
 /// The stored form: cleaned, one per line, the first spelling of each kept.
-fn join_tags(tags: &[String]) -> String {
+pub(super) fn join_tags(tags: &[String]) -> String {
     let mut kept: Vec<String> = Vec::new();
     for tag in tags.iter().map(|tag| clean_tag(tag)) {
         let known = kept.iter().any(|k| k.to_lowercase() == tag.to_lowercase());
@@ -686,8 +681,21 @@ fn join_tags(tags: &[String]) -> String {
     kept.join("\n")
 }
 
-fn split_tags(tags: &str) -> Vec<String> {
+pub(super) fn split_tags(tags: &str) -> Vec<String> {
     tags.lines().map(str::to_string).collect()
+}
+
+/// Each tag once, in alphabetical order, from a query for stored tags.
+pub(super) fn every_tag(conn: &Connection, query: &str) -> Result<Vec<String>> {
+    let mut stmt = conn.prepare(query)?;
+    let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
+    let mut tags = Vec::new();
+    for row in rows {
+        tags.extend(split_tags(&row?));
+    }
+    tags.sort_by_cached_key(|tag| (tag.to_lowercase(), tag.clone()));
+    tags.dedup();
+    Ok(tags)
 }
 
 /// The search as an FTS5 query: each word quoted, so nothing the user types is

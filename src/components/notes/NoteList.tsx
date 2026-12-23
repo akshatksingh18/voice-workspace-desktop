@@ -14,28 +14,10 @@ import { Alert } from "../ui/Alert";
 import { Button } from "../ui/Button";
 import { IconButton } from "./IconButton";
 import { errorText, ok } from "./noteBackend";
+import { Chip } from "./TagField";
 
 const PAGE_SIZE = 30;
 const SEARCH_DELAY_MS = 200;
-
-const Chip: React.FC<{
-  on: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}> = ({ on, onClick, children }) => (
-  <button
-    type="button"
-    aria-pressed={on}
-    onClick={onClick}
-    className={`cursor-pointer rounded-md border px-2 py-0.5 text-xs transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-logo-primary ${
-      on
-        ? "border-logo-primary bg-logo-primary/80 text-text"
-        : "border-line-strong text-ink-2 hover:bg-wash"
-    }`}
-  >
-    {children}
-  </button>
-);
 
 const NoteRow: React.FC<{
   note: NoteSummary;

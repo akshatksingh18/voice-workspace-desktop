@@ -145,9 +145,14 @@ const installBackend = (options: { spoken: string[] }) => {
     }
   };
   w.backend.emit = emit;
+  w.backend.listens = (event: string) => listeners.has(event);
 
   const handlers: Record<string, (args: any) => unknown> = {
     get_app_settings: () => settings,
+    change_shortcut_activation_setting: ({ activation }) => {
+      backend.activation = activation;
+      return null;
+    },
     get_default_settings: () => settings,
     is_recording: () => false,
     get_available_models: () => [model],
@@ -980,6 +985,67 @@ test.describe("Everyday screens", () => {
 
     await page.getByPlaceholder("Search dictations").fill("zebra");
     await expect(page.getByText("No dictations match “zebra”")).toBeVisible();
+  });
+
+  test("history is grouped by day", async ({ page }) => {
+    await openApp(page);
+    await page.evaluate(() => {
+      const { history } = (window as any).backend;
+      const now = Math.floor(Date.now() / 1000);
+      history.forEach((e: any) => (e.timestamp = now));
+      history[history.length - 1].timestamp = now - 86_400;
+    });
+    await goTo(page, "History");
+    await expect(page.getByRole("heading", { level: 3 })).toHaveText([
+      "Today",
+      "Yesterday",
+    ]);
+    await shot(page, "history by day");
+  });
+
+  test("the shortcut can need a double tap to stay on", async ({ page }) => {
+    await openApp(page);
+    await goTo(page, "General");
+    const button = (name: string | RegExp) =>
+      page.getByRole("button", { name });
+    await button("Auto").first().click();
+    await shot(page, "shortcut behavior");
+    await button(/^Hold or double-tap/).click();
+    await expect(button("Hold or double-tap")).toBeVisible();
+    await expect
+      .poll(() => page.evaluate(() => (window as any).backend.activation))
+      .toBe("hold_or_double_tap");
+  });
+
+  test("the small overlay shows the time of a long recording", async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await page.setViewportSize({ width: 256, height: 46 });
+    await page.addInitScript(installBackend, { spoken: ["en"] });
+    await page.goto("/src/overlay/index.html");
+    const emit = (event: string, payload?: unknown) =>
+      page.evaluate(
+        ([name, value]) => (window as any).backend.emit(name, value),
+        [event, payload] as const,
+      );
+    await expect
+      .poll(() =>
+        page.evaluate(() => (window as any).backend.listens("mic-level")),
+      )
+      .toBe(true);
+    await emit("show-overlay", "recording");
+    await expect(page.getByLabel("cancel")).toBeVisible();
+    await emit("recording-ready");
+    await emit("mic-level", Array(16).fill(0.4));
+    await page.clock.runFor(29_000);
+    await expect(page.getByText(/^0:/)).toHaveCount(0);
+    await page.clock.runFor(2_000);
+    await expect(page.getByText(/^0:3\d$/)).toBeVisible();
+    await shot(page, "overlay time");
+    // The next recording starts without it.
+    await emit("show-overlay", "recording");
+    await expect(page.getByText(/^0:/)).toHaveCount(0);
   });
 
   test("closing the window stops a playing recording", async ({ page }) => {

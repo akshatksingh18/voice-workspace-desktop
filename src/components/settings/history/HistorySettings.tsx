@@ -35,7 +35,7 @@ import {
   useTranscriptionJobsStore,
   type ActiveJobStatus,
 } from "@/stores/transcriptionJobsStore";
-import { formatDateTime } from "@/utils/dateFormat";
+import { formatDateTime, formatDay, formatTime } from "@/utils/dateFormat";
 import { AudioPlayer, AudioPlayerGroup } from "../../ui/AudioPlayer";
 import { Button } from "../../ui/Button";
 import { Dialog } from "../../ui/Dialog";
@@ -127,7 +127,7 @@ const HeaderButton: React.FC<HeaderButtonProps> = ({
 );
 
 export const HistorySettings: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { getSetting } = useSettings();
   const romanHinglish = getSetting("roman_hinglish_enabled") ?? false;
   const osType = useOsType();
@@ -412,6 +412,8 @@ export const HistorySettings: React.FC = () => {
 
   let content: React.ReactNode;
 
+  const dayOf = (entry: HistoryEntry) =>
+    formatDay(entry.timestamp * 1000, i18n.language);
   if (loading) {
     content = (
       <div className="px-4 py-3 text-center text-ink-2">
@@ -433,24 +435,36 @@ export const HistorySettings: React.FC = () => {
       <>
         <AudioPlayerGroup>
           <div className="divide-y divide-line">
-            {entries.map((entry) => (
-              <HistoryEntryComponent
-                key={entry.id}
-                entry={entry}
-                job={jobs[entry.id]}
-                onToggleSaved={() => toggleSaved(entry.id)}
-                onCopyText={() => {
-                  const text = historyDeliveryText(entry, romanHinglish);
-                  return text === undefined
-                    ? Promise.resolve(false)
-                    : copyToClipboard(text);
-                }}
-                getAudioUrl={getAudioUrl}
-                deleteAudio={deleteAudioEntry}
-                retryTranscription={commands.retryHistoryEntryTranscription}
-                cancelTranscription={commands.cancelHistoryEntryTranscription}
-              />
-            ))}
+            {entries.map((entry, index) => {
+              const day = dayOf(entry);
+              const above = entries[index - 1];
+              return (
+                <React.Fragment key={entry.id}>
+                  {(!above || dayOf(above) !== day) && (
+                    <h3 className="bg-wash px-4 py-1.5 text-xs font-medium text-ink-2">
+                      {day}
+                    </h3>
+                  )}
+                  <HistoryEntryComponent
+                    entry={entry}
+                    job={jobs[entry.id]}
+                    onToggleSaved={() => toggleSaved(entry.id)}
+                    onCopyText={() => {
+                      const text = historyDeliveryText(entry, romanHinglish);
+                      return text === undefined
+                        ? Promise.resolve(false)
+                        : copyToClipboard(text);
+                    }}
+                    getAudioUrl={getAudioUrl}
+                    deleteAudio={deleteAudioEntry}
+                    retryTranscription={commands.retryHistoryEntryTranscription}
+                    cancelTranscription={
+                      commands.cancelHistoryEntryTranscription
+                    }
+                  />
+                </React.Fragment>
+              );
+            })}
           </div>
         </AudioPlayerGroup>
         {/* Sentinel for infinite scroll */}
@@ -802,7 +816,9 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
     <div className="px-4 py-2 pb-5 flex flex-col gap-3">
       <div className="flex justify-between items-center gap-3">
         <div className="flex items-center gap-2 min-w-0">
-          <p className="text-sm font-medium shrink-0">{formattedDate}</p>
+          <p className="text-sm font-medium shrink-0" title={formattedDate}>
+            {formatTime(entry.timestamp * 1000, i18n.language)}
+          </p>
           {entry.source_name && (
             <span
               className="flex items-center gap-1 min-w-0 text-sm text-ink-3"

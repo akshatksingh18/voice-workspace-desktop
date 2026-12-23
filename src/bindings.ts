@@ -1610,9 +1610,9 @@ async currentMeeting() : Promise<Result<MeetingStatus | null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
-async listMeetings(search: string | null, offset: number, limit: number) : Promise<Result<MeetingPage, string>> {
+async listMeetings(search: string | null, tag: string | null, offset: number, limit: number) : Promise<Result<MeetingPage, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("list_meetings", { search, offset, limit }) };
+    return { status: "ok", data: await TAURI_INVOKE("list_meetings", { search, tag, offset, limit }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1690,6 +1690,52 @@ async nameMeetingSpeaker(meetingId: number, speakerKey: string, name: string) : 
 async correctMeetingBlock(meetingId: number, blockId: number, text: string) : Promise<Result<string, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("correct_meeting_block", { meetingId, blockId, text }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Cuts one block of a finished meeting in two; `first` and `second` are its
+ * words before and after the cursor. Returns the second block.
+ */
+async splitMeetingBlock(meetingId: number, blockId: number, first: string, second: string) : Promise<Result<Block, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("split_meeting_block", { meetingId, blockId, first, second }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Joins one block of a finished meeting to the one above it; returns the
+ * joined block.
+ */
+async joinMeetingBlock(meetingId: number, blockId: number) : Promise<Result<Block, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("join_meeting_block", { meetingId, blockId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Replaces a meeting's tags; returns them as saved.
+ */
+async tagMeeting(id: number, tags: string[]) : Promise<Result<string[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("tag_meeting", { id, tags }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Every tag on any meeting, in alphabetical order.
+ */
+async listMeetingTags() : Promise<Result<string[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_meeting_tags") };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -2124,7 +2170,7 @@ export type MeetingPage = { meetings: MeetingSummary[]; has_more: boolean }
  * The meeting in progress, for a window opened mid-meeting.
  */
 export type MeetingStatus = { meeting: Meeting; paused: boolean }
-export type MeetingSummary = { id: number; title: string; started_at: number; ended_at: number | null; block_count: number }
+export type MeetingSummary = { id: number; title: string; started_at: number; ended_at: number | null; block_count: number; tags: string[] }
 /**
  * A meeting with its transcript, as the view and Copy read it.
  */
@@ -2132,7 +2178,7 @@ export type MeetingTranscript = { meeting: Meeting; blocks: Block[];
 /**
  * Only the speakers the user named; others use their default names.
  */
-names: Partial<{ [key in string]: string }> }
+names: Partial<{ [key in string]: string }>; tags: string[] }
 export type MeetingUpdate = { meeting_id: number; update: MeetingUpdateKind }
 /**
  * What changed in the running meeting.
@@ -2304,7 +2350,12 @@ export type ShortcutActivation =
  * next press. Which one it was is decided by how long the key was held
  * (`hold_threshold_ms`).
  */
-"hold_or_toggle"
+"hold_or_toggle" |
+/**
+ * Hold to record and release to stop, or tap twice to keep recording
+ * until the next press. A single tap records nothing.
+ */
+"hold_or_double_tap"
 export type ShortcutBinding = { id: string; name: string; description: string; default_binding: string; current_binding: string }
 /**
  * A Voice Edit instruction kept under a name: saying only the name uses it.

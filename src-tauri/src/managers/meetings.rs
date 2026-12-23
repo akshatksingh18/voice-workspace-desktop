@@ -16,8 +16,8 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 
 use super::notes::{
-    export_file_name, fts_query, now_ms, telling_words, unique_file_name, write_atomically,
-    NotesStore,
+    every_tag, export_file_name, fts_query, join_tags, now_ms, split_tags, telling_words,
+    unique_file_name, write_atomically, NotesStore,
 };
 use crate::meeting::blocks::{Block, Source};
 use crate::meeting::export;
@@ -80,6 +80,13 @@ pub const MEETINGS_MIGRATION: &str = "CREATE TABLE meetings (
         INSERT INTO meeting_blocks_fts(rowid, text) VALUES (new.rowid, new.text);
     END;";
 
+/// A meeting's tags, one per line. Not a migration, so an older app version
+/// can still open the database.
+pub const TAGS_TABLE: &str = "CREATE TABLE IF NOT EXISTS meeting_tags (
+    meeting_id INTEGER PRIMARY KEY REFERENCES meetings(id) ON DELETE CASCADE,
+    tags TEXT NOT NULL
+);";
+
 const MAX_LIST: u32 = 200;
 const NAME_CHARS: usize = 60;
 const TITLE_CHARS: usize = 200;
@@ -117,6 +124,7 @@ pub struct MeetingTranscript {
     pub blocks: Vec<Block>,
     /// Only the speakers the user named; others use their default names.
     pub names: HashMap<String, String>,
+    pub tags: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
@@ -126,6 +134,7 @@ pub struct MeetingSummary {
     pub started_at: i64,
     pub ended_at: Option<i64>,
     pub block_count: i64,
+    pub tags: Vec<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
@@ -300,6 +309,119 @@ impl NotesStore {
         })
     }
 
+    /// Cuts a block in two where the user put the cursor; `first` and `second`
+    /// are its words on either side. Its time is shared out by their length,
+    /// and both keep the speaker. Returns the second block.
+    pub fn split_block(
+        &self,
+        meeting_id: i64,
+        block_id: u64,
+        first: &str,
+        second: &str,
+    ) -> Result<Block> {
+        let (first, second) = (first.trim(), second.trim());
+        if first.is_empty() || second.is_empty() {
+            return Err(anyhow!("There are no words on one side of the cursor"));
+        }
+        self.with(|conn| {
+            let tx = conn.transaction()?;
+            let block = get_block(&tx, meeting_id, block_id)?;
+            let (before, after) = (first.chars().count(), second.chars().count());
+            let length = block.end_ms.saturating_sub(block.start_ms);
+            let cut = block.start_ms + length * before as u64 / (before + after) as u64;
+            let id: i64 = tx.query_row(
+                "SELECT MAX(block_id) + 1 FROM meeting_blocks WHERE meeting_id = ?1",
+                [meeting_id],
+                |row| row.get(0),
+            )?;
+            tx.execute(
+                "UPDATE meeting_blocks SET text = ?3, end_ms = ?4
+                 WHERE meeting_id = ?1 AND block_id = ?2",
+                params![meeting_id, block_id as i64, first, cut as i64],
+            )?;
+            tx.execute(
+                "INSERT INTO meeting_blocks
+                    (meeting_id, block_id, source, speaker_key, text, start_ms, end_ms, is_final)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                params![
+                    meeting_id,
+                    id,
+                    source_name(block.source),
+                    block.speaker_key,
+                    second,
+                    cut as i64,
+                    block.end_ms as i64,
+                    block.is_final,
+                ],
+            )?;
+            tx.commit()?;
+            Ok(Block {
+                id: id as u64,
+                text: second.to_string(),
+                start_ms: cut,
+                ..block
+            })
+        })
+    }
+
+    /// Adds a block's words to the one shown above it, whose speaker keeps
+    /// them all. Returns the joined block.
+    pub fn join_block(&self, meeting_id: i64, block_id: u64) -> Result<Block> {
+        self.with(|conn| {
+            let tx = conn.transaction()?;
+            let block = get_block(&tx, meeting_id, block_id)?;
+            let above: Option<i64> = tx
+                .query_row(
+                    "SELECT block_id FROM meeting_blocks
+                     WHERE meeting_id = ?1 AND (start_ms, block_id) < (?2, ?3)
+                     ORDER BY start_ms DESC, block_id DESC LIMIT 1",
+                    params![meeting_id, block.start_ms as i64, block_id as i64],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            let above = above.ok_or_else(|| anyhow!("Nothing was said before this"))?;
+            let mut joined = get_block(&tx, meeting_id, above as u64)?;
+            joined.text = format!("{} {}", joined.text.trim(), block.text.trim())
+                .trim()
+                .to_string();
+            joined.end_ms = joined.end_ms.max(block.end_ms);
+            tx.execute(
+                "UPDATE meeting_blocks SET text = ?3, end_ms = ?4
+                 WHERE meeting_id = ?1 AND block_id = ?2",
+                params![meeting_id, above, joined.text, joined.end_ms as i64],
+            )?;
+            tx.execute(
+                "DELETE FROM meeting_blocks WHERE meeting_id = ?1 AND block_id = ?2",
+                params![meeting_id, block_id as i64],
+            )?;
+            tx.commit()?;
+            Ok(joined)
+        })
+    }
+
+    /// Replaces a meeting's tags; returns them as saved.
+    pub fn tag_meeting(&self, id: i64, tags: &[String]) -> Result<Vec<String>> {
+        self.with(|conn| {
+            get_meeting(conn, id)?;
+            let tags = join_tags(tags);
+            if tags.is_empty() {
+                conn.execute("DELETE FROM meeting_tags WHERE meeting_id = ?1", [id])?;
+            } else {
+                conn.execute(
+                    "INSERT INTO meeting_tags (meeting_id, tags) VALUES (?1, ?2)
+                     ON CONFLICT (meeting_id) DO UPDATE SET tags = excluded.tags",
+                    params![id, tags],
+                )?;
+            }
+            Ok(split_tags(&tags))
+        })
+    }
+
+    /// Every tag on any meeting, in alphabetical order.
+    pub fn meeting_tags(&self) -> Result<Vec<String>> {
+        self.with(|conn| every_tag(conn, "SELECT tags FROM meeting_tags"))
+    }
+
     /// Names given to speakers in any meeting, the latest meeting's first.
     pub fn speaker_names(&self) -> Result<Vec<String>> {
         self.with(|conn| {
@@ -327,6 +449,7 @@ impl NotesStore {
         Ok(export::markdown(
             &meeting.title,
             &local_time(meeting.started_at, "%B %-d, %Y, %-I:%M %p"),
+            &transcript.tags,
             &own_notes,
             &transcript.blocks,
             &transcript.names,
@@ -369,70 +492,85 @@ impl NotesStore {
                  FROM meeting_blocks WHERE meeting_id = ?1 ORDER BY start_ms, block_id",
             )?;
             let blocks = statement
-                .query_map([id], |row| {
-                    Ok(Block {
-                        id: row.get::<_, i64>(0)? as u64,
-                        source: parse_source(&row.get::<_, String>(1)?),
-                        speaker_key: row.get(2)?,
-                        text: row.get(3)?,
-                        start_ms: row.get::<_, i64>(4)? as u64,
-                        end_ms: row.get::<_, i64>(5)? as u64,
-                        is_final: row.get(6)?,
-                    })
-                })?
+                .query_map([id], block_from_row)?
                 .collect::<rusqlite::Result<Vec<_>>>()?;
             let mut statement = conn
                 .prepare("SELECT speaker_key, name FROM meeting_speakers WHERE meeting_id = ?1")?;
             let names = statement
                 .query_map([id], |row| Ok((row.get(0)?, row.get(1)?)))?
                 .collect::<rusqlite::Result<HashMap<String, String>>>()?;
+            let tags: Option<String> = conn
+                .query_row(
+                    "SELECT tags FROM meeting_tags WHERE meeting_id = ?1",
+                    [id],
+                    |row| row.get(0),
+                )
+                .optional()?;
             Ok(MeetingTranscript {
                 meeting,
                 blocks,
                 names,
+                tags: split_tags(&tags.unwrap_or_default()),
             })
         })
     }
 
-    /// Meetings newest first; a search matches the title or any block's words.
-    /// When no title or block has every word, the meetings with the most of
-    /// them come first.
+    /// Meetings newest first, only those with `tag` if one is given; a search
+    /// matches the title, any block's words or a tag. When none of them has
+    /// every word, the meetings with the most of them come first.
     pub fn list_meetings(
         &self,
         search: Option<&str>,
+        tag: Option<&str>,
         offset: u32,
         limit: u32,
     ) -> Result<MeetingPage> {
         let limit = limit.clamp(1, MAX_LIST);
         self.with(|conn| {
             let query = search.and_then(fts_query);
+            let tag = tag.unwrap_or("");
+            // A search for the start of a tag finds it.
+            let tag_start = query
+                .as_ref()
+                .map(|_| search.unwrap_or("").trim().trim_start_matches('#'))
+                .unwrap_or("");
             let fetch = i64::from(limit) + 1;
             if let Some(query) = &query {
                 let every: bool = conn.query_row(
                     "SELECT EXISTS(SELECT 1 FROM meetings_fts WHERE meetings_fts MATCH ?1)
                          OR EXISTS(SELECT 1 FROM meeting_blocks_fts
-                                   WHERE meeting_blocks_fts MATCH ?1)",
-                    [query],
+                                   WHERE meeting_blocks_fts MATCH ?1)
+                         OR EXISTS(SELECT 1 FROM meeting_tags WHERE ?2 <> ''
+                                   AND instr(char(10) || lower(tags), char(10) || lower(?2)) > 0)",
+                    [query.as_str(), tag_start],
                     |row| row.get(0),
                 )?;
                 let words = telling_words(search.unwrap_or(""));
                 if !every && !words.is_empty() {
-                    return closest_meetings(conn, &words, offset, limit);
+                    return closest_meetings(conn, &words, tag, offset, limit);
                 }
             }
             let mut statement = conn.prepare(
                 "SELECT m.id, m.title, m.started_at, m.ended_at,
-                    (SELECT COUNT(*) FROM meeting_blocks b WHERE b.meeting_id = m.id) AS blocks
-                 FROM meetings m
-                 WHERE ?1 IS NULL
+                    (SELECT COUNT(*) FROM meeting_blocks b WHERE b.meeting_id = m.id) AS blocks,
+                    t.tags
+                 FROM meetings m LEFT JOIN meeting_tags t ON t.meeting_id = m.id
+                 WHERE (?4 = ''
+                    OR instr(char(10) || t.tags || char(10), char(10) || ?4 || char(10)) > 0)
+                 AND (?1 IS NULL
                     OR m.id IN (SELECT rowid FROM meetings_fts WHERE meetings_fts MATCH ?1)
                     OR m.id IN (SELECT b.meeting_id FROM meeting_blocks b WHERE b.rowid IN
                         (SELECT rowid FROM meeting_blocks_fts WHERE meeting_blocks_fts MATCH ?1))
+                    OR (?5 <> ''
+                        AND instr(char(10) || lower(t.tags), char(10) || lower(?5)) > 0))
                  ORDER BY m.started_at DESC, m.id DESC
                  LIMIT ?2 OFFSET ?3",
             )?;
             let mut meetings = statement
-                .query_map(params![query, fetch, i64::from(offset)], meeting_summary)?
+                .query_map(
+                    params![query, fetch, i64::from(offset), tag, tag_start],
+                    meeting_summary,
+                )?
                 .collect::<rusqlite::Result<Vec<_>>>()?;
             let has_more = meetings.len() > limit as usize;
             meetings.truncate(limit as usize);
@@ -458,14 +596,17 @@ fn meeting_summary(row: &rusqlite::Row) -> rusqlite::Result<MeetingSummary> {
         started_at: row.get(2)?,
         ended_at: row.get(3)?,
         block_count: row.get(4)?,
+        tags: split_tags(&row.get::<_, Option<String>>(5)?.unwrap_or_default()),
     })
 }
 
 /// The meetings that have any of `words` (one FTS5 query each) in the title or
-/// anywhere in the transcript, those with the most of them first.
+/// anywhere in the transcript, those with the most of them first; only those
+/// with `tag` unless it is empty.
 fn closest_meetings(
     conn: &Connection,
     words: &[String],
+    tag: &str,
     offset: u32,
     limit: u32,
 ) -> Result<MeetingPage> {
@@ -482,16 +623,22 @@ fn closest_meetings(
         .collect();
     let mut statement = conn.prepare(&format!(
         "SELECT m.id, m.title, m.started_at, m.ended_at,
-            (SELECT COUNT(*) FROM meeting_blocks b WHERE b.meeting_id = m.id) AS blocks
+            (SELECT COUNT(*) FROM meeting_blocks b WHERE b.meeting_id = m.id) AS blocks,
+            t.tags
          FROM meetings m
          JOIN (SELECT id, COUNT(DISTINCT word) AS words FROM ({}) GROUP BY id) f ON f.id = m.id
+         LEFT JOIN meeting_tags t ON t.meeting_id = m.id
+         WHERE ?{tag_at} = ''
+            OR instr(char(10) || t.tags || char(10), char(10) || ?{tag_at} || char(10)) > 0
          ORDER BY f.words DESC, m.started_at DESC, m.id DESC
          LIMIT {} OFFSET {offset}",
         found.join(" UNION "),
         i64::from(limit) + 1,
+        tag_at = words.len() + 1,
     ))?;
+    let values = words.iter().map(String::as_str).chain([tag]);
     let mut meetings = statement
-        .query_map(rusqlite::params_from_iter(words), meeting_summary)?
+        .query_map(rusqlite::params_from_iter(values), meeting_summary)?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     let has_more = meetings.len() > limit as usize;
     meetings.truncate(limit as usize);
@@ -518,6 +665,30 @@ fn get_meeting(conn: &Connection, id: i64) -> Result<Meeting> {
     )
     .optional()?
     .ok_or_else(|| not_found(id))
+}
+
+/// One row of `block_id, source, speaker_key, text, start_ms, end_ms, is_final`.
+fn block_from_row(row: &rusqlite::Row) -> rusqlite::Result<Block> {
+    Ok(Block {
+        id: row.get::<_, i64>(0)? as u64,
+        source: parse_source(&row.get::<_, String>(1)?),
+        speaker_key: row.get(2)?,
+        text: row.get(3)?,
+        start_ms: row.get::<_, i64>(4)? as u64,
+        end_ms: row.get::<_, i64>(5)? as u64,
+        is_final: row.get(6)?,
+    })
+}
+
+fn get_block(conn: &Connection, meeting_id: i64, block_id: u64) -> Result<Block> {
+    conn.query_row(
+        "SELECT block_id, source, speaker_key, text, start_ms, end_ms, is_final
+         FROM meeting_blocks WHERE meeting_id = ?1 AND block_id = ?2",
+        params![meeting_id, block_id as i64],
+        block_from_row,
+    )
+    .optional()?
+    .ok_or_else(|| anyhow!("That part of the meeting was not found"))
 }
 
 fn not_found(id: i64) -> anyhow::Error {
@@ -627,6 +798,114 @@ mod tests {
     }
 
     #[test]
+    fn a_block_is_split_at_the_cursor_and_joined_again() {
+        let store = store();
+        let id = store
+            .start_meeting("Plan", &[Source::System], "")
+            .unwrap()
+            .id;
+        store
+            .save_block(
+                id,
+                &block(1, Source::System, "others", "Shall we? Yes, go.", 1000),
+            )
+            .unwrap();
+        store
+            .save_block(id, &block(2, Source::Mic, "you", "Great.", 3000))
+            .unwrap();
+        let shown = || {
+            store
+                .meeting_transcript(id)
+                .unwrap()
+                .blocks
+                .into_iter()
+                .map(|b| (b.id, b.speaker_key, b.text, b.start_ms, b.end_ms))
+                .collect::<Vec<_>>()
+        };
+        let row = |id: u64, speaker: &str, text: &str, start: u64, end: u64| {
+            (id, speaker.to_string(), text.to_string(), start, end)
+        };
+
+        let second = store.split_block(id, 1, "Shall we? ", " Yes, go.").unwrap();
+        assert_eq!(second.id, 3);
+        store.move_block(id, second.id, "speaker-2").unwrap();
+        // 9 of 17 characters come before the cut.
+        assert_eq!(
+            shown(),
+            [
+                row(1, "others", "Shall we?", 1000, 1529),
+                row(3, "speaker-2", "Yes, go.", 1529, 2000),
+                row(2, "you", "Great.", 3000, 4000),
+            ]
+        );
+        let found = store.list_meetings(Some("shall we"), None, 0, 10).unwrap();
+        assert_eq!(found.meetings.len(), 1);
+
+        assert!(store.split_block(id, 1, "", "Shall we?").is_err());
+        assert!(store.split_block(id, 9, "a", "b").is_err());
+        assert!(store.join_block(id, 1).is_err(), "nothing is above it");
+        assert!(store.join_block(id, 9).is_err());
+
+        assert_eq!(store.join_block(id, 3).unwrap().id, 1);
+        assert_eq!(
+            shown(),
+            [
+                row(1, "others", "Shall we? Yes, go.", 1000, 2000),
+                row(2, "you", "Great.", 3000, 4000),
+            ]
+        );
+    }
+
+    #[test]
+    fn meetings_are_tagged_filtered_and_found_by_tag() {
+        let store = store();
+        let tags = |list: &[&str]| list.iter().map(|t| t.to_string()).collect::<Vec<_>>();
+        let plan = store.start_meeting("Plan", &[Source::Mic], "").unwrap().id;
+        let chat = store.start_meeting("Chat", &[Source::Mic], "").unwrap().id;
+        assert_eq!(
+            store
+                .tag_meeting(plan, &tags(&["#Work", "work", " Q3  goals "]))
+                .unwrap(),
+            ["Work", "Q3 goals"]
+        );
+        store.tag_meeting(chat, &tags(&["friends"])).unwrap();
+        assert!(store.tag_meeting(99, &tags(&["x"])).is_err());
+        assert_eq!(
+            store.meeting_tags().unwrap(),
+            ["friends", "Q3 goals", "Work"]
+        );
+
+        let titles = |search: Option<&str>, tag: Option<&str>| {
+            store
+                .list_meetings(search, tag, 0, 10)
+                .unwrap()
+                .meetings
+                .into_iter()
+                .map(|m| m.title)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(titles(None, Some("Work")), ["Plan"]);
+        assert!(titles(None, Some("Wor")).is_empty());
+        assert_eq!(titles(Some("#q3"), None), ["Plan"]);
+        assert_eq!(titles(Some("chat"), Some("friends")), ["Chat"]);
+        assert!(titles(Some("chat"), Some("Work")).is_empty());
+        // No meeting has every word: the closest ones, still with the tag.
+        assert_eq!(titles(Some("plan unheard"), Some("Work")), ["Plan"]);
+        assert!(titles(Some("plan unheard"), Some("friends")).is_empty());
+
+        let transcript = store.meeting_transcript(plan).unwrap();
+        assert_eq!(transcript.tags, ["Work", "Q3 goals"]);
+        assert!(store
+            .meeting_markdown(&transcript)
+            .unwrap()
+            .contains("\n\nTags: Work, Q3 goals\n"));
+
+        assert!(store.tag_meeting(plan, &[]).unwrap().is_empty());
+        store.delete_meeting(chat).unwrap();
+        assert!(store.meeting_tags().unwrap().is_empty());
+    }
+
+    #[test]
     fn retention_deletes_only_finished_meetings_older_than_its_days() {
         let store = store();
         let day = 24 * 60 * 60 * 1000;
@@ -691,7 +970,7 @@ mod tests {
             .unwrap();
         let ids = |text: &str| -> Vec<i64> {
             store
-                .list_meetings(Some(text), 0, 50)
+                .list_meetings(Some(text), None, 0, 50)
                 .unwrap()
                 .meetings
                 .into_iter()
@@ -704,7 +983,7 @@ mod tests {
         // No meeting has these in one block; the one with more of them leads.
         assert_eq!(ids("budget launch friday"), vec![launch.id, budget.id]);
         assert_eq!(ids("when is the launch party"), vec![launch.id]);
-        let all = store.list_meetings(None, 0, 1).unwrap();
+        let all = store.list_meetings(None, None, 0, 1).unwrap();
         assert_eq!(all.meetings[0].id, launch.id, "newest first");
         assert!(all.has_more);
     }
@@ -802,7 +1081,7 @@ mod tests {
         assert_eq!(transcript.blocks[1].text, "Fine.");
         let found = |word| {
             store
-                .list_meetings(Some(word), 0, 10)
+                .list_meetings(Some(word), None, 0, 10)
                 .unwrap()
                 .meetings
                 .len()
@@ -845,7 +1124,7 @@ mod tests {
         store.delete_meeting(meeting.id).unwrap();
         assert!(store.meeting_transcript(meeting.id).is_err());
         assert!(store
-            .list_meetings(Some("hello"), 0, 10)
+            .list_meetings(Some("hello"), None, 0, 10)
             .unwrap()
             .meetings
             .is_empty());

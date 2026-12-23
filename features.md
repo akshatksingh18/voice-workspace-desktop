@@ -743,6 +743,22 @@ sentence lacked its final period, which the final-period rule above addresses.
     Workspace meetings" folder where you choose. Exporting again replaces those files.
   - Checked: rules in unit tests, the page tests, and all but Export all by hand in a bench copy
     (its folder picker cannot be driven). Not checked: Export all from the real picker, a real call.
+- **Tidier meetings, calmer shortcuts (since v0.20.0, not live-tested):**
+  - _Hold or double-tap_ (General, the shortcut's behavior): hold to record, or tap twice within
+    0.4 s to keep recording until the next tap. A single tap records nothing
+    (`transcription_coordinator.rs`). While the app is still busy with the last dictation, a second
+    tap that lands just as it finishes can be missed.
+  - _Split and join blocks:_ beside the trash in a finished meeting's pencil. Split cuts at the
+    cursor, shares the time by length, and opens the second half so its speaker can be set. Join
+    adds the block to the one above, which keeps its speaker.
+  - _Tags for meetings:_ under the title of a finished meeting, as on a note. The list filters by
+    one tag, search finds the start of a tag, and the Markdown export has a "Tags:" line. They are a
+    table of their own (`meeting_tags`), so an older app still opens `notes.db`.
+  - _A transcript with no letter or digit_, such as a lone period the engine makes up from noise, is
+    not pasted. A spoken "period" still pastes one.
+  - _Time on the small overlay:_ it shows how long it has recorded after 30 seconds.
+  - _Days in History:_ entries are under Today, Yesterday or the date, and each shows its time (the
+    full date on hover).
 
 ## Meetings
 

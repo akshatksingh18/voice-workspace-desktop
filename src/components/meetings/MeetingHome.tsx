@@ -8,6 +8,7 @@ import { formatDateTime } from "@/utils/dateFormat";
 import { Alert } from "../ui/Alert";
 import { Button } from "../ui/Button";
 import { errorText, ok } from "../notes/noteBackend";
+import { Chip } from "../notes/TagField";
 import { duration } from "./meetingTranscript";
 import { SpeakerModel } from "./SpeakerModel";
 
@@ -134,6 +135,14 @@ const MeetingRow: React.FC<{ meeting: MeetingSummary; onOpen: () => void }> = ({
           : duration(meeting.ended_at - meeting.started_at)}
         {" · "}
         {t("meetings.blocks", { count: meeting.block_count })}
+        {meeting.tags.map((tag) => (
+          <span
+            key={tag}
+            className="ms-1.5 rounded-md border border-line-strong px-1.5"
+          >
+            {tag}
+          </span>
+        ))}
       </span>
     </button>
   );
@@ -146,6 +155,8 @@ export const MeetingHome: React.FC<{
   const { t } = useTranslation();
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState<string | null>(null);
+  const [tags, setTags] = useState<string[]>([]);
+  const [tag, setTag] = useState<string | null>(null);
   const [meetings, setMeetings] = useState<MeetingSummary[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
@@ -155,7 +166,9 @@ export const MeetingHome: React.FC<{
     async (offset: number) => {
       const current = ++request.current;
       try {
-        const page = ok(await commands.listMeetings(query, offset, PAGE_SIZE));
+        const page = ok(
+          await commands.listMeetings(query, tag, offset, PAGE_SIZE),
+        );
         if (current !== request.current) return;
         setMeetings((shown) => {
           if (offset === 0) return page.meetings;
@@ -170,8 +183,20 @@ export const MeetingHome: React.FC<{
         setState("failed");
       }
     },
-    [query],
+    [query, tag],
   );
+
+  // This page opens afresh after a meeting, where tags change. Without them
+  // the list still works.
+  useEffect(() => {
+    let open = true;
+    commands.listMeetingTags().then((found) => {
+      if (open && found.status === "ok") setTags(found.data);
+    });
+    return () => {
+      open = false;
+    };
+  }, []);
 
   useEffect(() => {
     load(0);
@@ -206,7 +231,7 @@ export const MeetingHome: React.FC<{
         <h3 className="text-xs font-medium uppercase tracking-wide text-ink-3">
           {t("meetings.past")}
         </h3>
-        {(meetings.length > 0 || query) && (
+        {(meetings.length > 0 || query || tag) && (
           <Button
             onClick={exportAll}
             variant="secondary"
@@ -227,6 +252,19 @@ export const MeetingHome: React.FC<{
         aria-label={t("meetings.search")}
         className="w-full rounded-lg border border-line-strong bg-background px-3 py-1.5 text-sm focus:border-logo-primary focus:outline-none"
       />
+      {tags.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {tags.map((name) => (
+            <Chip
+              key={name}
+              on={tag === name}
+              onClick={() => setTag(tag === name ? null : name)}
+            >
+              {name}
+            </Chip>
+          ))}
+        </div>
+      )}
       {state === "failed" ? (
         <>
           <Alert variant="error">{t("meetings.loadFailed")}</Alert>
@@ -241,7 +279,7 @@ export const MeetingHome: React.FC<{
           <div className="min-h-0 overflow-y-auto rounded-lg border border-line bg-background">
             {meetings.length === 0 ? (
               <p className="p-6 text-center text-sm text-ink-2">
-                {query ? t("meetings.noMatch") : t("meetings.empty")}
+                {query || tag ? t("meetings.noMatch") : t("meetings.empty")}
               </p>
             ) : (
               <div className="divide-y divide-line">

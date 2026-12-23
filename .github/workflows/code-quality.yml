@@ -86,6 +86,9 @@ jobs:
       - name: Test the voice edit's word diff
         run: bun src/overlay/wordDiff.test.ts
 
+      - name: Test History's day headings
+        run: bun src/utils/dateFormat.test.ts
+
       - name: Test note saving and merging
         run: bun src/components/notes/noteDraft.test.ts
 

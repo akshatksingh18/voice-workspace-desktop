@@ -1,6 +1,6 @@
 use crate::managers::meetings::{Meeting, MeetingPage, MeetingTranscript};
 use crate::managers::notes::NotesStore;
-use crate::meeting::blocks::transcript_text;
+use crate::meeting::blocks::{transcript_text, Block};
 use crate::meeting::export;
 use crate::meeting::runtime::{MeetingManager, MeetingStatus};
 use std::sync::Arc;
@@ -67,11 +67,12 @@ pub async fn current_meeting(meetings: Meetings<'_>) -> Result<Option<MeetingSta
 pub async fn list_meetings(
     notes: Notes<'_>,
     search: Option<String>,
+    tag: Option<String>,
     offset: u32,
     limit: u32,
 ) -> Result<MeetingPage, String> {
     notes
-        .list_meetings(search.as_deref(), offset, limit)
+        .list_meetings(search.as_deref(), tag.as_deref(), offset, limit)
         .map_err(message)
 }
 
@@ -220,6 +221,60 @@ pub async fn delete_meeting_block(
         return Err("Stop the meeting before correcting it".to_string());
     }
     notes.remove_block(meeting_id, block_id).map_err(message)
+}
+
+/// Cuts one block of a finished meeting in two; `first` and `second` are its
+/// words before and after the cursor. Returns the second block.
+#[tauri::command]
+#[specta::specta]
+pub async fn split_meeting_block(
+    notes: Notes<'_>,
+    meetings: Meetings<'_>,
+    meeting_id: i64,
+    block_id: u64,
+    first: String,
+    second: String,
+) -> Result<Block, String> {
+    if meetings.is_recording(meeting_id) {
+        return Err("Stop the meeting before correcting it".to_string());
+    }
+    notes
+        .split_block(meeting_id, block_id, &first, &second)
+        .map_err(message)
+}
+
+/// Joins one block of a finished meeting to the one above it; returns the
+/// joined block.
+#[tauri::command]
+#[specta::specta]
+pub async fn join_meeting_block(
+    notes: Notes<'_>,
+    meetings: Meetings<'_>,
+    meeting_id: i64,
+    block_id: u64,
+) -> Result<Block, String> {
+    if meetings.is_recording(meeting_id) {
+        return Err("Stop the meeting before correcting it".to_string());
+    }
+    notes.join_block(meeting_id, block_id).map_err(message)
+}
+
+/// Replaces a meeting's tags; returns them as saved.
+#[tauri::command]
+#[specta::specta]
+pub async fn tag_meeting(
+    notes: Notes<'_>,
+    id: i64,
+    tags: Vec<String>,
+) -> Result<Vec<String>, String> {
+    notes.tag_meeting(id, &tags).map_err(message)
+}
+
+/// Every tag on any meeting, in alphabetical order.
+#[tauri::command]
+#[specta::specta]
+pub async fn list_meeting_tags(notes: Notes<'_>) -> Result<Vec<String>, String> {
+    notes.meeting_tags().map_err(message)
 }
 
 /// Names given to speakers in any meeting, the latest first.

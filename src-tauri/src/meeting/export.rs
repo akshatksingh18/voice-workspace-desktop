@@ -14,16 +14,20 @@ fn name_of(block: &Block, names: &HashMap<String, String>) -> String {
         .unwrap_or_else(|| default_name(&block.speaker_key))
 }
 
-/// The title, when it was (already local time), the user's own notes if there
-/// are any, and each block with its speaker and time.
+/// The title, when it was (already local time), its tags and the user's own
+/// notes if there are any, and each block with its speaker and time.
 pub fn markdown(
     title: &str,
     when: &str,
+    tags: &[String],
     own_notes: &str,
     blocks: &[Block],
     names: &HashMap<String, String>,
 ) -> String {
     let mut out = format!("# {}\n\n{when}\n", title.trim());
+    if !tags.is_empty() {
+        out.push_str(&format!("\nTags: {}\n", tags.join(", ")));
+    }
     if !own_notes.is_empty() {
         out.push_str(&format!("\n## Notes\n\n{own_notes}\n\n## Transcript\n"));
     }
@@ -133,6 +137,7 @@ mod tests {
             markdown(
                 "Release call",
                 "March 14, 2026, 3:05 PM",
+                &[],
                 "",
                 &blocks,
                 &names()
@@ -142,8 +147,15 @@ mod tests {
              \n**You** [1:01:01]\n\nGood. Ship it.\n"
         );
         assert_eq!(
-            markdown("Call", "Today", "Ask about dates", &blocks[..1], &names()),
-            "# Call\n\nToday\n\n## Notes\n\nAsk about dates\n\n## Transcript\n\
+            markdown(
+                "Call",
+                "Today",
+                &["Work".to_string(), "Q3".to_string()],
+                "Ask about dates",
+                &blocks[..1],
+                &names()
+            ),
+            "# Call\n\nToday\n\nTags: Work, Q3\n\n## Notes\n\nAsk about dates\n\n## Transcript\n\
              \n**Dana** [0:04]\n\nThe release is ready.\n"
         );
     }

@@ -43,6 +43,7 @@ const installBackend = () => {
         block(2, "system", "Yes, the colours look off.", 62_000),
       ],
       names: { others: "Sam" },
+      tags: ["Work"],
     },
     {
       meeting: {
@@ -56,6 +57,7 @@ const installBackend = () => {
       },
       blocks: [],
       names: {},
+      tags: [],
     },
   ];
   const backend = {
@@ -163,7 +165,7 @@ const installBackend = () => {
         model: "test",
         gaps: [],
       };
-      meetings.push({ meeting, blocks: [], names: {} });
+      meetings.push({ meeting, blocks: [], names: {}, tags: [] });
       backend.running = { meeting, paused: false };
       return { ...meeting };
     },
@@ -177,9 +179,10 @@ const installBackend = () => {
       backend.running = null;
       return { ...meeting };
     },
-    list_meetings: ({ search }) => ({
+    list_meetings: ({ search, tag }) => ({
       has_more: false,
       meetings: meetings
+        .filter((m) => !tag || m.tags.includes(tag))
         .filter(
           (m) =>
             !search ||
@@ -193,8 +196,35 @@ const installBackend = () => {
           started_at: m.meeting.started_at,
           ended_at: m.meeting.ended_at,
           block_count: m.blocks.length,
+          tags: [...m.tags],
         })),
     }),
+    list_meeting_tags: () =>
+      [...new Set(meetings.flatMap((m) => m.tags))].sort(),
+    tag_meeting: ({ id, tags }) => [...(find(id).tags = tags)],
+    split_meeting_block: ({ meetingId, blockId, first, second }) => {
+      const { blocks } = find(meetingId);
+      const at = blocks.findIndex((b: any) => b.id === blockId);
+      const cut = blocks[at].start_ms + 1000;
+      const added = {
+        ...blocks[at],
+        id: Math.max(...blocks.map((b: any) => b.id)) + 1,
+        text: second.trim(),
+        start_ms: cut,
+      };
+      Object.assign(blocks[at], { text: first.trim(), end_ms: cut });
+      blocks.splice(at + 1, 0, added);
+      return { ...added };
+    },
+    join_meeting_block: ({ meetingId, blockId }) => {
+      const { blocks } = find(meetingId);
+      const at = blocks.findIndex((b: any) => b.id === blockId);
+      const [gone] = blocks.splice(at, 1);
+      const above = blocks[at - 1];
+      above.text += ` ${gone.text}`;
+      above.end_ms = gone.end_ms;
+      return { ...above };
+    },
     get_meeting: ({ id }) => structuredClone(find(id)),
     export_meeting: ({ id, subtitles }) => {
       backend.calls.push(`export ${id} ${subtitles ? "srt" : "md"}`);
@@ -640,6 +670,79 @@ test.describe("Meetings page", () => {
     expect(await blocks()).toEqual([
       ["speaker-1", "Yes, the colours look off."],
     ]);
+  });
+
+  test("splits a block at the cursor and joins it again", async ({ page }) => {
+    await page.getByRole("button", { name: /Design review/ }).click();
+    const button = (name: string) =>
+      page.getByRole("button", { name, exact: true });
+    const blocks = async () =>
+      (await backend(page)).meetings[0].blocks.map((b: any) => [
+        b.speaker_key,
+        b.text,
+      ]);
+    const field = page.getByLabel("Corrected text");
+    await button("Correct this text").last().click();
+
+    // Nothing to cut off at either end.
+    await field.press("End");
+    await expect(button("Split at the cursor")).toBeDisabled();
+    await field.press("Home");
+    await expect(button("Split at the cursor")).toBeDisabled();
+    for (let i = 0; i < 4; i++) await field.press("ArrowRight");
+    await shot(page, "splitting a block");
+    await button("Split at the cursor").click();
+
+    // The second half opens, to say who spoke it.
+    await expect(field).toHaveValue("the colours look off.");
+    await page.getByLabel("Spoken by").selectOption("you");
+    await button("Save").click();
+    await expect(field).toHaveCount(0);
+    expect(await blocks()).toEqual([
+      ["you", "Shall we start with the header?"],
+      ["others", "Yes,"],
+      ["you", "the colours look off."],
+    ]);
+
+    await button("Correct this text").last().click();
+    await button("Join with the block above").click();
+    await expect(page.getByText("Yes, the colours look off.")).toBeVisible();
+    await expect(field).toHaveCount(0);
+    expect(await blocks()).toEqual([
+      ["you", "Shall we start with the header?"],
+      ["others", "Yes, the colours look off."],
+    ]);
+    // Nothing is above the first block.
+    await button("Correct this text").first().click();
+    await expect(button("Join with the block above")).toBeDisabled();
+  });
+
+  test("tags meetings and filters by a tag", async ({ page }) => {
+    const row = (name: RegExp) => page.getByRole("button", { name });
+    const chip = (name: string) =>
+      page.getByRole("button", { name, exact: true });
+    await chip("Work").click();
+    await expect(row(/Design review/)).toBeVisible();
+    await expect(row(/Weekly sync/)).toHaveCount(0);
+    await shot(page, "meetings with a tag");
+    await chip("Work").click();
+
+    await row(/Weekly sync/).click();
+    const add = page.getByLabel("Add a tag");
+    await add.fill("#team");
+    await add.press("Enter");
+    await expect(page.getByLabel("Remove tag team")).toBeVisible();
+    await expect(add).toHaveValue("");
+    expect((await backend(page)).meetings[1].tags).toEqual(["team"]);
+
+    await page.getByRole("button", { name: "All meetings" }).click();
+    await chip("team").click();
+    await expect(row(/Weekly sync/)).toBeVisible();
+    await expect(row(/Design review/)).toHaveCount(0);
+    await row(/Weekly sync/).click();
+    await page.getByLabel("Remove tag team").click();
+    await expect(page.getByLabel("Remove tag team")).toHaveCount(0);
+    expect((await backend(page)).meetings[1].tags).toEqual([]);
   });
 
   test("finds words in a transcript", async ({ page }) => {

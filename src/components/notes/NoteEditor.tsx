@@ -23,7 +23,8 @@ import { formatDateTime } from "@/utils/dateFormat";
 import { Button } from "../ui/Button";
 import { IconButton } from "./IconButton";
 import { closeDraft, errorText, ok } from "./noteBackend";
-import { addTag, type NoteDraft } from "./noteDraft";
+import type { NoteDraft } from "./noteDraft";
+import { TagField } from "./TagField";
 
 /** Start, stop, or wait: the dictation into this note. */
 const DictateButton: React.FC<{ draft: NoteDraft }> = ({ draft }) => {
@@ -118,52 +119,6 @@ const Dictations: React.FC<{ dictations: NoteDictation[] }> = ({
           </p>
         </div>
       ))}
-    </div>
-  );
-};
-
-const Tags: React.FC<{ draft: NoteDraft }> = ({ draft }) => {
-  const { t } = useTranslation();
-  const [text, setText] = useState("");
-  const { tags } = draft.fields;
-
-  const add = () => {
-    const next = addTag(tags, text);
-    if (next !== tags) draft.edit({ tags: next });
-    setText("");
-  };
-
-  return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      {tags.map((tag) => (
-        <span
-          key={tag}
-          className="flex items-center gap-1 rounded-md border border-line-strong px-2 text-xs text-ink-2"
-        >
-          {tag}
-          <button
-            type="button"
-            aria-label={t("notes.removeTag", { tag })}
-            onClick={() =>
-              draft.edit({ tags: tags.filter((other) => other !== tag) })
-            }
-            className="cursor-pointer text-ink-3 hover:text-text focus:outline-none focus-visible:ring-1 focus-visible:ring-logo-primary"
-          >
-            <X className="h-3 w-3" aria-hidden="true" />
-          </button>
-        </span>
-      ))}
-      <input
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && !event.nativeEvent.isComposing) add();
-        }}
-        onBlur={add}
-        placeholder={t("notes.tagPlaceholder")}
-        aria-label={t("notes.addTag")}
-        className="w-20 rounded-md border border-transparent bg-transparent px-2 text-xs placeholder:text-ink-3 hover:border-line-strong focus:border-logo-primary focus:outline-none"
-      />
     </div>
   );
 };
@@ -342,7 +297,10 @@ export const NoteEditor: React.FC<{
       )}
       {showDictations && <Dictations dictations={dictations} />}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-3">
-        <Tags draft={draft} />
+        <TagField
+          tags={draft.fields.tags}
+          onChange={(tags) => draft.edit({ tags })}
+        />
         <SaveStatus draft={draft} />
       </div>
     </div>

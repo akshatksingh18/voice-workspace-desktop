@@ -81,6 +81,8 @@
     "correctSave": "Save",
     "spokenBy": "Spoken by",
     "newSpeaker": "New: {{name}}",
+    "split": "Split at the cursor",
+    "join": "Join with the block above",
     "blockDelete": "Delete block",
     "blockDeleteAsk": "Delete this block for good?",
     "blockKeep": "Keep it",
@@ -641,11 +643,13 @@
         "description": "Choose how the transcribe shortcut starts and stops recording.",
         "options": {
           "holdOrToggle": "Auto",
+          "holdOrDoubleTap": "Hold or double-tap",
           "pushToTalk": "Hold",
           "toggle": "Toggle"
         },
         "descriptions": {
           "hold_or_toggle": "Hold to record or tap to toggle",
+          "hold_or_double_tap": "Hold to record, or tap twice to keep recording until the next tap. A single tap records nothing.",
           "push_to_talk": "Records while you hold the shortcut",
           "toggle": "Tap the shortcut to start recording, tap again to stop"
         }

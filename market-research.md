@@ -355,7 +355,15 @@ From their changelogs; vendor claims, not tried here.
   0.10.1 to 0.10.3 stopped pasting a transcript that is only a period, reads Opus files (`.ogg`,
   `.webm`), falls back to another sound buffer when Windows refuses one, and says when the
   microphone sends only silence. Its most wanted ideas that are missing here: double-tap to
-  start, and a language or model for each shortcut.
+  start, and a language or model for each shortcut. Taken in Iteration 110: the lone period,
+  double-tap, and tags for meetings from the third look.
+- Sixth look (December 23, changelogs and open requests): Superwhisper 3.2.2 imports vocabulary
+  and history from other dictation apps, and 3.5.0 put History on its home page; VoiceInk's users
+  ask for timestamps on transcribed files, and OpenWhispr's for editing before the paste. Requests
+  that are here already: no pastes in the clipboard history, waiting for held shortcut keys, pasting
+  where the dictation started, turning other sound down, and copying the last dictation from the
+  tray. Missing here: marks and talk time in a meeting, a reminder that one is still recording,
+  timestamps for a file, and one file that carries the settings to another computer.
 
 ## Sources
 

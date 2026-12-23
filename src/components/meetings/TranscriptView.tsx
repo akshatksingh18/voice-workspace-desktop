@@ -1,8 +1,8 @@
 /**
  * A meeting's blocks and gaps in time order. Click a block to select it for
  * Copy; click a speaker's name to rename that speaker in this meeting; the
- * pencil corrects a finished meeting's block, gives it to another speaker or
- * deletes it.
+ * pencil corrects a finished meeting's block, gives it to another speaker,
+ * splits it, joins it to the one above or deletes it.
  */
 import React, {
   useEffect,
@@ -11,7 +11,7 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { Pencil, Trash2 } from "lucide-react";
+import { ArrowUpToLine, Pencil, Scissors, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { commands, type Block, type Gap } from "@/bindings";
@@ -115,6 +115,10 @@ export interface BlockActions {
   correct: (block: Block, text: string) => Promise<void>;
   move: (block: Block, speakerKey: string) => Promise<void>;
   remove: (block: Block) => Promise<void>;
+  /** Resolves to the id of the second half. */
+  split: (block: Block, first: string, second: string) => Promise<number>;
+  /** Joins it to the block above. */
+  join: (block: Block) => Promise<void>;
 }
 
 /** A block being corrected: Enter saves, Escape leaves it as it was. */
@@ -123,32 +127,48 @@ const CorrectionField: React.FC<{
   blocks: Block[];
   names: Names;
   actions: BlockActions;
-  onClose: () => void;
+  /** With the block to correct next, if there is one. */
+  onClose: (next?: number) => void;
 }> = ({ block, blocks, names, actions, onClose }) => {
   const { t } = useTranslation();
   const [text, setText] = useState(block.text);
   const [speaker, setSpeaker] = useState(block.speaker_key);
   const [asking, setAsking] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [caret, setCaret] = useState(0);
+  const halves = [text.slice(0, caret), text.slice(caret)];
   const { keys, added } = speakerChoices(blocks, names);
 
-  const run = async (change: () => Promise<void>) => {
+  const run = async (change: () => Promise<number | void>) => {
     if (saving) return;
     setSaving(true);
     try {
-      await change();
-      onClose();
+      onClose((await change()) ?? undefined);
     } catch (error) {
       setSaving(false);
       toast.error(t("meetings.failed", { error: errorText(error) }));
     }
   };
 
-  const save = () =>
+  const saveSpeaker = async () => {
+    if (speaker !== block.speaker_key) await actions.move(block, speaker);
+  };
+  const saveChanges = async () => {
+    const words = text.trim();
+    if (words && words !== block.text) await actions.correct(block, words);
+    await saveSpeaker();
+  };
+  const save = () => run(saveChanges);
+  // The second half opens next, to say who spoke it.
+  const split = () =>
     run(async () => {
-      const words = text.trim();
-      if (words && words !== block.text) await actions.correct(block, words);
-      if (speaker !== block.speaker_key) await actions.move(block, speaker);
+      await saveSpeaker();
+      return actions.split(block, halves[0], halves[1]);
+    });
+  const join = () =>
+    run(async () => {
+      await saveChanges();
+      await actions.join(block);
     });
 
   return (
@@ -159,7 +179,11 @@ const CorrectionField: React.FC<{
         readOnly={saving}
         rows={Math.min(8, Math.max(2, Math.ceil(text.length / 80)))}
         aria-label={t("meetings.correctLabel")}
-        onChange={(event) => setText(event.target.value)}
+        onChange={(event) => {
+          setText(event.target.value);
+          setCaret(event.target.selectionStart);
+        }}
+        onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return;
           if (event.key === "Enter" && !event.shiftKey) {
@@ -194,7 +218,7 @@ const CorrectionField: React.FC<{
           <Button variant="primary" size="sm" disabled={saving} onClick={save}>
             {t("meetings.correctSave")}
           </Button>
-          <Button variant="secondary" size="sm" onClick={onClose}>
+          <Button variant="secondary" size="sm" onClick={() => onClose()}>
             {t("meetings.cancel")}
           </Button>
           <label className="ms-auto flex items-center gap-1.5 text-xs text-ink-2">
@@ -217,6 +241,20 @@ const CorrectionField: React.FC<{
               )}
             </select>
           </label>
+          <IconButton
+            label={t("meetings.split")}
+            disabled={saving || halves.some((half) => !half.trim())}
+            onClick={split}
+          >
+            <Scissors className="h-3.5 w-3.5" aria-hidden="true" />
+          </IconButton>
+          <IconButton
+            label={t("meetings.join")}
+            disabled={saving || blocks[0]?.id === block.id}
+            onClick={join}
+          >
+            <ArrowUpToLine className="h-3.5 w-3.5" aria-hidden="true" />
+          </IconButton>
           <IconButton
             label={t("meetings.blockDelete")}
             disabled={saving}
@@ -370,7 +408,7 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
                       blocks={blocks}
                       names={names}
                       actions={actions}
-                      onClose={() => setCorrecting(null)}
+                      onClose={(next) => setCorrecting(next ?? null)}
                     />
                   ) : (
                     <p
