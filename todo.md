@@ -8,12 +8,12 @@ Open items only, highest priority first; finished items are in Git history. Proj
 
 Both laptops:
 
-- [ ] Accept one build: v0.13.3 (v0.12.4's dictation and Notes plus the Meetings page with live
-      transcripts and speakers, the Dictionary page, Snippets, per-app Styles, the Light cleanup
+- [ ] Accept one build: v0.14.0 (v0.12.4's dictation and Notes plus the Meetings page with live
+      transcripts and speakers, the Dictionary page, Snippets, per-app Styles, pastes that fit the text at the cursor, the Light cleanup
       preset, and Local Cleanup and voice edit in Experimental; features.md). It is installed on
       the ARM64 laptop; install it on the x64 one too (lab setup.md records what each runs) and
       accept on that build.
-- [ ] After the next release, live-check _Fit the text at the cursor_ (features.md) in Edge, a chat
+- [ ] Live-check _Fit the text at the cursor_ (features.md) in Edge, a chat
       app and Notepad: mid-sentence, after a full sentence, on a new line and in an empty box.
 - [ ] Run the hands-on sitting in the lab's testing-guide.md; it covers the next four items and the
       plugged-in timing.
@@ -78,7 +78,7 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
       live check of each.
 - [ ] Selected-text voice edit (Experimental; v0.13.0; features.md): preview card,
       Enter/Esc, a changed-window check and a number/name/negation check of the answer are built;
-      next is Akshat's live test (v0.13.3, with the check, is installed on the ARM64 laptop).
+      next is Akshat's live test (v0.14.0, with the check, is installed on the ARM64 laptop).
 - [ ] Bounded opt-in correction learning: a History edit offers its fixes as Word Replacements, added
       only by a click (v0.13.0; features.md); next is a live check.
 - [ ] Wispr Flow-style Snippets, per-app Styles and the no-sound warning (v0.13.0;
@@ -99,7 +99,7 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
       loaded every page and played History audio with no CSP violation, and the keep-for settings,
       confirmation and start-up run worked on seeded notes and meetings.
       Next are the open findings in security.md (API keys in the OS keychain needs a new crate and Akshat's OK).
-- [ ] Releases carry GitHub build provenance (v0.13.3's zips verify) and About has Check for updates; Authenticode
+- [ ] Releases carry GitHub build provenance (v0.14.0's zips verify) and About has Check for updates; Authenticode
       signing needs a paid certificate and an automatic updater a new crate and a signing secret,
       each Akshat's decision. Sustained meeting soak tests and a recovery exercise are open.
 

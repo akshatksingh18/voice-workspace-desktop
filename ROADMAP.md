@@ -56,7 +56,8 @@ meeting check found (passed on speakers), released in v0.13.1 (`e563bfcc`), inst
 ARM64 laptop. Iteration 100 closed Akshat's gap list (safeguards, privacy, security review,
 release provenance), released in v0.13.2 and installed on the ARM64 laptop. Iteration 101 tested
 that release and fixed the two problems it found, released in v0.13.3 and installed there.
-Iteration 102, the first catch-up item, fits a paste to the text at the cursor; it waits for a release.
+Iteration 102, the first catch-up item, fits a paste to the text at the cursor,
+released in v0.14.0 and installed there.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
 ## Completed iterations
@@ -430,7 +431,8 @@ Waiting on Akshat: his first live meeting test and voice edit test.
      (`6c915f46`), and Local Cleanup gets the cursor's line (`3d34fe1e`): on 12 synthetic
      mid-text dictations 8 came out with the right words against 4 without it, at the same speed
      (the lab's performance.md). CI green (553 Rust tests, the page test); in a bench copy of the
-     ARM64 build the switch and the excluded apps saved. Not released or live-tested.
+     ARM64 build the switch and the excluded apps saved. Released in v0.14.0
+     (`f0a748a1`; both zips' provenance verifies) and installed on the ARM64 laptop; not live-tested.
 
 ## Backlog
 
@@ -478,8 +480,8 @@ Waiting on Akshat: his first live meeting test and voice edit test.
 Before all of it: the G1 live test with Local Cleanup on. It costs no building and shows which
 gaps matter in real use.
 
-1. **Fit the text at the cursor.** Built (Iteration 102; features.md). Left: a release and a live
-   test with Akshat's speech in real apps.
+1. **Fit the text at the cursor.** In v0.14.0 (Iteration 102; features.md). Left: a live test
+   with Akshat's speech in real apps.
 2. **Learn from fixes made in other apps.** With item 1's reader, compare the pasted span a little
    later and offer "Add … to Custom Words" on a click; nothing is learned silently.
 3. **Voice Edit without a selection, and saved rewrites.** Write new text at the cursor from an
