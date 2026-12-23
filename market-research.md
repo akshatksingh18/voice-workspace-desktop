@@ -364,6 +364,13 @@ From their changelogs; vendor claims, not tried here.
   where the dictation started, turning other sound down, and copying the last dictation from the
   tray. Missing here: marks and talk time in a meeting, a reminder that one is still recording,
   timestamps for a file, and one file that carries the settings to another computer.
+- Seventh look (December 23, bug reports and changelogs): Handy fixed a Windows freeze at sign-in
+  (tray and shortcut both dead) that comes from the window library pinned here too; taken in
+  Iteration 111. Also open there: a headset's Play/Pause key can't be saved as a shortcut, because
+  Windows never sends its release. OpenWhispr's users ask that an empty recording should not block
+  the next one, for Caps Lock as the shortcut, and for a stop after some silence. VoiceInk's ask
+  for a week-over-week comparison and a daily goal in the statistics. Willow added a way back to
+  the last conversation from its idle bar, and MacWhisper 16.2 date-first file names for exports.
 
 ## Sources
 

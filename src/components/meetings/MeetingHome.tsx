@@ -1,10 +1,11 @@
 /** Start a meeting, or open a past one. */
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Download, Mic, MonitorSpeaker } from "lucide-react";
+import { Download, FileAudio, Mic, MonitorSpeaker } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { commands, type Meeting, type MeetingSummary } from "@/bindings";
+import { commands, type MeetingStatus, type MeetingSummary } from "@/bindings";
 import { formatDateTime } from "@/utils/dateFormat";
+import { pickMediaFile } from "../settings/history/transcribeFiles";
 import { Alert } from "../ui/Alert";
 import { Button } from "../ui/Button";
 import { errorText, ok } from "../notes/noteBackend";
@@ -43,7 +44,7 @@ const SourceChoice: React.FC<{
   </label>
 );
 
-const StartCard: React.FC<{ onStarted: (meeting: Meeting) => void }> = ({
+const StartCard: React.FC<{ onStarted: (status: MeetingStatus) => void }> = ({
   onStarted,
 }) => {
   const { t } = useTranslation();
@@ -51,17 +52,31 @@ const StartCard: React.FC<{ onStarted: (meeting: Meeting) => void }> = ({
   const [microphone, setMicrophone] = useState(true);
   const [systemAudio, setSystemAudio] = useState(true);
   const [starting, setStarting] = useState(false);
+  const [reading, setReading] = useState(false);
+  const busy = starting || reading;
 
   const start = async () => {
     setStarting(true);
     try {
-      onStarted(
-        ok(await commands.startMeeting(title.trim(), microphone, systemAudio)),
+      const meeting = ok(
+        await commands.startMeeting(title.trim(), microphone, systemAudio),
       );
+      onStarted({ meeting, paused: false, file_ms: null, done_ms: 0 });
     } catch (error) {
       setStarting(false);
       toast.error(t("meetings.startFailed", { error: errorText(error) }));
     }
+  };
+
+  const openRecording = async () => {
+    setReading(true);
+    try {
+      const path = await pickMediaFile();
+      if (path) onStarted(ok(await commands.startMeetingFromFile(path)));
+    } catch (error) {
+      toast.error(t("meetings.recordingFailed", { error: errorText(error) }));
+    }
+    setReading(false);
   };
 
   return (
@@ -71,7 +86,8 @@ const StartCard: React.FC<{ onStarted: (meeting: Meeting) => void }> = ({
         maxLength={200}
         onChange={(event) => setTitle(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === "Enter" && (microphone || systemAudio)) start();
+          if (event.key === "Enter" && !busy && (microphone || systemAudio))
+            start();
         }}
         placeholder={t("meetings.titlePlaceholder")}
         aria-label={t("meetings.titleLabel")}
@@ -96,15 +112,29 @@ const StartCard: React.FC<{ onStarted: (meeting: Meeting) => void }> = ({
       {systemAudio && <SpeakerModel />}
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs text-ink-3">{t("meetings.startHint")}</p>
-        <Button
-          variant="primary"
-          size="md"
-          disabled={starting || !(microphone || systemAudio)}
-          onClick={start}
-          className="shrink-0"
-        >
-          {starting ? t("meetings.starting") : t("meetings.start")}
-        </Button>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button
+            variant="secondary"
+            size="md"
+            disabled={busy}
+            onClick={openRecording}
+            title={t("meetings.openRecordingHint")}
+            className="flex items-center gap-1.5"
+          >
+            <FileAudio className="h-4 w-4" aria-hidden="true" />
+            <span>
+              {reading ? t("meetings.reading") : t("meetings.openRecording")}
+            </span>
+          </Button>
+          <Button
+            variant="primary"
+            size="md"
+            disabled={busy || !(microphone || systemAudio)}
+            onClick={start}
+          >
+            {starting ? t("meetings.starting") : t("meetings.start")}
+          </Button>
+        </div>
       </div>
     </section>
   );
@@ -149,7 +179,7 @@ const MeetingRow: React.FC<{ meeting: MeetingSummary; onOpen: () => void }> = ({
 };
 
 export const MeetingHome: React.FC<{
-  onStarted: (meeting: Meeting) => void;
+  onStarted: (status: MeetingStatus) => void;
   onOpen: (id: number, search?: string) => void;
 }> = ({ onStarted, onOpen }) => {
   const { t } = useTranslation();

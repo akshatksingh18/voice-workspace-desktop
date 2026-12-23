@@ -34,6 +34,7 @@ import { SpokenCorrections } from "../SpokenCorrections";
 import { StructuredParagraphs } from "../StructuredParagraphs";
 import { ContentRetention } from "../ContentRetention";
 import { VadBackendSelector } from "../VadBackendSelector";
+import { SettingsFile } from "../SettingsFile";
 
 export const AdvancedSettings: React.FC = () => {
   const { t } = useTranslation();
@@ -49,6 +50,7 @@ export const AdvancedSettings: React.FC = () => {
         <ShowOverlay descriptionMode="tooltip" grouped={true} />
         <ModelUnloadTimeoutSetting descriptionMode="tooltip" grouped={true} />
         <ExperimentalToggle descriptionMode="tooltip" grouped={true} />
+        <SettingsFile />
       </SettingsGroup>
 
       <SettingsGroup title={t("settings.advanced.groups.output")}>

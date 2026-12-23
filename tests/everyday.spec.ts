@@ -265,6 +265,14 @@ const installBackend = (options: { spoken: string[] }) => {
       settings.bindings[id].current_binding = keys;
       return { success: true, binding: settings.bindings[id], error: null };
     },
+    export_settings: () => true,
+    import_settings: () => {
+      if (!settings.append_trailing_space) {
+        settings.append_trailing_space = true;
+        return { added: 3, skipped: 1 };
+      }
+      throw "This is not a Voice Workspace settings file";
+    },
     export_dictionary: () => true,
     import_dictionary: () => {
       settings.word_replacements = [
@@ -1243,6 +1251,23 @@ test.describe("Everyday screens", () => {
     await goTo(page, "Style");
     await expect(
       page.getByRole("button", { name: "Remove notion" }),
+    ).toBeVisible();
+  });
+
+  test("settings move through a file", async ({ page }) => {
+    await openApp(page);
+    await goTo(page, "Advanced");
+    await page.getByRole("button", { name: "Save to a file" }).click();
+    await expect(page.getByText("Settings saved")).toBeVisible();
+    const load = page.getByRole("button", { name: "Load from a file" });
+    await load.click();
+    await expect(
+      page.getByText("Settings loaded. New entries: 3; skipped: 1"),
+    ).toBeVisible();
+    await shot(page, "settings-file");
+    await load.click();
+    await expect(
+      page.getByText("This is not a Voice Workspace settings file"),
     ).toBeVisible();
   });
 

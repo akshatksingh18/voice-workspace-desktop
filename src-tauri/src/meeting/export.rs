@@ -15,7 +15,8 @@ fn name_of(block: &Block, names: &HashMap<String, String>) -> String {
 }
 
 /// The title, when it was (already local time), its tags and the user's own
-/// notes if there are any, and each block with its speaker and time.
+/// notes if there are any, and each block with its speaker, time and a star if
+/// it is marked.
 pub fn markdown(
     title: &str,
     when: &str,
@@ -23,6 +24,7 @@ pub fn markdown(
     own_notes: &str,
     blocks: &[Block],
     names: &HashMap<String, String>,
+    marks: &[u64],
 ) -> String {
     let mut out = format!("# {}\n\n{when}\n", title.trim());
     if !tags.is_empty() {
@@ -33,9 +35,14 @@ pub fn markdown(
     }
     for block in blocks.iter().filter(|block| !block.text.is_empty()) {
         out.push_str(&format!(
-            "\n**{}** {}\n\n{}\n",
+            "\n**{}** {}{}\n\n{}\n",
             name_of(block, names),
             timestamp(block.start_ms),
+            if marks.contains(&block.id) {
+                " \u{2605}"
+            } else {
+                ""
+            },
             block.text
         ));
     }
@@ -140,11 +147,12 @@ mod tests {
                 &[],
                 "",
                 &blocks,
-                &names()
+                &names(),
+                &[3]
             ),
             "# Release call\n\nMarch 14, 2026, 3:05 PM\n\
              \n**Dana** [0:04]\n\nThe release is ready.\n\
-             \n**You** [1:01:01]\n\nGood. Ship it.\n"
+             \n**You** [1:01:01] \u{2605}\n\nGood. Ship it.\n"
         );
         assert_eq!(
             markdown(
@@ -153,7 +161,8 @@ mod tests {
                 &["Work".to_string(), "Q3".to_string()],
                 "Ask about dates",
                 &blocks[..1],
-                &names()
+                &names(),
+                &[]
             ),
             "# Call\n\nToday\n\nTags: Work, Q3\n\n## Notes\n\nAsk about dates\n\n## Transcript\n\
              \n**Dana** [0:04]\n\nThe release is ready.\n"

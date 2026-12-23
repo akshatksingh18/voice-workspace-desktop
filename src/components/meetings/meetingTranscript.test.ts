@@ -6,6 +6,7 @@ import {
   duration,
   emptyTranscript,
   fromBlocks,
+  talkTime,
   timestamp,
   transcriptText,
 } from "./meetingTranscript";
@@ -67,6 +68,21 @@ t = applyChange(t, {
 assert.deepEqual(
   t.blocks.map((b) => b.id),
   [1],
+);
+
+// Talk time adds up per speaker, the longest first.
+assert.deepEqual(talkTime([]), []);
+assert.deepEqual(
+  talkTime([
+    block(1, 0, "a"),
+    block(2, 1000, "b"),
+    block(4, 3000, "c"),
+    { ...block(6, 5000, "d"), end_ms: 5000 },
+  ]),
+  [
+    { speakerKey: "others", ms: 2000, percent: 67 },
+    { speakerKey: "you", ms: 1000, percent: 33 },
+  ],
 );
 
 // A saved meeting starts sorted, and its first change applies.

@@ -1,5 +1,6 @@
 use crate::managers::meetings::{Meeting, MeetingPage, MeetingTranscript};
 use crate::managers::notes::NotesStore;
+use crate::managers::transcription_jobs::read_media_file;
 use crate::meeting::blocks::{transcript_text, Block};
 use crate::meeting::export;
 use crate::meeting::runtime::{MeetingManager, MeetingStatus};
@@ -28,6 +29,29 @@ pub async fn start_meeting(
     system_audio: bool,
 ) -> Result<Meeting, String> {
     meetings.start(&title, microphone, system_audio)
+}
+
+/// Transcribes a recording the user picked or dropped as a meeting of its own,
+/// named after the file. Returns once its audio is read.
+#[tauri::command]
+#[specta::specta]
+pub async fn start_meeting_from_file(
+    app: AppHandle,
+    path: String,
+) -> Result<MeetingStatus, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let meetings = app.state::<MeetingManager>();
+        // Reading a long file takes a while; say so at once.
+        if meetings.status().is_some() {
+            return Err("A meeting is already running".to_string());
+        }
+        let path = std::path::PathBuf::from(path);
+        let samples = read_media_file(&path).map_err(message)?;
+        let title = path.file_stem().unwrap_or_default().to_string_lossy();
+        meetings.start_file(&title, samples)
+    })
+    .await
+    .map_err(|e| format!("Reading the recording failed: {e}"))?
 }
 
 /// Whether meetings tell the voices in "Others" apart (with the speaker
@@ -257,6 +281,20 @@ pub async fn join_meeting_block(
         return Err("Stop the meeting before correcting it".to_string());
     }
     notes.join_block(meeting_id, block_id).map_err(message)
+}
+
+/// Marks a block as important, or takes the mark off, in any meeting.
+#[tauri::command]
+#[specta::specta]
+pub async fn mark_meeting_block(
+    notes: Notes<'_>,
+    meeting_id: i64,
+    block_id: u64,
+    marked: bool,
+) -> Result<(), String> {
+    notes
+        .mark_block(meeting_id, block_id, marked)
+        .map_err(message)
 }
 
 /// Replaces a meeting's tags; returns them as saved.

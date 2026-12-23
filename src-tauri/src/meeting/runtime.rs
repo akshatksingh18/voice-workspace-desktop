@@ -7,9 +7,12 @@
 //! With the diarizer model installed, system audio also goes to a live
 //! diarizer, and each final "Others" utterance moves to "Speaker N" once the
 //! diarizer's turns cover it (about ten seconds later).
+//!
+//! A recording opened as a meeting goes the same way: its audio is read in
+//! place of a device, as fast as it is transcribed.
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
@@ -34,6 +37,7 @@ use crate::managers::meetings::{Gap, Meeting};
 use crate::managers::model::ModelManager;
 use crate::managers::notes::NotesStore;
 use crate::managers::transcription::TranscriptionManager;
+use crate::overlay::{show_notice_overlay, OverlayNotice};
 use crate::settings::{get_settings, VadBackend};
 
 /// How often a waiting job checks whether dictation has finished.
@@ -48,6 +52,12 @@ const REOPEN_LIMIT: Duration = Duration::from_secs(10 * 60);
 const SAME_GAP_MS: u64 = 5_000;
 /// How long the worker sleeps between checks when nothing is queued.
 const WORKER_POLL: Duration = Duration::from_millis(500);
+/// Nothing said for this long: the user may have forgotten the meeting.
+const QUIET_LIMIT: Duration = Duration::from_secs(10 * 60);
+/// A recording is read in pieces this long (one second)...
+const FILE_PIECE: usize = TARGET_RATE as usize;
+/// ...while fewer utterances than this wait for the transcriber.
+const FILE_BACKLOG: usize = 4;
 
 /// What changed in the running meeting.
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
@@ -67,6 +77,14 @@ pub enum MeetingUpdateKind {
         source: Source,
         level: f32,
     },
+    /// A block was marked as important, with the shortcut.
+    Marked {
+        block_id: u64,
+    },
+    /// How much of a recording opened as a meeting is transcribed.
+    Progress {
+        done_ms: u64,
+    },
     /// The meeting is closed: stopped, or every source was lost for good.
     Ended {
         meeting: Meeting,
@@ -84,6 +102,18 @@ pub struct MeetingUpdate {
 pub struct MeetingStatus {
     pub meeting: Meeting,
     pub paused: bool,
+    /// For a recording opened as a meeting: its length, and how much of it is
+    /// transcribed.
+    pub file_ms: Option<u64>,
+    pub done_ms: u64,
+}
+
+/// What marking the latest words did.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Marked {
+    Yes,
+    NothingSaid,
+    NoMeeting,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -137,10 +167,53 @@ struct Shared {
     feeding: usize,
 }
 
+impl Shared {
+    /// What the worker can do now, if anything. A recording has nothing to
+    /// catch up with: while it is paused its utterances wait, and once it is
+    /// stopped they are dropped. A live meeting always finishes what was said.
+    fn next(&mut self, recording: bool, paused: bool, stopped: bool) -> Option<Next> {
+        if recording && stopped {
+            self.queue = JobQueue::default();
+        }
+        if recording && paused && !self.queue.is_empty() {
+            return None;
+        }
+        match self.queue.pop() {
+            Some(job) => Some(Next::Job(job)),
+            None if self.feeding == 0 => Some(Next::Done),
+            None => None,
+        }
+    }
+}
+
 type SharedQueue = Arc<(Mutex<Shared>, Condvar)>;
+
+/// Where a source's audio comes from.
+enum Input {
+    Device(Capture, mpsc::Receiver<CaptureEvent>),
+    File(Vec<f32>),
+}
+
+/// When a quiet meeting is worth a reminder: every `QUIET_LIMIT` without a
+/// word, not counting the time it was paused.
+struct Quiet {
+    since: Instant,
+}
+
+impl Quiet {
+    fn due(&mut self, now: Instant, paused: bool) -> bool {
+        let due = !paused && now.duration_since(self.since) >= QUIET_LIMIT;
+        if paused || due {
+            self.since = now;
+        }
+        due
+    }
+}
 
 struct Running {
     meeting: Meeting,
+    file_ms: Option<u64>,
+    done_ms: Arc<AtomicU64>,
     stop: Arc<AtomicBool>,
     paused: Arc<AtomicBool>,
     feeders: Vec<JoinHandle<()>>,
@@ -161,6 +234,8 @@ impl Running {
 pub struct MeetingManager {
     app: AppHandle,
     running: Mutex<Option<Running>>,
+    /// The meeting that was stopped and is not closed yet, or 0.
+    closing: AtomicI64,
 }
 
 impl MeetingManager {
@@ -168,6 +243,7 @@ impl MeetingManager {
         Self {
             app: app.clone(),
             running: Mutex::new(None),
+            closing: AtomicI64::new(0),
         }
     }
 
@@ -178,12 +254,35 @@ impl MeetingManager {
             .map(|running| MeetingStatus {
                 meeting: running.meeting.clone(),
                 paused: running.paused.load(Ordering::Acquire),
+                file_ms: running.file_ms,
+                done_ms: running.done_ms.load(Ordering::Acquire),
             })
     }
 
-    /// Whether meeting `id` is still being recorded.
+    /// Marks what was said last in the running meeting.
+    pub fn mark_latest(&self) -> Result<Marked, String> {
+        let Some(status) = self.status() else {
+            return Ok(Marked::NoMeeting);
+        };
+        let id = status.meeting.id;
+        let marked = self
+            .app
+            .state::<Arc<NotesStore>>()
+            .mark_latest_block(id)
+            .map_err(|e| format!("{e:#}"))?;
+        Ok(match marked {
+            Some(block_id) => {
+                emit(&self.app, id, MeetingUpdateKind::Marked { block_id });
+                Marked::Yes
+            }
+            None => Marked::NothingSaid,
+        })
+    }
+
+    /// Whether meeting `id` is still being recorded, or closing.
     pub fn is_recording(&self, id: i64) -> bool {
         self.status().is_some_and(|status| status.meeting.id == id)
+            || self.closing.load(Ordering::Acquire) == id
     }
 
     pub fn start(
@@ -193,17 +292,47 @@ impl MeetingManager {
         system_audio: bool,
     ) -> Result<Meeting, String> {
         let mut running = lock(&self.running);
-        if let Some(previous) = running.take() {
-            if !previous.worker.is_finished() {
-                *running = Some(previous);
-                return Err("A meeting is already running".to_string());
-            }
-            // Every source of the last meeting failed and it closed itself.
-            previous.finish();
-        }
+        self.close_previous(&mut running)?;
         if !microphone && !system_audio {
             return Err("Choose the microphone, system audio or both".to_string());
         }
+        // Open the devices first, so a missing one fails before a meeting is
+        // recorded. A capture stops when it is dropped.
+        let settings = get_settings(&self.app);
+        let mut inputs = Vec::new();
+        for (wanted, source) in [(microphone, Source::Mic), (system_audio, Source::System)] {
+            if wanted {
+                let (sender, receiver) = mpsc::channel();
+                // The microphones ranked in Settings, as dictation uses them.
+                let microphones = settings.wanted_microphones();
+                let capture = open_capture(source, microphones, sender)?;
+                inputs.push((source, Input::Device(capture, receiver)));
+            }
+        }
+        self.launch(&mut running, title, inputs, None)
+    }
+
+    /// Transcribes a recording (16 kHz mono) as a meeting of its own.
+    pub fn start_file(&self, title: &str, samples: Vec<f32>) -> Result<MeetingStatus, String> {
+        {
+            let mut running = lock(&self.running);
+            self.close_previous(&mut running)?;
+            let length = samples.len() as u64 * 1000 / u64::from(TARGET_RATE);
+            let inputs = vec![(Source::System, Input::File(samples))];
+            self.launch(&mut running, title, inputs, Some(length))?;
+        }
+        self.status()
+            .ok_or_else(|| "The recording could not be read".to_string())
+    }
+
+    /// Records the meeting and starts its threads.
+    fn launch(
+        &self,
+        running: &mut Option<Running>,
+        title: &str,
+        inputs: Vec<(Source, Input)>,
+        file_ms: Option<u64>,
+    ) -> Result<Meeting, String> {
         let settings = get_settings(&self.app);
         let model = settings.selected_model.clone();
         if model.is_empty() {
@@ -216,18 +345,7 @@ impl MeetingManager {
             .clone();
         let notes = self.app.state::<Arc<NotesStore>>().inner().clone();
 
-        // Open the devices first, so a missing one fails before a meeting is
-        // recorded. A capture stops when it is dropped.
-        let mut captures = Vec::new();
-        for (wanted, source) in [(microphone, Source::Mic), (system_audio, Source::System)] {
-            if wanted {
-                let (sender, receiver) = mpsc::channel();
-                // The microphones ranked in Settings, as dictation uses them.
-                let microphones = settings.wanted_microphones();
-                captures.push((source, open_capture(source, microphones, sender)?, receiver));
-            }
-        }
-        let sources: Vec<Source> = captures.iter().map(|(source, _, _)| *source).collect();
+        let sources: Vec<Source> = inputs.iter().map(|(source, _)| *source).collect();
         let meeting = notes
             .start_meeting(title, &sources, &model)
             .map_err(|e| format!("{e:#}"))?;
@@ -239,11 +357,12 @@ impl MeetingManager {
 
         let stop = Arc::new(AtomicBool::new(false));
         let paused = Arc::new(AtomicBool::new(false));
+        let done_ms = Arc::new(AtomicU64::new(0));
         let gaps = Arc::new(Mutex::new(Vec::new()));
         let shared: SharedQueue = Arc::new((
             Mutex::new(Shared {
                 queue: JobQueue::default(),
-                feeding: captures.len(),
+                feeding: inputs.len(),
             }),
             Condvar::new(),
         ));
@@ -255,9 +374,9 @@ impl MeetingManager {
             .map(|dir| diarize::model_path(&dir))
             .filter(|path| speaker_model::installed(path))
             .map(diarize::start_live);
-        let feeders = captures
+        let feeders = inputs
             .into_iter()
-            .map(|(source, capture, receiver)| {
+            .map(|(source, input)| {
                 let diarizer = match (source, &live) {
                     (Source::System, Some(live)) => Some(live.audio.clone()),
                     _ => None,
@@ -275,7 +394,7 @@ impl MeetingManager {
                 };
                 thread::Builder::new()
                     .name(format!("meeting-feed-{source:?}"))
-                    .spawn(move || feed.run(capture, receiver))
+                    .spawn(move || feed.run(input))
                     .expect("failed to start a meeting capture thread")
             })
             .collect();
@@ -295,6 +414,10 @@ impl MeetingManager {
                 notes,
                 heard,
                 diarizer,
+                stop: stop.clone(),
+                paused: paused.clone(),
+                file_ms,
+                done_ms: done_ms.clone(),
             };
             thread::Builder::new()
                 .name("meeting-transcriber".into())
@@ -303,6 +426,8 @@ impl MeetingManager {
         };
         *running = Some(Running {
             meeting: meeting.clone(),
+            file_ms,
+            done_ms,
             stop,
             paused,
             feeders,
@@ -329,12 +454,36 @@ impl MeetingManager {
     /// Stops the meeting and returns it closed, once its queued speech is
     /// transcribed. Blocks; call it off the event loop.
     pub fn stop(&self) -> Result<Meeting, String> {
-        let running = lock(&self.running)
-            .take()
-            .ok_or_else(|| "No meeting is running".to_string())?;
-        running
-            .finish()
+        let running = {
+            let mut running = lock(&self.running);
+            let running = running
+                .take()
+                .ok_or_else(|| "No meeting is running".to_string())?;
+            self.closing.store(running.meeting.id, Ordering::Release);
+            running
+        };
+        let closed = running.finish();
+        self.closing.store(0, Ordering::Release);
+        closed
             .ok_or_else(|| "The meeting could not be closed; it is closed on the next start".into())
+    }
+
+    /// Makes room for a new meeting: one still running or closing refuses it;
+    /// one that closed itself because every source was lost is cleared away.
+    fn close_previous(&self, running: &mut Option<Running>) -> Result<(), String> {
+        if self.closing.load(Ordering::Acquire) != 0 {
+            return Err("The last meeting is still being finished; try again shortly".to_string());
+        }
+        if running
+            .as_ref()
+            .is_some_and(|previous| !previous.worker.is_finished())
+        {
+            return Err("A meeting is already running".to_string());
+        }
+        if let Some(previous) = running.take() {
+            previous.finish();
+        }
+        Ok(())
     }
 }
 
@@ -353,15 +502,20 @@ struct Feed {
 }
 
 impl Feed {
-    fn run(self, capture: Capture, events: mpsc::Receiver<CaptureEvent>) {
-        let mut open = Some((capture, events));
+    fn run(self, input: Input) {
         match create_detector(VadBackend::Silero, &self.app) {
             Ok(mut detector) => {
                 let mut segmenter = Segmenter::new(detector.frame_samples());
+                let mut is_voice = |frame: &[f32]| detector.is_voice(frame).unwrap_or(false);
+                let mut open = match input {
+                    Input::Device(capture, events) => Some((capture, events)),
+                    Input::File(samples) => {
+                        self.read(&samples, &mut segmenter, &mut is_voice);
+                        None
+                    }
+                };
                 while let Some((capture, events)) = open.take() {
-                    let ended = self.listen(&events, &mut segmenter, |frame| {
-                        detector.is_voice(frame).unwrap_or(false)
-                    });
+                    let ended = self.listen(&events, &mut segmenter, &mut is_voice);
                     // Closed before it is opened again.
                     drop(capture);
                     if let Err(reason) = ended {
@@ -377,6 +531,33 @@ impl Feed {
         let (shared, wake) = &*self.shared;
         lock(shared).feeding -= 1;
         wake.notify_all();
+    }
+
+    /// Reads a recording to its end, or until the meeting stops. Only finished
+    /// utterances are worth transcribing: nobody waits for a sentence to end.
+    fn read(
+        &self,
+        samples: &[f32],
+        segmenter: &mut Segmenter,
+        mut is_voice: impl FnMut(&[f32]) -> bool,
+    ) {
+        for piece in samples.chunks(FILE_PIECE) {
+            while !self.stop.load(Ordering::Acquire)
+                && (self.paused.load(Ordering::Acquire)
+                    || lock(&self.shared.0).queue.len() >= FILE_BACKLOG)
+            {
+                thread::sleep(CAPTURE_POLL);
+            }
+            if self.stop.load(Ordering::Acquire) {
+                return;
+            }
+            if let Some(diarizer) = &self.diarizer {
+                let _ = diarizer.send(piece.to_vec());
+            }
+            let mut utterances = segmenter.push(piece, &mut is_voice);
+            utterances.retain(|utterance| utterance.is_final);
+            self.queue(utterances);
+        }
     }
 
     /// Reads the capture until the meeting stops; `Err` is why the device was
@@ -558,6 +739,11 @@ struct Work {
     /// What the live diarizer has heard, and its thread.
     heard: Option<Arc<Mutex<Heard>>>,
     diarizer: Option<JoinHandle<()>>,
+    stop: Arc<AtomicBool>,
+    paused: Arc<AtomicBool>,
+    /// The length of a recording opened as a meeting, and how much is done.
+    file_ms: Option<u64>,
+    done_ms: Arc<AtomicU64>,
 }
 
 /// What the worker does next.
@@ -574,10 +760,14 @@ impl Work {
         let engine = Engine(self.transcription.clone());
         let mut blocks = BlockEngine::new();
         let mut waiting = Waiting::default();
+        let mut quiet = Quiet {
+            since: Instant::now(),
+        };
         loop {
             let job = match self.next_job() {
                 Next::Job(job) => job,
                 Next::Idle => {
+                    self.remind(&mut quiet);
                     self.label(&mut waiting, &mut blocks);
                     continue;
                 }
@@ -608,6 +798,16 @@ impl Work {
                 emit(&self.app, self.meeting_id, MeetingUpdateKind::Gap { gap });
             }
             self.label(&mut waiting, &mut blocks);
+            quiet.since = Instant::now();
+            if self.file_ms.is_some() {
+                self.done_ms.fetch_max(end_ms, Ordering::AcqRel);
+                let done_ms = self.done_ms.load(Ordering::Acquire);
+                emit(
+                    &self.app,
+                    self.meeting_id,
+                    MeetingUpdateKind::Progress { done_ms },
+                );
+            }
         }
         // The diarizer flushes once system capture has ended; its last turns
         // label what is left before the blocks close.
@@ -620,7 +820,15 @@ impl Work {
         self.transcription.maybe_unload_immediately("meeting");
 
         let gaps = lock(&self.gaps).clone();
-        match self.notes.end_meeting(self.meeting_id, &gaps) {
+        // A recording stopped early is as long as what was transcribed.
+        let length = self.file_ms.map(|length| {
+            if self.stop.load(Ordering::Acquire) {
+                self.done_ms.load(Ordering::Acquire)
+            } else {
+                length
+            }
+        });
+        match self.notes.end_meeting(self.meeting_id, &gaps, length) {
             Ok(meeting) => {
                 info!("Meeting {} ended", meeting.id);
                 emit(
@@ -639,25 +847,36 @@ impl Work {
         }
     }
 
+    /// Says that the meeting still runs, once nothing was said for a while. It
+    /// never stops the meeting, and a dictation keeps the overlay.
+    fn remind(&self, quiet: &mut Quiet) {
+        if self.file_ms.is_some() || crate::tray::dictation_in_progress(&self.app) {
+            return;
+        }
+        if quiet.due(Instant::now(), self.paused.load(Ordering::Acquire)) {
+            show_notice_overlay(&self.app, OverlayNotice::MeetingQuiet);
+        }
+    }
+
     /// The next utterance; `Idle` when none came within the poll.
     fn next_job(&self) -> Next {
         let (shared, wake) = &*self.shared;
         let mut shared = lock(shared);
-        if let Some(job) = shared.queue.pop() {
-            return Next::Job(job);
-        }
-        if shared.feeding == 0 {
-            return Next::Done;
+        let next = |shared: &mut Shared| {
+            shared.next(
+                self.file_ms.is_some(),
+                self.paused.load(Ordering::Acquire),
+                self.stop.load(Ordering::Acquire),
+            )
+        };
+        if let Some(next) = next(&mut shared) {
+            return next;
         }
         shared = wake
             .wait_timeout(shared, WORKER_POLL)
             .map(|(guard, _)| guard)
             .unwrap_or_else(|poisoned| poisoned.into_inner().0);
-        match shared.queue.pop() {
-            Some(job) => Next::Job(job),
-            None if shared.feeding == 0 => Next::Done,
-            None => Next::Idle,
-        }
+        next(&mut shared).unwrap_or(Next::Idle)
     }
 
     /// Moves the utterances the diarizer has covered to their speakers.
@@ -695,6 +914,53 @@ impl Work {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_quiet_meeting_is_worth_a_reminder_every_ten_minutes() {
+        let start = Instant::now();
+        let minutes = |minutes: u64| start + Duration::from_secs(minutes * 60);
+        let mut quiet = Quiet { since: start };
+        assert!(!quiet.due(minutes(9), false));
+        assert!(quiet.due(minutes(10), false));
+        assert!(!quiet.due(minutes(15), false));
+        assert!(quiet.due(minutes(20), false));
+        // Paused time does not count.
+        assert!(!quiet.due(minutes(40), true));
+        assert!(!quiet.due(minutes(49), false));
+        assert!(quiet.due(minutes(50), false));
+    }
+
+    #[test]
+    fn a_paused_recording_waits_and_a_stopped_one_drops_what_is_left() {
+        let said = |id| Job {
+            source: Source::System,
+            audio: UtteranceAudio {
+                id,
+                start_ms: 0,
+                end_ms: 1_000,
+                samples: Vec::new(),
+                is_final: true,
+            },
+        };
+        let mut shared = Shared {
+            queue: JobQueue::default(),
+            feeding: 1,
+        };
+        shared.queue.push(said(1));
+        shared.queue.push(said(2));
+        assert!(shared.next(true, true, false).is_none());
+        assert!(matches!(
+            shared.next(true, false, false),
+            Some(Next::Job(_))
+        ));
+        shared.feeding = 0;
+        assert!(shared.next(true, true, false).is_none());
+        assert!(matches!(shared.next(true, true, true), Some(Next::Done)));
+        // A live meeting finishes what was said, paused or stopped.
+        shared.queue.push(said(3));
+        assert!(matches!(shared.next(false, true, true), Some(Next::Job(_))));
+        assert!(matches!(shared.next(false, true, true), Some(Next::Done)));
+    }
 
     #[test]
     fn a_lost_device_is_one_gap_that_grows_until_it_is_back() {

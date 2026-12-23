@@ -1,7 +1,7 @@
 /**
  * A meeting's blocks and gaps in time order. Click a block to select it for
  * Copy; click a speaker's name to rename that speaker in this meeting; the
- * pencil corrects a finished meeting's block, gives it to another speaker,
+ * star marks a block; the pencil corrects a finished meeting's block, gives it to another speaker,
  * splits it, joins it to the one above or deletes it.
  */
 import React, {
@@ -11,7 +11,7 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { ArrowUpToLine, Pencil, Scissors, Trash2 } from "lucide-react";
+import { ArrowUpToLine, Pencil, Scissors, Star, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { commands, type Block, type Gap } from "@/bindings";
@@ -274,6 +274,10 @@ interface TranscriptViewProps {
   gaps: Gap[];
   names: Names;
   onNames: (names: Names) => void;
+  /** Ids of the blocks marked as important, and whether to show only those. */
+  marks: number[];
+  onMark: (blockId: number, marked: boolean) => void;
+  onlyMarked?: boolean;
   selected: number | null;
   onSelect: (id: number | null) => void;
   /** For a finished meeting: what its blocks can be changed to. */
@@ -292,6 +296,9 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
   gaps,
   names,
   onNames,
+  marks,
+  onMark,
+  onlyMarked = false,
   selected,
   onSelect,
   actions,
@@ -310,7 +317,12 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
       (block): Row => ({ kind: "block", at: block.start_ms, block }),
     ),
     ...gaps.map((gap): Row => ({ kind: "gap", at: gap.start_ms, gap })),
-  ].sort((a, b) => a.at - b.at);
+  ]
+    .filter(
+      (row) =>
+        !onlyMarked || (row.kind === "block" && marks.includes(row.block.id)),
+    )
+    .sort((a, b) => a.at - b.at);
 
   useLayoutEffect(() => {
     const scroll = scrollRef.current;
@@ -388,17 +400,38 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
                     <span className="text-xs tabular-nums text-ink-3">
                       {timestamp(row.block.start_ms)}
                     </span>
-                    {actions && correcting !== row.block.id && (
+                    {row.block.is_final && correcting !== row.block.id && (
                       <span
-                        className="ms-auto self-start"
+                        className="ms-auto flex self-start"
                         onClick={(event) => event.stopPropagation()}
                       >
                         <IconButton
-                          label={t("meetings.correct")}
-                          onClick={() => setCorrecting(row.block.id)}
+                          label={t("meetings.mark")}
+                          pressed={marks.includes(row.block.id)}
+                          onClick={() =>
+                            onMark(row.block.id, !marks.includes(row.block.id))
+                          }
                         >
-                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                          <Star
+                            className={`h-3.5 w-3.5 ${
+                              marks.includes(row.block.id)
+                                ? "fill-current text-logo-primary"
+                                : ""
+                            }`}
+                            aria-hidden="true"
+                          />
                         </IconButton>
+                        {actions && (
+                          <IconButton
+                            label={t("meetings.correct")}
+                            onClick={() => setCorrecting(row.block.id)}
+                          >
+                            <Pencil
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
+                          </IconButton>
+                        )}
                       </span>
                     )}
                   </div>

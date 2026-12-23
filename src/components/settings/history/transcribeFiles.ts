@@ -73,17 +73,30 @@ export const transcribeFiles = async (paths: string[]): Promise<number> => {
   return added;
 };
 
+const mediaFilters = () => [
+  {
+    name: i18n.t("settings.history.mediaFiles"),
+    extensions: MEDIA_EXTENSIONS,
+  },
+];
+
+// Asks for one file. Resolves to null if none was picked, or a very long one
+// was turned down.
+export const pickMediaFile = async (): Promise<string | null> => {
+  const path = await open({
+    multiple: false,
+    directory: false,
+    filters: mediaFilters(),
+  });
+  return path && (await wanted(path)) ? path : null;
+};
+
 // Asks for files to transcribe. Resolves to false if nothing was picked.
 export const pickAndTranscribeFiles = async (): Promise<boolean> => {
   const selected = await open({
     multiple: true,
     directory: false,
-    filters: [
-      {
-        name: i18n.t("settings.history.mediaFiles"),
-        extensions: MEDIA_EXTENSIONS,
-      },
-    ],
+    filters: mediaFilters(),
   });
   if (!selected) return false;
   await transcribeFiles(Array.isArray(selected) ? selected : [selected]);

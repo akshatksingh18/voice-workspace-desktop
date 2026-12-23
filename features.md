@@ -759,6 +759,23 @@ sentence lacked its final period, which the final-period rule above addresses.
   - _Time on the small overlay:_ it shows how long it has recorded after 30 seconds.
   - _Days in History:_ entries are under Today, Yesterday or the date, and each shows its time (the
     full date on hover).
+- **Recordings as meetings, marks, and settings that move (since v0.21.0, not live-tested):**
+  - _Open a recording_ (Meetings, start card): an audio or video file becomes a meeting with times
+    and speakers. It is read as fast as it is transcribed, can be paused or stopped (after the
+    sentence in progress), and is dated to when it was opened. The file is not changed or copied. The same file types as History, so no
+    Opus; the voices are all "Others", or Speaker 1–4 with the speaker model.
+  - _Marks:_ the star on a block, during a meeting or after. **Marked only** shows and copies just
+    those, and the Markdown export has a ★ after the time. _Mark This Moment_ (default Alt+Shift+M,
+    General) stars what was last said, from any app. They are a table of their own
+    (`meeting_marks`).
+  - _Talk time_ under a finished meeting with two or more speakers: each one's share and minutes,
+    added up from the blocks.
+  - _Quiet meeting:_ after ten minutes without a word the overlay says the meeting is still on,
+    and again every ten minutes. It never stops the meeting.
+  - _Settings File_ (Advanced → App; `commands/settings_file.rs`): saves settings, shortcuts,
+    Styles, saved edits and the Dictionary as JSON and loads them on another computer. Lists only
+    gain entries. Not in the file: microphones, models, online keys and scripts, and how long things
+    are kept, since a shorter time would delete what is there.
 
 ## Meetings
 

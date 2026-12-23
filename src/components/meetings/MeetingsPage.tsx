@@ -33,9 +33,7 @@ export const MeetingsPage: React.FC = () => {
     <div className="max-w-3xl w-full mx-auto flex-1 min-h-0 flex flex-col">
       {view.name === "home" && (
         <MeetingHome
-          onStarted={(meeting) =>
-            setView({ name: "live", status: { meeting, paused: false } })
-          }
+          onStarted={(status) => setView({ name: "live", status })}
           onOpen={(id, search) => setView({ name: "past", id, search })}
         />
       )}

@@ -44,6 +44,7 @@ const installBackend = () => {
       ],
       names: { others: "Sam" },
       tags: ["Work"],
+      marks: [],
     },
     {
       meeting: {
@@ -58,12 +59,18 @@ const installBackend = () => {
       blocks: [],
       names: {},
       tags: [],
+      marks: [],
     },
   ];
   const backend = {
     meetings,
     notes: [] as any[],
-    running: null as null | { meeting: any; paused: boolean },
+    running: null as null | {
+      meeting: any;
+      paused: boolean;
+      file_ms: number | null;
+      done_ms: number;
+    },
     copied: null as string | null,
     calls: [] as string[],
     speakerModel: {
@@ -72,6 +79,7 @@ const installBackend = () => {
       download_bytes: 139_321_394,
     },
     speakerDownloads: 0,
+    refuseFile: true,
     finishDownload: null as null | (() => void),
   };
   w.backend = backend;
@@ -165,9 +173,40 @@ const installBackend = () => {
         model: "test",
         gaps: [],
       };
-      meetings.push({ meeting, blocks: [], names: {}, tags: [] });
-      backend.running = { meeting, paused: false };
+      meetings.push({ meeting, blocks: [], names: {}, tags: [], marks: [] });
+      backend.running = { meeting, paused: false, file_ms: null, done_ms: 0 };
       return { ...meeting };
+    },
+    "plugin:dialog|open": () => "C:\\Recordings\\Interview.m4a",
+    audio_file_seconds: () => 600,
+    start_meeting_from_file: ({ path }) => {
+      if (backend.refuseFile) throw "The file has no audio";
+      const meeting = {
+        id: meetings.length + 1,
+        title: path
+          .split("\\")
+          .pop()!
+          .replace(/\.\w+$/, ""),
+        started_at: Date.now(),
+        ended_at: null,
+        sources: ["system"],
+        model: "test",
+        gaps: [],
+      };
+      meetings.push({ meeting, blocks: [], names: {}, tags: [], marks: [] });
+      backend.running = {
+        meeting,
+        paused: false,
+        file_ms: 600_000,
+        done_ms: 0,
+      };
+      return { ...backend.running };
+    },
+    mark_meeting_block: ({ meetingId, blockId, marked }) => {
+      const found = find(meetingId);
+      found.marks = found.marks.filter((id: number) => id !== blockId);
+      if (marked) found.marks.push(blockId);
+      return null;
     },
     pause_meeting: ({ paused }) => {
       backend.running!.paused = paused;
@@ -715,6 +754,89 @@ test.describe("Meetings page", () => {
     // Nothing is above the first block.
     await button("Correct this text").first().click();
     await expect(button("Join with the block above")).toBeDisabled();
+  });
+
+  test("opens a recording as a meeting", async ({ page }) => {
+    const open = page.getByRole("button", { name: "Open a recording" });
+    await open.click();
+    await expect(
+      page.getByText(
+        "The recording could not be opened: The file has no audio",
+      ),
+    ).toBeVisible();
+    await page.evaluate(() => {
+      (window as any).backend.refuseFile = false;
+    });
+    await open.click();
+
+    await expect(page.getByLabel("Meeting title")).toHaveValue("Interview");
+    await expect(
+      page.getByText("Text appears as the recording is transcribed."),
+    ).toBeVisible();
+    await expect(page.getByRole("meter")).toHaveCount(0);
+    await upsert(page, 1, [1, "system", "Tell me about yourself.", 2_000]);
+    await update(page, { kind: "progress", done_ms: 150_000 });
+    await expect(page.getByText("2:30 of 10:00")).toBeVisible();
+    await expect(page.getByRole("progressbar")).toHaveAttribute(
+      "aria-valuenow",
+      "25",
+    );
+    // The shortcut marks what was said last.
+    const star = page.getByRole("button", {
+      name: "Mark as important",
+      exact: true,
+    });
+    await expect(star).toHaveAttribute("aria-pressed", "false");
+    await update(page, { kind: "marked", block_id: 1 });
+    await expect(star).toHaveAttribute("aria-pressed", "true");
+    await shot(page, "recording-as-meeting");
+
+    // It ends by itself.
+    await page.evaluate(() => {
+      const w = window as any;
+      const { meeting } = w.backend.running;
+      meeting.ended_at = meeting.started_at + 600_000;
+      w.meetingUpdate({ kind: "ended", meeting });
+      w.backend.running = null;
+    });
+    await expect(
+      page.getByRole("button", { name: "All meetings" }),
+    ).toBeVisible();
+    await expect(page.getByText(/· 10:00$/)).toBeVisible();
+  });
+
+  test("marks blocks, shows only those, and adds up who talked", async ({
+    page,
+  }) => {
+    await page.getByRole("button", { name: /^Design review/ }).click();
+    await expect(
+      page.getByText("Talk time: You 50% (0:02) · Sam 50% (0:02)"),
+    ).toBeVisible();
+    const first = page.getByText("Shall we start with the header?");
+    const second = page.getByText("Yes, the colours look off.");
+    const stars = page.getByRole("button", {
+      name: "Mark as important",
+      exact: true,
+    });
+    await expect(page.getByText("Marked only", { exact: false })).toHaveCount(
+      0,
+    );
+    await stars.nth(1).click();
+    expect((await backend(page)).meetings[0].marks).toEqual([2]);
+    await page.getByRole("button", { name: "Marked only (1)" }).click();
+    await expect(second).toBeVisible();
+    await expect(first).toHaveCount(0);
+    await expect(page.getByText("s missing", { exact: false })).toHaveCount(0);
+    await shot(page, "marked-only");
+    // Copy all copies what is shown.
+    await page.getByRole("button", { name: "Copy all" }).click();
+    expect((await backend(page)).copied).toBe(
+      "Sam [1:02]: Yes, the colours look off.",
+    );
+    // With the last mark gone, everything is back.
+    await stars.click();
+    await expect(first).toBeVisible();
+    await expect(second).toBeVisible();
   });
 
   test("tags meetings and filters by a tag", async ({ page }) => {

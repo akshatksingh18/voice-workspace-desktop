@@ -1661,6 +1661,41 @@ impl ShortcutAction for AddSnippetAction {
     }
 }
 
+/// "Mark This Moment" shortcut: stars what was just said in the running
+/// meeting.
+pub const MARK_BINDING: &str = "mark_moment";
+
+struct MarkMomentAction;
+
+impl ShortcutAction for MarkMomentAction {
+    fn start(&self, app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {
+        let app = app.clone();
+        // The database and the notice stay off the shortcut thread.
+        if let Err(e) = std::thread::Builder::new()
+            .name("mark-moment".into())
+            .spawn(move || {
+                use crate::meeting::runtime::{Marked, MeetingManager};
+                let marked = app.state::<MeetingManager>().mark_latest();
+                if let Err(e) = &marked {
+                    error!("Failed to mark the moment: {e}");
+                }
+                // A dictation keeps the overlay.
+                if !crate::tray::dictation_in_progress(&app) {
+                    let notice = match marked {
+                        Ok(Marked::Yes) => OverlayNotice::MomentMarked,
+                        _ => OverlayNotice::NothingToMark,
+                    };
+                    utils::show_notice_overlay(&app, notice);
+                }
+            })
+        {
+            error!("Failed to start the mark-moment thread: {:?}", e);
+        }
+    }
+
+    fn stop(&self, _app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {}
+}
+
 /// "Fix Highlighted Text" shortcut: the voice edit's model and preview, with
 /// nothing to say.
 pub const FIX_TEXT_BINDING: &str = "fix_text";
@@ -1845,6 +1880,10 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
     map.insert(
         FIX_TEXT_BINDING.to_string(),
         Arc::new(FixTextAction) as Arc<dyn ShortcutAction>,
+    );
+    map.insert(
+        MARK_BINDING.to_string(),
+        Arc::new(MarkMomentAction) as Arc<dyn ShortcutAction>,
     );
     map.insert(
         "test".to_string(),

@@ -153,7 +153,7 @@ pub fn unregister_shortcut(app: &AppHandle, binding: ShortcutBinding) -> Result<
 
 #[derive(Serialize, Type)]
 pub struct BindingResponse {
-    success: bool,
+    pub(crate) success: bool,
     binding: Option<ShortcutBinding>,
     error: Option<String>,
 }

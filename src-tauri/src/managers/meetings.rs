@@ -87,6 +87,13 @@ pub const TAGS_TABLE: &str = "CREATE TABLE IF NOT EXISTS meeting_tags (
     tags TEXT NOT NULL
 );";
 
+/// The blocks marked as important. Not a migration, as above.
+pub const MARKS_TABLE: &str = "CREATE TABLE IF NOT EXISTS meeting_marks (
+    meeting_id INTEGER NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
+    block_id INTEGER NOT NULL,
+    PRIMARY KEY (meeting_id, block_id)
+);";
+
 const MAX_LIST: u32 = 200;
 const NAME_CHARS: usize = 60;
 const TITLE_CHARS: usize = 200;
@@ -125,6 +132,8 @@ pub struct MeetingTranscript {
     /// Only the speakers the user named; others use their default names.
     pub names: HashMap<String, String>,
     pub tags: Vec<String>,
+    /// The blocks marked as important.
+    pub marks: Vec<u64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
@@ -194,15 +203,49 @@ impl NotesStore {
                 "DELETE FROM meeting_blocks WHERE meeting_id = ?1 AND block_id = ?2",
                 params![meeting_id, block_id as i64],
             )?;
-            Ok(())
+            set_mark(conn, meeting_id, block_id as i64, false)
         })
     }
 
-    pub fn end_meeting(&self, id: i64, gaps: &[Gap]) -> Result<Meeting> {
+    /// Marks a block as important, or takes the mark off.
+    pub fn mark_block(&self, meeting_id: i64, block_id: u64, marked: bool) -> Result<()> {
+        self.with(|conn| {
+            get_block(conn, meeting_id, block_id)?;
+            set_mark(conn, meeting_id, block_id as i64, marked)
+        })
+    }
+
+    /// Marks what was said last; `None` when nothing was said yet.
+    pub fn mark_latest_block(&self, meeting_id: i64) -> Result<Option<u64>> {
+        self.with(|conn| {
+            let latest: Option<i64> = conn
+                .query_row(
+                    "SELECT block_id FROM meeting_blocks WHERE meeting_id = ?1 AND text <> ''
+                     ORDER BY end_ms DESC, block_id DESC LIMIT 1",
+                    [meeting_id],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            if let Some(id) = latest {
+                set_mark(conn, meeting_id, id, true)?;
+            }
+            Ok(latest.map(|id| id as u64))
+        })
+    }
+
+    /// Closes a meeting: now, or `length_ms` after its start for a recording
+    /// opened as one.
+    pub fn end_meeting(&self, id: i64, gaps: &[Gap], length_ms: Option<u64>) -> Result<Meeting> {
         self.with(|conn| {
             let changed = conn.execute(
-                "UPDATE meetings SET ended_at = ?2, gaps = ?3 WHERE id = ?1",
-                params![id, now_ms(), serde_json::to_string(gaps)?],
+                "UPDATE meetings SET ended_at = COALESCE(started_at + ?4, ?2), gaps = ?3
+                 WHERE id = ?1",
+                params![
+                    id,
+                    now_ms(),
+                    serde_json::to_string(gaps)?,
+                    length_ms.map(|ms| ms as i64)
+                ],
             )?;
             if changed == 0 {
                 return Err(not_found(id));
@@ -394,6 +437,12 @@ impl NotesStore {
                 "DELETE FROM meeting_blocks WHERE meeting_id = ?1 AND block_id = ?2",
                 params![meeting_id, block_id as i64],
             )?;
+            // A mark on either half stays.
+            tx.execute(
+                "UPDATE OR REPLACE meeting_marks SET block_id = ?3
+                 WHERE meeting_id = ?1 AND block_id = ?2",
+                params![meeting_id, block_id as i64, above],
+            )?;
             tx.commit()?;
             Ok(joined)
         })
@@ -453,6 +502,7 @@ impl NotesStore {
             &own_notes,
             &transcript.blocks,
             &transcript.names,
+            &transcript.marks,
         ))
     }
 
@@ -506,11 +556,18 @@ impl NotesStore {
                     |row| row.get(0),
                 )
                 .optional()?;
+            let marks = conn
+                .prepare(
+                    "SELECT block_id FROM meeting_marks WHERE meeting_id = ?1 ORDER BY block_id",
+                )?
+                .query_map([id], |row| row.get::<_, i64>(0).map(|id| id as u64))?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
             Ok(MeetingTranscript {
                 meeting,
                 blocks,
                 names,
                 tags: split_tags(&tags.unwrap_or_default()),
+                marks,
             })
         })
     }
@@ -643,6 +700,16 @@ fn closest_meetings(
     let has_more = meetings.len() > limit as usize;
     meetings.truncate(limit as usize);
     Ok(MeetingPage { meetings, has_more })
+}
+
+fn set_mark(conn: &Connection, meeting_id: i64, block_id: i64, marked: bool) -> Result<()> {
+    let sql = if marked {
+        "INSERT OR IGNORE INTO meeting_marks (meeting_id, block_id) VALUES (?1, ?2)"
+    } else {
+        "DELETE FROM meeting_marks WHERE meeting_id = ?1 AND block_id = ?2"
+    };
+    conn.execute(sql, params![meeting_id, block_id])?;
+    Ok(())
 }
 
 fn get_meeting(conn: &Connection, id: i64) -> Result<Meeting> {
@@ -913,7 +980,7 @@ mod tests {
         store
             .save_block(done.id, &block(1, Source::Mic, "you", "Hello", 0))
             .unwrap();
-        store.end_meeting(done.id, &[]).unwrap();
+        store.end_meeting(done.id, &[], None).unwrap();
         let running = store.start_meeting("Running", &[Source::Mic], "").unwrap();
         let now = now_ms() + 100 * day;
         assert_eq!(
@@ -1040,7 +1107,7 @@ mod tests {
             store
                 .create_meeting_note(meeting.id, title, "Ask about it", &[])
                 .unwrap();
-            store.end_meeting(meeting.id, &[]).unwrap();
+            store.end_meeting(meeting.id, &[], None).unwrap();
         }
         store.start_meeting("Running", &[Source::Mic], "").unwrap();
         // Again replaces the copies instead of adding more.
@@ -1106,6 +1173,51 @@ mod tests {
     }
 
     #[test]
+    fn marks_follow_their_words() {
+        let store = store();
+        let meeting = store.start_meeting("Call", &[Source::System], "").unwrap();
+        assert_eq!(store.mark_latest_block(meeting.id).unwrap(), None);
+        for (id, text, start_ms) in [(1, "One.", 0), (2, "Two.", 5_000), (3, "Three.", 9_000)] {
+            store
+                .save_block(
+                    meeting.id,
+                    &block(id, Source::System, "others", text, start_ms),
+                )
+                .unwrap();
+        }
+        let marks = || store.meeting_transcript(meeting.id).unwrap().marks;
+        assert_eq!(store.mark_latest_block(meeting.id).unwrap(), Some(3));
+        store.mark_block(meeting.id, 1, true).unwrap();
+        store.mark_block(meeting.id, 1, true).unwrap();
+        assert_eq!(marks(), [1, 3]);
+        assert!(store.mark_block(meeting.id, 9, true).is_err());
+        // Joined to the one above, the mark goes there; deleted, it is gone.
+        store.join_block(meeting.id, 3).unwrap();
+        assert_eq!(marks(), [1, 2]);
+        store.join_block(meeting.id, 2).unwrap();
+        assert_eq!(marks(), [1]);
+        let transcript = store.meeting_transcript(meeting.id).unwrap();
+        let text = store.meeting_markdown(&transcript).unwrap();
+        assert!(text.contains("**Others** [0:00] \u{2605}\n"), "{text}");
+        store.mark_block(meeting.id, 1, false).unwrap();
+        assert!(marks().is_empty());
+        store.mark_block(meeting.id, 1, true).unwrap();
+        store.remove_block(meeting.id, 1).unwrap();
+        assert!(marks().is_empty());
+        store.delete_meeting(meeting.id).unwrap();
+    }
+
+    #[test]
+    fn a_recording_opened_as_a_meeting_is_as_long_as_the_recording() {
+        let store = store();
+        let meeting = store
+            .start_meeting("Interview", &[Source::System], "")
+            .unwrap();
+        let ended = store.end_meeting(meeting.id, &[], Some(90_000)).unwrap();
+        assert_eq!(ended.ended_at, Some(ended.started_at + 90_000));
+    }
+
+    #[test]
     fn ending_records_gaps_and_deleting_removes_everything() {
         let store = store();
         let meeting = store.start_meeting("Call", &[Source::System], "").unwrap();
@@ -1118,7 +1230,7 @@ mod tests {
             end_ms: 12_000,
             reason: "device changed".into(),
         };
-        let ended = store.end_meeting(meeting.id, &[gap.clone()]).unwrap();
+        let ended = store.end_meeting(meeting.id, &[gap.clone()], None).unwrap();
         assert_eq!(ended.gaps, vec![gap]);
         assert!(ended.ended_at.is_some());
         store.delete_meeting(meeting.id).unwrap();

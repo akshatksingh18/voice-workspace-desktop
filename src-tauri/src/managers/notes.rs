@@ -193,6 +193,7 @@ impl NotesStore {
         forget_deleted_words(&mut conn)?;
         conn.execute_batch(PINS_TABLE)?;
         conn.execute_batch(super::meetings::TAGS_TABLE)?;
+        conn.execute_batch(super::meetings::MARKS_TABLE)?;
         Ok(conn)
     }
 

@@ -26,6 +26,22 @@ use crate::managers::transcription::{
 /// How often a waiting chunk checks whether dictation has finished.
 const DICTATION_POLL: Duration = Duration::from_millis(200);
 
+/// The audio of any file the decoder reads, as 16 kHz mono.
+pub fn read_media_file(path: &Path) -> Result<Vec<f32>> {
+    // A malformed file may panic the decoder.
+    let samples =
+        catch_unwind(AssertUnwindSafe(|| decode_audio_file(path))).unwrap_or_else(|payload| {
+            Err(anyhow!(
+                "Failed to read the file: {}",
+                panic_payload_message(payload.as_ref())
+            ))
+        })?;
+    if samples.is_empty() {
+        return Err(anyhow!("The file has no audio"));
+    }
+    Ok(samples)
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum TranscriptionJobStatus {
@@ -117,18 +133,7 @@ impl TranscriptionJobManager {
     /// Decodes `path` into a recording, then adds it to History and queues
     /// it. The recording exists first, so no entry is ever without audio.
     pub fn transcribe_file(&self, path: PathBuf) -> Result<HistoryEntry> {
-        // A malformed file may panic the decoder.
-        let samples = catch_unwind(AssertUnwindSafe(|| decode_audio_file(&path))).unwrap_or_else(
-            |payload| {
-                Err(anyhow!(
-                    "Failed to read the file: {}",
-                    panic_payload_message(payload.as_ref())
-                ))
-            },
-        )?;
-        if samples.is_empty() {
-            return Err(anyhow!("The file has no audio"));
-        }
+        let samples = read_media_file(&path)?;
 
         let hm = self.app.state::<Arc<HistoryManager>>();
         let file_name = format!("handy-file-{}.wav", chrono::Utc::now().timestamp_millis());

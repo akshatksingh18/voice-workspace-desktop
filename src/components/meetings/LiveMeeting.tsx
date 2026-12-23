@@ -19,7 +19,7 @@ import {
   emptyTranscript,
   fromBlocks,
 } from "./meetingTranscript";
-import { CopyBar, TitleField } from "./meetingParts";
+import { changeMark, CopyBar, TitleField } from "./meetingParts";
 import { MeetingNotes } from "./MeetingNotes";
 import { TranscriptView, type Names } from "./TranscriptView";
 
@@ -52,6 +52,40 @@ const Meter: React.FC<{ label: string; level: number }> = ({
   </div>
 );
 
+/** How much of a recording opened as a meeting is transcribed. */
+const Progress: React.FC<{ doneMs: number; fileMs: number }> = ({
+  doneMs,
+  fileMs,
+}) => {
+  const { t } = useTranslation();
+  const percent = fileMs
+    ? Math.min(100, Math.round((doneMs / fileMs) * 100))
+    : 0;
+  return (
+    <div className="flex min-w-0 flex-1 items-center gap-2">
+      <span className="shrink-0 text-xs tabular-nums text-ink-2">
+        {t("meetings.progress", {
+          done: duration(doneMs),
+          total: duration(fileMs),
+        })}
+      </span>
+      <div
+        role="progressbar"
+        aria-label={t("meetings.transcribing")}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={percent}
+        className="h-1.5 min-w-12 flex-1 overflow-hidden rounded-full bg-wash"
+      >
+        <div
+          className="h-full rounded-full bg-logo-primary transition-[width]"
+          style={{ width: `${percent}%` }}
+        />
+      </div>
+    </div>
+  );
+};
+
 const sameGap = (a: Gap, b: Gap) =>
   a.source === b.source && a.start_ms === b.start_ms;
 
@@ -65,6 +99,8 @@ export const LiveMeeting: React.FC<{
   const [transcript, setTranscript] = useState(emptyTranscript);
   const [gaps, setGaps] = useState<Gap[]>(status.meeting.gaps);
   const [names, setNames] = useState<Names>({});
+  const [marks, setMarks] = useState<number[]>([]);
+  const [doneMs, setDoneMs] = useState(status.done_ms);
   const [levels, setLevels] = useState<Record<Source, number>>({
     mic: 0,
     system: 0,
@@ -75,6 +111,7 @@ export const LiveMeeting: React.FC<{
   const ended = useRef(onEnded);
   ended.current = onEnded;
   const id = status.meeting.id;
+  const fileMs = status.file_ms;
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -103,6 +140,15 @@ export const LiveMeeting: React.FC<{
         case "level":
           setLevels((shown) => ({ ...shown, [update.source]: update.level }));
           break;
+        case "marked":
+          setMarks((shown) => [
+            ...shown.filter((marked) => marked !== update.block_id),
+            update.block_id,
+          ]);
+          break;
+        case "progress":
+          setDoneMs(update.done_ms);
+          break;
         case "ended":
           ended.current(update.meeting.id);
           break;
@@ -125,6 +171,7 @@ export const LiveMeeting: React.FC<{
         if (!live) return;
         setTranscript(fromBlocks(saved.blocks));
         setNames(saved.names);
+        setMarks(saved.marks);
         setGaps((shown) => [
           ...saved.meeting.gaps,
           ...shown.filter(
@@ -142,6 +189,14 @@ export const LiveMeeting: React.FC<{
       unlisten.then((stop) => stop());
     };
   }, [id]);
+
+  const mark = async (blockId: number, marked: boolean) => {
+    try {
+      setMarks(await changeMark(id, marks, blockId, marked));
+    } catch (error) {
+      toast.error(t("meetings.failed", { error: errorText(error) }));
+    }
+  };
 
   const togglePause = async () => {
     setBusy("pause");
@@ -171,27 +226,41 @@ export const LiveMeeting: React.FC<{
         <TitleField meeting={meeting} onMeeting={setMeeting} />
         <span
           className={`flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium tabular-nums ${
-            paused ? "bg-warning-wash text-warning" : "bg-error-wash text-error"
+            paused
+              ? "bg-warning-wash text-warning"
+              : fileMs === null
+                ? "bg-error-wash text-error"
+                : "bg-wash text-ink-2"
           }`}
         >
           <span
             aria-hidden="true"
             className={`h-2 w-2 rounded-full ${
-              paused ? "bg-warning" : "bg-error motion-safe:animate-pulse"
+              paused
+                ? "bg-warning"
+                : `${fileMs === null ? "bg-error" : "bg-logo-primary"} motion-safe:animate-pulse`
             }`}
           />
-          {paused ? t("meetings.paused") : t("meetings.recording")}
-          <span>{duration(now - meeting.started_at)}</span>
+          {paused
+            ? t("meetings.paused")
+            : fileMs === null
+              ? t("meetings.recording")
+              : t("meetings.transcribing")}
+          {fileMs === null && <span>{duration(now - meeting.started_at)}</span>}
         </span>
       </div>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border border-line px-3 py-2">
-        {meeting.sources.map((source) => (
-          <Meter
-            key={source}
-            label={t(`meetings.meter.${source}`)}
-            level={paused ? 0 : levels[source]}
-          />
-        ))}
+        {fileMs === null ? (
+          meeting.sources.map((source) => (
+            <Meter
+              key={source}
+              label={t(`meetings.meter.${source}`)}
+              level={paused ? 0 : levels[source]}
+            />
+          ))
+        ) : (
+          <Progress doneMs={doneMs} fileMs={fileMs} />
+        )}
         <div className="ml-auto flex shrink-0 items-center gap-2">
           <Button
             variant="secondary"
@@ -233,10 +302,18 @@ export const LiveMeeting: React.FC<{
         gaps={gaps}
         names={names}
         onNames={setNames}
+        marks={marks}
+        onMark={mark}
         selected={selected}
         onSelect={setSelected}
         live
-        emptyText={paused ? t("meetings.pausedEmpty") : t("meetings.listening")}
+        emptyText={
+          fileMs !== null
+            ? t("meetings.transcribingEmpty")
+            : paused
+              ? t("meetings.pausedEmpty")
+              : t("meetings.listening")
+        }
       />
       <MeetingNotes meeting={meeting} running />
     </div>

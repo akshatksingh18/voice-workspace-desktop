@@ -1189,6 +1189,30 @@ async getUsageTotals(utcOffsetMinutes: number) : Promise<Result<UsageTotals, str
 }
 },
 /**
+ * Asks where to save and writes the settings as JSON. False when the user
+ * cancels.
+ */
+async exportSettings() : Promise<Result<boolean, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("export_settings") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Asks for a settings file and uses it at once. Nothing when the user
+ * cancels.
+ */
+async importSettings() : Promise<Result<SettingsImport | null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("import_settings") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Asks where to save and writes the Dictionary as JSON. False when the user
  * cancels.
  */
@@ -1550,6 +1574,18 @@ async startMeeting(title: string, microphone: boolean, systemAudio: boolean) : P
 }
 },
 /**
+ * Transcribes a recording the user picked or dropped as a meeting of its own,
+ * named after the file. Returns once its audio is read.
+ */
+async startMeetingFromFile(path: string) : Promise<Result<MeetingStatus, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("start_meeting_from_file", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Whether meetings tell the voices in "Others" apart (with the speaker
  * model downloaded); read when a meeting starts.
  */
@@ -1714,6 +1750,17 @@ async splitMeetingBlock(meetingId: number, blockId: number, first: string, secon
 async joinMeetingBlock(meetingId: number, blockId: number) : Promise<Result<Block, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("join_meeting_block", { meetingId, blockId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Marks a block as important, or takes the mark off, in any meeting.
+ */
+async markMeetingBlock(meetingId: number, blockId: number, marked: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("mark_meeting_block", { meetingId, blockId, marked }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -2169,7 +2216,12 @@ export type MeetingPage = { meetings: MeetingSummary[]; has_more: boolean }
 /**
  * The meeting in progress, for a window opened mid-meeting.
  */
-export type MeetingStatus = { meeting: Meeting; paused: boolean }
+export type MeetingStatus = { meeting: Meeting; paused: boolean; 
+/**
+ * For a recording opened as a meeting: its length, and how much of it is
+ * transcribed.
+ */
+file_ms: number | null; done_ms: number }
 export type MeetingSummary = { id: number; title: string; started_at: number; ended_at: number | null; block_count: number; tags: string[] }
 /**
  * A meeting with its transcript, as the view and Copy read it.
@@ -2178,7 +2230,11 @@ export type MeetingTranscript = { meeting: Meeting; blocks: Block[];
 /**
  * Only the speakers the user named; others use their default names.
  */
-names: Partial<{ [key in string]: string }>; tags: string[] }
+names: Partial<{ [key in string]: string }>; tags: string[]; 
+/**
+ * The blocks marked as important.
+ */
+marks: number[] }
 export type MeetingUpdate = { meeting_id: number; update: MeetingUpdateKind }
 /**
  * What changed in the running meeting.
@@ -2189,7 +2245,15 @@ export type MeetingUpdateKind = { kind: "block"; change: BlockChange } | { kind:
  */
 { kind: "level"; source: Source; level: number } | 
 /**
- * The meeting is closed: stopped, or every source failed.
+ * A block was marked as important, with the shortcut.
+ */
+{ kind: "marked"; block_id: number } | 
+/**
+ * How much of a recording opened as a meeting is transcribed.
+ */
+{ kind: "progress"; done_ms: number } | 
+/**
+ * The meeting is closed: stopped, or every source was lost for good.
  */
 { kind: "ended"; meeting: Meeting }
 /**
@@ -2506,6 +2570,18 @@ words: number;
  * is none yet today.
  */
 streak_days: number }
+/**
+ * What loading a settings file did.
+ */
+export type SettingsImport = { 
+/**
+ * New Dictionary entries and saved edits.
+ */
+added: number; 
+/**
+ * Settings and shortcuts this computer could not take.
+ */
+skipped: number }
 /**
  * What an import added, and how many entries it skipped as repeats or
  * unusable.

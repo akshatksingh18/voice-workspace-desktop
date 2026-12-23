@@ -1,6 +1,6 @@
 /** A finished meeting: read, search, copy, correct, export or delete it. */
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Download, Trash2 } from "lucide-react";
+import { ArrowLeft, Download, Star, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { commands, type Block, type MeetingTranscript } from "@/bindings";
@@ -12,8 +12,14 @@ import { IconButton } from "../notes/IconButton";
 import { errorText, ok } from "../notes/noteBackend";
 import type { NoteDraft } from "../notes/noteDraft";
 import { TagField } from "../notes/TagField";
-import { duration, fromBlocks, hasMatch } from "./meetingTranscript";
-import { CopyBar, TitleField } from "./meetingParts";
+import {
+  duration,
+  fromBlocks,
+  hasMatch,
+  speakerName,
+  talkTime,
+} from "./meetingTranscript";
+import { changeMark, CopyBar, TitleField } from "./meetingParts";
 import { MeetingNotes } from "./MeetingNotes";
 import { FindBar } from "./FindBar";
 import { TranscriptView, type BlockActions } from "./TranscriptView";
@@ -29,6 +35,7 @@ export const PastMeeting: React.FC<{
   const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
   const [asking, setAsking] = useState(false);
+  const [onlyMarked, setOnlyMarked] = useState(false);
   const [find, setFind] = useState(search);
   const [match, setMatch] = useState<number | null>(null);
   const notes = useRef<NoteDraft | null>(null);
@@ -91,6 +98,7 @@ export const PastMeeting: React.FC<{
           shown && {
             ...shown,
             blocks: shown.blocks.filter((other) => other.id !== block.id),
+            marks: shown.marks.filter((marked) => marked !== block.id),
           },
       );
     },
@@ -117,9 +125,25 @@ export const PastMeeting: React.FC<{
           shown && {
             ...shown,
             blocks: shown.blocks.filter((other) => other.id !== block.id),
+            // A mark goes to the block it was joined to.
+            marks: shown.marks.map((marked) =>
+              marked === block.id ? joined.id : marked,
+            ),
           },
       );
     },
+  };
+
+  const mark = async (blockId: number, marked: boolean) => {
+    if (!saved) return;
+    try {
+      const marks = await changeMark(id, saved.marks, blockId, marked);
+      setSaved((shown) => shown && { ...shown, marks });
+      // Nothing is left to show with the last mark gone.
+      if (marks.length === 0) setOnlyMarked(false);
+    } catch (error) {
+      toast.error(t("meetings.failed", { error: errorText(error) }));
+    }
   };
 
   const setTags = async (wanted: string[]) => {
@@ -144,6 +168,11 @@ export const PastMeeting: React.FC<{
 
   const meeting = saved?.meeting;
   const hasText = saved?.blocks.some((block) => block.text) ?? false;
+  const filtered = onlyMarked && saved !== null && saved.marks.length > 0;
+  const blocks = (saved?.blocks ?? []).filter(
+    (block) => !filtered || saved?.marks.includes(block.id),
+  );
+  const talked = talkTime(saved?.blocks ?? []);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
@@ -214,16 +243,43 @@ export const PastMeeting: React.FC<{
                 ` · ${duration(meeting.ended_at - meeting.started_at)}`}
             </span>
           </div>
-          <TagField tags={saved.tags} onChange={setTags} />
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <TagField tags={saved.tags} onChange={setTags} />
+            {saved.marks.length > 0 && (
+              <Button
+                variant={filtered ? "primary-soft" : "ghost"}
+                size="sm"
+                aria-pressed={filtered}
+                onClick={() => setOnlyMarked(!filtered)}
+                className="flex items-center gap-1.5"
+              >
+                <Star className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {t("meetings.onlyMarked", { count: saved.marks.length })}
+                </span>
+              </Button>
+            )}
+          </div>
+          {talked.length > 1 && (
+            <p className="px-1 text-xs text-ink-2">
+              {t("meetings.talkTime")}{" "}
+              {talked
+                .map(
+                  ({ speakerKey, ms, percent }) =>
+                    `${speakerName(speakerKey, saved.names)} ${percent}% (${duration(ms)})`,
+                )
+                .join(" · ")}
+            </p>
+          )}
           <CopyBar
-            blocks={saved.blocks}
+            blocks={blocks}
             names={saved.names}
             selected={selected}
             onClear={() => setSelected(null)}
           />
           {hasText && (
             <FindBar
-              blocks={saved.blocks}
+              blocks={blocks}
               find={find}
               onFind={(wanted) => {
                 setFind(wanted);
@@ -237,6 +293,9 @@ export const PastMeeting: React.FC<{
           <TranscriptView
             meetingId={id}
             blocks={saved.blocks}
+            onlyMarked={filtered}
+            marks={saved.marks}
+            onMark={mark}
             gaps={meeting.gaps}
             names={saved.names}
             onNames={(names) => setSaved({ ...saved, names })}

@@ -691,6 +691,12 @@ pub enum OverlayNotice {
     NothingToFix,
     /// The microphone delivered much less sound than time passed.
     SoundLost,
+    /// The latest words of the running meeting are marked.
+    MomentMarked,
+    /// The mark shortcut found no meeting, or one where nothing was said yet.
+    NothingToMark,
+    /// A meeting still runs, though nobody spoke for a while.
+    MeetingQuiet,
 }
 
 impl OverlayNotice {
@@ -714,6 +720,9 @@ impl OverlayNotice {
             Self::NotAWord => "not-a-word",
             Self::NothingToFix => "nothing-to-fix",
             Self::SoundLost => "sound-lost",
+            Self::MomentMarked => "moment-marked",
+            Self::NothingToMark => "nothing-to-mark",
+            Self::MeetingQuiet => "meeting-quiet",
         }
     }
 }

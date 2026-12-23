@@ -68,15 +68,14 @@ other apps, and Iteration 104 is the everyday-reliability batch; both released i
 (`720e52fd`) and installed there. Iterations 105 and 106 were released in v0.16.0
 (`4d7c78a3`) and installed there. Iteration 107 was released in v0.17.0 (`ed42e659`) and
 Iteration 108 in v0.18.0 (`0a58543d`), both installed there. Iterations 109
-and 110 are for v0.20.0; v0.19.0 was built but never published.
+and 110 are for v0.20.0; v0.19.0 was built but never published. Iteration 111 is for v0.21.0.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
-**Candidates for the next batch** (market-research.md, December looks): marking a block in a
-meeting; talk time per speaker; a reminder when a meeting has been silent for long; timestamps
-(`.srt`) for a transcribed file; settings saved to a file and loaded on the other laptop; and
-correcting a dictation on the overlay before it is pasted. Later: a model for each
-shortcut. Opus files in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they
-need Akshat's OK.
+**Candidates for the next batch** (market-research.md, December looks): correcting a dictation on
+the overlay before it is pasted; a headset's Play/Pause key as the shortcut; an opt-in stop after
+some silence in a hands-free dictation; this week against last week, and a daily goal, in the
+statistics; and the date first in exported file names. Later: a model for each shortcut. Opus files
+in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need Akshat's OK.
 
 ## Completed iterations
 
@@ -491,6 +490,13 @@ need Akshat's OK.
      Windows ARM64 build); all of it worked in a bench copy (the shortcut option was only set
      and read back) and 161 clips came out unchanged (one hit the cleanup time limit while the
      laptop was busy, and matched when run alone). For v0.20.0; not live-tested.
+111. **Iteration 111** (market requests, meetings and moving to another computer): a recording opened
+     as a meeting, marks with a shortcut, talk time, a reminder in a quiet meeting, and settings
+     saved to a file (features.md). It also takes the window library's fix for a freeze at sign-in,
+     when Explorer builds the taskbar (Handy #2673; `tao` in `Cargo.toml`). In a bench copy a
+     made-up four-person call of 2:16 became a meeting in 44 s with its four speakers; Pause and Stop
+     had waited for speech already read, and now act after the sentence in progress. For v0.21.0;
+     not live-tested.
 
 ## Backlog
 

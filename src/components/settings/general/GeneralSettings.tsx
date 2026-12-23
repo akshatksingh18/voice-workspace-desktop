@@ -46,6 +46,7 @@ export const GeneralSettings: React.FC = () => {
         <ShortcutInput shortcutId="paste_last" grouped={true} />
         <ShortcutInput shortcutId="word_for_word" grouped={true} />
         <ShortcutInput shortcutId="quick_note" grouped={true} />
+        <ShortcutInput shortcutId="mark_moment" grouped={true} />
         {/* The app in front is not known on Linux. */}
         {!isLinux && (
           <AppNamesField

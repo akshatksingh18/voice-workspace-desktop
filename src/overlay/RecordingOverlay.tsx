@@ -34,6 +34,9 @@ const NOTICE_KEYS = {
   "not-a-word": "overlay.notAWord",
   "nothing-to-fix": "overlay.nothingToFix",
   "sound-lost": "overlay.soundLost",
+  "moment-marked": "overlay.momentMarked",
+  "nothing-to-mark": "overlay.nothingToMark",
+  "meeting-quiet": "overlay.meetingQuiet",
 } as const;
 type NoticeState = keyof typeof NOTICE_KEYS;
 const isNotice = (state: string): state is NoticeState => state in NOTICE_KEYS;

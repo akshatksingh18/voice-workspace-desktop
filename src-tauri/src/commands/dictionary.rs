@@ -50,7 +50,7 @@ pub struct DictionaryImport {
     pub skipped: u32,
 }
 
-fn export_file(settings: &AppSettings) -> DictionaryFile {
+pub fn export_file(settings: &AppSettings) -> DictionaryFile {
     DictionaryFile {
         kind: FILE_KIND.to_string(),
         version: 2,

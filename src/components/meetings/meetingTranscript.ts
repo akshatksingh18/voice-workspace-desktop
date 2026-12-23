@@ -105,6 +105,24 @@ export const blockText = (
 ) =>
   `${speakerName(block.speaker_key, names)} ${timestamp(block.start_ms)}: ${block.text}`;
 
+/** How long each speaker talked, the longest first. */
+export const talkTime = (blocks: Block[]) => {
+  const times = new Map<string, number>();
+  for (const { speaker_key, start_ms, end_ms } of blocks) {
+    const ms = Math.max(0, end_ms - start_ms);
+    times.set(speaker_key, (times.get(speaker_key) ?? 0) + ms);
+  }
+  const total = [...times.values()].reduce((sum, ms) => sum + ms, 0);
+  return [...times]
+    .filter(([, ms]) => ms > 0)
+    .sort((a, b) => b[1] - a[1])
+    .map(([speakerKey, ms]) => ({
+      speakerKey,
+      ms,
+      percent: Math.round((ms / total) * 100),
+    }));
+};
+
 /** Every block with text, separated by a blank line. */
 export const transcriptText = (
   blocks: Block[],

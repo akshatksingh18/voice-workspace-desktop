@@ -105,6 +105,9 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
       speaker, find in a long transcript, the clock beside your notes, and Export all.
 - [ ] Tidier meetings, calmer shortcuts (v0.20.0; features.md): live-check Hold or double-tap (a
       single tap, a double tap, a hold), a block split between two speakers, and a tagged meeting.
+- [ ] Recordings as meetings, marks, and settings that move (v0.21.0; features.md): live-check a
+      real recording opened as a meeting, Alt+Shift+M during a call, the quiet reminder, and the
+      Settings File between the two laptops.
 - [ ] Wispr Flow-style Snippets, per-app Styles and the no-sound warning (v0.13.0;
       features.md): live-check a whole and an inline snippet cue (one with
       `{date}`), each style in a chat, Slack-type and email app and in an app or site added under

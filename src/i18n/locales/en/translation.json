@@ -45,6 +45,13 @@
     "start": "Start meeting",
     "starting": "Starting…",
     "startFailed": "The meeting didn’t start: {{error}}",
+    "openRecording": "Open a recording",
+    "openRecordingHint": "Transcribe an audio or video file as a meeting, with speakers and times. The file itself is not changed or kept.",
+    "reading": "Reading the file…",
+    "recordingFailed": "The recording could not be opened: {{error}}",
+    "transcribing": "Transcribing",
+    "transcribingEmpty": "Text appears as the recording is transcribed.",
+    "progress": "{{done}} of {{total}}",
     "startHint": "Transcribed on this computer only. Use headphones so others aren’t heard twice. Dictation goes first while a meeting runs.",
     "past": "Past meetings",
     "search": "Search meetings",
@@ -76,6 +83,9 @@
     "findNone": "Not found",
     "findPrevious": "Previous match",
     "findNext": "Next match",
+    "mark": "Mark as important",
+    "onlyMarked": "Marked only ({{count}})",
+    "talkTime": "Talk time:",
     "correct": "Correct this text",
     "correctLabel": "Corrected text",
     "correctSave": "Save",
@@ -600,6 +610,10 @@
             "name": "Quick Note",
             "description": "Dictates into your Quick notes note instead of pasting, for thoughts you want to keep. The note is made the first time."
           },
+          "mark_moment": {
+            "name": "Mark This Moment",
+            "description": "During a meeting, puts a star on what was just said, so you can find it afterwards."
+          },
           "word_for_word": {
             "name": "Word for Word",
             "description": "Dictates without any text cleanup, just this once: fillers, restarts and spoken corrections stay in. Custom Words, replacements and snippets still apply."
@@ -752,6 +766,16 @@
       "experimentalToggle": {
         "label": "Experimental Features",
         "description": "Enable experimental features that are still in development."
+      },
+      "settingsFile": {
+        "title": "Settings File",
+        "description": "Move your settings, shortcuts, styles, saved edits and Dictionary to another computer. Microphones, models, online keys and how long things are kept stay with each computer.",
+        "save": "Save to a file",
+        "load": "Load from a file",
+        "saved": "Settings saved",
+        "saveFailed": "Could not save the settings",
+        "loaded": "Settings loaded. New entries: {{added}}; skipped: {{skipped}}",
+        "loadFailed": "Could not load the settings"
       },
       "lazyStreamClose": {
         "label": "Keep Mic Open Between Transcriptions",
@@ -1427,6 +1451,9 @@
     "notAWord": "Select one word or name",
     "nothingToFix": "Nothing to fix",
     "soundLost": "Mic lost some sound",
+    "momentMarked": "Moment marked",
+    "nothingToMark": "No meeting words to mark",
+    "meetingQuiet": "Meeting on, 10 min quiet",
     "voiceEdit": {
       "said": "You said:",
       "fix": "Fix spelling and grammar",

@@ -1234,6 +1234,16 @@ pub fn get_default_settings() -> AppSettings {
         },
     );
     bindings.insert(
+        crate::actions::MARK_BINDING.to_string(),
+        ShortcutBinding {
+            id: crate::actions::MARK_BINDING.to_string(),
+            name: "Mark This Moment".to_string(),
+            description: "Stars what was just said in the running meeting.".to_string(),
+            default_binding: "alt+shift+m".to_string(),
+            current_binding: "alt+shift+m".to_string(),
+        },
+    );
+    bindings.insert(
         "cancel".to_string(),
         ShortcutBinding {
             id: "cancel".to_string(),

@@ -52,6 +52,18 @@ export const TitleField: React.FC<{
   );
 };
 
+/** Marks a block, or takes its mark off; resolves to the marks after it. */
+export const changeMark = async (
+  meetingId: number,
+  marks: number[],
+  blockId: number,
+  marked: boolean,
+): Promise<number[]> => {
+  ok(await commands.markMeetingBlock(meetingId, blockId, marked));
+  const others = marks.filter((id) => id !== blockId);
+  return marked ? [...others, blockId] : others;
+};
+
 /** Copy block when one is selected, else Copy all. */
 export const CopyBar: React.FC<{
   blocks: Block[];
