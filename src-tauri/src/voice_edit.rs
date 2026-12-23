@@ -16,9 +16,11 @@
 //! stops, sends it with the spoken instruction to [`edit`], then shows the
 //! preview here; with the overlay turned off the change is pasted at once.
 
+use crate::edit_check::{self, EditCheck};
 use crate::local_cleanup_server::{self, Endpoint, EDIT};
 use crate::pinned_download::{self, Pin};
 use crate::settings::ShortcutBinding;
+use crate::voice_write;
 use log::{info, warn};
 use once_cell::sync::Lazy;
 use regex::Regex;
@@ -217,6 +219,21 @@ fn in_place_of(selection: &str, answer: &str) -> String {
     format!("{start}{answer}{end}")
 }
 
+/// New text for a request made with nothing selected ("write a short reply").
+pub async fn write(app: &AppHandle, request: &str) -> Result<String, EditError> {
+    let mut body = request_body("", "");
+    body["messages"] = json!([
+        { "role": "system", "content": voice_write::SYSTEM },
+        { "role": "user", "content": request },
+    ]);
+    body["max_tokens"] = json!(voice_write::MAX_TOKENS);
+    let text = voice_write::tidy(request, &ask(app, "", body).await?);
+    if text.is_empty() {
+        return Err(EditError::Refused(Refusal::Empty));
+    }
+    Ok(text)
+}
+
 async fn ask(app: &AppHandle, selection: &str, body: Value) -> Result<String, EditError> {
     if selection.chars().count() > MAX_SELECTION_CHARS {
         return Err(EditError::TooLong);
@@ -277,7 +294,7 @@ struct Preview {
     before: String,
     after: String,
     /// What the answer changed that the instruction did not ask for.
-    checks: Vec<crate::edit_check::EditCheck>,
+    checks: Vec<EditCheck>,
 }
 
 /// The window the selection was copied from: its executable and title.
@@ -306,25 +323,36 @@ pub fn ready(app: &AppHandle) -> bool {
     status.installed && status.llama_installed
 }
 
-/// Shows the change before anything is pasted (an empty `instruction` is a
-/// one-key fix); with the overlay off it is
+/// Facts the request names that the new text lost or changed. The rest of a
+/// new text cannot be checked, so the card is the check.
+pub fn check_new_text(request: &str, text: &str) -> Vec<EditCheck> {
+    let text = voice_write::without_list_numbers(text);
+    edit_check::check(request, "", &text)
+        .into_iter()
+        .filter(|check| !matches!(check, EditCheck::Negation))
+        .collect()
+}
+
+/// Shows the change before anything is pasted (an empty `said` is a one-key
+/// fix, an empty `before` new text); with the overlay off it is
 /// pasted now (Ctrl+Z in the app undoes it), unless the check found a changed
 /// number, name or negation: then it goes to the clipboard instead.
 pub fn show_preview(
     app: &AppHandle,
     target: Target,
-    instruction: String,
+    said: String,
     before: String,
     after: String,
+    checks: Vec<EditCheck>,
 ) {
-    let checks = crate::edit_check::check(&before, &instruction, &after);
     if !checks.is_empty() {
         info!(
             "The voice edit changed something it was not asked to ({} checks)",
             checks.len()
         );
     }
-    let flagged = !checks.is_empty();
+    // New text (an empty `before`) is never pasted unseen.
+    let needs_a_look = !checks.is_empty() || before.is_empty();
     let id = PREVIEW_ID.fetch_add(1, Ordering::SeqCst) + 1;
     *pending() = Some(Pending {
         id,
@@ -337,14 +365,14 @@ pub fn show_preview(
         || !crate::overlay::show_voice_edit_overlay(
             app,
             Preview {
-                instruction,
+                instruction: said,
                 before,
                 after,
                 checks,
             },
         )
     {
-        if flagged {
+        if needs_a_look {
             if let Some(Pending { text, .. }) = take(app) {
                 crate::actions::report_paste_failure(app, &text);
             }

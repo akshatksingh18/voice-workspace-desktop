@@ -358,6 +358,19 @@ test.describe("Meetings page", () => {
     await expect(
       page.getByText("Others: 2 s missing (Capture stopped)"),
     ).toBeVisible();
+    // The same gap, longer: the device is not back yet.
+    await update(page, {
+      kind: "gap",
+      gap: {
+        source: "system",
+        start_ms: 6_000,
+        end_ms: 14_000,
+        reason: "Capture stopped",
+      },
+    });
+    await expect(page.getByText("s missing (Capture stopped)")).toHaveText([
+      /Others: 8 s missing/,
+    ]);
     await update(page, { kind: "level", source: "mic", level: 0.1 });
     await expect(
       page.getByRole("meter", { name: "You · Microphone" }),

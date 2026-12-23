@@ -104,6 +104,13 @@ pub struct Snippet {
     pub inline: bool,
 }
 
+/// A Voice Edit instruction kept under a name: saying only the name uses it.
+#[derive(Serialize, Deserialize, Debug, Clone, Type, PartialEq)]
+pub struct SavedEdit {
+    pub name: String,
+    pub instruction: String,
+}
+
 /// The kinds of app a style can be set for, as stored in settings.
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Type, Default)]
 #[serde(rename_all = "snake_case")]
@@ -565,6 +572,9 @@ pub struct AppSettings {
     /// Saved text blocks: saying only a cue ("my address") writes its text.
     #[serde(default)]
     pub snippets: Vec<Snippet>,
+    /// Voice Edit instructions said by name ("polish this").
+    #[serde(default)]
+    pub saved_edits: Vec<SavedEdit>,
     /// Opt-in: style pasted text by the kind of app in front (Windows only).
     #[serde(default)]
     pub app_styles_enabled: bool,
@@ -1258,6 +1268,7 @@ pub fn get_default_settings() -> AppSettings {
         custom_words: Vec::new(),
         word_replacements: Vec::new(),
         snippets: Vec::new(),
+        saved_edits: Vec::new(),
         app_styles_enabled: false,
         app_styles: AppStyles::default(),
         app_style_apps: Vec::new(),

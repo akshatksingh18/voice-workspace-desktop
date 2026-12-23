@@ -94,6 +94,9 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
 - [ ] Nothing lost, less noise (v0.16.0; features.md): live-check a headset
       unplugged in the middle of a dictation, the app ended from Task Manager during one (it should
       be in History at the next start), music turned down and back, and the Word for Word shortcut.
+- [ ] Fewer dead ends (v0.17.0; features.md): live-check a headset unplugged and plugged back in
+      during a meeting, a dictation during one, a saved edit said by name, "write a short reply…"
+      with nothing selected, and Win+L while a dictation is held.
 - [ ] Wispr Flow-style Snippets, per-app Styles and the no-sound warning (v0.13.0;
       features.md): live-check a whole and an inline snippet cue (one with
       `{date}`), each style in a chat, Slack-type and email app and in an app or site added under

@@ -29,7 +29,7 @@ use super::speaker_model;
 use super::speakers::{Heard, Waiting};
 use super::system_audio::{CaptureEvent, LevelMeter, TARGET_RATE};
 use crate::audio_toolkit::VoiceActivityDetector;
-use crate::managers::audio::create_detector;
+use crate::managers::audio::{create_detector, AudioRecordingManager};
 use crate::managers::meetings::{Gap, Meeting};
 use crate::managers::model::ModelManager;
 use crate::managers::notes::NotesStore;
@@ -40,6 +40,12 @@ use crate::settings::{get_settings, VadBackend};
 const DICTATION_POLL: Duration = Duration::from_millis(200);
 /// How long a capture thread waits for audio before checking for Stop.
 const CAPTURE_POLL: Duration = Duration::from_millis(100);
+/// How long to wait between tries to open a lost device again.
+const REOPEN_POLL: Duration = Duration::from_secs(1);
+/// How long a lost device is waited for; the meeting goes on without it after.
+const REOPEN_LIMIT: Duration = Duration::from_secs(10 * 60);
+/// A source lost again this soon after it came back continues the same gap.
+const SAME_GAP_MS: u64 = 5_000;
 /// How long the worker sleeps between checks when nothing is queued.
 const WORKER_POLL: Duration = Duration::from_millis(500);
 
@@ -61,7 +67,7 @@ pub enum MeetingUpdateKind {
         source: Source,
         level: f32,
     },
-    /// The meeting is closed: stopped, or every source failed.
+    /// The meeting is closed: stopped, or every source was lost for good.
     Ended {
         meeting: Meeting,
     },
@@ -348,34 +354,44 @@ struct Feed {
 
 impl Feed {
     fn run(self, capture: Capture, events: mpsc::Receiver<CaptureEvent>) {
-        // Capture runs until this thread ends.
-        let _capture = capture;
+        let mut open = Some((capture, events));
         match create_detector(VadBackend::Silero, &self.app) {
             Ok(mut detector) => {
                 let mut segmenter = Segmenter::new(detector.frame_samples());
-                self.listen(&events, &mut segmenter, |frame| {
-                    detector.is_voice(frame).unwrap_or(false)
-                });
+                while let Some((capture, events)) = open.take() {
+                    let ended = self.listen(&events, &mut segmenter, |frame| {
+                        detector.is_voice(frame).unwrap_or(false)
+                    });
+                    // Closed before it is opened again.
+                    drop(capture);
+                    if let Err(reason) = ended {
+                        open = self.reopen(reason, &mut segmenter);
+                    }
+                }
                 self.queue(segmenter.finish().into_iter().collect());
             }
-            Err(e) => self.gap(format!("Voice detection could not start: {e:#}")),
+            Err(e) => {
+                self.gap(&format!("Voice detection could not start: {e:#}"), None);
+            }
         }
         let (shared, wake) = &*self.shared;
         lock(shared).feeding -= 1;
         wake.notify_all();
     }
 
+    /// Reads the capture until the meeting stops; `Err` is why the device was
+    /// lost.
     fn listen(
         &self,
         events: &mpsc::Receiver<CaptureEvent>,
         segmenter: &mut Segmenter,
         mut is_voice: impl FnMut(&[f32]) -> bool,
-    ) {
+    ) -> Result<(), String> {
         let mut meter = LevelMeter::default();
         while !self.stop.load(Ordering::Acquire) {
             let utterances = match events.recv_timeout(CAPTURE_POLL) {
                 Ok(CaptureEvent::Audio(chunk)) => {
-                    let paused = self.paused.load(Ordering::Acquire);
+                    let paused = self.paused.load(Ordering::Acquire) || self.dictating();
                     if let Some(level) = meter.push(&chunk) {
                         let level = if paused { 0.0 } else { level };
                         let source = self.source;
@@ -404,17 +420,72 @@ impl Feed {
                 Ok(CaptureEvent::Glitch) => Vec::new(),
                 Ok(CaptureEvent::Rerouted) => segmenter.skip(0),
                 Ok(CaptureEvent::Failed(reason)) => {
-                    self.gap(reason);
-                    return;
+                    self.queue(segmenter.skip(0));
+                    return Err(reason);
                 }
                 Err(RecvTimeoutError::Timeout) => Vec::new(),
                 Err(RecvTimeoutError::Disconnected) => {
-                    self.gap("Capture stopped".to_string());
-                    return;
+                    self.queue(segmenter.skip(0));
+                    return Err("Capture stopped".to_string());
                 }
             };
             self.queue(utterances);
         }
+        Ok(())
+    }
+
+    /// Words said into a dictation belong to the app they are typed in, not to
+    /// the meeting.
+    fn dictating(&self) -> bool {
+        self.source == Source::Mic
+            && self
+                .app
+                .try_state::<Arc<AudioRecordingManager>>()
+                .is_some_and(|dictation| dictation.is_recording())
+    }
+
+    /// Opens the source again after its device was lost (a headset unplugged),
+    /// on the default device if it does not come back. The missing time stays
+    /// in the transcript as a gap, and both clocks keep time. `None` when the
+    /// meeting stopped or the wait was too long.
+    fn reopen(
+        &self,
+        reason: String,
+        segmenter: &mut Segmenter,
+    ) -> Option<(Capture, mpsc::Receiver<CaptureEvent>)> {
+        warn!("Meeting capture {:?} was lost: {reason}", self.source);
+        let lost = Instant::now();
+        let start_ms = self.gap(&reason, None);
+        let source = self.source;
+        emit(
+            &self.app,
+            self.meeting_id,
+            MeetingUpdateKind::Level { source, level: 0.0 },
+        );
+        let mut skipped = 0;
+        while !self.stop.load(Ordering::Acquire) && lost.elapsed() < REOPEN_LIMIT {
+            thread::sleep(CAPTURE_POLL);
+            let missing = lost.elapsed().as_millis() as u64;
+            if missing - skipped < REOPEN_POLL.as_millis() as u64 {
+                continue;
+            }
+            let (sender, receiver) = mpsc::channel();
+            let microphones = get_settings(&self.app).wanted_microphones();
+            let opened = open_capture(source, microphones, sender);
+            let missing = lost.elapsed().as_millis() as u64;
+            segmenter.skip(missing - skipped);
+            if let Some(diarizer) = &self.diarizer {
+                let samples = (missing - skipped) * u64::from(TARGET_RATE) / 1000;
+                let _ = diarizer.send(vec![0.0; samples as usize]);
+            }
+            skipped = missing;
+            self.gap(&reason, Some(start_ms));
+            if let Ok(capture) = opened {
+                info!("Meeting capture {source:?} is back after {missing} ms");
+                return Some((capture, receiver));
+            }
+        }
+        None
     }
 
     fn queue(&self, utterances: Vec<UtteranceAudio>) {
@@ -432,19 +503,40 @@ impl Feed {
         wake.notify_all();
     }
 
-    /// This source stopped; the rest of the meeting goes on without it.
-    fn gap(&self, reason: String) {
-        warn!("Meeting capture {:?} stopped: {reason}", self.source);
+    /// This source is missing up to now: a new gap, or more of the one that
+    /// began at `since`. Returns when the gap began.
+    fn gap(&self, reason: &str, since: Option<u64>) -> u64 {
         let at = self.started.elapsed().as_millis() as u64;
-        let gap = Gap {
-            source: self.source,
-            start_ms: at,
-            end_ms: at,
-            reason,
-        };
-        lock(&self.gaps).push(gap.clone());
+        let gap = note_gap(&mut lock(&self.gaps), self.source, at, reason, since);
+        let start_ms = gap.start_ms;
         emit(&self.app, self.meeting_id, MeetingUpdateKind::Gap { gap });
+        start_ms
     }
+}
+
+/// Lengthens the source's gap that began at `since`, or that ended a moment
+/// ago (a loose plug), to `at`; else adds one.
+fn note_gap(gaps: &mut Vec<Gap>, source: Source, at: u64, reason: &str, since: Option<u64>) -> Gap {
+    // Others may follow it: a sentence that failed meanwhile is a gap too.
+    let open = gaps.iter_mut().rev().find(|gap| {
+        gap.source == source
+            && match since {
+                Some(start) => gap.start_ms == start,
+                None => gap.reason == reason && at.saturating_sub(gap.end_ms) < SAME_GAP_MS,
+            }
+    });
+    if let Some(gap) = open {
+        gap.end_ms = at;
+        return gap.clone();
+    }
+    let gap = Gap {
+        source,
+        start_ms: at,
+        end_ms: at,
+        reason: reason.to_string(),
+    };
+    gaps.push(gap.clone());
+    gap
 }
 
 struct Engine(Arc<TranscriptionManager>);
@@ -597,5 +689,32 @@ impl Work {
                 MeetingUpdateKind::Block { change },
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_lost_device_is_one_gap_that_grows_until_it_is_back() {
+        let failed = Gap {
+            source: Source::Mic,
+            start_ms: 9_000,
+            end_ms: 10_500,
+            reason: "Transcription failed".to_string(),
+        };
+        let mut gaps = Vec::new();
+        note_gap(&mut gaps, Source::Mic, 10_000, "unplugged", None);
+        gaps.push(failed);
+        let mut note = |source, at, since| note_gap(&mut gaps, source, at, "unplugged", since);
+        assert_eq!(note(Source::Mic, 12_000, Some(10_000)).end_ms, 12_000);
+        // Lost again at once: the same gap; the other source has its own.
+        assert_eq!(note(Source::Mic, 14_000, None).start_ms, 10_000);
+        assert_eq!(note(Source::System, 14_500, None).start_ms, 14_500);
+        // Much later: another one.
+        assert_eq!(note(Source::Mic, 60_000, None).start_ms, 60_000);
+        assert_eq!(gaps.len(), 4);
+        assert_eq!((gaps[0].start_ms, gaps[0].end_ms), (10_000, 14_000));
     }
 }

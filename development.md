@@ -106,6 +106,10 @@ Voice Workspace is a cross-platform desktop speech-to-text application built wit
   progress, cancel and remove
 - `pinned_download.rs` - Fetches a file pinned to a URL, size and SHA-256 through a `.part` file,
   for the opt-in downloads
+- `voice_write.rs` - Voice Edit's requests: whether they ask for new text, tidying what the model
+  wrote, and saved edits said by name (`SavedEdits.tsx`)
+- `screen_lock.rs` - Whether the screen is locked: ends a recording and keeps a paste on the
+  clipboard
 - `voice_edit.rs` - Selected-text voice edit (the `voice_edit` binding, a `TranscribeAction`
   mode in `actions.rs`): the prompt, the request to the edit server and checks on the answer,
   the preview (Enter/Esc registered only while it shows) and the opt-in download of Granite 4.0

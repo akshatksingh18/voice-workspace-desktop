@@ -589,7 +589,7 @@
           },
           "voice_edit": {
             "name": "Voice Edit",
-            "description": "Select text, press this and say what to change; a card shows the change before it replaces the selection. Needs the Voice Edit Model (Advanced, Experimental)."
+            "description": "Select text, press this and say what to change; with nothing selected, ask for new text. A card shows it before anything is written. Needs the Voice Edit Model (Advanced, Experimental)."
           }
         },
         "errors": {
@@ -913,13 +913,29 @@
       },
       "voiceEdit": {
         "title": "Voice Edit Model",
-        "description": "Select text in any app, press the Voice Edit shortcut and say what to change (\"make it shorter\", \"change Tuesday to Friday\"). Granite 4.0 H Micro by IBM (Apache-2.0, from Hugging Face, checked against its published checksum) rewrites it on this computer, and a card shows the change first: Enter replaces, Esc keeps the original, Ctrl+Z in the app undoes it. It runs on the llama.cpp from Local Cleanup Files. Nothing is downloaded until you click.",
+        "description": "Select text in any app, press the Voice Edit shortcut and say what to change (\"make it shorter\", \"change Tuesday to Friday\"). Granite 4.0 H Micro by IBM (Apache-2.0, from Hugging Face, checked against its published checksum) rewrites it on this computer, and a card shows the change first: Enter replaces, Esc keeps the original, Ctrl+Z in the app undoes it. With nothing selected, ask for new text (\"write a short reply saying Monday works\") and it is inserted at the cursor. It runs on the llama.cpp from Local Cleanup Files. Nothing is downloaded until you click.",
         "needsLlama": "Download Local Cleanup Files first",
         "download": "Download ({{size}})",
         "downloading": "Downloading… {{percent}}%",
         "cancel": "Cancel",
         "installed": "Installed",
         "remove": "Remove"
+      },
+      "savedEdits": {
+        "title": "Saved Edits",
+        "description": "Keep an instruction you use often under a short name. Select text, press the Voice Edit shortcut and say only the name (\"polish\", or \"polish this\"); the card shows the change as usual.",
+        "namePlaceholder": "Name, e.g. polish",
+        "nameLabel": "Saved edit name",
+        "instructionPlaceholder": "What to do, e.g. make it clear and friendly",
+        "instructionLabel": "Saved edit instruction",
+        "add": "Add",
+        "save": "Save",
+        "cancel": "Cancel",
+        "edit": "Edit saved edit {{name}}",
+        "editShort": "Edit",
+        "remove": "Remove saved edit {{name}}",
+        "removeShort": "Remove",
+        "duplicate": "There is already a saved edit with this name"
       },
       "structuredParagraphs": {
         "title": "Paragraphs",
@@ -1383,6 +1399,8 @@
       "said": "You said:",
       "fix": "Fix spelling and grammar",
       "keep": "Keep original",
+      "discard": "Discard",
+      "insert": "Insert",
       "keepKey": "Esc",
       "replace": "Replace",
       "replaceKey": "Enter",

@@ -387,6 +387,19 @@ async updateSnippets(snippets: Snippet[]) : Promise<Result<null, string>> {
 }
 },
 /**
+ * Saves the named Voice Edit instructions, trimmed; each needs a name and an
+ * instruction, and a later name that reads the same as an earlier one is
+ * dropped.
+ */
+async updateSavedEdits(edits: SavedEdit[]) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_saved_edits", { edits }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Saves the apps and sites the user assigned to a kind, cleaned, and
  * returns the saved list.
  */
@@ -1756,6 +1769,10 @@ word_replacements?: WordReplacement[];
  */
 snippets?: Snippet[]; 
 /**
+ * Voice Edit instructions said by name ("polish this").
+ */
+saved_edits?: SavedEdit[]; 
+/**
  * Opt-in: style pasted text by the kind of app in front (Windows only).
  */
 app_styles_enabled?: boolean; app_styles?: AppStyles; 
@@ -2179,6 +2196,10 @@ export type ShortcutActivation =
  */
 "hold_or_toggle"
 export type ShortcutBinding = { id: string; name: string; description: string; default_binding: string; current_binding: string }
+/**
+ * A Voice Edit instruction kept under a name: saying only the name uses it.
+ */
+export type SavedEdit = { name: string; instruction: string }
 /**
  * A spoken cue and the saved text a dictation of only that cue writes.
  */

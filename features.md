@@ -587,6 +587,29 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     copies one.
   - _Long files_: a file over two hours is transcribed only after a yes, when its length can be
     read from its header.
+- **Fewer dead ends (since v0.17.0, not live-tested):**
+  - _Meetings go on after a lost device:_ when the microphone or the output in use goes away, the
+    app tries to open it again every second for up to ten minutes, on a backup or the default
+    device if it does not come back. The missing time shows as one gap that grows until then.
+  - _Dictating during a meeting:_ words said into a dictation, a note or a voice edit do not
+    appear as "You" in the meeting; "Others" goes on.
+  - _Saved Edits_ (Advanced → Experimental): an instruction kept under a short name. Saying only
+    the name after the Voice Edit shortcut ("polish", "polish this please") uses it
+    (`voice_write.rs`).
+  - _New text by voice:_ with nothing selected, a voice edit that asks for text ("write a short
+    reply saying Monday works") writes it, and the card offers Insert or Discard. A request that
+    points at a selection ("make this shorter") still says nothing is selected. The model may only
+    use what was said; placeholders such as "[Your Name]" and an unasked subject line are taken
+    out, and a number or name from the request that changed or went missing is listed under
+    _Check:_. With the overlay off it goes to the clipboard, never straight into the app. 9 of 12
+    synthetic requests came out right (the lab's performance.md). Some editors, such as VS Code,
+    copy the whole line when nothing is selected, so there it edits that line.
+  - _Search by any word:_ when no note or meeting has every word searched for, those with the
+    most of them come first. Small words such as "the" are ignored then.
+  - _Locking the screen_ (Windows) ends a recording within about two seconds, since the key-up
+    never arrives; its text goes to the clipboard and History, not into a window.
+  - Checked: rules in unit tests, the page tests. Not checked: a real device unplugged in a
+    meeting, a real screen lock, speech.
 - **Local Cleanup (experimental, off by default; since v0.13.0, CI-tested and bench-tested
   only):** Advanced → Experimental → Local Cleanup sends dictation that the messy-text gate flags
   (fillers, spoken corrections, false starts, run-ons; `audio_toolkit/cleanup_gate.rs`) to
@@ -620,8 +643,8 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   (`wordDiff.ts`); Enter or Replace pastes it over the selection without a trailing space or
   auto-submit, Esc or Keep original (or 30 s) leaves it, and Ctrl+Z in the app undoes it. If
   another window is in front by then, the edit goes to the clipboard with the "not pasted"
-  notice. With the overlay off, or on Linux, the edit is pasted at once. No selection, a missing
-  model, an over-long selection or a failed or unchanged answer each shows a notice; the spoken
+  notice. With the overlay off, or on Linux, the edit is pasted at once. No selection (but see
+  _New text by voice_ above), a missing model, an over-long selection or a failed or unchanged answer each shows a notice; the spoken
   instruction is not kept in History. Since v0.13.2, before replacing, the answer is checked against the
   selection (`edit_check.rs`): a number, name or "not" that changed without the instruction
   asking is listed on the card under _Check:_, and with no card such an edit goes to the clipboard
@@ -708,7 +731,8 @@ summaries, by design.
   the default microphone, when it is not connected) as the meeting's own stream, each cut into utterances by Silero VAD, with a provisional version
   every 1.5 s while someone speaks and a final one after 0.7 s of silence. One transcriber with
   the selected model, behind dictation: dictation always goes first, and the model stays loaded
-  while a meeting runs. A failed utterance becomes a gap row instead of vanishing.
+  while a meeting runs. A failed utterance becomes a gap row instead of vanishing. A lost device
+  is opened again and a dictation is left out: _Fewer dead ends_ above.
 - **Echo** (`meeting/echo.rs`, in `blocks.rs`; since v0.13.1): on laptop speakers the
   microphone also hears the call. A microphone utterance is dropped when system audio within
   1.5 s of it said at least 70% of its words in the same order (in a stretch at most two words

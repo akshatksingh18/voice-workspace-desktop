@@ -342,6 +342,26 @@ impl NotesStore {
                         has_more: false,
                     });
                 };
+                // With no note that has every word, any of them will do.
+                let every: bool = conn.query_row(
+                    &format!(
+                        "SELECT EXISTS(SELECT 1 FROM notes_fts
+                         JOIN notes n ON n.id = notes_fts.rowid
+                         WHERE notes_fts MATCH ?3 AND {condition})"
+                    ),
+                    params![filter.trash, tag, query],
+                    |row| row.get(0),
+                )?;
+                let query = if every {
+                    query
+                } else {
+                    let words = telling_words(filter.search.as_deref().unwrap_or(""));
+                    if words.is_empty() {
+                        query
+                    } else {
+                        words.join(" OR ")
+                    }
+                };
                 let mut stmt = conn.prepare(&format!(
                     "SELECT n.id, n.title, snippet(notes_fts, 1, '', '', '…', 24) AS preview,
                          n.tags, n.created_at, n.updated_at
@@ -606,9 +626,33 @@ pub(super) fn fts_query(search: &str) -> Option<String> {
     let words: Vec<String> = search
         .split_whitespace()
         .filter(|word| word.chars().any(char::is_alphanumeric))
-        .map(|word| format!("\"{}\"*", word.replace('"', "\"\"").replace('\0', "")))
+        .map(quoted_prefix)
         .collect();
     (!words.is_empty()).then(|| words.join(" "))
+}
+
+fn quoted_prefix(word: &str) -> String {
+    format!("\"{}\"*", word.replace('"', "\"\"").replace('\0', ""))
+}
+
+/// Words that say nothing about what is searched for.
+const PLAIN_WORDS: &[&str] = &[
+    "about", "and", "are", "but", "did", "for", "from", "had", "has", "have", "how", "not", "our",
+    "said", "that", "the", "their", "they", "this", "was", "were", "what", "when", "where", "who",
+    "why", "will", "with", "you", "your",
+];
+
+/// The search's telling words, each as an FTS5 query of its own, for a search
+/// that nothing matches as a whole. At most eight.
+pub(super) fn telling_words(search: &str) -> Vec<String> {
+    search
+        .split_whitespace()
+        .map(|word| word.trim_matches(|c: char| !c.is_alphanumeric()))
+        .filter(|word| word.chars().count() >= 3)
+        .filter(|word| !PLAIN_WORDS.contains(&word.to_lowercase().as_str()))
+        .map(quoted_prefix)
+        .take(8)
+        .collect()
 }
 
 /// The note as Markdown: its details as front matter, then the title and the
@@ -1036,6 +1080,27 @@ mod tests {
             Ok(())
         });
         check.unwrap();
+    }
+
+    #[test]
+    fn a_search_no_note_has_in_full_finds_the_closest_ones() {
+        let store = store();
+        for (title, body) in [
+            ("Kitchen", "The plumber comes on Friday."),
+            ("Trip", "Book the hotel for Friday, then the train."),
+            ("Reading", "A book about bread."),
+        ] {
+            store.create(title, body, &[]).unwrap();
+        }
+        // Every word: only that note.
+        assert_eq!(search(&store, "hotel friday"), ["Trip"]);
+        // No note has all three; the one with more of them comes first.
+        assert_eq!(search(&store, "hotel train ticket")[0], "Trip");
+        assert_eq!(
+            search(&store, "what about the plumber invoice"),
+            ["Kitchen"]
+        );
+        assert!(search(&store, "the unicorn").is_empty());
     }
 
     #[test]

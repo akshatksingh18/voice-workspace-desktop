@@ -90,11 +90,11 @@ export const LiveMeeting: React.FC<{
           setTranscript((shown) => applyChange(shown, update.change));
           break;
         case "gap":
-          setGaps((shown) =>
-            shown.some((gap) => sameGap(gap, update.gap))
-              ? shown
-              : [...shown, update.gap],
-          );
+          // A gap still open is sent again as it grows.
+          setGaps((shown) => [
+            ...shown.filter((gap) => !sameGap(gap, update.gap)),
+            update.gap,
+          ]);
           break;
         case "paused":
           setPaused(update.paused);

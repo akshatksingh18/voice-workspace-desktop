@@ -427,7 +427,9 @@ const RecordingOverlay: React.FC = () => {
 
   // ---- Voice edit preview (mockup A): the change marked inline; Enter (or
   // Replace) pastes it over the selection, Esc (or Keep original) leaves it.
+  // New text (nothing was selected) has no change to mark.
   if (state === "voice-edit" && editPreview) {
+    const newText = editPreview.before === "";
     return (
       <div dir={direction} className={`ov-stage ${position}`}>
         <div className="scard eedit" role="dialog" aria-live="polite">
@@ -441,15 +443,18 @@ const RecordingOverlay: React.FC = () => {
             )}
           </div>
           <p className="ediff">
-            {wordDiff(editPreview.before, editPreview.after).map((piece, i) =>
-              piece.kind === "removed" ? (
-                <del key={i}>{piece.text}</del>
-              ) : piece.kind === "added" ? (
-                <ins key={i}>{piece.text}</ins>
-              ) : (
-                <span key={i}>{piece.text}</span>
-              ),
-            )}
+            {newText
+              ? editPreview.after
+              : wordDiff(editPreview.before, editPreview.after).map(
+                  (piece, i) =>
+                    piece.kind === "removed" ? (
+                      <del key={i}>{piece.text}</del>
+                    ) : piece.kind === "added" ? (
+                      <ins key={i}>{piece.text}</ins>
+                    ) : (
+                      <span key={i}>{piece.text}</span>
+                    ),
+                )}
           </p>
           {editPreview.checks && editPreview.checks.length > 0 && (
             <EditChecks checks={editPreview.checks} />
@@ -457,14 +462,22 @@ const RecordingOverlay: React.FC = () => {
           <div className="ekeys">
             <button className="ekey" onClick={() => commands.rejectVoiceEdit()}>
               <kbd>{t("overlay.voiceEdit.keepKey")}</kbd>{" "}
-              {t("overlay.voiceEdit.keep")}
+              {t(
+                newText
+                  ? "overlay.voiceEdit.discard"
+                  : "overlay.voiceEdit.keep",
+              )}
             </button>
             <button
               className="ekey primary"
               onClick={() => commands.acceptVoiceEdit()}
             >
               <kbd>{t("overlay.voiceEdit.replaceKey")}</kbd>{" "}
-              {t("overlay.voiceEdit.replace")}
+              {t(
+                newText
+                  ? "overlay.voiceEdit.insert"
+                  : "overlay.voiceEdit.replace",
+              )}
             </button>
           </div>
         </div>

@@ -1,6 +1,6 @@
 [package]
 name = "voice-workspace"
-version = "0.16.0"
+version = "0.17.0"
 description = "Voice Workspace: local desktop dictation"
 authors = ["Akshat Kumar Singh"]
 edition = "2021"
@@ -116,6 +116,8 @@ windows = { version = "0.61.3", features = [
   "Win32_Security",
   "Win32_System_LibraryLoader",
   "Win32_System_Ole",
+  # Whether the screen is locked (screen_lock.rs).
+  "Win32_System_StationsAndDesktops",
   "Win32_System_Memory",
   "Win32_System_Threading",
   "Win32_System_Variant",

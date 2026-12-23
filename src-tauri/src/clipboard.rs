@@ -870,6 +870,8 @@ fn refuse_admin_window(paste_method: PasteMethod) -> Result<(), String> {
         _ if crate::target_window::front_blocks_input() => {
             Err("The window in front runs as administrator".to_string())
         }
+        // Nothing arrives there; the text goes to the clipboard instead.
+        _ if crate::screen_lock::locked() => Err("The screen is locked".to_string()),
         _ => Ok(()),
     }
 }

@@ -14,7 +14,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
-use super::notes::{fts_query, now_ms, NotesStore};
+use super::notes::{fts_query, now_ms, telling_words, NotesStore};
 use crate::meeting::blocks::{Block, Source};
 
 /// The second `notes.db` migration.
@@ -288,6 +288,8 @@ impl NotesStore {
     }
 
     /// Meetings newest first; a search matches the title or any block's words.
+    /// When no title or block has every word, the meetings with the most of
+    /// them come first.
     pub fn list_meetings(
         &self,
         search: Option<&str>,
@@ -298,6 +300,19 @@ impl NotesStore {
         self.with(|conn| {
             let query = search.and_then(fts_query);
             let fetch = i64::from(limit) + 1;
+            if let Some(query) = &query {
+                let every: bool = conn.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM meetings_fts WHERE meetings_fts MATCH ?1)
+                         OR EXISTS(SELECT 1 FROM meeting_blocks_fts
+                                   WHERE meeting_blocks_fts MATCH ?1)",
+                    [query],
+                    |row| row.get(0),
+                )?;
+                let words = telling_words(search.unwrap_or(""));
+                if !every && !words.is_empty() {
+                    return closest_meetings(conn, &words, offset, limit);
+                }
+            }
             let mut statement = conn.prepare(
                 "SELECT m.id, m.title, m.started_at, m.ended_at,
                     (SELECT COUNT(*) FROM meeting_blocks b WHERE b.meeting_id = m.id) AS blocks
@@ -310,15 +325,7 @@ impl NotesStore {
                  LIMIT ?2 OFFSET ?3",
             )?;
             let mut meetings = statement
-                .query_map(params![query, fetch, i64::from(offset)], |row| {
-                    Ok(MeetingSummary {
-                        id: row.get(0)?,
-                        title: row.get(1)?,
-                        started_at: row.get(2)?,
-                        ended_at: row.get(3)?,
-                        block_count: row.get(4)?,
-                    })
-                })?
+                .query_map(params![query, fetch, i64::from(offset)], meeting_summary)?
                 .collect::<rusqlite::Result<Vec<_>>>()?;
             let has_more = meetings.len() > limit as usize;
             meetings.truncate(limit as usize);
@@ -335,6 +342,53 @@ impl NotesStore {
             Ok(())
         })
     }
+}
+
+fn meeting_summary(row: &rusqlite::Row) -> rusqlite::Result<MeetingSummary> {
+    Ok(MeetingSummary {
+        id: row.get(0)?,
+        title: row.get(1)?,
+        started_at: row.get(2)?,
+        ended_at: row.get(3)?,
+        block_count: row.get(4)?,
+    })
+}
+
+/// The meetings that have any of `words` (one FTS5 query each) in the title or
+/// anywhere in the transcript, those with the most of them first.
+fn closest_meetings(
+    conn: &Connection,
+    words: &[String],
+    offset: u32,
+    limit: u32,
+) -> Result<MeetingPage> {
+    let found: Vec<String> = (0..words.len())
+        .map(|word| {
+            let query = word + 1;
+            format!(
+                "SELECT {word} AS word, rowid AS id FROM meetings_fts
+                 WHERE meetings_fts MATCH ?{query}
+                 UNION SELECT {word}, b.meeting_id FROM meeting_blocks b WHERE b.rowid IN
+                    (SELECT rowid FROM meeting_blocks_fts WHERE meeting_blocks_fts MATCH ?{query})"
+            )
+        })
+        .collect();
+    let mut statement = conn.prepare(&format!(
+        "SELECT m.id, m.title, m.started_at, m.ended_at,
+            (SELECT COUNT(*) FROM meeting_blocks b WHERE b.meeting_id = m.id) AS blocks
+         FROM meetings m
+         JOIN (SELECT id, COUNT(DISTINCT word) AS words FROM ({}) GROUP BY id) f ON f.id = m.id
+         ORDER BY f.words DESC, m.started_at DESC, m.id DESC
+         LIMIT {} OFFSET {offset}",
+        found.join(" UNION "),
+        i64::from(limit) + 1,
+    ))?;
+    let mut meetings = statement
+        .query_map(rusqlite::params_from_iter(words), meeting_summary)?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let has_more = meetings.len() > limit as usize;
+    meetings.truncate(limit as usize);
+    Ok(MeetingPage { meetings, has_more })
 }
 
 fn get_meeting(conn: &Connection, id: i64) -> Result<Meeting> {
@@ -523,6 +577,9 @@ mod tests {
         assert_eq!(ids("budg"), vec![budget.id]);
         assert_eq!(ids("launch friday"), vec![launch.id]);
         assert!(ids("nothing").is_empty());
+        // No meeting has these in one block; the one with more of them leads.
+        assert_eq!(ids("budget launch friday"), vec![launch.id, budget.id]);
+        assert_eq!(ids("when is the launch party"), vec![launch.id]);
         let all = store.list_meetings(None, 0, 1).unwrap();
         assert_eq!(all.meetings[0].id, launch.id, "newest first");
         assert!(all.has_more);

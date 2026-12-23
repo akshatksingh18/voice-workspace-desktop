@@ -69,15 +69,8 @@ other apps, and Iteration 104 is the everyday-reliability batch; both released i
 (`4d7c78a3`) and installed there.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
-**Next batch (Iteration 107), picked from the December 23 research:**
-
-1. Meetings go on after a lost microphone or output device (unplugging the one in use ends that
-   source today; a changed default is followed already).
-2. A dictation during a meeting stays out of its "You" blocks.
-3. Saved Edits: own named instructions for Voice Edit, said by name ("polish this").
-4. Voice Edit with nothing selected writes new text at the cursor, after a lab check on Granite.
-5. Notes and meeting search by any of the words, best match first.
-6. A hint while an administrator window is in front, where shortcuts do not arrive.
+**Next batch:** none picked yet; the next round starts with a test of the current build and a
+fresh look at the market.
 
 ## Completed iterations
 
@@ -470,6 +463,11 @@ Waiting on Akshat: his first live meeting test and voice edit test.
      in the tray, meeting export (Markdown, `.srt`), and a question before a very long file
      (features.md). CI green (587 Rust tests, 46 page tests, the Windows ARM64 build); in a bench copy the
      switch, the snippet shortcut row and the file length worked. In v0.16.0; not live-tested.
+107. **Iteration 107** (catch-up item 3 and market requests): meetings go on after a lost device
+     and leave dictations out, Saved Edits, new text by voice, search by any word, and a screen
+     lock ends a recording (features.md). CI green (594 Rust tests, 47 page tests, the Windows ARM64
+     build); in a bench copy the search, Saved Edits and both cards worked. In v0.17.0; not
+     live-tested.
 
 ## Backlog
 
@@ -521,11 +519,10 @@ gaps matter in real use.
    with Akshat's speech in real apps.
 2. **Learn from fixes made in other apps.** In v0.15.0 (Iteration 103; features.md), opt-in. Left:
    a live test in real apps.
-3. **Voice Edit without a selection, and saved rewrites.** Write new text at the cursor from an
-   instruction, and give own prompts ("make this a clear AI prompt", "turn into a list") a shortcut
-   each (one fixed rewrite, Fix Highlighted Text, is in Iteration 106). Always previewed, since Granite sometimes changes meaning. The new screen needs a mockup.
-4. **Everyday reliability.** In v0.15.0 (Iteration 104; features.md). Left: a live test, and a hint while an administrator window is in front
-   (shortcuts do not reach the app there).
+3. **Voice Edit without a selection, and saved rewrites.** In v0.17.0 (Iteration 107;
+   features.md), saved edits said by name. Left: a live test, and a shortcut for each one if saying
+   the name proves too slow.
+4. **Everyday reliability.** In v0.15.0 (Iteration 104; features.md). Left: a live test.
 5. **Lab test of OpenWhispr's local models** (Text Edit 0.8B and 2B against Spokenly Cleanup 1,
    Ribbon 1 against Parakeet). AGPL-3.0: measure first, then decide whether a separate download is
    acceptable.
@@ -550,6 +547,8 @@ languages, and meeting summaries or questions (N2, unless Akshat reopens them).
 
 ## Rejected ideas
 
+- A hint whenever an administrator window is in front (shortcuts do not arrive there): it would
+  show in windows nobody means to dictate into, and a paste into one is explained already.
 - Silent auto-learning from edits in other apps: learning without a click
   breaks the opt-in rule. (Offering a word on a click is built: Iteration 103.)
 - A separate misheard-form list for Custom Words (Sarvam's `sounds_like`): a History edit already

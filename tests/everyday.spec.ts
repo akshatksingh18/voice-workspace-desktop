@@ -292,6 +292,10 @@ const installBackend = (options: { spoken: string[] }) => {
       settings.word_replacements = replacements;
       return null;
     },
+    update_saved_edits: ({ edits }) => {
+      settings.saved_edits = edits;
+      return null;
+    },
     update_snippets: ({ snippets }) => {
       settings.snippets = snippets;
       return null;
@@ -869,6 +873,45 @@ test.describe("Everyday screens", () => {
     await expect(
       page.getByRole("button", { name: "Download (666 MB)" }),
     ).toBeVisible();
+  });
+
+  test("saved edits are added, changed and removed", async ({ page }) => {
+    await openApp(page);
+    await goTo(page, "Advanced");
+    await page
+      .getByRole("checkbox", { name: "Experimental Features" })
+      .dispatchEvent("click");
+    const saved = () =>
+      page.evaluate(() => (window as any).backend.settings.saved_edits);
+    const name = page.getByLabel("Saved edit name");
+    const instruction = page.getByLabel("Saved edit instruction");
+    await name.fill("Polish");
+    await instruction.fill("Make it clear and friendly");
+    await instruction.press("Enter");
+    await expect(page.getByText("“Polish”")).toBeVisible();
+    expect(await saved()).toEqual([
+      { name: "Polish", instruction: "Make it clear and friendly" },
+    ]);
+    // The same name again is refused.
+    await name.fill("polish!");
+    await instruction.fill("Something else");
+    await instruction.press("Enter");
+    await expect(
+      page.getByText("There is already a saved edit with this name"),
+    ).toBeVisible();
+    expect(await saved()).toHaveLength(1);
+    await page.getByRole("button", { name: "Edit saved edit Polish" }).click();
+    await expect(name).toHaveValue("Polish");
+    await instruction.fill("Make it formal");
+    await instruction.press("Enter");
+    await expect(page.getByText("Make it formal")).toBeVisible();
+    await name.scrollIntoViewIfNeeded();
+    await shot(page, "saved edits");
+    await page
+      .getByRole("button", { name: "Remove saved edit Polish" })
+      .click();
+    await expect(page.getByText("“Polish”")).toHaveCount(0);
+    expect(await saved()).toEqual([]);
   });
 
   test("the voice edit model waits for Local Cleanup Files, then downloads on a click", async ({

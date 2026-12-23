@@ -967,8 +967,7 @@ impl ShortcutAction for TranscribeAction {
                 tauri::async_runtime::spawn_blocking(move || {
                     wait_for_modifier_release();
                     let target = crate::app_style::foreground_app();
-                    crate::clipboard::copy_selection(&ah)
-                        .map(|copied| copied.map(|text| (text, target)))
+                    crate::clipboard::copy_selection(&ah).map(|copied| (copied, target))
                 })
             });
 
@@ -1419,7 +1418,7 @@ async fn finish_voice_edit(
     instruction: &str,
     selection: Option<
         tauri::async_runtime::JoinHandle<
-            Result<Option<(String, crate::voice_edit::Target)>, String>,
+            Result<(Option<String>, crate::voice_edit::Target), String>,
         >,
     >,
     is_cancelled: impl Fn() -> bool,
@@ -1434,10 +1433,19 @@ async fn finish_voice_edit(
             .await
             .map_err(|e| e.to_string())
             .and_then(|copied| copied),
-        None => Ok(None),
+        None => Ok((None, None)),
     };
+    // A saved edit's name stands for its instruction.
+    let saved_edits = get_settings(ah).saved_edits;
+    let said = instruction.trim();
+    let instruction = crate::voice_write::saved_edit(said, &saved_edits)
+        .map_or(said, |saved| saved.instruction.as_str());
     let (selection, target) = match copied {
-        Ok(Some((selection, target))) if !selection.trim().is_empty() => (selection, target),
+        Ok((Some(selection), target)) if !selection.trim().is_empty() => (selection, target),
+        // Nothing to edit, but the words ask for new text.
+        Ok((_, target)) if crate::voice_write::asks_for_new_text(instruction) => {
+            (String::new(), target)
+        }
         Ok(_) => {
             notice(OverlayNotice::NothingSelected);
             return TranscriptionOutcome::Empty;
@@ -1454,7 +1462,11 @@ async fn finish_voice_edit(
         return TranscriptionOutcome::Empty;
     }
     show_processing_overlay(ah);
-    let edited = crate::voice_edit::edit(ah, &selection, instruction).await;
+    let edited = if selection.is_empty() {
+        crate::voice_edit::write(ah, instruction).await
+    } else {
+        crate::voice_edit::edit(ah, &selection, instruction).await
+    };
     if is_cancelled() {
         utils::hide_recording_overlay(ah);
         set_tray_state(ah, TrayIconState::Idle);
@@ -1463,13 +1475,12 @@ async fn finish_voice_edit(
     match edited {
         Ok(after) => {
             set_tray_state(ah, TrayIconState::Idle);
-            crate::voice_edit::show_preview(
-                ah,
-                target,
-                instruction.trim().to_string(),
-                selection,
-                after,
-            );
+            let checks = if selection.is_empty() {
+                crate::voice_edit::check_new_text(instruction, &after)
+            } else {
+                crate::edit_check::check(&selection, instruction, &after)
+            };
+            crate::voice_edit::show_preview(ah, target, said.to_string(), selection, after, checks);
             TranscriptionOutcome::Typed
         }
         Err(error) => {
@@ -1698,7 +1709,10 @@ fn fix_highlighted_text(app: &AppHandle) {
         return;
     }
     match fixed {
-        Ok(after) => crate::voice_edit::show_preview(app, target, String::new(), selection, after),
+        Ok(after) => {
+            let checks = crate::edit_check::check(&selection, "", &after);
+            crate::voice_edit::show_preview(app, target, String::new(), selection, after, checks);
+        }
         Err(error) => {
             info!("Fix highlighted text: {error}");
             utils::show_notice_overlay(

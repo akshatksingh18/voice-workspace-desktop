@@ -11,6 +11,7 @@ import type {
   VadBackend,
   WordReplacement,
   Snippet,
+  SavedEdit,
   AppStyles,
   AppStyleApp,
 } from "@/bindings";
@@ -167,6 +168,7 @@ const settingUpdaters: {
   word_replacements: (value) =>
     commands.updateWordReplacements(value as WordReplacement[]),
   snippets: (value) => commands.updateSnippets(value as Snippet[]),
+  saved_edits: (value) => commands.updateSavedEdits(value as SavedEdit[]),
   // One command saves both; each reads the other's current value.
   app_styles_enabled: (value) =>
     commands.updateAppStyles(

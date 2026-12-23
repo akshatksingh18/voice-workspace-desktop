@@ -33,6 +33,7 @@ mod overlay;
 mod paste_tx;
 mod pinned_download;
 pub mod portable;
+mod screen_lock;
 mod secure_input;
 mod settings;
 mod shortcut;
@@ -47,6 +48,7 @@ mod unfinished_audio;
 mod update_check;
 mod utils;
 mod voice_edit;
+mod voice_write;
 
 pub use cli::CliArgs;
 #[cfg(debug_assertions)]
@@ -801,6 +803,7 @@ pub fn run(cli_args: CliArgs) {
             shortcut::update_custom_words,
             shortcut::update_word_replacements,
             shortcut::update_snippets,
+            shortcut::update_saved_edits,
             shortcut::update_app_styles,
             shortcut::update_app_style_apps,
             shortcut::update_cursor_text_setting,

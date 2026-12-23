@@ -4,7 +4,7 @@ use crate::actions::{
 };
 use crate::managers::audio::AudioRecordingManager;
 use crate::settings::ShortcutActivation;
-use log::{debug, error, warn};
+use log::{debug, error, info, warn};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::sync::mpsc::{self, Sender};
@@ -205,6 +205,10 @@ enum Effect {
     },
 }
 
+/// How often a running recording checks whether the screen was locked. Two
+/// checks in a row end it, so a quick administrator prompt does not.
+const LOCK_POLL: Duration = Duration::from_secs(1);
+
 /// Commands processed sequentially by the coordinator thread.
 enum Command {
     Input(InputEvent),
@@ -283,6 +287,21 @@ impl CoordinatorState {
     fn is_locked(&self) -> bool {
         self.hold.as_ref().is_some_and(|h| h.locked)
             || self.pending_press.as_ref().is_some_and(|p| p.locked)
+    }
+
+    fn is_recording(&self) -> bool {
+        matches!(self.stage, Stage::Recording(_))
+    }
+
+    /// The screen was locked: the recording ends as if its key came up, since
+    /// that release never arrives.
+    fn on_screen_locked(&mut self) -> Option<Effect> {
+        let Stage::Recording(binding_id) = &self.stage else {
+            return None;
+        };
+        let binding_id = binding_id.clone();
+        self.pending_release = None;
+        Some(self.begin_processing(binding_id, "screen-locked".to_string()))
     }
 
     /// A recording is running and outlives its key (a tap, or toggle mode).
@@ -592,11 +611,37 @@ impl TranscriptionCoordinator {
         thread::spawn(move || {
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 let mut state = CoordinatorState::new();
+                let mut locked_checks = 0;
 
                 loop {
-                    let cmd = if let Some(deadline) = state.grace_deadline() {
+                    let lock_check = state.is_recording().then(|| Instant::now() + LOCK_POLL);
+                    if lock_check.is_none() {
+                        locked_checks = 0;
+                    }
+                    let deadline = match (state.grace_deadline(), lock_check) {
+                        (Some(grace), Some(check)) => Some(grace.min(check)),
+                        (grace, check) => grace.or(check),
+                    };
+                    let cmd = if let Some(deadline) = deadline {
                         match rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
                             Ok(cmd) => cmd,
+                            Err(mpsc::RecvTimeoutError::Timeout)
+                                if state.grace_deadline().is_none_or(|at| at > Instant::now()) =>
+                            {
+                                locked_checks = if crate::screen_lock::locked() {
+                                    locked_checks + 1
+                                } else {
+                                    0
+                                };
+                                if locked_checks >= 2 {
+                                    locked_checks = 0;
+                                    if let Some(effect) = state.on_screen_locked() {
+                                        info!("The screen was locked; the recording ends");
+                                        run_effect(&app, &mut state, effect);
+                                    }
+                                }
+                                continue;
+                            }
                             Err(mpsc::RecvTimeoutError::Timeout) => {
                                 let was_locked = state.is_recording_locked();
                                 if let Some(effect) = state.on_grace_expired() {
@@ -1318,6 +1363,25 @@ mod tests {
             "an 800ms hold must stop when its release grace elapses"
         );
         assert_eq!(state.stage, Stage::Processing);
+    }
+
+    /// A locked screen ends the recording; the key-up that comes later, or a
+    /// lock with nothing recording, does nothing.
+    #[test]
+    fn a_locked_screen_ends_the_recording() {
+        for mode in [ShortcutActivation::PushToTalk, ShortcutActivation::Toggle] {
+            let mut state = CoordinatorState::new();
+            let t0 = Instant::now();
+            assert!(state.on_screen_locked().is_none());
+            assert!(state.on_input(input(mode, true), t0).is_some());
+            assert!(matches!(
+                state.on_screen_locked(),
+                Some(Effect::Stop { .. })
+            ));
+            assert_eq!(state.stage, Stage::Processing);
+            assert!(state.on_input(input(mode, false), t0 + ms(9000)).is_none());
+            assert!(state.on_screen_locked().is_none());
+        }
     }
 
     /// Hold-or-toggle: a tap keeps recording (locked on); the next press stops.

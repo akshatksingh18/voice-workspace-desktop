@@ -15,6 +15,7 @@ import { SpokenSend } from "../SpokenSend";
 import { PostProcessingToggle } from "../PostProcessingToggle";
 import { LocalCleanup } from "../LocalCleanup";
 import { VoiceEditModel } from "../VoiceEditModel";
+import { SavedEdits } from "../SavedEdits";
 import { ShortcutInput } from "../ShortcutInput";
 import { AppendTrailingSpace } from "../AppendTrailingSpace";
 import { HistoryLimit } from "../HistoryLimit";
@@ -91,6 +92,7 @@ export const AdvancedSettings: React.FC = () => {
           <VoiceEditModel descriptionMode="tooltip" grouped={true} />
           <ShortcutInput shortcutId="voice_edit" grouped={true} />
           <ShortcutInput shortcutId="fix_text" grouped={true} />
+          <SavedEdits grouped={true} />
           <KeyboardImplementationSelector
             descriptionMode="tooltip"
             grouped={true}

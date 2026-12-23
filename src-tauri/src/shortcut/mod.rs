@@ -904,6 +904,29 @@ pub fn update_snippets(app: AppHandle, snippets: Vec<settings::Snippet>) -> Resu
     Ok(())
 }
 
+/// Saves the named Voice Edit instructions, trimmed; each needs a name and an
+/// instruction, and a later name that reads the same as an earlier one is
+/// dropped.
+#[tauri::command]
+#[specta::specta]
+pub fn update_saved_edits(app: AppHandle, edits: Vec<settings::SavedEdit>) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    let mut seen = std::collections::HashSet::new();
+    settings.saved_edits = edits
+        .into_iter()
+        .map(|edit| settings::SavedEdit {
+            name: edit.name.trim().to_string(),
+            instruction: edit.instruction.trim().to_string(),
+        })
+        .filter(|edit| {
+            let key = crate::voice_write::name_key(&edit.name);
+            !key.is_empty() && !edit.instruction.is_empty() && seen.insert(key)
+        })
+        .collect();
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
 /// Saves the apps and sites the user assigned to a kind, cleaned, and
 /// returns the saved list.
 #[tauri::command]

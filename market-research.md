@@ -102,8 +102,8 @@ features, not quality.
 | Text at the cursor | Reads it to match capitals, spacing and punctuation (on the device even with Context Awareness off) and to spell on-screen names | In v0.14.0, not live-tested: capitals, spacing and the final period fit the text there; names in that box, opt-in (Iteration 106) |
 | Learning           | Learns words from corrections made in other apps                                                                                 | From History edits, and (opt-in, since v0.15.0, not live-tested) from fixes in other apps; always on a click                      |
 | Cleanup            | On for every dictation, by level, with undo                                                                                      | Rules always; the local model is off by default until tested live; undo in History                                                |
-| Voice commands     | Edits a selection, or writes new text at the cursor when nothing is selected                                                     | Edits a selection, with a preview; with no selection it says "Select some text first"                                             |
-| Saved rewrites     | Transforms: Polish, Prompt Engineer and own prompts, each with a shortcut                                                        | One: Fix Highlighted Text (Iteration 106); no own prompts yet                                                                     |
+| Voice commands     | Edits a selection, or writes new text at the cursor when nothing is selected                                                     | The same, always shown on a card first (new text since v0.17.0)                                                                   |
+| Saved rewrites     | Transforms: Polish, Prompt Engineer and own prompts, each with a shortcut                                                        | Fix Highlighted Text has a shortcut; own prompts are said by name (v0.17.0)                                                       |
 | Microphones        | Ranked list, lid-closed switch, no-sound warning                                                                                 | One choice with ranked backups (since v0.15.0), then the system default; no-sound warning                                         |
 | Shortcuts          | Four per action, mouse buttons, double-tap hands-free                                                                            | One per action, hold or tap for hands-free; middle and side mouse buttons (since v0.15.0, not tried with a mouse)                 |
 | Coding             | File tagging and variable names from the editor                                                                                  | Spoken cases, flags, operators and file names; nothing read from the editor                                                       |
@@ -336,7 +336,8 @@ From their changelogs; vendor claims, not tried here.
   recording and allows 20-minute dictations on Windows; Spokenly transcribes files in the
   background with a cancel for each; Wispr searches meetings by any of the words, best match first;
   OpenWhispr records call audio from every output device. Its users' top open requests: tap and hold
-  together, a cancel while holding, and transcribing a meeting's audio after the call.
+  together, a cancel while holding, and transcribing a meeting's audio after the call. Taken in
+  Iteration 107: keeping dictations out of a meeting and search by any word.
 
 ## Sources
 
