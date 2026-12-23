@@ -189,6 +189,8 @@ const settingUpdaters: {
       useSettingsStore.getState().settings?.fit_cursor_text_enabled ?? true,
       value as string[],
     ),
+  learn_fixes_enabled: (value) =>
+    commands.changeLearnFixesSetting(value as boolean),
   word_correction_threshold: (value) =>
     commands.changeWordCorrectionThresholdSetting(value as number),
   paste_delay_ms: (value) =>

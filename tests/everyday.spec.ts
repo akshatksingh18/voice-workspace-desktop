@@ -136,6 +136,7 @@ const installBackend = (options: { spoken: string[] }) => {
       callbacks.get(id)?.({ event, id, payload });
     }
   };
+  w.backend.emit = emit;
 
   const handlers: Record<string, (args: any) => unknown> = {
     get_app_settings: () => settings,
@@ -183,6 +184,18 @@ const installBackend = (options: { spoken: string[] }) => {
       ).length;
     },
     get_usage_totals: () => backend.totals,
+    change_learn_fixes_setting: ({ enabled }) => {
+      settings.learn_fixes_enabled = enabled;
+      return null;
+    },
+    answer_suggested_word: ({ word, add }) => {
+      settings.suggested_words = settings.suggested_words.filter(
+        (other: any) => other.word !== word,
+      );
+      const key = add ? "custom_words" : "dismissed_words";
+      settings[key] = [...(settings[key] ?? []), word];
+      return null;
+    },
     update_custom_words: ({ words }) => {
       settings.custom_words = words;
       return null;
@@ -759,6 +772,57 @@ test.describe("Everyday screens", () => {
     await expect(
       page.getByText("Already in Custom Words: REDIS"),
     ).toBeVisible();
+  });
+
+  test("names corrected in other apps are offered, never added alone", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await goTo(page, "Dictionary");
+    const toggle = page.getByRole("checkbox", {
+      name: "Suggest words I correct in other apps",
+    });
+    // Off until switched on.
+    await expect(toggle).not.toBeChecked();
+    await toggle.dispatchEvent("click");
+    await expect(toggle).toBeChecked();
+
+    // Names arrive while the window is open.
+    await page.evaluate(() => {
+      const { backend } = window as any;
+      backend.settings.custom_words = ["Postgres"];
+      backend.settings.suggested_words = [
+        { word: "Redis", heard: "readies" },
+        { word: "Kubernetes", heard: "cuba ernets" },
+        { word: "postgres", heard: "post gress" },
+      ];
+      backend.emit("word-suggested", null);
+    });
+    await expect(page.getByLabel("2 words to look at")).toBeVisible();
+    const waiting = page.getByRole("list", { name: "Words you corrected" });
+    await expect(
+      waiting.getByText("You changed “readies” to “Redis”."),
+    ).toBeVisible();
+    // One that is a Custom Word already is not offered.
+    await expect(waiting.getByRole("listitem")).toHaveCount(2);
+    await shot(page, "dictionary-suggested");
+    const stored = () =>
+      page.evaluate(() => {
+        const s = (window as any).backend.settings;
+        return [s.custom_words, s.dismissed_words ?? []];
+      });
+    expect(await stored()).toEqual([["Postgres"], []]);
+
+    await waiting
+      .getByRole("button", { name: "Add “Redis” to Custom Words" })
+      .click();
+    await expect.poll(stored).toEqual([["Postgres", "Redis"], []]);
+    await waiting
+      .getByRole("button", { name: "Don't suggest “Kubernetes” again" })
+      .click();
+    await expect.poll(stored).toEqual([["Postgres", "Redis"], ["Kubernetes"]]);
+    await expect(waiting).toHaveCount(0);
+    await expect(page.getByLabel(/words? to look at/)).toHaveCount(0);
   });
 
   test("dictionary import reports what it added", async ({ page }) => {

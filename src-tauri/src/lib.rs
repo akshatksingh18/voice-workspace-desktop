@@ -17,6 +17,7 @@ mod egress_check;
 pub mod engine_supervisor;
 mod helpers;
 mod input;
+mod learn_fixes;
 mod llm_client;
 mod local_cleanup;
 mod local_cleanup_install;
@@ -776,6 +777,8 @@ pub fn run(cli_args: CliArgs) {
             shortcut::update_app_styles,
             shortcut::update_app_style_apps,
             shortcut::update_cursor_text_setting,
+            shortcut::change_learn_fixes_setting,
+            shortcut::answer_suggested_word,
             shortcut::program_style_kind,
             shortcut::suspend_all_bindings,
             shortcut::resume_all_bindings,

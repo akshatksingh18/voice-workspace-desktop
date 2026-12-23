@@ -123,6 +123,15 @@ pub struct AppStyleApp {
     pub kind: StyleKind,
 }
 
+/// A name the user wrote over a mishearing in another app, waiting on the
+/// Dictionary page for their answer.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Type)]
+pub struct SuggestedWord {
+    pub word: String,
+    /// What the dictation had written instead.
+    pub heard: String,
+}
+
 /// How dictated text is punctuated and capitalized (Wispr Flow-style Styles).
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Type, Default)]
 #[serde(rename_all = "snake_case")]
@@ -565,9 +574,19 @@ pub struct AppSettings {
     /// this computer, never saved).
     #[serde(default = "default_fit_cursor_text")]
     pub fit_cursor_text_enabled: bool,
-    /// Apps whose text is never read for that, by executable name.
+    /// Apps whose text is never read, for that or for `learn_fixes_enabled`,
+    /// by executable name.
     #[serde(default)]
     pub cursor_text_excluded_apps: Vec<String>,
+    /// Opt-in: look at the pasted text again for a while and suggest names
+    /// the user corrected in it (Windows only).
+    #[serde(default)]
+    pub learn_fixes_enabled: bool,
+    #[serde(default)]
+    pub suggested_words: Vec<SuggestedWord>,
+    /// Suggestions the user turned down; never made again.
+    #[serde(default)]
+    pub dismissed_words: Vec<String>,
     #[serde(default)]
     pub model_unload_timeout: ModelUnloadTimeout,
     #[serde(default = "default_word_correction_threshold")]
@@ -1183,6 +1202,9 @@ pub fn get_default_settings() -> AppSettings {
         app_style_apps: Vec::new(),
         fit_cursor_text_enabled: default_fit_cursor_text(),
         cursor_text_excluded_apps: Vec::new(),
+        learn_fixes_enabled: false,
+        suggested_words: Vec::new(),
+        dismissed_words: Vec::new(),
         model_unload_timeout: ModelUnloadTimeout::default(),
         word_correction_threshold: default_word_correction_threshold(),
         history_limit: default_history_limit(),

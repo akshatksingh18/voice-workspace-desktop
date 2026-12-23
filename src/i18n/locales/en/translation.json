@@ -137,8 +137,20 @@
     "failed": "That did not work: {{error}}"
   },
   "dictionary": {
-    "intro": "Teach the app your words. Custom Words help it recognize names and terms, Word Replacements fix what it keeps mishearing, and Snippets write saved text when you say a cue. Editing an entry in History can suggest a replacement for you.",
+    "intro": "Teach the app your words. Custom Words help it recognize names and terms, Word Replacements fix what it keeps mishearing, and Snippets write saved text when you say a cue. Fixing an entry in History can suggest words and replacements.",
     "wordsTitle": "Words to recognize",
+    "learn": {
+      "toggle": "Suggest words I correct in other apps",
+      "description": "When you fix a misheard name in the text the app just pasted, the name is offered here and added only when you click. For up to two minutes after a paste, the app looks at that same box again on this computer. It keeps only the corrected name and what it replaced. Password boxes, terminals, password managers and the apps under “Never read these apps” on the Style page are left out.",
+      "unsupported": "Available on Windows only.",
+      "waiting": "Words you corrected",
+      "fixed": "You changed “{{heard}}” to “{{word}}”.",
+      "dismiss": "Don't suggest",
+      "dismissLabel": "Don't suggest “{{word}}” again",
+      "count_one": "{{count}} word to look at",
+      "count_other": "{{count}} words to look at",
+      "error": "Could not save your answer"
+    },
     "fixesTitle": "Fixes",
     "snippetsTitle": "Saved text",
     "snippets": {

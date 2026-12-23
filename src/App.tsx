@@ -179,6 +179,16 @@ function App() {
     };
   }, [t]);
 
+  // A name corrected in another app waits on the Dictionary page.
+  useEffect(() => {
+    const unlisten = listen("word-suggested", () => {
+      useSettingsStore.getState().refreshSettings();
+    });
+    return () => {
+      unlisten.then((fn) => fn());
+    };
+  }, []);
+
   // Listen for paste failures and show a toast.
   // The technical error detail is logged to voice-workspace.log on the Rust side
   // (see actions.rs `error!("Failed to paste transcription: ...")`),

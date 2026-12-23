@@ -389,6 +389,29 @@ async updateCursorTextSetting(enabled: boolean, excludedApps: string[]) : Promis
 }
 },
 /**
+ * Turns suggesting names from fixes made in other apps on or off.
+ */
+async changeLearnFixesSetting(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_learn_fixes_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The answer to a suggested name: add it to Custom Words, or never offer it
+ * again.
+ */
+async answerSuggestedWord(word: string, add: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("answer_suggested_word", { word, add }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * The kind a program from History is sorted into now (the user's own
  * apps first), and whether it is a browser, whose kind follows the site.
  */
@@ -1664,9 +1687,19 @@ app_style_apps?: AppStyleApp[];
  */
 fit_cursor_text_enabled?: boolean; 
 /**
- * Apps whose text is never read for that, by executable name.
+ * Apps whose text is never read, for that or for `learn_fixes_enabled`,
+ * by executable name.
  */
-cursor_text_excluded_apps?: string[]; model_unload_timeout?: ModelUnloadTimeout; word_correction_threshold?: number; history_limit?: number; recording_retention_period?: RecordingRetentionPeriod; paste_method?: PasteMethod; clipboard_handling?: ClipboardHandling; auto_submit?: boolean; auto_submit_key?: AutoSubmitKey; post_process_enabled?: boolean; post_process_provider_id?: string; post_process_providers?: PostProcessProvider[]; post_process_api_keys?: SecretMap; post_process_models?: Partial<{ [key in string]: string }>; post_process_prompts?: LLMPrompt[]; post_process_selected_prompt_id?: string | null; mute_while_recording?: boolean; append_trailing_space?: boolean; app_language?: string; theme?: Theme; experimental_enabled?: boolean; lazy_stream_close?: boolean; keyboard_implementation?: KeyboardImplementation; show_tray_icon?: boolean; paste_delay_ms?: number; paste_delay_after_ms?: number;
+cursor_text_excluded_apps?: string[]; 
+/**
+ * Opt-in: look at the pasted text again for a while and suggest names
+ * the user corrected in it (Windows only).
+ */
+learn_fixes_enabled?: boolean; suggested_words?: SuggestedWord[]; 
+/**
+ * Suggestions the user turned down; never made again.
+ */
+dismissed_words?: string[]; model_unload_timeout?: ModelUnloadTimeout; word_correction_threshold?: number; history_limit?: number; recording_retention_period?: RecordingRetentionPeriod; paste_method?: PasteMethod; clipboard_handling?: ClipboardHandling; auto_submit?: boolean; auto_submit_key?: AutoSubmitKey; post_process_enabled?: boolean; post_process_provider_id?: string; post_process_providers?: PostProcessProvider[]; post_process_api_keys?: SecretMap; post_process_models?: Partial<{ [key in string]: string }>; post_process_prompts?: LLMPrompt[]; post_process_selected_prompt_id?: string | null; mute_while_recording?: boolean; append_trailing_space?: boolean; app_language?: string; theme?: Theme; experimental_enabled?: boolean; lazy_stream_close?: boolean; keyboard_implementation?: KeyboardImplementation; show_tray_icon?: boolean; paste_delay_ms?: number; paste_delay_after_ms?: number;
 /**
  * Debug-gated ("beta") receipt-sequenced paste: restore the clipboard only
  * after the target app actually reads the transcript, instead of after a
@@ -2109,6 +2142,15 @@ export type StreamTextEvent = { committed: string; tentative: string }
  * Semantic kind of "working" phase, used to localize the spinner label.
  */
 export type StreamWorkKind = "transcribing" | "polishing"
+/**
+ * A name the user wrote over a mishearing in another app, waiting on the
+ * Dictionary page for their answer.
+ */
+export type SuggestedWord = { word: string; 
+/**
+ * What the dictation had written instead.
+ */
+heard: string }
 /**
  * UI appearance mode. `System` follows the OS `prefers-color-scheme`; `Light`
  * and `Dark` force one of the two palettes Handy already ships.

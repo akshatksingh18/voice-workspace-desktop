@@ -1,3 +1,5 @@
+import type { SuggestedWord } from "@/bindings";
+
 /** Custom Words cleaned as the box cleans what is typed, at most this long. */
 export const MAX_CUSTOM_WORD = 50;
 
@@ -30,4 +32,13 @@ export const parseCustomWords = (
     words.push(word);
   }
   return { words, skipped };
+};
+
+/** Suggested names that are not Custom Words yet (they can be typed in too). */
+export const waitingWords = (
+  suggested: SuggestedWord[] = [],
+  customWords: string[] = [],
+): SuggestedWord[] => {
+  const known = new Set(customWords.map((word) => word.toLowerCase()));
+  return suggested.filter(({ word }) => !known.has(word.toLowerCase()));
 };

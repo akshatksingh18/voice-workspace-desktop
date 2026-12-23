@@ -19,6 +19,8 @@ const WAIT: Duration = Duration::from_millis(250);
 const WORDS_BEFORE: i32 = 12;
 const WORDS_AFTER: i32 = 3;
 const MAX_CHARS: i32 = 400;
+/// A box with more text than this is not read again after a paste.
+const MAX_BOX_CHARS: i32 = 10_000;
 /// How far above the focused element its text may be found: some editors
 /// put focus on a part of the document that holds the text.
 const MAX_PARENTS: usize = 5;
@@ -38,26 +40,80 @@ pub fn read() -> Option<CursorText> {
 
 struct Com;
 
+impl Com {
+    fn start() -> Option<Self> {
+        unsafe { CoInitializeEx(None, COINIT_MULTITHREADED).ok().ok()? };
+        Some(Self)
+    }
+}
+
 impl Drop for Com {
     fn drop(&mut self) {
         unsafe { CoUninitialize() }
     }
 }
 
+/// COM must be initialized on this thread.
+unsafe fn focused_element() -> Option<(IUIAutomation, IUIAutomationElement)> {
+    let automation: IUIAutomation =
+        CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER).ok()?;
+    // So a hung app ends this thread too, not only the wait for it.
+    if let Ok(limits) = automation.cast::<IUIAutomation2>() {
+        let _ = limits.SetConnectionTimeout(WAIT.as_millis() as u32);
+        let _ = limits.SetTransactionTimeout(WAIT.as_millis() as u32);
+    }
+    let focused = automation.GetFocusedElement().ok()?;
+    Some((automation, focused))
+}
+
 fn read_focused() -> Option<CursorText> {
+    let _com = Com::start()?;
     unsafe {
-        CoInitializeEx(None, COINIT_MULTITHREADED).ok().ok()?;
-        let _com = Com;
-        let automation: IUIAutomation =
-            CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER).ok()?;
-        // So a hung app ends this thread too, not only the wait for it.
-        if let Ok(limits) = automation.cast::<IUIAutomation2>() {
-            let _ = limits.SetConnectionTimeout(WAIT.as_millis() as u32);
-            let _ = limits.SetTransactionTimeout(WAIT.as_millis() as u32);
-        }
-        let focused = automation.GetFocusedElement().ok()?;
+        let (automation, focused) = focused_element()?;
         read_element(&automation, &focused)
     }
+}
+
+/// One box, kept to read it again later even when it is no longer focused.
+/// Stays on the thread that made it.
+pub struct HeldBox {
+    // Dropped in this order: COM ends last.
+    element: IUIAutomationElement,
+    automation: IUIAutomation,
+    _com: Com,
+}
+
+impl HeldBox {
+    /// The box that has the focus now.
+    pub fn focused() -> Option<Self> {
+        let com = Com::start()?;
+        let (automation, element) = unsafe { focused_element()? };
+        Some(Self {
+            element,
+            automation,
+            _com: com,
+        })
+    }
+
+    /// All of its text, or `None` when the box is gone, is a password box or
+    /// holds too much.
+    pub fn text(&self) -> Option<String> {
+        unsafe { box_text(&self.automation, &self.element) }
+    }
+}
+
+/// # Safety
+/// COM must be initialized on this thread.
+pub unsafe fn box_text(
+    automation: &IUIAutomation,
+    element: &IUIAutomationElement,
+) -> Option<String> {
+    if element.CurrentIsPassword().ok()?.as_bool() {
+        return None;
+    }
+    let (_, own) = text_of(automation, element)?;
+    let text = own.GetText(MAX_BOX_CHARS + 1).ok()?;
+    (text.len() <= MAX_BOX_CHARS as usize).then(|| text.to_string())
 }
 
 /// # Safety

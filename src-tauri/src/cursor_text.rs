@@ -7,9 +7,29 @@
 //! logged, saved or sent anywhere; password boxes, terminals, password
 //! managers and the user's excluded apps are never read. Any doubt or failure
 //! pastes the dictation as it is.
+//!
+//! `learn_fixes.rs` reads the same way, under the same limits, with its own
+//! switch: it looks at the box again after the paste (`HeldBox`).
 
 #[cfg(target_os = "windows")]
 mod reader;
+#[cfg(target_os = "windows")]
+pub use reader::HeldBox;
+
+/// No box can be read on this system.
+#[cfg(not(target_os = "windows"))]
+pub enum HeldBox {}
+
+#[cfg(not(target_os = "windows"))]
+impl HeldBox {
+    pub fn focused() -> Option<Self> {
+        None
+    }
+
+    pub fn text(&self) -> Option<String> {
+        match *self {}
+    }
+}
 
 use crate::app_style::{keeps_capital, normalize_app_name, without_final_period};
 use crate::audio_toolkit::text::is_common_word;
@@ -73,6 +93,20 @@ fn may_read(executable: &str, excluded: &[String]) -> bool {
     !NEVER_READ.contains(&name.as_str()) && !excluded.contains(&name)
 }
 
+/// Whether the text of the app in front may be read, for this module and for
+/// `learn_fixes.rs`.
+#[cfg(target_os = "windows")]
+pub fn may_read_front(settings: &AppSettings) -> bool {
+    crate::app_style::foreground_app()
+        .is_some_and(|(executable, _)| may_read(&executable, &settings.cursor_text_excluded_apps))
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn may_read_front(settings: &AppSettings) -> bool {
+    let _ = may_read("", &settings.cursor_text_excluded_apps);
+    false
+}
+
 /// The text around the cursor of the app in front, when the setting and the
 /// app allow it.
 #[cfg(target_os = "windows")]
@@ -80,8 +114,7 @@ fn read(settings: &AppSettings) -> Option<CursorText> {
     if !settings.fit_cursor_text_enabled || settings.paste_method == PasteMethod::None {
         return None;
     }
-    let (executable, _) = crate::app_style::foreground_app()?;
-    if !may_read(&executable, &settings.cursor_text_excluded_apps) {
+    if !may_read_front(settings) {
         return None;
     }
     let started = std::time::Instant::now();
@@ -96,10 +129,7 @@ fn read(settings: &AppSettings) -> Option<CursorText> {
 
 #[cfg(not(target_os = "windows"))]
 fn read(settings: &AppSettings) -> Option<CursorText> {
-    let _ = (
-        settings.paste_method == PasteMethod::None,
-        may_read("", &settings.cursor_text_excluded_apps),
-    );
+    let _ = settings.paste_method == PasteMethod::None || may_read_front(settings);
     None
 }
 

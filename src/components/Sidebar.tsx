@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import AppWordmark from "./icons/AppWordmark";
 import { useSettings } from "../hooks/useSettings";
+import { waitingWords } from "./settings/dictionary/customWords";
 import {
   GeneralSettings,
   AdvancedSettings,
@@ -127,6 +128,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const { t } = useTranslation();
   const { settings } = useSettings();
 
+  const waiting = waitingWords(
+    settings?.suggested_words,
+    settings?.custom_words,
+  ).length;
+
   const availableSections = Object.entries(SECTIONS_CONFIG)
     .filter(([_, config]) => config.enabled(settings))
     .map(([id, config]) => ({ id: id as SidebarSection, ...config }));
@@ -156,6 +162,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
               >
                 {t(section.labelKey)}
               </p>
+              {section.id === "dictionary" && waiting > 0 && (
+                <span
+                  className="ms-auto rounded-full bg-line px-1.5 text-xs"
+                  title={t("dictionary.learn.count", { count: waiting })}
+                  aria-label={t("dictionary.learn.count", { count: waiting })}
+                >
+                  {waiting}
+                </span>
+              )}
             </div>
           );
         })}

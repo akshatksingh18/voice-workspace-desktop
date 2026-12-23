@@ -1164,10 +1164,12 @@ impl ShortcutAction for TranscribeAction {
                                         let paste_text = final_text.clone();
                                         // Only the paste fits the cursor; History and a
                                         // copy keep the text as its own sentence.
+                                        let paste_settings = get_settings(&ah_clone);
                                         let final_text = crate::cursor_text::fit_for_paste(
-                                            &get_settings(&ah_clone),
+                                            &paste_settings,
                                             final_text,
                                         );
+                                        let pasted = final_text.clone();
                                         let outcome =
                                             match utils::paste(final_text, ah_clone.clone()) {
                                                 Ok(()) => {
@@ -1179,6 +1181,11 @@ impl ShortcutAction for TranscribeAction {
                                                         "dictation_latency capture_ms={} asr_ms={} output_ms={} paste_ms={} stop_to_paste_ms={}",
                                                         capture_ms, asr_ms, output_ms,
                                                         paste_time.elapsed().as_millis(), stop_time.elapsed().as_millis()
+                                                    );
+                                                    crate::learn_fixes::after_paste(
+                                                        &ah_clone,
+                                                        &paste_settings,
+                                                        pasted,
                                                     );
                                                     TranscriptionOutcome::Typed
                                                 }

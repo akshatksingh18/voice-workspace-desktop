@@ -936,6 +936,25 @@ pub fn update_cursor_text_setting(
     Ok(saved)
 }
 
+/// Turns suggesting names from fixes made in other apps on or off.
+#[tauri::command]
+#[specta::specta]
+pub fn change_learn_fixes_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.learn_fixes_enabled = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+/// The answer to a suggested name: add it to Custom Words, or never offer it
+/// again.
+#[tauri::command]
+#[specta::specta]
+pub fn answer_suggested_word(app: AppHandle, word: String, add: bool) -> Result<(), String> {
+    crate::learn_fixes::answer(&app, &word, add);
+    Ok(())
+}
+
 /// The kind a program from History is sorted into now (the user's own
 /// apps first), and whether it is a browser, whose kind follows the site.
 #[derive(serde::Serialize, specta::Type, Debug, Clone)]

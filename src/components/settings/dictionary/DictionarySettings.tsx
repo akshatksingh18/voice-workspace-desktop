@@ -8,6 +8,7 @@ import { useSettings } from "../../../hooks/useSettings";
 import { CustomWords } from "../CustomWords";
 import { WordReplacements } from "../WordReplacements";
 import { Snippets } from "../Snippets";
+import { LearnFixes } from "./LearnFixes";
 
 /** The words the app should know and the fixes it applies, on one page. */
 export const DictionarySettings: React.FC = () => {
@@ -84,6 +85,7 @@ export const DictionarySettings: React.FC = () => {
       </div>
       <SettingsGroup title={t("dictionary.wordsTitle")}>
         <CustomWords descriptionMode="inline" grouped />
+        <LearnFixes />
       </SettingsGroup>
       <SettingsGroup title={t("dictionary.fixesTitle")}>
         <WordReplacements descriptionMode="inline" grouped />
