@@ -485,7 +485,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   in the hidden ARM64 copy of `07b014ca` existing settings gained the shortcut, General lists it
   and the message fits the overlay. The shortcut itself was not pressed (that needs the keyboard).
 
-- **Fit the text at the cursor (Windows; on by default; built, not released or live-tested):**
+- **Fit the text at the cursor (Windows; on by default; since v0.14.0, not live-tested):**
   just before a dictation is pasted, the app reads up to about 12 words before the cursor and 3
   after it (`cursor_text.rs`, Windows UI Automation) and fits the paste to them: a space where one
   is missing, a lowercase start when it continues a sentence, and no final period in the middle
