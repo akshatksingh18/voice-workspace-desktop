@@ -15,6 +15,12 @@ WebView2 runtime, which draws the window, also keeps its own connection to Micro
 not make it and cannot see what it carries. The v0.13.2 bench run's network log had only the app's
 own addresses in it, and turning off WebView2's background networking did not stop the connection.
 
+To fit a paste, the app reads the text around the cursor in the app in front (Windows UI
+Automation, the interface screen readers use). Asking makes browsers and other Chromium apps build
+their accessibility tree, which can cost them a little memory while they run. A secret typed into
+an ordinary text box is not marked as a password, so it can be read like other text; it still stays
+in memory on this computer. The switch and the excluded apps are on the Style page.
+
 Threats in scope: a web page or file content reaching the app's web view (script injection), text
 leaking into logs or crash reports, a hidden network call, deleted text that can still be read from
 disk, a tampered download or release, and another program on the same account. Out of scope: an
@@ -22,20 +28,21 @@ attacker who already runs code as the user (they can read the app's files direct
 
 ## Controls in place
 
-| Area      | Control                                                                                                                                                                                | Checked by                                 |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| Network   | Every web address in the source must be on `src-tauri/src/egress_check.rs`'s allowed list with its reason; no analytics or crash-report package; AI cleanup off and keyless by default | Rust tests in CI                           |
-| Network   | Local Cleanup's llama.cpp server listens on 127.0.0.1 with a random key per start                                                                                                      | `local_cleanup_server.rs`                  |
-| Downloads | Models, llama.cpp and the cleanup model are checked against published SHA-256 sums before use                                                                                          | model and pinned-download tests            |
-| Web view  | Content Security Policy: scripts only from the app, no frames, forms, objects or outside connections                                                                                   | `tauri.conf.json`; v0.13.2 bench run       |
-| Web view  | The asset protocol reads only the recordings folder (allowed at start); recording names from the web view must be plain file names                                                     | `commands/history.rs` test                 |
-| Web view  | No HTML from user content is rendered (`dangerouslySetInnerHTML` and `eval` are unused)                                                                                                | source search                              |
-| Files     | The fs plugin may read only the app's data folder; exports go only where the user picks                                                                                                | `capabilities/default.json`                |
-| Logs      | Dictated text is `[REDACTED]` in release logs; settings are logged as counts only; cleanup and edit checks log counts                                                                  | source audit                               |
-| Clipboard | Text the app pastes is excluded from Windows clipboard history and cloud clipboard                                                                                                     | `paste_tx/windows.rs`                      |
-| Deletion  | `notes.db` and `history.db` use SQLite `secure_delete`, and the notes and meetings search index FTS5 `secure-delete`, so deleted text is overwritten                                   | `managers/notes.rs`, `managers/history.rs` |
-| Retention | Keep Meetings, Keep Notes and Empty Notes Trash (default Keep forever) delete on start and when changed, after a confirmation                                                          | notes and meetings store tests             |
-| Meaning   | Cleanup and voice-edit answers that change a number, drop a name or flip a "not" are not used (cleanup, unless the speaker took it back or repeated it) or flagged (voice edit)        | `edit_check.rs` tests                      |
+| Area      | Control                                                                                                                                                                                                                                                                         | Checked by                                 |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Network   | Every web address in the source must be on `src-tauri/src/egress_check.rs`'s allowed list with its reason; no analytics or crash-report package; AI cleanup off and keyless by default                                                                                          | Rust tests in CI                           |
+| Network   | Local Cleanup's llama.cpp server listens on 127.0.0.1 with a random key per start                                                                                                                                                                                               | `local_cleanup_server.rs`                  |
+| Downloads | Models, llama.cpp and the cleanup model are checked against published SHA-256 sums before use                                                                                                                                                                                   | model and pinned-download tests            |
+| Web view  | Content Security Policy: scripts only from the app, no frames, forms, objects or outside connections                                                                                                                                                                            | `tauri.conf.json`; v0.13.2 bench run       |
+| Web view  | The asset protocol reads only the recordings folder (allowed at start); recording names from the web view must be plain file names                                                                                                                                              | `commands/history.rs` test                 |
+| Web view  | No HTML from user content is rendered (`dangerouslySetInnerHTML` and `eval` are unused)                                                                                                                                                                                         | source search                              |
+| Files     | The fs plugin may read only the app's data folder; exports go only where the user picks                                                                                                                                                                                         | `capabilities/default.json`                |
+| Logs      | Dictated text is `[REDACTED]` in release logs; settings are logged as counts only; cleanup and edit checks log counts                                                                                                                                                           | source audit                               |
+| Clipboard | Text the app pastes is excluded from Windows clipboard history and cloud clipboard                                                                                                                                                                                              | `paste_tx/windows.rs`                      |
+| Deletion  | `notes.db` and `history.db` use SQLite `secure_delete`, and the notes and meetings search index FTS5 `secure-delete`, so deleted text is overwritten                                                                                                                            | `managers/notes.rs`, `managers/history.rs` |
+| Cursor    | Up to about 12 words before and 3 after the cursor are read to fit a paste (on by default; Style page), used for that paste only, never logged or saved, and sent only to the local cleanup server. Password boxes, terminals, password managers and excluded apps are not read | `cursor_text.rs` tests                     |
+| Retention | Keep Meetings, Keep Notes and Empty Notes Trash (default Keep forever) delete on start and when changed, after a confirmation                                                                                                                                                   | notes and meetings store tests             |
+| Meaning   | Cleanup and voice-edit answers that change a number, drop a name or flip a "not" are not used (cleanup, unless the speaker took it back or repeated it) or flagged (voice edit)                                                                                                 | `edit_check.rs` tests                      |
 
 ## Open findings
 

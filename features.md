@@ -485,6 +485,23 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   in the hidden ARM64 copy of `07b014ca` existing settings gained the shortcut, General lists it
   and the message fits the overlay. The shortcut itself was not pressed (that needs the keyboard).
 
+- **Fit the text at the cursor (Windows; on by default; built, not released or live-tested):**
+  just before a dictation is pasted, the app reads up to about 12 words before the cursor and 3
+  after it (`cursor_text.rs`, Windows UI Automation) and fits the paste to them: a space where one
+  is missing, a lowercase start when it continues a sentence, and no final period in the middle
+  of one. A capital is dropped only from a common English word that is not a taught word, a title
+  or the start of a name ("New York"); laid-out text with line breaks only gets its space, and a
+  snippet is written exactly as saved. History and a copy keep the dictation as its own sentence.
+  An empty box, a new line, an app that does not expose its text or a read over 250 ms changes
+  nothing. With Local Cleanup on, a text its gate sends also carries the cursor's line, so the
+  model can use it; an answer the guard refuses is asked again without it.
+  - The switch and _Never read these apps_ are on the Style page. Password boxes, terminals,
+    password managers and Remote Desktop are never read; what is read is never logged or saved
+    ([security.md](security.md)). Paste method None reads nothing.
+  - Checked: rules in CI and on the laptop, and the reader on native Windows text boxes and a
+    browser page (2–11 ms). The open Edge, Claude and ChatGPT windows expose their text; Wispr
+    Flow's does not. In a bench copy of the ARM64
+    build the switch and the list saved. Not checked: a spoken dictation into a real app.
 - **Local Cleanup (experimental, off by default; since v0.13.0, CI-tested and bench-tested
   only):** Advanced → Experimental → Local Cleanup sends dictation that the messy-text gate flags
   (fillers, spoken corrections, false starts, run-ons; `audio_toolkit/cleanup_gate.rs`) to

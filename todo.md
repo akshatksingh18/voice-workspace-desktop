@@ -13,6 +13,8 @@ Both laptops:
       preset, and Local Cleanup and voice edit in Experimental; features.md). It is installed on
       the ARM64 laptop; install it on the x64 one too (lab setup.md records what each runs) and
       accept on that build.
+- [ ] After the next release, live-check _Fit the text at the cursor_ (features.md) in Edge, a chat
+      app and Notepad: mid-sentence, after a full sentence, on a new line and in an empty box.
 - [ ] Run the hands-on sitting in the lab's testing-guide.md; it covers the next four items and the
       plugged-in timing.
 - [ ] Broaden technical/punctuation fixtures (T01–T07 written, not yet spoken) and measure live
