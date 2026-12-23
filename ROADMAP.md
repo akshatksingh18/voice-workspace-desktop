@@ -67,8 +67,8 @@ released in v0.14.0 and installed there. Iteration 103, the second, suggests nam
 other apps, and Iteration 104 is the everyday-reliability batch; both released in v0.15.0
 (`720e52fd`) and installed there. Iterations 105 and 106 were released in v0.16.0
 (`4d7c78a3`) and installed there. Iteration 107 was released in v0.17.0 (`ed42e659`) and
-Iteration 108 in v0.18.0 (`0a58543d`), both installed there. Iteration 109 is for v0.19.0
-and Iteration 110 for v0.20.0.
+Iteration 108 in v0.18.0 (`0a58543d`), both installed there. Iterations 109
+and 110 are for v0.20.0; v0.19.0 was built but never published.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
 **Candidates for the next batch** (market-research.md, December looks): marking a block in a
@@ -484,11 +484,13 @@ need Akshat's OK.
      another speaker, deleting a block, find in a transcript, the meeting's time in your notes,
      names given before, and Export all (features.md). CI green on the batch branch (602 Rust
      tests, 58 page tests, the Windows ARM64 build); in a bench copy all but the export's folder
-     picker worked and 161 clips came out unchanged. For v0.19.0; not live-tested.
+     picker worked and 161 clips came out unchanged. For v0.20.0; not live-tested.
 110. **Iteration 110** (market requests, meetings and the shortcut): Hold or double-tap, splitting
      and joining blocks, tags for meetings, no lone period, the time on the small overlay, and days
-     in History (features.md). CI green on the batch branch (609 Rust tests, 63 page tests); the
-     bench copy is next. For v0.20.0; not live-tested.
+     in History (features.md). CI green on the batch branch (609 Rust tests, 63 page tests, the
+     Windows ARM64 build); all of it worked in a bench copy (the shortcut option was only set
+     and read back) and 161 clips came out unchanged (one hit the cleanup time limit while the
+     laptop was busy, and matched when run alone). For v0.20.0; not live-tested.
 
 ## Backlog
 

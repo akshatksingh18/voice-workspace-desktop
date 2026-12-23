@@ -75,6 +75,8 @@ the hands-on sitting in the lab's `testing-guide.md`, then meeting notes ([todo.
   are this project's own.
 - Releases: bump the version in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` (and its
   lock entry) and `package.json` together, then run `release.yml`; it refuses an existing tag.
+  Push nothing that changes `.github/workflows/` until it has published: GitHub then refuses to
+  tag the older commit (a 403 in the Publish step), and the release needs a new version.
   Release zips are public and must never contain settings, models, history or recordings.
 - English only is the active scope. Translation, Roman Hinglish and AI cleanup stay off in the
   test profile; keep the dormant converter for recovery, not as a Hindi readiness claim.

@@ -101,7 +101,7 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
       meeting and in its export, a corrected block, a pinned note, the shortcut in a program named
       under _No shortcuts in these apps_, and that a Bluetooth headset does not show _Mic lost some
       sound_ after a good recording.
-- [ ] Working with a finished meeting (v0.19.0; features.md): live-check a block moved to another
+- [ ] Working with a finished meeting (v0.20.0; features.md): live-check a block moved to another
       speaker, find in a long transcript, the clock beside your notes, and Export all.
 - [ ] Tidier meetings, calmer shortcuts (v0.20.0; features.md): live-check Hold or double-tap (a
       single tap, a double tap, a hold), a block split between two speakers, and a tagged meeting.

@@ -728,7 +728,7 @@ never reached its microphone. Akshat's live test then passed on the installed v0
 the lab's performance.md): a sentence dictated into a note, Markdown export, and ordinary dictation still pasting; the dictated
 sentence lacked its final period, which the final-period rule above addresses.
 
-- **Working with a finished meeting (since v0.19.0, not live-tested):**
+- **Working with a finished meeting (since v0.20.0, not live-tested):**
   - _Give a block to someone else:_ the pencil also has **Spoken by**, with everyone in the
     meeting and one new speaker. Only that block moves; the words and the time stay.
   - _Delete a block_ from the same place. It asks first and cannot be undone.
