@@ -1,0 +1,13 @@
+{
+  "$schema": "../gen/schemas/linux-schema.json",
+  "identifier": "linux",
+  "description": "Linux plays a recording from its bytes; elsewhere the asset protocol does",
+  "platforms": ["linux"],
+  "windows": ["main"],
+  "permissions": [
+    {
+      "identifier": "fs:allow-read-file",
+      "allow": [{ "path": "$APPDATA/recordings/*" }]
+    }
+  ]
+}

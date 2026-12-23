@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "overlay",
+  "description": "The dictation bar listens to the app and nothing more",
+  "windows": ["recording_overlay"],
+  "permissions": ["core:event:default"]
+}

@@ -23,9 +23,14 @@
 //!   "or rather", "no wait", "correction" and "sorry" with a comma swap it,
 //!   so "Thanks John, sorry I missed it" stays.
 //! - A number said again on its own after a cue ("Actually, wait, 11:30." or
-//!   "No, 6.") replaces the last number of the sentence before (not after a
-//!   question). Numbers said as words count too ("five thousand", the
+//!   "No, 6.") replaces the last number of the sentence before (after a
+//!   question only with a cue that is no answer, such as "Sorry"). Numbers said as words count too ("five thousand", the
 //!   recognizer's "eleven: thirty").
+//!   Clock times count whole ("quarter to 2 p.m. today. Sorry, quarter to 3
+//!   p.m. today."), and words after the new number are fine when they repeat
+//!   the sentence's own or only say when ("3 p.m. tomorrow").
+//! - A greeting or lead-in before a comma does not hide a restatement: "Hi
+//!   Sam, let's meet at 2. Sorry, let's meet at 3." keeps "Hi Sam,".
 //! - A false start with no cue, "Let's meet at the, let's meet in the lobby."
 //!   or "I want to, I want to ship it today.", keeps only the restart: the
 //!   sentence's first two words come again within eight words, right after a
@@ -66,6 +71,9 @@ const DROP_CUES: &[&str] = &["scratch that", "strike that", "delete that"];
 const SOFT_DROP_CUES: &[&str] = &["never mind", "nevermind", "forget that"];
 /// Cues that may follow the first one ("Actually, wait, …", "Wait, no, …").
 const FOLLOW_CUES: &[&str] = &["no", "wait", "sorry", "actually", "i mean"];
+
+/// Cues that may stand as a sentence of their own before the number meant.
+const LONE_CUES: &[&str] = &["sorry", "i mean", "no wait", "wait no", "or rather"];
 
 const NEGATIONS: &[&str] = &[
     "not", "don't", "dont", "never", "no", "doesn't", "isn't", "won't", "can't", "cannot",
@@ -118,13 +126,28 @@ const UNIT: &str = r"(?:\s*(?:a\.m\.|p\.m\.|am|pm)|\s+(?:o'clock|percent|minutes
 
 /// "7 pm, sorry, 6 pm," or "7 pm—sorry, 6 pm—", and without commas for the
 /// clearer cues: "at 2 actually 3", "four actually make it six".
-static INLINE_REPAIR: Lazy<Regex> = Lazy::new(|| inline_repair(NUMBER, UNIT));
+static INLINE_REPAIR: Lazy<Regex> =
+    Lazy::new(|| inline_repair(&clock(), NUMBER, UNIT, &format!(r"\s+{WHEN}")));
+
+/// What may stand before the hour, or before a range's second number: "quarter
+/// to", "half past", "ten past", "2 to".
+fn clock() -> String {
+    format!(
+        r"(?:(?:a\s+)?(?:quarter|half)\s+(?:to|past|after|before|till|of)|{NUMBER}\s+(?:minutes?\s+)?(?:to|past|till|until))\s+"
+    )
+}
+
+/// The day or part of the day said after a time.
+const WHEN: &str = r"(?:(?:on\s+)?(?:today|tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?:\s+(?:morning|afternoon|evening|night))?|(?:this|in the)\s+(?:morning|afternoon|evening)|at night)\b";
+
+/// A small word said again before the new value: "at 2, sorry, at 3".
+const PREPOSITION: &str = r"(?:at|on|by|for|around)\s+";
 
 /// The days of the week, which a repair swaps like numbers.
 const DAY: &str = r"(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b";
 
 /// "Tuesday, actually Wednesday" or "Tuesday sorry, Wednesday".
-static DAY_REPAIR: Lazy<Regex> = Lazy::new(|| inline_repair(DAY, ""));
+static DAY_REPAIR: Lazy<Regex> = Lazy::new(|| inline_repair("", DAY, "", ""));
 
 /// "to Boston, sorry, Denver" or "invite Priya, or rather Maya, to": a name in
 /// mid-sentence (after a lowercase word), a clear cue, then the name meant.
@@ -137,34 +160,57 @@ static NAME_REPAIR: Lazy<Regex> = Lazy::new(|| {
 });
 
 /// A value with its unit, a cue, then the value meant instead.
-fn inline_repair(value: &str, unit: &str) -> Regex {
+fn inline_repair(clock: &str, value: &str, unit: &str, when: &str) -> Regex {
     // "no" before or after another cue makes it clear too: "Tuesday no
     // actually Wednesday", "at 7 no wait 8", "Tuesday wait no Thursday".
     let clear = r"(?:no\s*,?\s+)?(?:(?:actually\s*,?\s+)?(?:make (?:it|that)|sorry|i mean|or rather|wait(?:\s*,?\s+no)?)|actually)";
     Regex::new(&format!(
-        r"(?i)\b{value}(?P<old_unit>{unit})(?:\s*(?:,|—|–|\s-)\s*(?:{clear}|no|rather)|\s+(?:{clear}))\s*,?\s+(?P<new_cur>[$€£₹])?(?P<new>{value}(?P<new_unit>{unit}))(?P<end>\s*(?:,|—|–|\s-\s?)\s*)?"
+        r"(?i)\b(?P<old_clock>{clock})?{value}(?P<old_unit>{unit})(?P<old_when>{when})?(?:\s*(?:,|—|–|\s-)\s*(?:{clear}|no|rather)|\s+(?:{clear}))\s*,?\s+(?P<again>{PREPOSITION})?(?P<new_cur>[$€£₹])?(?P<new_clock>{clock})?(?P<new>{value})(?P<new_unit>{unit})(?P<new_when>{when})?(?P<end>\s*(?:,|—|–|\s-\s?)\s*)?"
     ))
     .unwrap()
 }
 
-/// A sentence that is only cues and a number: "Actually, wait, 11:30." or
-/// "No, 6 pm."
+/// A sentence that is only cues and a number, with at most four words after it:
+/// "Actually, wait, 11:30.", "No, 6 pm." or "Sorry, quarter to 3 p.m. today."
 static NUMBER_FRAGMENT: Lazy<Regex> = Lazy::new(|| {
+    let clock = clock();
     Regex::new(&format!(
-        r"(?i)^(?:(?:actually|sorry|i mean|no|wait|or rather|rather|make (?:it|that))\s*[,:;—–-]?\s*)+(?P<number>{NUMBER})(?P<unit>{UNIT})\s*[.!?]?$"
+        r"(?i)^(?:(?:actually|sorry|i mean|no|wait|or rather|rather|make (?:it|that))\s*[,:;—–-]?\s*)+(?P<again>{PREPOSITION})?(?P<clock>{clock})?(?P<number>{NUMBER})(?P<unit>{UNIT})(?P<tail>(?:\s+[\w']+){{0,4}})\s*[.!?]?$"
     ))
     .unwrap()
 });
 
-/// A number with its unit, anywhere in a sentence.
-static NUMBER_IN_TEXT: Lazy<Regex> =
-    Lazy::new(|| Regex::new(&format!(r"(?i)\b(?P<number>{NUMBER})(?P<unit>{UNIT})")).unwrap());
+/// Cues that correct a question instead of answering it: "At 2? Sorry, 3."
+/// but not "Is it 9? No, 10."
+static CORRECTS_A_QUESTION: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"(?i)^(?:sorry|i mean|or rather|no,?\s+wait|wait,?\s+no|make)\b").unwrap()
+});
+
+/// A number with its clock words and unit, anywhere in a sentence.
+static NUMBER_IN_TEXT: Lazy<Regex> = Lazy::new(|| {
+    let clock = clock();
+    Regex::new(&format!(
+        r"(?i)\b(?P<clock>{clock})?(?P<number>{NUMBER})(?P<unit>{UNIT})"
+    ))
+    .unwrap()
+});
+
+/// Words that only say when, at the start of the text.
+static WHEN_AT_START: Lazy<Regex> = Lazy::new(|| Regex::new(&format!(r"(?i)^\s+{WHEN}")).unwrap());
+
+/// "p.m. Monday." goes on after the period of "p.m."
+static DAY_ENDS_CLAUSE: Lazy<Regex> =
+    Lazy::new(|| Regex::new(&format!(r"(?i)^\s+{DAY}\s*[.,!?]")).unwrap());
 
 /// Applies the clear spoken repairs in an English transcript.
 pub fn apply_spoken_repairs(text: &str) -> String {
     let sentences = split_sentences(text);
     let mut kept: Vec<String> = Vec::new();
+    let mut skip = false;
     for (index, sentence) in sentences.iter().enumerate() {
+        if std::mem::take(&mut skip) {
+            continue;
+        }
         let sentence = repair_mid_sentence(&repair_inline(&drop_mid_sentence(&drop_false_start(
             &drop_repeated_phrase(sentence),
         ))));
@@ -174,6 +220,19 @@ pub fn apply_spoken_repairs(text: &str) -> String {
             .and_then(|previous| repair_number_fragment(previous, &sentence))
         {
             *kept.last_mut().unwrap() = repaired;
+            continue;
+        }
+        // "At 2 p.m. Sorry. Quarter to 3.": the cue as a sentence of its own.
+        if let Some(repaired) = kept.last().and_then(|previous| {
+            let cue = sentence.strip_suffix('.')?;
+            let next = sentences.get(index + 1)?;
+            LONE_CUES
+                .iter()
+                .any(|word| cue.eq_ignore_ascii_case(word))
+                .then(|| repair_number_fragment(previous, &format!("Sorry, {next}")))?
+        }) {
+            *kept.last_mut().unwrap() = repaired;
+            skip = true;
             continue;
         }
         let previous = kept.last().map(String::as_str);
@@ -191,9 +250,10 @@ pub fn apply_spoken_repairs(text: &str) -> String {
                 kept.pop();
             }
             (Some(previous), Some((cue @ (Cue::Strong | Cue::Weak), rest)))
-                if restates(previous, rest, cue) =>
+                if restated_from(previous, rest, cue).is_some() =>
             {
-                *kept.last_mut().unwrap() = capitalize_first(rest);
+                let start = restated_from(previous, rest, cue).unwrap_or_default();
+                *kept.last_mut().unwrap() = replace_from(previous, start, rest);
             }
             // "Scratch that book the train." as the recognizer writes it,
             // without the comma: only when the rest opens like the sentence
@@ -219,26 +279,45 @@ enum Cue {
 }
 
 /// Sentences with their end punctuation. A period followed by a letter or
-/// digit ("3.30", "p.m") does not end one.
+/// digit ("3.30", "p.m") does not end one, nor does the one in "2 p.m. today".
 fn split_sentences(text: &str) -> Vec<String> {
     let mut sentences = Vec::new();
-    let mut current = String::new();
-    let mut chars = text.chars().peekable();
-    while let Some(c) = chars.next() {
-        current.push(c);
-        if matches!(c, '.' | '!' | '?') && chars.peek().map_or(true, |next| next.is_whitespace()) {
-            let sentence = current.trim();
-            if !sentence.is_empty() {
-                sentences.push(sentence.to_string());
-            }
-            current.clear();
+    let mut start = 0;
+    for (index, c) in text.char_indices() {
+        let end = index + c.len_utf8();
+        let rest = &text[end..];
+        if matches!(c, '.' | '!' | '?')
+            && rest.chars().next().map_or(true, char::is_whitespace)
+            && !goes_on_after_am_pm(&text[start..end], rest)
+        {
+            sentences.push(text[start..end].trim().to_string());
+            start = end;
         }
     }
-    let rest = current.trim();
-    if !rest.is_empty() {
-        sentences.push(rest.to_string());
-    }
+    sentences.push(text[start..].trim().to_string());
+    sentences.retain(|sentence| !sentence.is_empty());
     sentences
+}
+
+/// Whether the period that ends `before` belongs to "a.m." or "p.m." with the
+/// sentence going on: a lowercase word that is not a cue, or a closing weekday.
+fn goes_on_after_am_pm(before: &str, rest: &str) -> bool {
+    let lowered = before.to_lowercase();
+    if !lowered.ends_with("a.m.") && !lowered.ends_with("p.m.") {
+        return false;
+    }
+    let next = rest.trim_start();
+    let opens_with_cue = [
+        STRONG_CUES,
+        WEAK_CUES,
+        DROP_CUES,
+        SOFT_DROP_CUES,
+        &["no", "make"],
+    ]
+    .iter()
+    .flat_map(|cues| cues.iter())
+    .any(|cue| next.starts_with(cue));
+    (next.starts_with(char::is_lowercase) && !opens_with_cue) || DAY_ENDS_CLAUSE.is_match(rest)
 }
 
 /// The cue a sentence opens with and the text after it. A repair cue must be
@@ -319,9 +398,10 @@ fn skip_follow_cues(after: &str) -> &str {
 }
 
 /// "The call is at 9." then "Actually, wait, 11:30." → "The call is at 11:30."
-/// The new number keeps the old unit unless it brings its own.
+/// The new number keeps the old unit unless it brings its own. Words after it
+/// must repeat the sentence's own ("today") or only say when.
 fn repair_number_fragment(previous: &str, sentence: &str) -> Option<String> {
-    if previous.trim_end().ends_with('?') {
+    if previous.trim_end().ends_with('?') && !CORRECTS_A_QUESTION.is_match(sentence) {
         return None;
     }
     let fragment = NUMBER_FRAGMENT.captures(sentence.trim())?;
@@ -332,24 +412,70 @@ fn repair_number_fragment(previous: &str, sentence: &str) -> Option<String> {
             !previous[end..].starts_with(char::is_alphanumeric)
         })
         .last()?;
-    let new_unit = &fragment["unit"];
-    let (start, end, replacement) = if new_unit.trim().is_empty() {
-        let number = last.name("number").unwrap();
-        (number.start(), number.end(), fragment["number"].to_string())
+    let whole = last.get(0).unwrap();
+    let before = &previous[..whole.start()];
+    if !says_again(before, group(&fragment, "again")) {
+        return None;
+    }
+
+    let after = &previous[whole.end()..];
+    let tail = &fragment["tail"];
+    let (when, after) = if words(after).starts_with(&words(tail)) {
+        ("", after)
+    } else if WHEN_AT_START
+        .find(tail)
+        .is_some_and(|m| m.end() == tail.len())
+    {
+        // "at 2 p.m. today. Sorry, 3 p.m. tomorrow."
+        match WHEN_AT_START.find(after) {
+            Some(old) => (tail, &after[old.end()..]),
+            None if words(after).is_empty() => (tail, after),
+            None => return None,
+        }
     } else {
-        let whole = last.get(0).unwrap();
-        (
-            whole.start(),
-            whole.end(),
-            format!("{}{}", &fragment["number"], new_unit),
-        )
+        return None;
     };
-    Some(format!(
-        "{}{}{}",
-        &previous[..start],
-        replacement,
-        &previous[end..]
-    ))
+
+    let new_unit = &fragment["unit"];
+    let unit = if new_unit.trim().is_empty() {
+        &last["unit"]
+    } else {
+        new_unit
+    };
+    let clock = clock_words(before, group(&last, "clock"), group(&fragment, "clock"));
+    let mut value = format!("{clock}{}", &fragment["number"]);
+    if !before.trim().is_empty() {
+        value = lowercase_first(&value);
+    }
+    let mut repaired = format!("{before}{value}{unit}{when}{after}");
+    if !repaired.ends_with(['.', '!', '?']) && previous.ends_with(['.', '!']) {
+        repaired.push('.');
+    }
+    Some(repaired)
+}
+
+/// The text of an optional group, empty when it took no part.
+fn group<'a>(caps: &'a Captures, name: &str) -> &'a str {
+    caps.name(name).map_or("", |found| found.as_str())
+}
+
+/// Whether a small word said again before the new value is the one before the
+/// old value ("at 2, sorry, at 3"), or none was said.
+fn says_again(before: &str, again: &str) -> bool {
+    again.is_empty() || words(before).last() == words(again).first()
+}
+
+/// The clock words for the new value: its own ("quarter to"), else the old
+/// ones. "From 2 to 3, sorry, quarter to 4" keeps where the range starts.
+fn clock_words(before: &str, old: &str, new: &str) -> String {
+    let lowered = new.to_lowercase();
+    let part_of_hour = lowered.contains("quarter") || lowered.contains("half");
+    let in_range = words(before).last().is_some_and(|word| word == "from");
+    if new.is_empty() || (in_range && part_of_hour) {
+        format!("{old}{new}")
+    } else {
+        new.to_string()
+    }
 }
 
 /// Words that cannot end a thought, so a fragment ending in one was abandoned.
@@ -522,6 +648,35 @@ fn restates(previous: &str, repair: &str, cue: Cue) -> bool {
     cue == Cue::Strong || negated || old_span.iter().chain(new_span).any(|w| is_number(w))
 }
 
+/// Where in `previous` the part that `repair` restates begins: its start, or
+/// after a lead-in and a comma ("Hi Sam, let's meet at 2.") when that part
+/// opens with the same two words. There, without a changed number or negation,
+/// as many words must change as were said ("Hi Sam, thanks for the notes.
+/// Sorry, thanks for the slides too." stays).
+fn restated_from(previous: &str, repair: &str, cue: Cue) -> Option<usize> {
+    if restates(previous, repair, cue) {
+        return Some(0);
+    }
+    previous
+        .match_indices(", ")
+        .map(|(comma, _)| comma + 2)
+        .find(|&start| {
+            let part = &previous[start..];
+            opens_alike(part, repair)
+                && (restates(part, repair, Cue::Weak)
+                    || (restates(part, repair, cue) && words(part).len() == words(repair).len()))
+        })
+}
+
+/// `previous` up to `start`, then the restatement.
+fn replace_from(previous: &str, start: usize, repair: &str) -> String {
+    if start == 0 {
+        capitalize_first(repair)
+    } else {
+        format!("{}{repair}", &previous[..start])
+    }
+}
+
 /// A cue inside a sentence, with no full stop before it: "7pm sorry, let's …".
 static MID_SENTENCE_CUE: Lazy<Regex> = Lazy::new(|| {
     Regex::new(r"(?i)[,;]?\s+(sorry|i mean|no wait|or rather|actually)\s*,\s+").unwrap()
@@ -572,7 +727,8 @@ fn repair_mid_sentence(sentence: &str) -> String {
             // changes, as for "actually".
             let cue = Cue::Weak;
             let (before, after) = (&current[..whole.start()], &current[whole.end()..]);
-            restates(before, clause(after), cue).then(|| capitalize_first(after))
+            restated_from(before, clause(after), cue)
+                .map(|start| replace_from(before, start, after))
         });
         match found {
             Some(repaired) => current = repaired,
@@ -609,18 +765,50 @@ fn swap_inline(pattern: &Regex, sentence: &str) -> String {
             if !ends_word {
                 return whole.as_str().to_string();
             }
+            let before = &sentence[..whole.start()];
+            let rest = &sentence[whole.end()..];
+            let (old_when, new_when) = (group(caps, "old_when"), group(caps, "new_when"));
+            let new_unit = &caps["new_unit"];
+            // "5 today, sorry, 6 people called" is no repair: across "today"
+            // the new value must end the clause or be a time.
+            let closes = caps.name("end").is_some()
+                || rest
+                    .chars()
+                    .next()
+                    .map_or(true, |c| c.is_ascii_punctuation())
+                || !new_when.is_empty()
+                || new_unit.to_lowercase().ends_with(['m', '.']);
+            if !says_again(before, group(caps, "again")) || (!old_when.is_empty() && !closes) {
+                return whole.as_str().to_string();
+            }
             // The new value keeps the old unit unless it brings its own; a
             // carried "p.m." takes the place of the sentence's period.
-            let new = if caps["new_unit"].trim().is_empty() {
-                let unit = &caps["old_unit"];
-                let unit = match unit.strip_suffix('.') {
-                    Some(bare) if sentence[whole.end()..].starts_with('.') => bare,
-                    _ => unit,
-                };
-                format!("{}{}", &caps["new"], unit)
+            let when = if new_when.is_empty() {
+                old_when
             } else {
-                caps["new"].to_string()
+                new_when
             };
+            let unit = if new_unit.trim().is_empty() {
+                let unit = &caps["old_unit"];
+                match unit.strip_suffix('.') {
+                    Some(bare) if when.is_empty() && rest.starts_with('.') => bare,
+                    _ => unit,
+                }
+            } else {
+                new_unit
+            };
+            let clock = clock_words(before, group(caps, "old_clock"), group(caps, "new_clock"));
+            // "3 p.m." ended the sentence, and now "today" does.
+            let period = if rest.is_empty() && new_when.is_empty() && new_unit.ends_with('.') {
+                if old_when.is_empty() {
+                    ""
+                } else {
+                    "."
+                }
+            } else {
+                ""
+            };
+            let new = format!("{clock}{}{unit}{when}{period}", &caps["new"]);
             // "$50 sorry $60": the old "$" stays and covers the new value; a
             // symbol only the new value has comes along.
             let new = match caps.name("new_cur") {
@@ -635,6 +823,14 @@ fn swap_inline(pattern: &Regex, sentence: &str) -> String {
             }
         })
         .into_owned()
+}
+
+fn lowercase_first(text: &str) -> String {
+    let mut chars = text.chars();
+    match chars.next() {
+        Some(first) => first.to_lowercase().chain(chars).collect(),
+        None => String::new(),
+    }
 }
 
 fn capitalize_first(text: &str) -> String {
@@ -1073,6 +1269,103 @@ mod tests {
             ),
         ] {
             assert_eq!(apply_spoken_repairs(said), expected, "{said}");
+        }
+    }
+
+    /// Reported from real use: "quarter to 2" was not swapped for "quarter to 3".
+    #[test]
+    fn clock_times_and_the_words_after_them() {
+        for (said, expected) in [
+            (
+                "Hi Sam, let's meet at quarter to 2 p.m. today. Sorry, quarter to 3 p.m. today.",
+                "Hi Sam, let's meet at quarter to 3 p.m. today.",
+            ),
+            (
+                "Let's meet at quarter to 2 p.m. today, sorry, quarter to 3 p.m. today.",
+                "Let's meet at quarter to 3 p.m. today.",
+            ),
+            (
+                "Let's meet at a quarter to two today. Sorry. Quarter to three today.",
+                "Let's meet at quarter to three today.",
+            ),
+            (
+                "Meet at 2 p.m. today. Sorry, 3 p.m.",
+                "Meet at 3 p.m. today.",
+            ),
+            (
+                "Meet at 2 p.m. today, sorry, 3 p.m.",
+                "Meet at 3 p.m. today.",
+            ),
+            (
+                "Meet at 2 p.m. today. Sorry, 3 p.m. tomorrow.",
+                "Meet at 3 p.m. tomorrow.",
+            ),
+            (
+                "Meet at 2 p.m. Sorry, 3 p.m. tomorrow.",
+                "Meet at 3 p.m. tomorrow.",
+            ),
+            (
+                "Meet at 2 p.m. Monday. Sorry, 3 p.m. Monday.",
+                "Meet at 3 p.m. Monday.",
+            ),
+            (
+                "Meet at half past 2. No, quarter past 3.",
+                "Meet at quarter past 3.",
+            ),
+            (
+                "Can we move it to half past two? Sorry, quarter past three.",
+                "Can we move it to quarter past three?",
+            ),
+            ("Meet at 2, sorry, quarter to 3.", "Meet at quarter to 3."),
+            ("Meet at quarter to 2, sorry, 3.", "Meet at quarter to 3."),
+            ("Meet at ten to 3, sorry, ten to 4.", "Meet at ten to 4."),
+            (
+                "I'm free 2 to 3 p.m., sorry, 3 to 4 p.m.",
+                "I'm free 3 to 4 p.m.",
+            ),
+            ("I'm free from 2 to 3, sorry, 4.", "I'm free from 2 to 4."),
+            (
+                "I'm free from 2 to 3, sorry, quarter to 4.",
+                "I'm free from 2 to quarter to 4.",
+            ),
+            ("Meet at 2, sorry, at 3.", "Meet at 3."),
+            ("Meet at 2. Sorry, at 3.", "Meet at 3."),
+            (
+                "Meet on Tuesday, sorry, on Wednesday.",
+                "Meet on Wednesday.",
+            ),
+            (
+                "We have 5 open tasks. Sorry, 6 open tasks.",
+                "We have 6 open tasks.",
+            ),
+            (
+                "Hi Sam, let's meet at 2 p.m. Sorry, let's meet at 3 p.m.",
+                "Hi Sam, let's meet at 3 p.m.",
+            ),
+            (
+                "Hi Sam, send it to Priya. Sorry, send it to Omar.",
+                "Hi Sam, send it to Omar.",
+            ),
+            (
+                "Hi Sam, let's meet at 2 p.m., sorry, let's meet at 3 p.m.",
+                "Hi Sam, let's meet at 3 p.m.",
+            ),
+        ] {
+            assert_eq!(apply_spoken_repairs(said), expected, "{said}");
+        }
+        for prose in [
+            "Meet at 2 p.m. today. Sorry for the short notice.",
+            "Meet at 2 p.m. today and bring the report. Thanks.",
+            "We ran 5 today, sorry, 6 people called.",
+            "We have 5 chairs. Sorry, 6 tables are missing.",
+            "Meet at 2 in the lobby. Sorry, 3 tomorrow.",
+            "Is it at 2? Actually, 3.",
+            "Meet by 2. Sorry, at 3.",
+            "Hi Sam, thanks for the notes. Sorry, thanks for the slides too.",
+            "It's a quarter to 2. Sorry. I'm late.",
+            "I work from 9 to 5. Actually, it varies.",
+        ] {
+            assert_eq!(apply_spoken_repairs(prose), prose, "{prose}");
         }
     }
 }

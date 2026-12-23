@@ -137,3 +137,52 @@ fn nothing_is_sent_out_by_default() {
         .values()
         .all(|key| key.is_empty()));
 }
+
+/// What the windows may ask Tauri for directly. A page never needs to read or
+/// change the settings file, register shortcuts, switch autostart or open any
+/// address but this project's: the app's own commands do that, with their checks.
+#[test]
+fn windows_hold_only_the_permissions_they_use() {
+    const ALLOWED: &[(&str, &[&str])] = &[
+        (
+            "default",
+            &[
+                "core:event:default",
+                "core:app:allow-version",
+                "core:webview:allow-set-webview-zoom",
+                "dialog:allow-ask",
+                "dialog:allow-open",
+                "process:allow-restart",
+                "macos-permissions:default",
+                "opener:allow-open-url",
+            ],
+        ),
+        ("overlay", &["core:event:default"]),
+        ("linux", &["fs:allow-read-file"]),
+    ];
+    let project = "https://github.com/akshatksingh18/voice-workspace-desktop";
+    let folder = root().join("src-tauri").join("capabilities");
+    let mut seen = 0;
+    for file in std::fs::read_dir(folder).expect("the capabilities folder") {
+        let text = std::fs::read_to_string(file.unwrap().path()).unwrap();
+        let capability: serde_json::Value = serde_json::from_str(&text).expect("JSON");
+        let name = capability["identifier"].as_str().unwrap();
+        let (_, allowed) = ALLOWED
+            .iter()
+            .find(|(known, _)| *known == name)
+            .unwrap_or_else(|| panic!("{name}: list what it may do in egress_check.rs"));
+        for permission in capability["permissions"].as_array().unwrap() {
+            let id = permission.as_str().or(permission["identifier"].as_str());
+            let id = id.expect("a permission's name");
+            assert!(allowed.contains(&id), "{name} may not have {id}");
+            if id == "opener:allow-open-url" {
+                for scope in permission["allow"].as_array().expect("a list of addresses") {
+                    let url = scope["url"].as_str().unwrap();
+                    assert!(url == project || url == format!("{project}/*"), "{url}");
+                }
+            }
+        }
+        seen += 1;
+    }
+    assert_eq!(seen, ALLOWED.len());
+}

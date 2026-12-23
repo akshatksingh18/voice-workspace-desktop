@@ -293,7 +293,6 @@
       "subtitle": "Pick the languages you will dictate in",
       "languagesLabel": "Languages",
       "noMatch": "No language matches “{{query}}”. Voice Workspace's models cover about 100 languages; more are in settings.",
-      "menusIn": "Menus in <b>{{language}}</b>",
       "chinese": {
         "question": "You speak {{languages}}. Which characters should Voice Workspace write?",
         "label": "Chinese characters",
@@ -708,7 +707,6 @@
         "deleteFailed": "Some old models couldn't be deleted. Check the log for details."
       },
       "rescan": {
-        "label": "Rescan",
         "tooltip": "Rescan for models added to the models folder or Hugging Face cache outside Voice Workspace"
       }
     },
@@ -1343,7 +1341,6 @@
   "common": {
     "loading": "Loading...",
     "delete": "Delete",
-    "close": "Close",
     "open": "Open",
     "copy": "Copy",
     "clear": "Clear",

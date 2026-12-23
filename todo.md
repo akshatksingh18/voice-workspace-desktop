@@ -108,7 +108,7 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
 - [ ] Recordings as meetings, marks, and settings that move (v0.21.0; features.md): live-check a
       real recording opened as a meeting, Alt+Shift+M during a call, the quiet reminder, and the
       Settings File between the two laptops.
-- [ ] Finding your way (after v0.21.0; features.md): live-check Stop After Silence with real speech
+- [ ] Finding your way (v0.22.0; features.md): live-check Stop After Silence with real speech
       and pauses, and the text size on each laptop's screen.
 - [ ] Wispr Flow-style Snippets, per-app Styles and the no-sound warning (v0.13.0;
       features.md): live-check a whole and an inline snippet cue (one with

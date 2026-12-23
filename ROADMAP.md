@@ -70,6 +70,7 @@ other apps, and Iteration 104 is the everyday-reliability batch; both released i
 Iteration 108 in v0.18.0 (`0a58543d`), both installed there. Iterations 109
 and 110 were released in v0.20.0 (`2866f2cc`) and installed there; v0.19.0 was built but never
 published. Iterations 111 and 112 were released in v0.21.0 (`c79e01d3`) and installed there.
+Iterations 113 to 115 are in v0.22.0.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
 **Candidates for the next batch** (market-research.md, December looks): correcting a dictation on
@@ -510,8 +511,20 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
      size, words compared with the week before, meeting files named by date, and an optional stop
      after silence. Chosen from the eighth market look. CI green on the batch branch (619 Rust
      tests, 73 page tests, the Windows ARM64 build). In a bench copy the search, the keys, the text
-     size (kept after a reload) and the silence setting worked, with no page error. After v0.21.0; not
-     live-tested.
+     size (kept after a reload) and the silence setting worked, with no page error, and all 161 lab
+     clips came out unchanged. In v0.22.0; not live-tested.
+114. **Iteration 114** (consolidation, no new features): each window now holds only the Tauri
+     permissions it uses (security.md): neither window can touch the stored settings, shortcuts or
+     autostart directly, links open only this project's pages, and a Rust test keeps it that way. Six
+     unused packages, three unused texts, two unused date functions and unused colors are gone.
+     In v0.22.0.
+115. **Iteration 115** (Akshat's report from real use): Spoken Corrections missed "at quarter to 2
+     p.m. today. Sorry, quarter to 3 p.m. today." Clock times, ranges, words after the new number,
+     greetings before a restatement and corrections of a question now work (features.md, _Clock times
+     and what follows them_). Eight new lab clips (F131–F138, two voices): 16/16; v0.21.0 wrote none
+     of the 12 correction clips right. The 161 earlier clips came out unchanged. In a bench copy the
+     permissions Iteration 114 removed are refused and every page works. In v0.22.0; passed with
+     synthetic speech, not yet repeated with Akshat's own voice.
 
 ## Backlog
 

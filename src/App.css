@@ -23,7 +23,6 @@
   --color-plum: var(--color-plum);
   --color-plum-pick: var(--color-plum-pick);
   --color-demo-window: var(--color-demo-window);
-  --color-mascot-line: var(--color-mascot-line);
   --color-wash: var(--color-wash);
   --color-moss-wash: var(--color-moss-wash);
   --color-warning-wash: var(--color-warning-wash);
@@ -275,12 +274,6 @@
 
 .logo-primary {
   fill: var(--color-wordmark);
-}
-
-.logo-stroke {
-  fill: var(--color-wordmark-stroke);
-  stroke: var(--color-wordmark-stroke);
-  stroke-width: 1;
 }
 
 /* A page of the log: white paper under a heavy rule, no box around it. */

@@ -295,6 +295,15 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     thousand.") replaces the last number of the sentence before, keeping its unit unless a new
     one is said. A cue inside a sentence ("7pm sorry, let's meet at 6 pm", as the recognizer
     often writes it) works only for a number or a negation.
+  - _Clock times and what follows them_ (since v0.22.0): "at quarter to 2 p.m. today. Sorry, quarter
+    to 3 p.m. today." (reported from real use), "half past 2", "ten past 3" and ranges ("2 to 3
+    p.m., sorry, 3 to 4 p.m.") swap whole. Words after the new number are fine when they repeat the
+    sentence's own ("today") or only say when ("3 p.m. tomorrow"); a small word may be said again
+    ("at 2, sorry, at 3"); and the period of "p.m." no longer ends a sentence that goes on. A
+    greeting stays: "Hi Sam, let's meet at 2. Sorry, let's meet at 3." keeps "Hi Sam,". A number
+    after a question is swapped for "Sorry", "I mean", "or rather", "no wait" and "make it", not
+    for "No" or "Actually", which may be answers. In 17,582 paragraphs of seven public-domain books
+    these rules changed nothing the earlier ones did not.
   - _False starts without a cue_ (`9c1e8da5`): "Let's meet at the, let's meet in the lobby."
     and "I want to, I want to ship it today." keep only the restart: the sentence's first two
     words come again within eight words, right after a word that cannot end a thought ("the",
@@ -311,7 +320,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     the", "from time to time to see", "Turn it on turn it on now" and "round and round" stay. It
     changes none of the 43,164 book sentences; among the lab's outputs only messy clip M02.
   - _What stays:_ any other cue with no comma after it ("Sorry I missed your call"), a cue before
-    something else, a question before the repair, and look-alikes such as "I actually enjoyed the
+    something else, an answer to a question ("Is it 9? No, 10."), and look-alikes such as "I actually enjoyed the
     talk", "Wait for the build", "No, thanks" and "I'll scratch that idea".
   - _Recovery:_ History stores the corrected text, the recording and, when a correction changed
     something, the words as they were without it (same cleanup otherwise) in a nullable
@@ -653,7 +662,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   Through a lab bench copy running its own server, 17 of 28 messy clips came out exact and
   0 of 78 clean texts changed; a sent text took a median 465 ms. Killing the app ended
   its server.
-- **Finding your way (built after v0.21.0, not live-tested):**
+- **Finding your way (since v0.22.0, not live-tested):**
   - _Find a setting_ (above the Settings list; Ctrl+F there): finds a setting by its name, its
     description or a few other words for it (`src/lib/settingsSearch.ts`), and says which page it is
     on. Enter or a click opens that page, scrolls to the setting and lights it up. Settings that are
