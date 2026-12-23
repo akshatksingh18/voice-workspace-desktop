@@ -8,7 +8,7 @@ Open items only, highest priority first; finished items are in Git history. Proj
 
 Both laptops:
 
-- [ ] Accept one build: v0.15.0 (v0.12.4's dictation and Notes plus the Meetings page with live
+- [ ] Accept one build: v0.16.0 (v0.12.4's dictation and Notes plus the Meetings page with live
       transcripts and speakers, the Dictionary page, Snippets, per-app Styles, pastes that fit the text at the cursor, the Light cleanup
       preset, and Local Cleanup and voice edit in Experimental; features.md). It is installed on
       the ARM64 laptop; install it on the x64 one too (lab setup.md records what each runs) and
@@ -18,7 +18,7 @@ Both laptops:
 - [ ] Live-check _Suggest words I correct in other apps_ (features.md): switch it on
       (Dictionary page), dictate into Edge and a chat app, correct a misheard name, and look at
       the Dictionary page a couple of minutes later.
-- [ ] Once v0.16.0 is installed, live-check _Spell names as in the box I'm typing in_ (reply to a
+- [ ] Live-check _Spell names as in the box I'm typing in_ (reply to a
       message with an unusual name in the box and say it) and _Fix Highlighted Text_ (features.md).
 - [ ] Run the hands-on sitting in the lab's testing-guide.md; it covers the next four items and the
       plugged-in timing.
@@ -83,7 +83,7 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
       live check of each.
 - [ ] Selected-text voice edit (Experimental; v0.13.0; features.md): preview card,
       Enter/Esc, a changed-window check and a number/name/negation check of the answer are built;
-      next is Akshat's live test (v0.15.0, with the check, is installed on the ARM64 laptop).
+      next is Akshat's live test (v0.16.0, with the check, is installed on the ARM64 laptop).
 - [ ] Bounded opt-in correction learning: a History edit offers its fixes as Word Replacements, added
       only by a click (v0.13.0; features.md); next is a live check. Names corrected in other apps
       are offered too, opt-in (v0.15.0).
@@ -91,7 +91,7 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
       and plugged back in with a backup set, "Send it" in a chat, Paste Where I Started after
       switching windows, Add Highlighted Word, a mouse side button as the dictation key, and a paste
       into a window run as administrator.
-- [ ] Nothing lost, less noise (built after v0.15.0; features.md): once released, live-check a headset
+- [ ] Nothing lost, less noise (v0.16.0; features.md): live-check a headset
       unplugged in the middle of a dictation, the app ended from Task Manager during one (it should
       be in History at the next start), music turned down and back, and the Word for Word shortcut.
 - [ ] Wispr Flow-style Snippets, per-app Styles and the no-sound warning (v0.13.0;

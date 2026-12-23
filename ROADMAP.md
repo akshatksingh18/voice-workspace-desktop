@@ -65,7 +65,8 @@ that release and fixed the two problems it found, released in v0.13.3 and instal
 Iteration 102, the first catch-up item, fits a paste to the text at the cursor,
 released in v0.14.0 and installed there. Iteration 103, the second, suggests names corrected in
 other apps, and Iteration 104 is the everyday-reliability batch; both released in v0.15.0
-(`720e52fd`) and installed there. Iterations 105 and 106 are in v0.16.0.
+(`720e52fd`) and installed there. Iterations 105 and 106 were released in v0.16.0
+(`4d7c78a3`) and installed there.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
 **Next batch (Iteration 107), picked from the December 23 research:**
