@@ -551,7 +551,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     out as a sentence of their own, none of the others triggered); bringing a window back from
     behind another (98 ms) and from minimized (121 ms). Not checked: speech, a real microphone
     unplugged, or a real mouse button.
-- **Nothing lost, less noise (built after v0.15.0, not released or live-tested):**
+- **Nothing lost, less noise (since v0.16.0, not live-tested):**
   - _Going on after a lost microphone:_ when the microphone fails or is unplugged during a
     dictation, the app keeps what it heard and goes on with the next microphone in the order above
     (up to five times in one recording). If none opens within about two seconds, the dictation can
@@ -570,7 +570,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     History.
   - Checked: rules in unit tests; on the ARM64 laptop, turning the sound down (12 ms) and back
     (3 ms). Not checked: a real microphone unplugged, a real crash, speech.
-- **Less retyping (built after v0.15.0, not released or live-tested):**
+- **Less retyping (since v0.16.0, not live-tested):**
   - _Spell names as in the box I'm typing in_ (Dictionary page, Windows, off by default;
     `box_names.rs`): when a dictation starts, up to 40 names in the text box in front ("Hi
     Siobhan") count as Custom Words for that dictation only. It reads the box as the cursor
@@ -699,8 +699,8 @@ summaries, by design.
   caret until it is final; a missing stretch of audio shows as a warning row. Click a block to
   select it, then **Copy block**, otherwise **Copy all** (`Name [m:ss]: text`, blank line between
   blocks). Click a speaker's name to rename that speaker in this meeting only. Stop opens the
-  finished meeting, which can be renamed, copied, exported or deleted (asks first). Export (built
-  after v0.15.0; `meeting/export.rs`) saves it as Markdown or as subtitles (`.srt`) where the user
+  finished meeting, which can be renamed, copied, exported or deleted (asks first). Export (since
+  v0.16.0; `meeting/export.rs`) saves it as Markdown or as subtitles (`.srt`) where the user
   picks. Leaving the page does
   not stop a meeting; coming back shows it running.
 - **Capture and transcription** (`src-tauri/src/meeting/`): system audio by WASAPI loopback on

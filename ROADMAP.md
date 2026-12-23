@@ -65,7 +65,7 @@ that release and fixed the two problems it found, released in v0.13.3 and instal
 Iteration 102, the first catch-up item, fits a paste to the text at the cursor,
 released in v0.14.0 and installed there. Iteration 103, the second, suggests names corrected in
 other apps, and Iteration 104 is the everyday-reliability batch; both released in v0.15.0
-(`720e52fd`) and installed there. Iterations 105 and 106 are built and wait for v0.16.0.
+(`720e52fd`) and installed there. Iterations 105 and 106 are in v0.16.0.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
 **Next batch (Iteration 107), picked from the December 23 research:**
@@ -463,12 +463,12 @@ Waiting on Akshat: his first live meeting test and voice edit test.
 105. **Iteration 105** (market requests): a dictation goes on after a lost microphone and survives a
      crash, other sound can be turned down instead of muted, a Word for Word shortcut, and
      recordings without words are not kept (features.md). CI green on the batch branch (571 Rust
-     tests, the page tests). Not released.
+     tests, the page tests). In v0.16.0; not live-tested.
 106. **Iteration 106** (catch-up item 7 and market requests): names from the text box as Custom Words
      for one dictation, Fix Highlighted Text, Save Highlighted Text as a snippet, recent dictations
      in the tray, meeting export (Markdown, `.srt`), and a question before a very long file
      (features.md). CI green (587 Rust tests, 46 page tests, the Windows ARM64 build); in a bench copy the
-     switch, the shortcut rows and the file length worked. Not live-tested.
+     switch, the snippet shortcut row and the file length worked. In v0.16.0; not live-tested.
 
 ## Backlog
 
