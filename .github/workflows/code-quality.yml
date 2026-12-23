@@ -65,6 +65,9 @@ jobs:
       - name: Test keyboard utilities
         run: bun run test:keyboard
 
+      - name: Test which microphone is used
+        run: bun src/lib/utils/microphones.test.ts
+
       - name: Test retained history delivery
         run: bun src/components/settings/history/deliveryText.test.ts
 

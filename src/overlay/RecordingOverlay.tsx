@@ -28,6 +28,10 @@ const NOTICE_KEYS = {
   "edit-unavailable": "overlay.editUnavailable",
   "edit-failed": "overlay.editFailed",
   "selection-too-long": "overlay.selectionTooLong",
+  "admin-window": "overlay.adminWindow",
+  "word-added": "overlay.wordAdded",
+  "word-known": "overlay.wordKnown",
+  "not-a-word": "overlay.notAWord",
 } as const;
 type NoticeState = keyof typeof NOTICE_KEYS;
 const isNotice = (state: string): state is NoticeState => state in NOTICE_KEYS;
@@ -469,9 +473,12 @@ const RecordingOverlay: React.FC = () => {
     state === "processing" ? t("overlay.processing") : transcribingLabel;
 
   // Something failed (a paste: the text is on the clipboard instead), or a
-  // quick note was added. No cancel button; the notice hides itself.
+  // quick note or Custom Word was added. No cancel button; the notice hides itself.
   if (isNotice(state)) {
-    const added = state === "note-added";
+    const added =
+      state === "note-added" ||
+      state === "word-added" ||
+      state === "word-known";
     return (
       <div
         dir={direction}

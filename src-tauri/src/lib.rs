@@ -1,4 +1,5 @@
 mod actions;
+mod add_word;
 mod app_style;
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 mod apple_intelligence;
@@ -33,7 +34,9 @@ mod secure_input;
 mod settings;
 mod shortcut;
 mod signal_handle;
+mod spoken_send;
 mod system_languages;
+mod target_window;
 mod transcription_coordinator;
 mod tray;
 mod tray_i18n;
@@ -759,6 +762,8 @@ pub fn run(cli_args: CliArgs) {
             shortcut::change_clipboard_handling_setting,
             shortcut::change_auto_submit_setting,
             shortcut::change_auto_submit_key_setting,
+            shortcut::change_spoken_send_setting,
+            shortcut::change_paste_to_start_setting,
             shortcut::change_post_process_enabled_setting,
             shortcut::change_experimental_enabled_setting,
             shortcut::change_post_process_base_url_setting,
@@ -849,6 +854,7 @@ pub fn run(cli_args: CliArgs) {
             commands::audio::get_available_microphones,
             commands::audio::set_selected_microphone,
             commands::audio::get_selected_microphone,
+            commands::audio::update_backup_microphones,
             commands::audio::get_available_output_devices,
             commands::audio::set_selected_output_device,
             commands::audio::get_selected_output_device,

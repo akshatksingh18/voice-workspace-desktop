@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { formatKeyCombination, getKeyName } from "./keyboard";
+import { formatKeyCombination, getKeyName, keycapLabel } from "./keyboard";
 
 const keyboardEvent = (value: { code?: string; key?: string }): KeyboardEvent =>
   value as KeyboardEvent;
@@ -23,5 +23,10 @@ assert.equal(
   getKeyName(keyboardEvent({ code: "AudioVolumeUp" })),
   "audiovolumeup",
 );
+
+// Mouse buttons, as the shortcut backend names them.
+assert.equal(formatKeyCombination("mousex1", "windows"), "Mouse Back");
+assert.equal(formatKeyCombination("MouseX2", "windows"), "Mouse Forward");
+assert.equal(keycapLabel("ctrl+MouseMiddle", "windows"), "Ctrl + Middle Mouse");
 
 console.log("keyboard: all assertions passed");

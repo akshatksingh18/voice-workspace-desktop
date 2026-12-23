@@ -14,6 +14,7 @@ use crate::managers::transcription::{FinalText, TranscriptionManager};
 use crate::overlay::OverlayNotice;
 use crate::settings::{get_settings, AppSettings, OverlayStyle, APPLE_INTELLIGENCE_PROVIDER_ID};
 use crate::shortcut;
+use crate::target_window::TargetWindow;
 use crate::tray::{set_tray_state, TrayIconState};
 use crate::utils::{
     self, show_processing_overlay, show_recording_overlay, show_transcribing_overlay,
@@ -94,6 +95,21 @@ static NOTE_TARGET: Mutex<Option<i64>> = Mutex::new(None);
 
 fn set_note_target(id: i64) {
     *NOTE_TARGET.lock().unwrap_or_else(|e| e.into_inner()) = Some(id);
+}
+
+/// The window the current dictation started in, when it is to be pasted there.
+/// Set by every dictation that pastes, so a cancelled one leaves nothing.
+static START_WINDOW: Mutex<Option<TargetWindow>> = Mutex::new(None);
+
+fn set_start_window(window: Option<TargetWindow>) {
+    *START_WINDOW.lock().unwrap_or_else(|e| e.into_inner()) = window;
+}
+
+fn take_start_window() -> Option<TargetWindow> {
+    START_WINDOW
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .take()
 }
 
 fn take_note_target() -> Option<i64> {
@@ -693,6 +709,12 @@ impl ShortcutAction for TranscribeAction {
         let is_always_on = settings.always_on_microphone;
         if !self.to_note && !self.voice_edit {
             crate::cursor_text::warm_up(&settings);
+            set_start_window(
+                settings
+                    .paste_to_start_enabled
+                    .then(TargetWindow::front)
+                    .flatten(),
+            );
         }
 
         let selected_model_info = app
@@ -885,14 +907,23 @@ impl ShortcutAction for TranscribeAction {
         let to_note = self.to_note;
         let voice_edit = self.voice_edit;
         let note_id = if to_note { take_note_target() } else { None };
-        // The app in front now is the one the text will be pasted into.
+        let start_window = if to_note || voice_edit {
+            None
+        } else {
+            take_start_window()
+        };
+        // The app in front now is the one the text will be pasted into, unless
+        // it goes back to the window the dictation started in.
         // Read once: History records the program, and Styles (when on) sort it.
         let style_settings = get_settings(app);
         let foreground = if to_note || voice_edit {
             None
+        } else if let Some(window) = start_window {
+            crate::app_style::app_of(window)
         } else {
             crate::app_style::foreground_app()
         };
+        let spoken_send = !to_note && !voice_edit && style_settings.spoken_send_enabled;
         let app_name = foreground
             .as_ref()
             .and_then(|(executable, _)| crate::app_style::app_display_name(executable));
@@ -1025,6 +1056,20 @@ impl ShortcutAction for TranscribeAction {
                                         rm.was_cancelled_since(cancel_generation)
                                     })
                                     .await;
+                                emit_transcription_complete(&ah, outcome, sample_count, stop_time);
+                                return;
+                            }
+                            let (transcription, uncorrected, send) = if spoken_send {
+                                take_spoken_send(transcription, uncorrected)
+                            } else {
+                                (transcription, uncorrected, false)
+                            };
+                            if send && transcription.is_empty() {
+                                // Only a command, so kept out of History too.
+                                let _ = std::fs::remove_file(hm.recordings_dir().join(&file_name));
+                                let outcome = press_send(&ah, start_window).await;
+                                utils::hide_recording_overlay(&ah);
+                                set_tray_state(&ah, TrayIconState::Idle);
                                 emit_transcription_complete(&ah, outcome, sample_count, stop_time);
                                 return;
                             }
@@ -1162,6 +1207,8 @@ impl ShortcutAction for TranscribeAction {
 
                                         // Kept to copy if the paste fails.
                                         let paste_text = final_text.clone();
+                                        let in_place =
+                                            start_window.is_none_or(TargetWindow::bring_front);
                                         // Only the paste fits the cursor; History and a
                                         // copy keep the text as its own sentence.
                                         let paste_settings = get_settings(&ah_clone);
@@ -1170,8 +1217,18 @@ impl ShortcutAction for TranscribeAction {
                                             final_text,
                                         );
                                         let pasted = final_text.clone();
+                                        let paste_result = if in_place {
+                                            utils::paste_and_submit(
+                                                final_text,
+                                                ah_clone.clone(),
+                                                send,
+                                            )
+                                        } else {
+                                            Err("The window the dictation started in is gone"
+                                                .to_string())
+                                        };
                                         let outcome =
-                                            match utils::paste(final_text, ah_clone.clone()) {
+                                            match paste_result {
                                                 Ok(()) => {
                                                     debug!(
                                                         "Text pasted successfully in {:?}",
@@ -1284,6 +1341,42 @@ impl ShortcutAction for TranscribeAction {
             "TranscribeAction::stop completed in {:?}",
             stop_time.elapsed()
         );
+    }
+}
+
+/// Takes a closing "Send it." off a dictation; the bool says there was one. The
+/// text as heard is kept beside it in History, as a spoken correction's is.
+fn take_spoken_send(
+    transcription: String,
+    uncorrected: Option<String>,
+) -> (String, Option<String>, bool) {
+    let (rest, send) = crate::spoken_send::split(&transcription);
+    if !send {
+        return (transcription, uncorrected, false);
+    }
+    let rest = rest.to_string();
+    (rest, uncorrected.or(Some(transcription)), true)
+}
+
+/// "Send it" on its own: only the key, in the window the dictation goes to.
+async fn press_send(app: &AppHandle, window: Option<TargetWindow>) -> TranscriptionOutcome {
+    let app = app.clone();
+    let pressed = tauri::async_runtime::spawn_blocking(move || {
+        wait_for_modifier_release();
+        if window.is_some_and(|window| !window.bring_front()) {
+            return Err("The window the dictation started in is gone".to_string());
+        }
+        utils::press_submit_key(&app)
+    })
+    .await
+    .map_err(|e| e.to_string())
+    .and_then(|pressed| pressed);
+    match pressed {
+        Ok(()) => TranscriptionOutcome::Typed,
+        Err(error) => {
+            warn!("Could not send: {error}");
+            TranscriptionOutcome::Failed
+        }
     }
 }
 
@@ -1407,7 +1500,12 @@ fn copy_after_failed_paste(app: &AppHandle, text: &str) -> bool {
 /// hidden, still gets the event for its toast.
 pub(crate) fn report_paste_failure(app: &AppHandle, text: &str) {
     if copy_after_failed_paste(app, text) {
-        utils::show_notice_overlay(app, OverlayNotice::PasteFailed);
+        let notice = if crate::target_window::front_blocks_input() {
+            OverlayNotice::AdminWindow
+        } else {
+            OverlayNotice::PasteFailed
+        };
+        utils::show_notice_overlay(app, notice);
     } else {
         utils::hide_recording_overlay(app);
     }
@@ -1465,6 +1563,26 @@ impl ShortcutAction for PasteLastAction {
             .spawn(move || paste_last_dictation(&app))
         {
             error!("Failed to start the paste-last thread: {:?}", e);
+        }
+    }
+}
+
+/// "Add to Custom Words" shortcut: copies on release, once the keys are up.
+struct AddWordAction;
+
+impl ShortcutAction for AddWordAction {
+    fn start(&self, _app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {}
+
+    fn stop(&self, app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {
+        let app = app.clone();
+        if let Err(e) = std::thread::Builder::new()
+            .name("add-word".into())
+            .spawn(move || {
+                wait_for_modifier_release();
+                crate::add_word::add_selected_word(&app);
+            })
+        {
+            error!("Failed to start the add-word thread: {:?}", e);
         }
     }
 }
@@ -1549,6 +1667,10 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
     map.insert(
         "paste_last".to_string(),
         Arc::new(PasteLastAction) as Arc<dyn ShortcutAction>,
+    );
+    map.insert(
+        crate::add_word::BINDING.to_string(),
+        Arc::new(AddWordAction) as Arc<dyn ShortcutAction>,
     );
     map.insert(
         "test".to_string(),

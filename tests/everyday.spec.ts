@@ -85,6 +85,7 @@ const installBackend = (options: { spoken: string[] }) => {
       paste_last: binding("paste_last", "alt+shift+z"),
       quick_note: binding("quick_note", "alt+shift+n"),
       voice_edit: binding("voice_edit", "alt+shift+e"),
+      add_word: binding("add_word", "alt+shift+w"),
     },
   };
   const backend = {
@@ -199,6 +200,26 @@ const installBackend = (options: { spoken: string[] }) => {
     update_custom_words: ({ words }) => {
       settings.custom_words = words;
       return null;
+    },
+    set_selected_microphone: ({ deviceName }) => {
+      settings.selected_microphone = deviceName;
+      return null;
+    },
+    update_backup_microphones: ({ names }) => {
+      settings.backup_microphones = names;
+      return names;
+    },
+    change_spoken_send_setting: ({ enabled }) => {
+      settings.spoken_send_enabled = enabled;
+      return null;
+    },
+    change_paste_to_start_setting: ({ enabled }) => {
+      settings.paste_to_start_enabled = enabled;
+      return null;
+    },
+    change_binding: ({ id, binding: keys }) => {
+      settings.bindings[id].current_binding = keys;
+      return { success: true, binding: settings.bindings[id], error: null };
     },
     export_dictionary: () => true,
     import_dictionary: () => {
@@ -401,6 +422,102 @@ test.describe("Everyday screens", () => {
     await page.getByRole("button", { name: "Test microphone" }).click();
     await expect(page.getByText(/No sound at all/)).toBeVisible();
     await shot(page, "microphone test");
+  });
+
+  test("an unplugged microphone stays chosen and its backups stand in", async ({
+    page,
+  }) => {
+    await openApp(page);
+    const stored = (key: string) =>
+      page.evaluate((k) => (window as any).backend.settings[k], key);
+    // The system default needs no backup.
+    await expect(page.getByText("Backup Microphones")).toHaveCount(0);
+    await page.evaluate(() => {
+      const { settings } = (window as any).backend;
+      settings.selected_microphone = "USB Mic";
+      (window as any).backend.emit("settings-changed", {
+        setting: "selected_microphone",
+      });
+    });
+    await expect(
+      page.getByText(
+        "Not connected. Desk Microphone is used until it is back.",
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "USB Mic (not connected)" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Add a backup..." }).click();
+    await page.getByRole("button", { name: "Headset", exact: true }).click();
+    await expect.poll(() => stored("backup_microphones")).toEqual(["Headset"]);
+    await expect(
+      page.getByText("Not connected. Headset is used until it is back."),
+    ).toBeVisible();
+    await page
+      .getByRole("list", { name: "Backup Microphones" })
+      .scrollIntoViewIfNeeded();
+    await shot(page, "backup microphones");
+    await page
+      .getByRole("button", { name: "Remove the backup Headset" })
+      .click();
+    await expect.poll(() => stored("backup_microphones")).toEqual([]);
+  });
+
+  test("a mouse side button can be a shortcut", async ({ page }) => {
+    await openApp(page);
+    await page.evaluate(() => {
+      const { settings } = (window as any).backend;
+      settings.keyboard_implementation = "handy_keys";
+      (window as any).backend.emit("settings-changed", {
+        setting: "keyboard_implementation",
+      });
+    });
+    await page.getByText("Alt + Shift + Z", { exact: true }).click();
+    // Pressing the button away from the box must not end the recording.
+    await page.mouse.move(20, 700);
+    await page.mouse.down({ button: "middle" });
+    await page.mouse.up({ button: "middle" });
+    const press = (is_key_down: boolean) =>
+      page.evaluate(
+        (down) =>
+          (window as any).backend.emit("handy-keys-event", {
+            modifiers: [],
+            key: "mousex1",
+            is_key_down: down,
+            hotkey_string: "mousex1",
+          }),
+        is_key_down,
+      );
+    await press(true);
+    await press(false);
+    await expect(page.getByText("Mouse Back", { exact: true })).toBeVisible();
+    expect(
+      await page.evaluate(
+        () =>
+          (window as any).backend.settings.bindings.paste_last.current_binding,
+      ),
+    ).toBe("mousex1");
+    await shot(page, "mouse shortcut");
+  });
+
+  test("Send it and pasting where the dictation started are opt-in", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await goTo(page, "Advanced");
+    const stored = (key: string) =>
+      page.evaluate((k) => (window as any).backend.settings[k], key);
+    for (const [name, key] of [
+      ["Say “Send it” to Send", "spoken_send_enabled"],
+      ["Paste Where I Started", "paste_to_start_enabled"],
+    ]) {
+      const toggle = page.getByRole("checkbox", { name });
+      await expect(toggle).not.toBeChecked();
+      await toggle.dispatchEvent("click");
+      await expect(toggle).toBeChecked();
+      await expect.poll(() => stored(key)).toBe(true);
+    }
+    await shot(page, "send it");
   });
 
   test("word replacements are added, edited and removed", async ({ page }) => {
@@ -828,6 +945,8 @@ test.describe("Everyday screens", () => {
   test("dictionary import reports what it added", async ({ page }) => {
     await openApp(page);
     await goTo(page, "Dictionary");
+    await expect(page.getByText("Add Highlighted Word")).toBeVisible();
+    await expect(page.getByText("Alt + Shift + W")).toBeVisible();
     await page.getByRole("button", { name: "Import", exact: true }).click();
     await expect(
       page.getByText(

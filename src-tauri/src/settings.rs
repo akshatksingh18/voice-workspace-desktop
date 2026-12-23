@@ -518,6 +518,9 @@ pub struct AppSettings {
     pub always_on_microphone: bool,
     #[serde(default)]
     pub selected_microphone: Option<String>,
+    /// Used in this order while the selected microphone is not connected.
+    #[serde(default)]
+    pub backup_microphones: Vec<String>,
     /// Which input channel to use on the selected microphone device.
     /// None means "average all channels" (original behavior).
     #[serde(default)]
@@ -603,6 +606,14 @@ pub struct AppSettings {
     pub auto_submit: bool,
     #[serde(default)]
     pub auto_submit_key: AutoSubmitKey,
+    /// Opt-in: a dictation that ends with "Send it." is pasted without it and
+    /// `auto_submit_key` is pressed.
+    #[serde(default)]
+    pub spoken_send_enabled: bool,
+    /// Opt-in: paste into the window the dictation started in, not the one in
+    /// front when it ends (Windows only).
+    #[serde(default)]
+    pub paste_to_start_enabled: bool,
     #[serde(default = "default_post_process_enabled")]
     pub post_process_enabled: bool,
     #[serde(default = "default_post_process_provider_id")]
@@ -1157,6 +1168,16 @@ pub fn get_default_settings() -> AppSettings {
         },
     );
     bindings.insert(
+        crate::add_word::BINDING.to_string(),
+        ShortcutBinding {
+            id: crate::add_word::BINDING.to_string(),
+            name: "Add to Custom Words".to_string(),
+            description: "Adds the word highlighted in any app to Custom Words.".to_string(),
+            default_binding: "alt+shift+w".to_string(),
+            current_binding: "alt+shift+w".to_string(),
+        },
+    );
+    bindings.insert(
         "cancel".to_string(),
         ShortcutBinding {
             id: "cancel".to_string(),
@@ -1182,6 +1203,7 @@ pub fn get_default_settings() -> AppSettings {
         always_on_microphone: false,
         spoken_languages: Vec::new(),
         selected_microphone: None,
+        backup_microphones: Vec::new(),
         selected_channel: None,
         clamshell_microphone: None,
         selected_output_device: None,
@@ -1213,6 +1235,8 @@ pub fn get_default_settings() -> AppSettings {
         clipboard_handling: ClipboardHandling::default(),
         auto_submit: default_auto_submit(),
         auto_submit_key: AutoSubmitKey::default(),
+        spoken_send_enabled: false,
+        paste_to_start_enabled: false,
         post_process_enabled: default_post_process_enabled(),
         post_process_provider_id: default_post_process_provider_id(),
         post_process_providers: default_post_process_providers(),
@@ -1557,6 +1581,17 @@ pub fn write_settings(app: &AppHandle, settings: AppSettings) {
         .expect("Failed to initialize store");
 
     store.set("settings", serde_json::to_value(&settings).unwrap());
+}
+
+impl AppSettings {
+    /// The microphones to look for, best first; empty for the system default.
+    pub fn wanted_microphones(&self) -> Vec<String> {
+        self.selected_microphone
+            .iter()
+            .flat_map(|selected| std::iter::once(selected).chain(&self.backup_microphones))
+            .cloned()
+            .collect()
+    }
 }
 
 pub fn get_bindings(app: &AppHandle) -> HashMap<String, ShortcutBinding> {

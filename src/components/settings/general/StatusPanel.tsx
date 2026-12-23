@@ -18,6 +18,11 @@ import { formatKeyCombination } from "../../../lib/utils/keyboard";
 import { copyToClipboard } from "../history/clipboard";
 import { historyDeliveryText } from "../history/deliveryText";
 import { formatDateTime } from "@/utils/dateFormat";
+import {
+  isDefaultMicrophone,
+  microphoneStandIn,
+  systemDefaultMicrophone,
+} from "@/lib/utils/microphones";
 
 // History rows to scan for the newest one that has text.
 const RECENT_ENTRIES = 5;
@@ -193,11 +198,13 @@ export const StatusPanel: React.FC = () => {
   const ready = !!model?.is_downloaded;
 
   const selected = getSetting("selected_microphone") || "Default";
-  const isDefault = selected.toLowerCase() === "default";
-  const systemDefault = audioDevices.find(
-    (device) => device.is_default && device.name.toLowerCase() !== "default",
-  )?.name;
-  const microphone = isDefault
+  const systemDefault = systemDefaultMicrophone(audioDevices);
+  const standIn = microphoneStandIn(
+    selected,
+    getSetting("backup_microphones") ?? [],
+    audioDevices,
+  );
+  const microphone = isDefaultMicrophone(selected)
     ? systemDefault
       ? t("settings.status.defaultMicrophone", { name: systemDefault })
       : t("settings.status.systemDefault")
@@ -234,6 +241,13 @@ export const StatusPanel: React.FC = () => {
       <Row label={t("settings.status.microphone")}>
         <div className="space-y-2">
           <span className="break-words">{microphone}</span>
+          {standIn && (
+            <p className="text-xs text-ink-2" role="status">
+              {t("settings.status.microphoneAway", {
+                name: standIn.name ?? t("settings.status.systemDefault"),
+              })}
+            </p>
+          )}
           <div className="flex flex-wrap items-center gap-3">
             <Button
               onClick={testMicrophone}

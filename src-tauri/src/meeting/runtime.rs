@@ -103,7 +103,7 @@ struct Capture;
 #[cfg(windows)]
 fn open_capture(
     source: Source,
-    microphone: Option<String>,
+    microphones: Vec<String>,
     events: mpsc::Sender<CaptureEvent>,
 ) -> Result<Capture, String> {
     use super::system_audio::{Endpoint, SystemAudio};
@@ -111,7 +111,7 @@ fn open_capture(
         Source::Mic => Endpoint::Microphone,
         Source::System => Endpoint::Speakers,
     };
-    let capture = SystemAudio::start(endpoint, microphone, events).map_err(|e| e.to_string())?;
+    let capture = SystemAudio::start(endpoint, microphones, events).map_err(|e| e.to_string())?;
     info!("Meeting capture {source:?} started");
     Ok(capture)
 }
@@ -119,7 +119,7 @@ fn open_capture(
 #[cfg(not(windows))]
 fn open_capture(
     _source: Source,
-    _microphone: Option<String>,
+    _microphones: Vec<String>,
     _events: mpsc::Sender<CaptureEvent>,
 ) -> Result<Capture, String> {
     Err("Meeting transcripts need Windows for now".to_string())
@@ -216,9 +216,9 @@ impl MeetingManager {
         for (wanted, source) in [(microphone, Source::Mic), (system_audio, Source::System)] {
             if wanted {
                 let (sender, receiver) = mpsc::channel();
-                // The microphone chosen in Settings, as dictation uses it.
-                let microphone = settings.selected_microphone.clone();
-                captures.push((source, open_capture(source, microphone, sender)?, receiver));
+                // The microphones ranked in Settings, as dictation uses them.
+                let microphones = settings.wanted_microphones();
+                captures.push((source, open_capture(source, microphones, sender)?, receiver));
             }
         }
         let sources: Vec<Source> = captures.iter().map(|(source, _, _)| *source).collect();

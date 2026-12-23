@@ -4,6 +4,7 @@ import { Dropdown } from "../ui/Dropdown";
 import { SettingContainer } from "../ui/SettingContainer";
 import { ResetButton } from "../ui/ResetButton";
 import { useSettings } from "../../hooks/useSettings";
+import { microphoneStandIn } from "@/lib/utils/microphones";
 
 interface MicrophoneSelectorProps {
   descriptionMode?: "inline" | "tooltip";
@@ -48,6 +49,15 @@ export const MicrophoneDropdown: React.FC<{
         ? t("settings.status.defaultMicrophone", { name: systemDefault })
         : device.name,
   }));
+  // Still the choice while it is unplugged: it is used again once it is back.
+  if (microphoneStandIn(selectedMicrophone, [], audioDevices)) {
+    microphoneOptions.push({
+      value: selectedMicrophone,
+      label: t("settings.sound.microphone.notConnected", {
+        name: selectedMicrophone,
+      }),
+    });
+  }
 
   return (
     <Dropdown

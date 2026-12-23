@@ -132,6 +132,18 @@ export const useShortcutCapture = (
     return () => window.removeEventListener("keydown", onKey, true);
   }, [capturing, escapeCancels, finish]);
 
+  // A middle or side button being recorded must not also scroll or go back.
+  useEffect(() => {
+    if (!capturing) return;
+    const onButton = (e: MouseEvent) => {
+      if (e.button !== 0 && e.button !== 2) e.preventDefault();
+    };
+    const kinds = ["mousedown", "mouseup", "auxclick"] as const;
+    kinds.forEach((kind) => window.addEventListener(kind, onButton, true));
+    return () =>
+      kinds.forEach((kind) => window.removeEventListener(kind, onButton, true));
+  }, [capturing]);
+
   // handy-keys: the backend reports keys while recording.
   useEffect(() => {
     if (!capturing || !handyKeys) return;

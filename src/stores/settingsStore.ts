@@ -110,6 +110,8 @@ const settingUpdaters: {
         ? "default"
         : (value as string),
     ),
+  backup_microphones: (value) =>
+    commands.updateBackupMicrophones(value as string[]),
   selected_channel: async (value) => {
     const result = await commands.setSelectedChannel(
       (value as number | null | undefined) ?? null,
@@ -208,6 +210,10 @@ const settingUpdaters: {
   auto_submit: (value) => commands.changeAutoSubmitSetting(value as boolean),
   auto_submit_key: (value) =>
     commands.changeAutoSubmitKeySetting(value as string),
+  spoken_send_enabled: (value) =>
+    commands.changeSpokenSendSetting(value as boolean),
+  paste_to_start_enabled: (value) =>
+    commands.changePasteToStartSetting(value as boolean),
   history_limit: (value) => commands.updateHistoryLimit(value as number),
   post_process_enabled: (value) =>
     commands.changePostProcessEnabledSetting(value as boolean),

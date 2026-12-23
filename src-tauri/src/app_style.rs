@@ -355,26 +355,30 @@ pub fn apply_style(text: &str, style: DictationStyle, keep: &[String]) -> String
 /// The executable path and title of the window in front, on Windows.
 #[cfg(target_os = "windows")]
 pub fn foreground_app() -> Option<(String, String)> {
+    app_of(crate::target_window::TargetWindow::front()?)
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn app_of(_window: crate::target_window::TargetWindow) -> Option<(String, String)> {
+    None
+}
+
+/// The executable path and title of `window`; nothing for this app's own.
+#[cfg(target_os = "windows")]
+pub fn app_of(window: crate::target_window::TargetWindow) -> Option<(String, String)> {
     use windows::core::PWSTR;
     use windows::Win32::Foundation::CloseHandle;
     use windows::Win32::System::Threading::{
         OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
         PROCESS_QUERY_LIMITED_INFORMATION,
     };
-    use windows::Win32::UI::WindowsAndMessaging::{
-        GetForegroundWindow, GetWindowTextW, GetWindowThreadProcessId,
-    };
+    use windows::Win32::UI::WindowsAndMessaging::GetWindowTextW;
 
+    let pid = window.process();
+    if pid == std::process::id() {
+        return None;
+    }
     unsafe {
-        let window = GetForegroundWindow();
-        if window.is_invalid() {
-            return None;
-        }
-        let mut pid = 0u32;
-        GetWindowThreadProcessId(window, Some(&mut pid as *mut u32));
-        if pid == 0 || pid == std::process::id() {
-            return None;
-        }
         let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
         let mut path = [0u16; 1024];
         let mut size = path.len() as u32;
@@ -388,7 +392,7 @@ pub fn foreground_app() -> Option<(String, String)> {
         named.ok()?;
         let executable = String::from_utf16_lossy(&path[..size as usize]);
         let mut title = [0u16; 512];
-        let length = GetWindowTextW(window, &mut title).max(0) as usize;
+        let length = GetWindowTextW(window.handle(), &mut title).max(0) as usize;
         Some((executable, String::from_utf16_lossy(&title[..length])))
     }
 }

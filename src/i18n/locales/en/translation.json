@@ -177,7 +177,7 @@
     "exported": "Dictionary saved",
     "exportError": "Could not save the dictionary",
     "import": "Import",
-    "importHint": "Add the entries from a dictionary file; what you have now is kept",
+    "importHint": "Add entries from a dictionary file, or from a list saved as CSV or text: one word per line, or misspelling,correction. What you have now is kept.",
     "imported": "New from the file: words {{words}}, rules {{rules}}, snippets {{snippets}}, own apps and sites {{apps}}; skipped {{skipped}}",
     "importError": "Could not import the dictionary"
   },
@@ -562,6 +562,10 @@
             "name": "Quick Note",
             "description": "Dictates into your Quick notes note instead of pasting, for thoughts you want to keep. The note is made the first time."
           },
+          "add_word": {
+            "name": "Add Highlighted Word",
+            "description": "Highlight a name or term in any app and press this to add it to Custom Words."
+          },
           "voice_edit": {
             "name": "Voice Edit",
             "description": "Select text, press this and say what to change; a card shows the change before it replaces the selection. Needs the Voice Edit Model (Advanced, Experimental)."
@@ -651,7 +655,17 @@
         "title": "Microphone",
         "description": "Select your preferred microphone device",
         "placeholder": "Select microphone...",
-        "loading": "Loading..."
+        "loading": "Loading...",
+        "notConnected": "{{name}} (not connected)",
+        "notConnectedTag": "(not connected)"
+      },
+      "backupMicrophones": {
+        "title": "Backup Microphones",
+        "description": "Used in this order while the microphone above is not connected, before the system default. The one above is used again as soon as it is back. Meetings use the same order.",
+        "add": "Add a backup...",
+        "none": "No other microphone",
+        "remove": "Remove",
+        "removeLabel": "Remove the backup {{name}}"
       },
       "channel": {
         "title": "Input Channel",
@@ -769,6 +783,14 @@
           "superEnter": "Super+Enter",
           "ctrlEnter": "Ctrl+Enter"
         }
+      },
+      "spokenSend": {
+        "label": "Say “Send it” to Send",
+        "description": "End a dictation with “Send it”, after a short pause, and Enter is pressed after pasting (or the key chosen in Auto Submit). Those words are left out. Said on its own, it only presses the key. Inside a sentence it is typed as you said it."
+      },
+      "pasteToStart": {
+        "label": "Paste Where I Started",
+        "description": "Pastes into the window you started dictating in, even if you have switched to another one since, and brings that window to the front. If it was closed, the text goes to the clipboard."
       },
       "translateToEnglish": {
         "label": "Translate to English",
@@ -1227,6 +1249,7 @@
       "microphone": "Microphone",
       "systemDefault": "System default",
       "defaultMicrophone": "Default ({{name}})",
+      "microphoneAway": "Not connected. {{name}} is used until it is back.",
       "lastDictation": "Last dictation",
       "nothingYet": "Nothing yet. Your last dictation will show here.",
       "copy": "Copy",
@@ -1323,6 +1346,10 @@
     "editUnavailable": "Get the edit model in Settings",
     "editFailed": "Couldn't edit — text unchanged",
     "selectionTooLong": "Select less text to edit",
+    "adminWindow": "Admin window — press {{keys}}",
+    "wordAdded": "Added to Custom Words",
+    "wordKnown": "Already a Custom Word",
+    "notAWord": "Select one word or name",
     "voiceEdit": {
       "said": "You said:",
       "keep": "Keep original",

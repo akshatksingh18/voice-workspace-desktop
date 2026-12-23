@@ -5,6 +5,7 @@ import { commands } from "@/bindings";
 import { SettingsGroup } from "../../ui/SettingsGroup";
 import { Button } from "../../ui/Button";
 import { useSettings } from "../../../hooks/useSettings";
+import { ShortcutInput } from "../ShortcutInput";
 import { CustomWords } from "../CustomWords";
 import { WordReplacements } from "../WordReplacements";
 import { Snippets } from "../Snippets";
@@ -85,6 +86,7 @@ export const DictionarySettings: React.FC = () => {
       </div>
       <SettingsGroup title={t("dictionary.wordsTitle")}>
         <CustomWords descriptionMode="inline" grouped />
+        <ShortcutInput shortcutId="add_word" grouped />
         <LearnFixes />
       </SettingsGroup>
       <SettingsGroup title={t("dictionary.fixesTitle")}>

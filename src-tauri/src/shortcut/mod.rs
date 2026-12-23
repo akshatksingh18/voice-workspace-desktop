@@ -1152,6 +1152,26 @@ pub fn change_auto_submit_setting(app: AppHandle, enabled: bool) -> Result<(), S
     Ok(())
 }
 
+/// Turns pressing Enter after a dictation that ends with "Send it." on or off.
+#[tauri::command]
+#[specta::specta]
+pub fn change_spoken_send_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.spoken_send_enabled = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+/// Turns pasting into the window the dictation started in on or off.
+#[tauri::command]
+#[specta::specta]
+pub fn change_paste_to_start_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.paste_to_start_enabled = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
 #[tauri::command]
 #[specta::specta]
 pub fn change_auto_submit_key_setting(app: AppHandle, key: String) -> Result<(), String> {

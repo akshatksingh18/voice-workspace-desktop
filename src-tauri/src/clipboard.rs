@@ -195,6 +195,7 @@ fn replacement_method(method: PasteMethod) -> PasteMethod {
 pub fn paste_replacement(text: &str, app_handle: &AppHandle) -> Result<(), String> {
     let _paste = PASTE_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
     let settings = get_settings(app_handle);
+    refuse_admin_window(replacement_method(settings.paste_method))?;
     paste_via_clipboard(
         text,
         app_handle,
@@ -861,12 +862,45 @@ fn should_send_auto_submit(auto_submit: bool, paste_method: PasteMethod) -> bool
     auto_submit && paste_method != PasteMethod::None
 }
 
+/// Windows drops keys sent to a program run as administrator without telling
+/// the sender, so the paste would only look done.
+fn refuse_admin_window(paste_method: PasteMethod) -> Result<(), String> {
+    match paste_method {
+        PasteMethod::None | PasteMethod::ExternalScript => Ok(()),
+        _ if crate::target_window::front_blocks_input() => {
+            Err("The window in front runs as administrator".to_string())
+        }
+        _ => Ok(()),
+    }
+}
+
+/// Presses the Auto Submit key without pasting: "Send it" said on its own.
+/// Call from a worker thread, once the shortcut's keys are up.
+pub fn press_submit_key(app_handle: &AppHandle) -> Result<(), String> {
+    let _paste = PASTE_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
+    let settings = get_settings(app_handle);
+    if !should_send_auto_submit(true, settings.paste_method) {
+        return Ok(());
+    }
+    refuse_admin_window(settings.paste_method)?;
+    let key = settings.auto_submit_key;
+    with_enigo(app_handle, move |enigo| send_return_key(enigo, key))
+}
+
 /// Pastes `text` into the focused app. Call from a worker thread, never the main
 /// thread: it sleeps between steps (input injection hops via `with_enigo`).
 pub fn paste(text: String, app_handle: AppHandle) -> Result<(), String> {
+    paste_and_submit(text, app_handle, false)
+}
+
+/// [`paste`], pressing the Auto Submit key afterwards when `submit` is set,
+/// whether or not Auto Submit is on.
+pub fn paste_and_submit(text: String, app_handle: AppHandle, submit: bool) -> Result<(), String> {
     let _paste = PASTE_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
     let settings = get_settings(&app_handle);
+    let auto_submit = settings.auto_submit || submit;
     let paste_method = settings.paste_method;
+    refuse_admin_window(paste_method)?;
     let paste_delay_ms = settings.paste_delay_ms;
     let paste_delay_after_ms = settings.paste_delay_after_ms;
 
@@ -905,11 +939,8 @@ pub fn paste(text: String, app_handle: AppHandle) -> Result<(), String> {
             if settings.reliable_paste {
                 // Runs entirely on the main thread, as it requires.
                 let (text, app) = (text.clone(), app_handle.clone());
-                let (auto_submit, auto_submit_key, clipboard_handling) = (
-                    settings.auto_submit,
-                    settings.auto_submit_key,
-                    settings.clipboard_handling,
-                );
+                let (auto_submit_key, clipboard_handling) =
+                    (settings.auto_submit_key, settings.clipboard_handling);
                 let reliable_result = with_enigo(&app_handle, move |enigo| {
                     crate::paste_tx::try_reliable_paste(
                         &text,
@@ -946,7 +977,7 @@ pub fn paste(text: String, app_handle: AppHandle) -> Result<(), String> {
         }
     }
 
-    if should_send_auto_submit(settings.auto_submit, paste_method) {
+    if should_send_auto_submit(auto_submit, paste_method) {
         std::thread::sleep(Duration::from_millis(50));
         let auto_submit_key = settings.auto_submit_key;
         if let Err(error) = with_enigo(&app_handle, move |enigo| {

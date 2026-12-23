@@ -678,6 +678,15 @@ pub enum OverlayNotice {
     EditFailed,
     /// The selection is longer than the voice edit takes.
     SelectionTooLong,
+    /// The window in front runs as administrator, so Windows keeps this app
+    /// from typing there; the text is on the clipboard instead.
+    AdminWindow,
+    /// The highlighted word is a Custom Word now.
+    WordAdded,
+    /// It already was one.
+    WordKnown,
+    /// More than a name or term was highlighted.
+    NotAWord,
 }
 
 impl OverlayNotice {
@@ -695,6 +704,10 @@ impl OverlayNotice {
             Self::EditUnavailable => "edit-unavailable",
             Self::EditFailed => "edit-failed",
             Self::SelectionTooLong => "selection-too-long",
+            Self::AdminWindow => "admin-window",
+            Self::WordAdded => "word-added",
+            Self::WordKnown => "word-known",
+            Self::NotAWord => "not-a-word",
         }
     }
 }

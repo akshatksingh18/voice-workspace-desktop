@@ -254,6 +254,30 @@ pub async fn set_selected_microphone(app: AppHandle, device_name: String) -> Res
         .map_err(|e| format!("Failed to update selected device: {}", e))
 }
 
+/// More than this are not worth ranking.
+const MAX_BACKUP_MICROPHONES: usize = 5;
+
+/// Saves the microphones to use, in order, while the selected one is not
+/// connected, and returns the list as saved.
+#[tauri::command]
+#[specta::specta]
+pub async fn update_backup_microphones(
+    app: AppHandle,
+    names: Vec<String>,
+) -> Result<Vec<String>, String> {
+    let mut settings = get_settings(&app);
+    let mut saved: Vec<String> = Vec::new();
+    for name in names {
+        if !name.is_empty() && !name.eq_ignore_ascii_case("default") && !saved.contains(&name) {
+            saved.push(name);
+        }
+    }
+    saved.truncate(MAX_BACKUP_MICROPHONES);
+    settings.backup_microphones = saved.clone();
+    write_settings(&app, settings);
+    Ok(saved)
+}
+
 #[tauri::command]
 #[specta::specta]
 pub fn get_selected_microphone(app: AppHandle) -> Result<String, String> {
