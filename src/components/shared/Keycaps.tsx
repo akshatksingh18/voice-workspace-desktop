@@ -43,9 +43,9 @@ export const Keycaps: React.FC<KeycapsProps> = ({
     ? "translate-y-[3px] shadow-none bg-plum text-background border-plum"
     : partial
       ? "translate-y-[3px] shadow-none border-dashed bg-background text-plum border-plum"
-      : `shadow-[0_3px_0_0_var(--color-plum)] bg-background text-plum border-plum ${
+      : `shadow-[0_2px_0_0_var(--color-line-strong)] bg-background text-plum border-line-strong ${
           lift
-            ? "group-hover/keycaps:-translate-y-[2px] group-hover/keycaps:shadow-[0_5px_0_0_var(--color-plum)] group-focus-visible/keycaps:-translate-y-[2px] group-focus-visible/keycaps:shadow-[0_5px_0_0_var(--color-plum)]"
+            ? "group-hover/keycaps:-translate-y-[2px] group-hover/keycaps:shadow-[0_4px_0_0_var(--color-line-strong)] group-focus-visible/keycaps:-translate-y-[2px] group-focus-visible/keycaps:shadow-[0_4px_0_0_var(--color-line-strong)]"
             : ""
         }`;
 

@@ -1,6 +1,7 @@
 //! A new dictation that corrects or takes back the one just pasted: "Sorry,
 //! quarter to 3." said after "Let's meet at quarter to 2." changes that
-//! sentence, and "Scratch that." on its own removes the last dictation.
+//! sentence, and "Scratch that." on its own removes the last dictation. The
+//! commands in `last_commands.rs` change it too.
 //!
 //! Windows only. The pasted text must still stand right before the cursor,
 //! read under the same limits as `cursor_text.rs`; it is highlighted and
@@ -72,6 +73,9 @@ fn decide(last: &str, said: &str) -> Option<String> {
         .eq_ignore_ascii_case(TAKE_BACK)
     {
         return Some(String::new());
+    }
+    if let Some(changed) = crate::last_commands::apply(last, said) {
+        return Some(changed);
     }
     // Only the last line: the rules read one paragraph.
     let (above, line) = last.split_at(last.rfind(['\n', '\r']).map_or(0, |at| at + 1));

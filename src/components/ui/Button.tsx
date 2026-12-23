@@ -5,7 +5,6 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
     | "primary"
     | "primary-soft"
     | "secondary"
-    | "signal"
     | "outline"
     | "warning"
     | "danger"
@@ -26,14 +25,10 @@ export const Button: React.FC<ButtonProps> = ({
 
   const variantClasses = {
     primary:
-      "text-white bg-background-ui border-background-ui hover:bg-background-ui/80 hover:border-background-ui/80 focus:ring-1 focus:ring-background-ui",
+      "text-background bg-background-ui border-background-ui hover:bg-background-ui/85 focus:ring-1 focus:ring-background-ui",
     "primary-soft":
       "text-text bg-logo-primary/20 border-transparent hover:bg-logo-primary/20 focus:ring-1 focus:ring-logo-primary",
-    secondary:
-      "bg-background border-line-strong hover:bg-logo-primary/10 hover:border-logo-primary",
-    // Marigold: only for starting to listen, on the dark band.
-    signal:
-      "text-[#10201f] font-semibold bg-band-signal border-band-signal hover:bg-band-signal/85",
+    secondary: "bg-background border-line-strong hover:bg-wash",
     // For screens where secondary's grey fill reads as disabled (onboarding)
     outline:
       "text-text bg-background border-line-strong hover:border-plum focus-visible:ring-1 focus-visible:ring-logo-primary",
@@ -46,8 +41,7 @@ export const Button: React.FC<ButtonProps> = ({
       "text-background bg-error border-error hover:bg-error/80 hover:border-error/80 focus:ring-1 focus:ring-error",
     "danger-ghost":
       "text-error border-transparent hover:bg-error-wash focus:bg-error-wash",
-    ghost:
-      "text-current border-transparent hover:bg-wash hover:border-logo-primary focus:bg-line",
+    ghost: "text-current border-transparent hover:bg-wash focus:bg-wash",
   };
 
   const sizeClasses = {

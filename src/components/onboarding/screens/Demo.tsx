@@ -119,7 +119,7 @@ const DemoPill: React.FC<{ state: PillState; still: boolean }> = ({
 
   const close = (
     <span className="flex items-center justify-self-end">
-      <span className="grid size-[22px] place-items-center rounded-[4px] bg-line text-[14px] leading-none text-ink-3">
+      <span className="grid size-[22px] place-items-center rounded-full bg-line text-[14px] leading-none text-ink-3">
         ×
       </span>
     </span>
@@ -138,7 +138,7 @@ const DemoPill: React.FC<{ state: PillState; still: boolean }> = ({
                 ref={(el) => {
                   bars.current[i] = el;
                 }}
-                className="h-[3px] w-[2px] bg-band-signal"
+                className="h-[3px] w-[3px] rounded-full bg-text"
               />
             ))}
           </span>

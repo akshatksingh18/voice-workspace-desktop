@@ -74,6 +74,11 @@ const IconButton: React.FC<{
   </button>
 );
 
+// A row's player and buttons wait until the pointer or the keyboard is on it,
+// and stay while its recording plays.
+const ON_HOVER =
+  "opacity-0 transition-opacity group-hover/entry:opacity-100 group-focus-within/entry:opacity-100 group-has-[[data-playing]]/entry:opacity-100";
+
 const PAGE_SIZE = 30;
 
 // Wait this long after typing before searching.
@@ -412,17 +417,26 @@ export const HistorySettings: React.FC = () => {
 
   let content: React.ReactNode;
 
-  const dayOf = (entry: HistoryEntry) =>
-    formatDay(entry.timestamp * 1000, i18n.language);
+  // Neighbours from the same day, under one heading.
+  const byDay = (list: HistoryEntry[]) => {
+    const days: { day: string; entries: HistoryEntry[] }[] = [];
+    for (const entry of list) {
+      const day = formatDay(entry.timestamp * 1000, i18n.language);
+      const last = days[days.length - 1];
+      if (last?.day === day) last.entries.push(entry);
+      else days.push({ day, entries: [entry] });
+    }
+    return days;
+  };
   if (loading) {
     content = (
-      <div className="px-4 py-8 text-center text-sm text-ink-2">
+      <div className="sheet px-4 py-10 text-center text-sm text-ink-2">
         {t("settings.history.loading")}
       </div>
     );
   } else if (entries.length === 0) {
     content = (
-      <div className="px-4 py-8 text-center text-sm text-ink-2">
+      <div className="sheet px-4 py-10 text-center text-sm text-ink-2">
         {search
           ? t("settings.history.noMatches", { query: search })
           : savedOnly
@@ -434,37 +448,38 @@ export const HistorySettings: React.FC = () => {
     content = (
       <>
         <AudioPlayerGroup>
-          <div className="divide-y divide-line">
-            {entries.map((entry, index) => {
-              const day = dayOf(entry);
-              const above = entries[index - 1];
-              return (
-                <React.Fragment key={entry.id}>
-                  {(!above || dayOf(above) !== day) && (
-                    <h3 className="sticky top-0 z-10 border-b border-line bg-background px-4 pb-1.5 pt-4 font-display text-[15px] font-semibold">
-                      {day}
-                    </h3>
-                  )}
-                  <HistoryEntryComponent
-                    entry={entry}
-                    job={jobs[entry.id]}
-                    onToggleSaved={() => toggleSaved(entry.id)}
-                    onCopyText={() => {
-                      const text = historyDeliveryText(entry, romanHinglish);
-                      return text === undefined
-                        ? Promise.resolve(false)
-                        : copyToClipboard(text);
-                    }}
-                    getAudioUrl={getAudioUrl}
-                    deleteAudio={deleteAudioEntry}
-                    retryTranscription={commands.retryHistoryEntryTranscription}
-                    cancelTranscription={
-                      commands.cancelHistoryEntryTranscription
-                    }
-                  />
-                </React.Fragment>
-              );
-            })}
+          <div className="space-y-5">
+            {byDay(entries).map(({ day, entries }) => (
+              <section key={day}>
+                <h3 className="sticky top-0 z-10 bg-background py-1.5 text-[13px] font-medium text-ink-2">
+                  {day}
+                </h3>
+                <div className="sheet divide-y divide-line">
+                  {entries.map((entry) => (
+                    <HistoryEntryComponent
+                      key={entry.id}
+                      entry={entry}
+                      job={jobs[entry.id]}
+                      onToggleSaved={() => toggleSaved(entry.id)}
+                      onCopyText={() => {
+                        const text = historyDeliveryText(entry, romanHinglish);
+                        return text === undefined
+                          ? Promise.resolve(false)
+                          : copyToClipboard(text);
+                      }}
+                      getAudioUrl={getAudioUrl}
+                      deleteAudio={deleteAudioEntry}
+                      retryTranscription={
+                        commands.retryHistoryEntryTranscription
+                      }
+                      cancelTranscription={
+                        commands.cancelHistoryEntryTranscription
+                      }
+                    />
+                  ))}
+                </div>
+              </section>
+            ))}
           </div>
         </AudioPlayerGroup>
         {/* Sentinel for infinite scroll */}
@@ -477,7 +492,7 @@ export const HistorySettings: React.FC = () => {
     <div className="w-full">
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <h2 className="font-display text-[18px] font-semibold leading-snug">
+          <h2 className="font-display text-[15px] font-semibold leading-snug">
             {t("settings.history.title")}
           </h2>
           <div className="-me-2.5 flex items-center">
@@ -568,7 +583,7 @@ export const HistorySettings: React.FC = () => {
               : t("settings.history.deleteShownBody")}
           </p>
         </Dialog>
-        <div className="sheet overflow-visible">{content}</div>
+        {content}
       </div>
     </div>
   );
@@ -809,12 +824,20 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
   }
 
   return (
-    <div className="group/entry grid grid-cols-[4.75rem_minmax(0,1fr)] gap-x-3 px-4 py-3">
+    <div className="group/entry relative grid grid-cols-[4.75rem_minmax(0,1fr)] gap-x-3 px-4 pb-3.5 pt-2.5">
       <p
-        className="pt-1 font-display text-[14px] leading-6 text-ink-2"
+        className="pt-1 text-[13px] leading-6 text-ink-2"
         title={formattedDate}
       >
         {formatTime(entry.timestamp * 1000, i18n.language)}
+        {/* Its button says it too, once the row is pointed at. */}
+        {entry.saved && (
+          <Star
+            className="block size-3.5 text-logo-primary"
+            fill="currentColor"
+            aria-hidden="true"
+          />
+        )}
       </p>
       <div className="flex min-w-0 flex-col gap-2">
         {draft !== null ? (
@@ -1013,51 +1036,53 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
           </div>
         )}
 
-        <div className="flex min-h-7 flex-wrap items-center gap-x-4 gap-y-1">
-          <div className="flex max-w-40 min-w-0 items-center gap-2 empty:hidden">
-            {entry.source_name && (
-              <span
-                className="flex items-center gap-1 min-w-0 text-[13px] text-ink-2"
-                title={entry.source_name}
-              >
-                <FileAudio width={14} height={14} className="shrink-0" />
-                <span className="truncate">{entry.source_name}</span>
-              </span>
-            )}
-            {entry.app_name && (
-              <button
-                type="button"
-                className="flex items-center gap-1 min-w-0 rounded text-[13px] text-ink-2 hover:text-text hover:underline"
-                title={t("settings.history.pastedInto", {
-                  app: entry.app_name,
-                })}
-                aria-label={t("settings.history.appStyle.open", {
-                  app: entry.app_name,
-                })}
-                onClick={() => setStyleApp(entry.app_name)}
-              >
-                <AppWindow
-                  width={14}
-                  height={14}
-                  className="shrink-0"
-                  aria-hidden="true"
-                />
-                <span className="truncate">{entry.app_name}</span>
-              </button>
-            )}
-            {styleApp !== null && (
-              <AppStyleDialog
-                appName={styleApp}
-                onClose={() => setStyleApp(null)}
+        <div className="flex min-w-0 max-w-full items-center gap-3 empty:hidden">
+          {entry.source_name && (
+            <span
+              className="flex items-center gap-1 min-w-0 text-[13px] text-ink-2"
+              title={entry.source_name}
+            >
+              <FileAudio width={14} height={14} className="shrink-0" />
+              <span className="truncate">{entry.source_name}</span>
+            </span>
+          )}
+          {entry.app_name && (
+            <button
+              type="button"
+              className="flex items-center gap-1 min-w-0 rounded text-[13px] text-ink-2 hover:text-text hover:underline"
+              title={t("settings.history.pastedInto", {
+                app: entry.app_name,
+              })}
+              aria-label={t("settings.history.appStyle.open", {
+                app: entry.app_name,
+              })}
+              onClick={() => setStyleApp(entry.app_name)}
+            >
+              <AppWindow
+                width={14}
+                height={14}
+                className="shrink-0"
+                aria-hidden="true"
               />
-            )}
-          </div>
+              <span className="truncate">{entry.app_name}</span>
+            </button>
+          )}
+          {styleApp !== null && (
+            <AppStyleDialog
+              appName={styleApp}
+              onClose={() => setStyleApp(null)}
+            />
+          )}
+        </div>
+        <div
+          className={`absolute -top-3.5 end-3 z-20 flex max-w-[calc(100%-1.5rem)] items-center gap-2 rounded-full border border-line bg-background py-0.5 pe-1.5 ps-3 shadow-sm ${ON_HOVER}`}
+        >
           <AudioPlayer
             onLoadRequest={handleLoadAudio}
             knownDuration={recordingSeconds}
-            className="min-w-36 max-w-72 flex-1"
+            className="w-44 min-w-0"
           />
-          <div className="-me-1.5 ms-auto flex shrink-0 items-center opacity-55 transition-opacity focus-within:opacity-100 group-hover/entry:opacity-100">
+          <div className="flex shrink-0 items-center">
             <IconButton
               onClick={handleCopyText}
               disabled={!hasTranscription || retrying}

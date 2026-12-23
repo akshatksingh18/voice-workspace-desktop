@@ -1,6 +1,16 @@
 import React, { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Settings2 } from "lucide-react";
+import {
+  BookOpen,
+  ChartNoAxesColumn,
+  Mic,
+  NotebookPen,
+  Scissors,
+  Settings2,
+  Type,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import AppWordmark from "./icons/AppWordmark";
 import { useOsType } from "../hooks/useOsType";
 import { useSettings } from "../hooks/useSettings";
@@ -24,8 +34,9 @@ import { MeetingsPage } from "./meetings/MeetingsPage";
 
 interface SectionConfig {
   labelKey: string;
-  /** A tab across the top, or an entry in the Settings page's list. */
+  /** A page in the sidebar, or an entry in the Settings page's list. */
   place: "tab" | "settings";
+  icon?: LucideIcon;
   /** `null` when App renders the section itself (it hands it something). */
   component: React.ComponentType | null;
   enabled?: (settings: any) => boolean;
@@ -35,36 +46,43 @@ export const SECTIONS_CONFIG = {
   dictation: {
     labelKey: "sections.dictation",
     place: "tab",
+    icon: Mic,
     component: DictationPage,
   },
   meetings: {
     labelKey: "sections.meetings",
     place: "tab",
+    icon: Users,
     component: MeetingsPage,
   },
   notes: {
     labelKey: "sections.notes",
     place: "tab",
+    icon: NotebookPen,
     component: NotesPage,
   },
   dictionary: {
     labelKey: "sections.dictionary",
     place: "tab",
+    icon: BookOpen,
     component: DictionarySettings,
   },
   snippets: {
     labelKey: "sections.snippets",
     place: "tab",
+    icon: Scissors,
     component: SnippetsSettings,
   },
   style: {
     labelKey: "sections.style",
     place: "tab",
+    icon: Type,
     component: StyleSettings,
   },
   insights: {
     labelKey: "sections.insights",
     place: "tab",
+    icon: ChartNoAxesColumn,
     component: InsightsPage,
   },
   general: {
@@ -120,17 +138,17 @@ interface NavigationProps {
   onSectionChange: (section: Section) => void;
 }
 
-const TAB =
-  "relative flex shrink-0 cursor-pointer items-center gap-1.5 rounded-t-lg px-3 max-[760px]:px-2 font-display text-[14px] leading-none transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-band-signal";
-const TAB_ON =
-  "h-9 bg-desk font-semibold text-text before:absolute before:inset-x-0 before:top-0 before:h-[3px] before:rounded-t-lg before:bg-signal";
-const TAB_OFF = "h-8 text-band-dim hover:bg-band-line hover:text-band-ink";
+const ITEM =
+  "relative flex w-full shrink-0 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-start text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-logo-primary max-[759px]:justify-center";
+const ITEM_ON = "bg-text/[0.08] font-medium text-text";
+const ITEM_OFF = "text-ink-2 hover:bg-wash hover:text-text";
+// A narrow window keeps the icons; the names are still read out.
+const NAME = "max-[759px]:sr-only";
 
-/** The bar across the top: the app's name, a tab for each page, Settings. */
-export const TopBar: React.FC<NavigationProps> = ({
-  activeSection,
-  onSectionChange,
-}) => {
+/** The app's name, its pages, and Settings with what App puts under it. */
+export const Sidebar: React.FC<
+  NavigationProps & { children?: React.ReactNode }
+> = ({ activeSection, onSectionChange, children }) => {
   const { t } = useTranslation();
   const { settings } = useSettings();
   const inSettings = isSettingsSection(activeSection);
@@ -140,49 +158,58 @@ export const TopBar: React.FC<NavigationProps> = ({
   ).length;
 
   return (
-    <nav
-      aria-label={t("sections.label")}
-      className="flex h-[52px] shrink-0 items-end gap-0.5 overflow-x-auto bg-band px-4 [scrollbar-width:none]"
-    >
+    <div className="flex w-52 shrink-0 flex-col gap-3 pb-3 ps-3 pe-3 pt-4 max-[759px]:w-14 max-[759px]:px-1.5">
       <AppWordmark
-        className="me-3 shrink-0 self-center text-band-ink"
-        nameClassName="max-[960px]:sr-only"
+        className="shrink-0 px-2 max-[759px]:justify-center max-[759px]:px-0"
+        nameClassName="max-[759px]:sr-only"
       />
-      {sectionsIn("tab", settings).map(([id, config]) => {
-        const active = activeSection === id;
-        return (
-          <button
-            key={id}
-            type="button"
-            aria-current={active ? "page" : undefined}
-            onClick={() => onSectionChange(id)}
-            className={`${TAB} ${active ? TAB_ON : TAB_OFF}`}
-          >
-            <span>{t(config.labelKey)}</span>
-            {id === "dictionary" && waiting > 0 && (
-              <span
-                className="min-w-4 rounded-md bg-band-signal px-1 text-center text-[11px] font-semibold leading-4 text-[#10201f]"
-                title={t("dictionary.learn.count", { count: waiting })}
-                aria-label={t("dictionary.learn.count", { count: waiting })}
-              >
-                {waiting}
-              </span>
-            )}
-          </button>
-        );
-      })}
-      <button
-        type="button"
-        aria-current={inSettings ? "page" : undefined}
-        onClick={() => {
-          if (!inSettings) onSectionChange("general");
-        }}
-        className={`ms-auto ${TAB} ${inSettings ? TAB_ON : TAB_OFF}`}
+      <nav
+        aria-label={t("sections.label")}
+        className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto pt-2 [scrollbar-width:none]"
       >
-        <Settings2 width={15} height={15} aria-hidden="true" />
-        <span>{t("sections.settings")}</span>
-      </button>
-    </nav>
+        {sectionsIn("tab", settings).map(([id, config]) => {
+          const active = activeSection === id;
+          const Icon = config.icon;
+          return (
+            <button
+              key={id}
+              type="button"
+              title={t(config.labelKey)}
+              aria-current={active ? "page" : undefined}
+              onClick={() => onSectionChange(id)}
+              className={`${ITEM} ${active ? ITEM_ON : ITEM_OFF}`}
+            >
+              {Icon && (
+                <Icon className="size-[18px] shrink-0" aria-hidden="true" />
+              )}
+              <span className={NAME}>{t(config.labelKey)}</span>
+              {id === "dictionary" && waiting > 0 && (
+                <span
+                  className="ms-auto min-w-5 rounded-full bg-logo-primary px-1.5 text-center text-[11px] font-semibold leading-[18px] text-background max-[759px]:absolute max-[759px]:end-0 max-[759px]:top-0"
+                  title={t("dictionary.learn.count", { count: waiting })}
+                  aria-label={t("dictionary.learn.count", { count: waiting })}
+                >
+                  {waiting}
+                </span>
+              )}
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          title={t("sections.settings")}
+          aria-current={inSettings ? "page" : undefined}
+          onClick={() => {
+            if (!inSettings) onSectionChange("general");
+          }}
+          className={`mt-auto ${ITEM} ${inSettings ? ITEM_ON : ITEM_OFF}`}
+        >
+          <Settings2 className="size-[18px] shrink-0" aria-hidden="true" />
+          <span className={NAME}>{t("sections.settings")}</span>
+        </button>
+      </nav>
+      {children}
+    </div>
   );
 };
 
@@ -202,7 +229,7 @@ export const SettingsList: React.FC<
   return (
     <nav
       aria-label={t("sections.settingsList")}
-      className="flex w-48 shrink-0 flex-col gap-4 overflow-y-auto py-6 ps-4"
+      className="flex w-48 shrink-0 flex-col gap-4 overflow-y-auto border-e border-line px-3 py-5"
     >
       <Input
         id={SETTINGS_SEARCH_ID}
@@ -256,7 +283,7 @@ export const SettingsList: React.FC<
           </ul>
         </>
       )}
-      <ul hidden={query.trim() !== ""} className="border-s border-line">
+      <ul hidden={query.trim() !== ""} className="space-y-0.5">
         {sectionsIn("settings", settings).map(([id, config]) => {
           const active = activeSection === id;
           return (
@@ -265,10 +292,10 @@ export const SettingsList: React.FC<
                 type="button"
                 aria-current={active ? "page" : undefined}
                 onClick={() => onSectionChange(id)}
-                className={`-ms-px block w-full cursor-pointer border-s-[3px] py-1.5 ps-3 text-start font-display text-[14px] transition-colors focus:outline-none focus-visible:bg-wash ${
+                className={`block w-full cursor-pointer rounded-lg px-2.5 py-1.5 text-start text-sm transition-colors focus:outline-none focus-visible:bg-wash ${
                   active
-                    ? "border-logo-primary font-semibold text-text"
-                    : "border-transparent text-ink-2 hover:border-line-strong hover:text-text"
+                    ? "bg-text/[0.08] font-medium text-text"
+                    : "text-ink-2 hover:bg-wash hover:text-text"
                 }`}
               >
                 {t(config.labelKey)}

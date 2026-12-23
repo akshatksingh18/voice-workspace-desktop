@@ -37,6 +37,7 @@ const NOTICE_KEYS = {
   "moment-marked": "overlay.momentMarked",
   "nothing-to-mark": "overlay.nothingToMark",
   "meeting-quiet": "overlay.meetingQuiet",
+  "last-changed": "overlay.lastChanged",
 } as const;
 type NoticeState = keyof typeof NOTICE_KEYS;
 const isNotice = (state: string): state is NoticeState => state in NOTICE_KEYS;

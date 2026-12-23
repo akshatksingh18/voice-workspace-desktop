@@ -1,9 +1,10 @@
-/* Every color the app uses comes from here: petrol ink on cool paper, with
- * marigold kept for the voice itself. Pick by job:
- * desk is the window behind the sheets, background the sheet itself;
- * band (+ band-ink, band-dim, band-line) is the dark petrol of the top bar,
- * the console and the dictation bar, the same family in both themes;
- * signal is live sound and the current tab, never a button or a warning;
+/* Every color the app uses comes from here: near-black ink on warm paper, with
+ * violet for what is picked or live. Pick by job:
+ * desk is the window and its sidebar, background the sheet the page is on;
+ * hero is the cream panel that opens a page, one per page;
+ * band (+ band-ink, band-dim, band-line) is the near-black of the dictation
+ * bar, the same in both themes;
+ * signal is live sound, never a button or a warning;
  * greys (ink-2, ink-3, line-strong, line, wash) for text, edges and fills;
  * logo-primary / background-ui for the accent and primary actions; plum for
  * keys and picks (onboarding); moss / warning / error (+ -wash) for status.
@@ -14,26 +15,28 @@
   /* Palette source of truth. Each themed color is defined once as a
      light/dark pair; the active tokens below and the `data-theme` overrides
      in App.css reference these, so a hex value lives in exactly one place. */
-  --light-color-text: #10201f;
+  --light-color-text: #1c1b19;
   --light-color-background: #ffffff;
-  --light-color-desk: #edf1f0;
-  --light-color-logo-primary: #0f6b66;
-  --light-color-background-ui: #0f5c5a;
-  --light-color-logo-stroke: #14302e;
-  --light-color-mid-gray: #5b6d6a;
+  --light-color-desk: #f4f2ee;
+  --light-color-logo-primary: #6a4dc2;
+  --light-color-background-ui: #1f1e1b;
+  --light-color-logo-stroke: #1c1b19;
+  --light-color-mid-gray: #6f6a62;
 
-  --dark-color-text: #e6eeec;
-  --dark-color-background: #162321;
-  --dark-color-desk: #0d1615;
-  --dark-color-logo-primary: #56c4b6;
-  --dark-color-background-ui: #1a7a73;
-  --dark-color-mid-gray: #8da19d;
+  --dark-color-text: #f1efea;
+  --dark-color-background: #211f1d;
+  --dark-color-desk: #161513;
+  --dark-color-logo-primary: #b9a4f4;
+  --dark-color-background-ui: #f1efea;
+  --dark-color-mid-gray: #a19c93;
 
-  /* The dark band, and the marigold that only means "voice". */
-  --light-color-band: #0d3b39;
-  --dark-color-band: #123230;
-  --light-color-signal: #c98200;
-  --dark-color-signal: #f2b53c;
+  /* The dictation bar, and the violet of live sound. */
+  --light-color-band: #1a1917;
+  --dark-color-band: #1a1917;
+  --light-color-hero: #f7efdc;
+  --dark-color-hero: #2d2923;
+  --light-color-signal: #8f74dd;
+  --dark-color-signal: #b9a4f4;
 
   /* Status colors. Each has a -wash tint below. */
   --light-color-warning: #b4530a;
@@ -41,7 +44,7 @@
   --dark-color-warning: #f6a266;
   --dark-color-error: #f58578;
 
-  /* Success, greener than the petrol accent. */
+  /* Success, kept apart from the violet accent. */
   --light-color-moss: #2e7a38;
   --dark-color-moss: #90cf8c;
 
@@ -72,22 +75,22 @@
     ),
     radial-gradient(
       90% 80% at 5% -5%,
-      color-mix(in srgb, #f2c96b 55%, #fbfbfb) 0%,
+      color-mix(in srgb, #f3dfae 55%, #fbfbfb) 0%,
       transparent 62%
     ),
-    color-mix(in srgb, #d5e6e2 60%, #fbfbfb);
+    color-mix(in srgb, #e7e0f5 60%, #fbfbfb);
   --dark-demo-wallpaper:
     radial-gradient(
       110% 80% at 90% 105%,
-      color-mix(in srgb, var(--dark-color-logo-primary) 26%, #101a19) 0%,
+      color-mix(in srgb, var(--dark-color-logo-primary) 26%, #1a1816) 0%,
       transparent 60%
     ),
     radial-gradient(
       90% 80% at 5% -5%,
-      color-mix(in srgb, #b98420 34%, #101a19) 0%,
+      color-mix(in srgb, #6d5a3a 34%, #1a1816) 0%,
       transparent 62%
     ),
-    #131f1e;
+    #1c1a18;
 
   /* The wordmark. Dark mode outlines it in white. */
   --light-color-wordmark: var(--light-color-logo-primary);
@@ -137,16 +140,17 @@
   );
 
   /* Colours that do not change between light and dark: what sits on the band. */
-  --color-band-ink: #eaf3f0;
-  --color-band-dim: #a5c2bd;
-  --color-band-line: rgba(234, 243, 240, 0.16);
-  --color-band-signal: #f2b53c;
+  --color-band-ink: #ffffff;
+  --color-band-dim: #b9b5ad;
+  --color-band-line: rgba(255, 255, 255, 0.16);
+  --color-band-signal: #c6b3fa;
 
   /* Active palette — defaults to light, follows the OS via the media query
      below, or is forced by `data-theme` (see the overrides below). */
   --color-text: var(--light-color-text);
   --color-background: var(--light-color-background);
   --color-desk: var(--light-color-desk);
+  --color-hero: var(--light-color-hero);
   --color-background-ui: var(--light-color-background-ui);
   --color-mid-gray: var(--light-color-mid-gray);
   --color-band: var(--light-color-band);
@@ -168,11 +172,11 @@
   --color-error-wash: var(--light-color-error-wash);
 
   /* Grey steps: secondary text, hints/icons, control edges, dividers, hover fill. */
-  --color-ink-2: color-mix(in srgb, var(--color-text) 60%, transparent);
+  --color-ink-2: color-mix(in srgb, var(--color-text) 66%, transparent);
   --color-ink-3: var(--color-mid-gray);
   --color-line-strong: color-mix(
     in srgb,
-    var(--color-mid-gray) 80%,
+    var(--color-mid-gray) 45%,
     transparent
   );
   --color-line: color-mix(in srgb, var(--color-mid-gray) 20%, transparent);
@@ -188,6 +192,7 @@
     --color-text: var(--dark-color-text);
     --color-background: var(--dark-color-background);
     --color-desk: var(--dark-color-desk);
+    --color-hero: var(--dark-color-hero);
     --color-background-ui: var(--dark-color-background-ui);
     --color-mid-gray: var(--dark-color-mid-gray);
     --color-band: var(--dark-color-band);
@@ -224,6 +229,7 @@
   --color-text: var(--light-color-text);
   --color-background: var(--light-color-background);
   --color-desk: var(--light-color-desk);
+  --color-hero: var(--light-color-hero);
   --color-background-ui: var(--light-color-background-ui);
   --color-mid-gray: var(--light-color-mid-gray);
   --color-band: var(--light-color-band);
@@ -249,6 +255,7 @@
   --color-text: var(--dark-color-text);
   --color-background: var(--dark-color-background);
   --color-desk: var(--dark-color-desk);
+  --color-hero: var(--dark-color-hero);
   --color-background-ui: var(--dark-color-background-ui);
   --color-mid-gray: var(--dark-color-mid-gray);
   --color-band: var(--dark-color-band);
@@ -271,7 +278,7 @@
 }
 
 /*
- * On the dark petrol band (the Dictation page's console, the dictation bar):
+ * On the dictation bar:
  * the same names, retuned for it, so shared controls work there unchanged.
  * The band stays dark in the light theme too.
  */
@@ -281,8 +288,8 @@
   --color-ink-2: var(--color-band-dim);
   --color-ink-3: var(--color-band-dim);
   --color-line: var(--color-band-line);
-  --color-line-strong: rgba(234, 243, 240, 0.34);
-  --color-wash: rgba(234, 243, 240, 0.08);
+  --color-line-strong: rgba(255, 255, 255, 0.3);
+  --color-wash: rgba(255, 255, 255, 0.1);
   --color-logo-primary: var(--dark-color-logo-primary);
   --color-background-ui: var(--dark-color-background-ui);
   --color-plum: var(--color-band-ink);

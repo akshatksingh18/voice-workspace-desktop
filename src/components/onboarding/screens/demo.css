@@ -4,8 +4,8 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  width: 172px;
-  border-radius: 8px;
+  width: 188px;
+  border-radius: 999px;
   background: var(--color-background);
   box-shadow: var(--demo-pill-shadow);
   color: var(--color-text);
@@ -27,7 +27,7 @@
 .demo-pill-layer {
   position: absolute;
   inset: 0;
-  padding: 0 10px;
+  padding: 0 9px;
   display: grid;
   grid-template-columns: minmax(22px, 1fr) auto minmax(22px, 1fr);
   align-items: center;
@@ -61,7 +61,7 @@
   height: 13px;
   border-radius: 50%;
   border: 2px solid var(--color-line);
-  border-top-color: var(--color-band-signal);
+  border-top-color: var(--color-text);
   animation: demo-spin 0.7s linear infinite;
 }
 @keyframes demo-spin {

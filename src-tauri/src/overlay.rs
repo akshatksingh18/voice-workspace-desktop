@@ -697,6 +697,8 @@ pub enum OverlayNotice {
     NothingToMark,
     /// A meeting still runs, though nobody spoke for a while.
     MeetingQuiet,
+    /// A new recording changed the dictation just pasted.
+    LastChanged,
 }
 
 impl OverlayNotice {
@@ -723,6 +725,7 @@ impl OverlayNotice {
             Self::MomentMarked => "moment-marked",
             Self::NothingToMark => "nothing-to-mark",
             Self::MeetingQuiet => "meeting-quiet",
+            Self::LastChanged => "last-changed",
         }
     }
 }

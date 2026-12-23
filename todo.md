@@ -8,7 +8,7 @@ Open items only, highest priority first; finished items are in Git history. Proj
 
 Both laptops:
 
-- [ ] Accept one build: v0.22.0 (v0.12.4's dictation and Notes plus the Meetings page with live
+- [ ] Accept one build: v0.24.0 (v0.12.4's dictation and Notes plus the Meetings page with live
       transcripts and speakers, the Dictionary page, Snippets, per-app Styles, pastes that fit the text at the cursor, the Light cleanup
       preset, and Local Cleanup and voice edit in Experimental; features.md). It is installed on
       the ARM64 laptop; install it on the x64 one too (lab setup.md records what each runs) and
@@ -83,7 +83,7 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
       live check of each.
 - [ ] Selected-text voice edit (Experimental; v0.13.0; features.md): preview card,
       Enter/Esc, a changed-window check and a number/name/negation check of the answer are built;
-      next is Akshat's live test (v0.22.0, with the check, is installed on the ARM64 laptop).
+      next is Akshat's live test (v0.24.0, with the check, is installed on the ARM64 laptop).
 - [ ] Bounded opt-in correction learning: a History edit offers its fixes as Word Replacements, added
       only by a click (v0.13.0; features.md); next is a live check. Names corrected in other apps
       are offered too, opt-in (v0.15.0).
@@ -111,7 +111,8 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
 - [ ] Finding your way (v0.22.0; features.md): live-check Stop After Silence with real speech
       and pauses, and the text size on each laptop's screen.
 - [ ] Correcting the last dictation (v0.23.0; features.md): in Word, Edge, a chat
-      and Notepad, dictate a sentence, then say "Sorry, Wednesday" and later "Scratch that".
+      and Notepad, dictate a sentence, then say "Sorry, Wednesday" and later "Scratch that". With
+      the commands (since v0.24.0): "Correct Maria to Priya", "Make that a list".
 - [ ] Wispr Flow-style Snippets, per-app Styles and the no-sound warning (v0.13.0;
       features.md): live-check a whole and an inline snippet cue (one with
       `{date}`), each style in a chat, Slack-type and email app and in an app or site added under

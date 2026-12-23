@@ -71,13 +71,12 @@ Iteration 108 in v0.18.0 (`0a58543d`), both installed there. Iterations 109
 and 110 were released in v0.20.0 (`2866f2cc`) and installed there; v0.19.0 was built but never
 published. Iterations 111 and 112 were released in v0.21.0 (`c79e01d3`) and installed there.
 Iterations 113 to 115 were released in v0.22.0 (`f2db71c0`) and installed there. Iteration 116
-is in v0.23.0.
+was released in v0.23.0 (`7a4746d5`) and installed there. Iterations 117 and 118 are in v0.24.0.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
 **Candidates for the next batch** (market-research.md, December looks): correcting a dictation on
 the overlay before it is pasted, and a headset's Play/Pause key as the shortcut (Windows sends no
-release for it, so it needs a headset to test); clock times the recognizer writes in words ("one
-p.m.", "quarter to three p.m.") as digits. Later: a model for each shortcut. Opus files
+release for it, so it needs a headset to test). Later: a model for each shortcut. Opus files
 in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need Akshat's OK.
 
 ## Completed iterations
@@ -536,6 +535,17 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
      Clips F139–F152 in two voices: 27/28 (v0.22.0's rules 10/28; the miss is "one p.m." in words).
      The highlighting passed 24 cases on two kinds of Windows text box, and the new screens work in a
      bench copy of the app. In v0.23.0; correcting the last dictation is not live-tested.
+117. **Iteration 117** (tenth market look): commands for the last dictation (features.md): take
+     back the last sentence or words, swap named words, "Wednesday, not Tuesday", and reshape it
+     (question, capitals, quotes, list); a notice after each change; hours in words before p.m. as
+     digits; and _What you can say_ on the Dictation page. "Delete that", "Undo that" and "Replace
+     X with Y" were left out: they are ordinary sentences to a coding assistant.
+     Twelve new lab clips of the commands (F161–F172): 23/24 heard as spoken ("Tupriya" for "to
+     Priya" once). In v0.24.0; not live-tested.
+118. **Iteration 118** (Akshat's feedback on the look): the whole interface follows Wispr Flow's
+     layout and feel (features.md, _Look and layout_): sidebar, one white sheet, a first page with a
+     greeting and a cream panel, dictations as cards by day, a black dictation pill, and new icons.
+     It ends the earlier wish for a look unlike Wispr Flow's. In v0.24.0.
 
 ## Backlog
 

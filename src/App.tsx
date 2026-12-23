@@ -17,7 +17,7 @@ import {
 import { ModelStateEvent, RecordingErrorEvent } from "./lib/types/events";
 import "./App.css";
 import SecureInputWarning from "./components/SecureInputWarning";
-import Footer from "./components/footer";
+import SidebarStatus from "./components/footer";
 import { OnboardingFlow } from "./components/onboarding/OnboardingFlow";
 import ModelMigration from "./components/onboarding/ModelMigration";
 import {
@@ -35,7 +35,7 @@ import {
   SETTINGS_SEARCH_ID,
   SettingsList,
   TABS,
-  TopBar,
+  Sidebar,
   isSettingsSection,
   type Section,
 } from "./components/Navigation";
@@ -107,6 +107,8 @@ const showSetting = (title: string) => {
 
 /** Sections that fill the window instead of scrolling the page. */
 const FILLS_WINDOW: Section[] = ["models", "notes"];
+// Pages that open with a heading of their own.
+const OWN_HEADING: Section[] = ["dictation", "models"];
 
 function App() {
   const { t, i18n } = useTranslation();
@@ -438,7 +440,7 @@ function App() {
         unstyled: true,
         classNames: {
           toast:
-            "bg-background border border-line border-s-[3px] border-s-logo-primary rounded-lg shadow-lg px-4 py-3 flex items-center gap-3 text-sm",
+            "bg-background border border-line rounded-lg shadow-lg px-4 py-3 flex items-center gap-3 text-sm",
           title: "font-medium",
           description: "text-ink-3",
           actionButton:
@@ -501,16 +503,15 @@ function App() {
     );
   } else {
     content = (
-      <div
-        dir={direction}
-        className="h-screen flex flex-col select-none cursor-default"
-      >
-        <TopBar
+      <div dir={direction} className="h-screen flex select-none cursor-default">
+        <Sidebar
           activeSection={currentSection}
           onSectionChange={setCurrentSection}
-        />
-        {/* Main content area that takes remaining space */}
-        <div className="flex-1 flex overflow-hidden">
+        >
+          <SidebarStatus onShowHistory={showHistory} />
+        </Sidebar>
+        {/* The page: one sheet beside the sidebar. */}
+        <div className="my-2 me-2 flex min-w-0 flex-1 overflow-hidden rounded-panel border border-line bg-background">
           {isSettingsSection(currentSection) && (
             <SettingsList
               activeSection={currentSection}
@@ -523,9 +524,14 @@ function App() {
             <div ref={settingsScrollRef} className="flex-1 overflow-y-auto">
               {/* Models and Notes fill the window: they scroll, not the page. */}
               <div
-                className={`flex flex-col items-center p-6 gap-4 ${FILLS_WINDOW.includes(currentSection) ? "h-full" : ""}`}
+                className={`flex flex-col items-center px-8 py-7 gap-5 max-[759px]:p-4 ${FILLS_WINDOW.includes(currentSection) ? "h-full" : ""}`}
               >
                 <SecureInputWarning />
+                {!OWN_HEADING.includes(currentSection) && (
+                  <h1 className="mx-auto w-full max-w-4xl shrink-0 font-title text-title leading-tight">
+                    {t(SECTIONS_CONFIG[currentSection].labelKey)}
+                  </h1>
+                )}
                 {renderSettingsContent(
                   currentSection,
                   setOnboardingPreview,
@@ -537,8 +543,6 @@ function App() {
             </div>
           </div>
         </div>
-        {/* Fixed footer at bottom */}
-        <Footer onShowHistory={showHistory} />
         <FileDropOverlay onDropped={showHistory} />
       </div>
     );

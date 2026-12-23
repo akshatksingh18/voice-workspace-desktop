@@ -577,7 +577,7 @@
       "title": "{{model}} Settings"
     },
     "general": {
-      "title": "General",
+      "title": "Shortcuts",
       "shortcutExcluded": {
         "label": "No shortcuts in these apps",
         "hint": "For games, for example. While one is in front, the shortcuts start nothing; a recording can still be stopped."
@@ -1009,7 +1009,7 @@
       },
       "correctLast": {
         "label": "Correct the Last Dictation",
-        "description": "Say \"Sorry, Wednesday\" as a new recording to change the text just pasted, or \"Scratch that\" to remove it. Works for two minutes while that text still stands right before the cursor; otherwise your words are pasted as usual. Needs Spoken Corrections. Password boxes, terminals and the apps excluded on the Style page are never read."
+        "description": "Say \"Sorry, Wednesday\" or \"Correct Maria to Priya\" as a new recording to change the text just pasted, or \"Scratch that\" to remove it. The Dictation page lists more under What you can say. Works for two minutes while that text still stands right before the cursor; otherwise your words are pasted as usual. Needs Spoken Corrections. Password boxes, terminals and the apps excluded on the Style page are never read."
       },
       "technicalFormatting": {
         "title": "Technical & Shortcut Formatting",
@@ -1174,7 +1174,7 @@
       }
     },
     "debug": {
-      "title": "Debug",
+      "title": "Checks",
       "logDirectory": {
         "title": "Log Directory",
         "description": "Location where log files are stored"
@@ -1312,7 +1312,7 @@
       }
     },
     "about": {
-      "title": "About",
+      "title": "This app",
       "version": {
         "title": "Version",
         "description": "Current version of Voice Workspace"
@@ -1411,6 +1411,7 @@
     "momentMarked": "Moment marked",
     "nothingToMark": "No meeting words to mark",
     "meetingQuiet": "Meeting on, 10 min quiet",
+    "lastChanged": "Changed. Ctrl+Z undoes it",
     "voiceEdit": {
       "said": "You said:",
       "fix": "Fix spelling and grammar",
@@ -1546,6 +1547,16 @@
   },
   "console": {
     "title": "Dictation status",
+    "headline": "Talk in any app. The words type themselves.",
+    "greeting": {
+      "morning": "Good morning",
+      "afternoon": "Good afternoon",
+      "evening": "Good evening"
+    },
+    "figures": "How much you have dictated",
+    "streak_one": "{{count}} day in a row",
+    "streak_other": "{{count}} days in a row",
+    "speed": "{{speed}} words a minute",
     "ready": "Ready",
     "listening": "Listening",
     "notReady": "Not ready",
@@ -1563,6 +1574,52 @@
       "loud": "Very loud (loudest {{peak}} dB); speech may distort. Lower the input level.",
       "silent": "No sound at all. The microphone may be muted or blocked.",
       "failed": "The test could not run: {{error}}"
+    },
+    "say": {
+      "title": "What you can say",
+      "last": "As a new recording, to change the last one",
+      "phrases": {
+        "marks": {
+          "say": "“comma”, “question mark”, “open quote … close quote”",
+          "does": "Writes the mark."
+        },
+        "lines": {
+          "say": "“new line”, “new paragraph”",
+          "does": "Starts one."
+        },
+        "sorry": {
+          "say": "“On Tuesday. Sorry, Wednesday.”",
+          "does": "Keeps only Wednesday."
+        },
+        "scratch": {
+          "say": "“Scratch that”",
+          "does": "Drops the sentence before it. On its own, it removes the last dictation."
+        },
+        "send": {
+          "say": "“Send it”, after a short pause",
+          "does": "Pastes, then presses Enter."
+        },
+        "lastWords": {
+          "say": "“Scratch the last sentence”, “… the last two words”",
+          "does": "Removes them."
+        },
+        "swap": {
+          "say": "“Correct Maria to Priya”",
+          "does": "Swaps those words."
+        },
+        "not": {
+          "say": "“Wednesday, not Tuesday”",
+          "does": "Swaps them too."
+        },
+        "reshape": {
+          "say": "“Make that a question”, “… all caps”, “Put that in quotes”",
+          "does": "Changes its last line."
+        },
+        "list": {
+          "say": "“Make that a list”",
+          "does": "Puts each sentence on its own line."
+        }
+      }
     }
   },
   "insights": {

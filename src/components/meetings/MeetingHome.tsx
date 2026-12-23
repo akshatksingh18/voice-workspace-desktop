@@ -25,7 +25,7 @@ const SourceChoice: React.FC<{
 }> = ({ checked, onChange, icon, title, detail }) => (
   <label
     className={`flex flex-1 cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 transition-colors ${
-      checked ? "border-logo-primary bg-logo-primary/10" : "border-line-strong"
+      checked ? "border-ink-3 bg-background" : "border-line-strong"
     }`}
   >
     <input
@@ -80,7 +80,7 @@ const StartCard: React.FC<{ onStarted: (status: MeetingStatus) => void }> = ({
   };
 
   return (
-    <section className="on-band flex flex-col gap-3 rounded-xl bg-band p-4 min-[800px]:sticky min-[800px]:top-6 min-[800px]:w-[300px] min-[800px]:shrink-0">
+    <section className="flex flex-col gap-3 rounded-panel bg-hero p-5 min-[940px]:sticky min-[940px]:top-6 min-[940px]:w-[300px] min-[940px]:shrink-0">
       <h2 className="font-display text-[20px] font-semibold leading-tight">
         {t("meetings.newMeeting")}
       </h2>
@@ -96,7 +96,7 @@ const StartCard: React.FC<{ onStarted: (status: MeetingStatus) => void }> = ({
         aria-label={t("meetings.titleLabel")}
         className="w-full rounded-lg border border-line-strong bg-background px-3 py-1.5 text-sm focus:border-logo-primary focus:outline-none"
       />
-      <div className="flex flex-wrap gap-2 min-[800px]:flex-col">
+      <div className="flex flex-wrap gap-2 min-[940px]:flex-col">
         <SourceChoice
           checked={microphone}
           onChange={setMicrophone}
@@ -114,7 +114,7 @@ const StartCard: React.FC<{ onStarted: (status: MeetingStatus) => void }> = ({
       </div>
       {systemAudio && <SpeakerModel />}
       <Button
-        variant="signal"
+        variant="primary"
         size="lg"
         disabled={busy || !(microphone || systemAudio)}
         onClick={start}
@@ -255,7 +255,7 @@ export const MeetingHome: React.FC<{
   };
 
   return (
-    <div className="flex flex-col gap-6 min-[800px]:flex-row-reverse min-[800px]:items-start">
+    <div className="flex flex-col gap-6 min-[940px]:flex-row-reverse min-[940px]:items-start">
       <StartCard onStarted={onStarted} />
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         <div className="flex min-h-8 items-center justify-between gap-3">

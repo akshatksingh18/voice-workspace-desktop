@@ -13,8 +13,8 @@ TAURI = Path(__file__).resolve().parent.parent / "src-tauri"
 ICONS, TRAY = TAURI / "icons", TAURI / "resources"
 SCALE = 32  # drawing units are the mark's 64 x 64; shrunk afterwards
 
-PETROL, BRIGHT = "#14615c", "#1a7a73"
-MARIGOLD, IVORY, INK, WARN = "#f2b53c", "#eaf3f0", "#10201f", "#e5484d"
+VIOLET, BLACK = "#6a4dc2", "#1c1b19"
+CREAM, WHITE, WARN = "#fbe3a4", "#ffffff", "#e5484d"
 
 
 def mask(draw_shapes):
@@ -35,7 +35,7 @@ def disc(draw, x, y, r, fill=255):
 
 
 def tile(draw):
-    draw.rounded_rectangle([v * SCALE for v in (3, 3, 61, 61)], 11 * SCALE, fill=255)
+    draw.rounded_rectangle([v * SCALE for v in (3, 3, 61, 61)], 16 * SCALE, fill=255)
 
 
 def lines(draw):
@@ -93,7 +93,7 @@ def resized(image, size):
 
 
 def main():
-    app = paint((PETROL, mask(tile)), (MARIGOLD, mask(lamp)), (IVORY, mask(lines)))
+    app = paint((VIOLET, mask(tile)), (CREAM, mask(lamp)), (WHITE, mask(lines)))
     sizes = {"32x32": 32, "64x64": 64, "128x128": 128, "128x128@2x": 256}
     sizes |= {f"Square{n}x{n}Logo": n for n in (30, 44, 71, 89, 107, 142, 150, 284, 310)}
     sizes |= {"StoreLogo": 50, "icon": 512, "logo": 1024}
@@ -113,14 +113,14 @@ def main():
     tray = {
         "handy": app,
         "handy_warning": paint(
-            (PETROL, without(full, mask(badge_gap))),
-            (MARIGOLD, without(mask(lamp), mask(badge_gap))),
-            (IVORY, without(mask(lines), mask(badge_gap))),
+            (VIOLET, without(full, mask(badge_gap))),
+            (CREAM, without(mask(lamp), mask(badge_gap))),
+            (WHITE, without(mask(lines), mask(badge_gap))),
             (WARN, mark),
             ("#ffffff", sign),
         ),
-        "recording": paint((MARIGOLD, full), (INK, small)),
-        "transcribing": paint((BRIGHT, full), (IVORY, bars)),
+        "recording": paint((CREAM, full), (BLACK, small)),
+        "transcribing": paint((BLACK, full), (WHITE, bars)),
     }
     for suffix, color in (("", "#ffffff"), ("_dark", "#000000")):
         tray[f"tray_idle{suffix}"] = paint((color, glyph))

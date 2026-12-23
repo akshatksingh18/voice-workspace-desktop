@@ -21,6 +21,7 @@ mod egress_check;
 pub mod engine_supervisor;
 mod helpers;
 mod input;
+mod last_commands;
 mod learn_fixes;
 mod llm_client;
 mod local_cleanup;

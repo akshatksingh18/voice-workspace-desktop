@@ -97,6 +97,8 @@ Voice Workspace is a cross-platform desktop speech-to-text application built wit
   Custom Words
 - `correct_last.rs` - A new dictation that corrects or takes back the one just pasted; the reader
   highlights that text only when it stands right before the cursor
+- `last_commands.rs` - The spoken commands for that text ("Scratch the last sentence", "Correct
+  Maria to Priya"), as pure text rules
 - `learn_fixes.rs` - Follows the box just pasted into and suggests names the user corrected in it
   as Custom Words (`dictionary/LearnFixes.tsx`); stricter rules than `history/learnFromEdit.ts`
 - `local_cleanup.rs` - Local Cleanup: posts gated text to Spokenly Cleanup 1 on a loopback
@@ -130,8 +132,9 @@ Voice Workspace is a cross-platform desktop speech-to-text application built wit
 
 - `App.tsx` - Main component with onboarding flow
 - `components/` - React UI components:
-  - `Navigation.tsx` - The top band's tabs, the Settings list and which page each one opens
-  - `dictation/` - First page: the dictations with the status panel (`Console.tsx`) beside them
+  - `Navigation.tsx` - The sidebar, the Settings list and which page each one opens
+  - `dictation/` - First page: the greeting and its figures (`Greeting.tsx`), the status panel
+    (`Console.tsx`), then the dictations
   - `insights/` - Usage figures; `usage.ts` does the arithmetic
   - `settings/` - Settings UI
   - `notes/` - Notes page; `noteDraft.ts` is the autosave and merge logic, with `noteDraft.test.ts`
@@ -140,7 +143,7 @@ Voice Workspace is a cross-platform desktop speech-to-text application built wit
   - `model-selector/` - Model management interface
   - `onboarding/` - First-run experience
   - `overlay/` - Recording overlay UI
-  - `shared/`, `ui/`, `icons/`, `footer/` - Shared components
+  - `shared/`, `ui/`, `icons/`, `footer/` (the foot of the sidebar) - Shared components
 - `hooks/useSettings.ts` - Settings state management hook
 - `stores/settingsStore.ts` - Zustand store for settings
 - `stores/noteDictationStore.ts` - The dictation into a note, followed while the Notes page is closed

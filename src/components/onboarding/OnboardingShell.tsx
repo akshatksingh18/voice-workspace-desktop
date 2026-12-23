@@ -16,8 +16,8 @@ interface OnboardingShellProps {
 }
 
 /**
- * Frame for every onboarding screen: the app's band with the progress dashes,
- * and under it one sheet with the screen and its footer.
+ * Frame for every onboarding screen: the app's name and the progress dashes,
+ * and under them one sheet with the screen and its footer.
  */
 export const OnboardingShell: React.FC<OnboardingShellProps> = ({
   progress,
@@ -34,8 +34,8 @@ export const OnboardingShell: React.FC<OnboardingShellProps> = ({
       data-onboarding=""
       className="flex h-screen w-full flex-col overflow-hidden bg-desk select-none cursor-default"
     >
-      <div className="flex h-[52px] shrink-0 items-center justify-between bg-band px-4">
-        <AppWordmark className="text-band-ink" />
+      <div className="flex h-[52px] shrink-0 items-center justify-between px-5">
+        <AppWordmark />
         {progress && (
           <div
             className="flex gap-[6px]"
@@ -48,12 +48,12 @@ export const OnboardingShell: React.FC<OnboardingShellProps> = ({
             {Array.from({ length: progress.count }, (_, i) => (
               <i
                 key={i}
-                className={`h-[4px] transition-[width,background-color] duration-300 ease-glide ${
+                className={`h-[4px] rounded-full transition-[width,background-color] duration-300 ease-glide ${
                   i === progress.index
-                    ? "w-[28px] bg-band-signal"
+                    ? "w-[28px] bg-logo-primary"
                     : i < progress.index
-                      ? "w-[14px] bg-band-dim"
-                      : "w-[14px] bg-band-line"
+                      ? "w-[14px] bg-ink-3"
+                      : "w-[14px] bg-line-strong"
                 }`}
               />
             ))}
@@ -162,7 +162,7 @@ export const ScreenTitle: React.FC<{
   className?: string;
 }> = ({ children, className = "" }) => (
   <h1
-    className={`m-0 font-display leading-[1.15] tracking-[-0.015em] text-balance text-title font-[650] ${className}`}
+    className={`m-0 font-title leading-[1.15] text-balance text-title font-normal ${className}`}
   >
     {children}
   </h1>

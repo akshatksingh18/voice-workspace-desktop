@@ -485,6 +485,16 @@ test.describe("Everyday screens", () => {
     ).toBeVisible();
     await shot(page, "dictation");
 
+    // The phrases the app acts on; those for "Send it" only when it is on.
+    const swap = status.getByText("“Correct Maria to Priya”");
+    await expect(swap).toBeHidden();
+    await status.getByText("What you can say").click();
+    await expect(swap).toBeVisible();
+    await expect(status.getByText("“new line”, “new paragraph”")).toBeVisible();
+    await expect(status.getByText(/^“Send it”/)).toHaveCount(0);
+    await shot(page, "what-to-say");
+    await status.getByText("What you can say").click();
+
     // The panel says when a recording runs, wherever it was started.
     const phase = (phase: string) =>
       page.evaluate(

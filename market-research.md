@@ -385,10 +385,16 @@ From their changelogs; vendor claims, not tried here.
   Windows' own dictation undoes the last one with "scratch that". Taken in Iteration 116: correcting
   or taking back the last dictation, the daily goal and a place to try the text rules. Caps Lock
   already works here as a shortcut. Waiting: correcting before the paste, and Play/Pause.
+- Tenth look (December 23, spoken editing): Windows Voice Access and Dragon both change the text
+  just dictated by voice (delete it, undo, change its capitals, select the last sentence).
+  Users report such commands hitting the wrong sentence, so here the text must match exactly.
+  Spokenly's Windows app has offline cleanup; Willow imports a dictionary from rivals. Taken in
+  Iteration 117: commands for the last dictation, and a list of what can be said.
 
 ## Sources
 
-December follow-up: wisprflow.ai/whats-new, releasebot.io/updates/wispr-flow,
+December follow-up: support.microsoft.com (Voice Access "Edit text with voice", Dragon Medical One
+voice commands), willowvoice.com/changelog, spokenly.app/windows, wisprflow.ai/whats-new, releasebot.io/updates/wispr-flow,
 producthunt.com/products/wisprflow, openwhispr.com/changelog, github.com/OpenWhispr/openwhispr/issues,
 github.com/cjpais/Handy/issues, getvoibe.com (best Windows dictation apps).
 Comparison pass: docs.wisprflow.ai (Context Awareness, Transforms, Command Mode, hands-free,

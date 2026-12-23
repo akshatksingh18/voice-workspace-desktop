@@ -1264,6 +1264,7 @@ impl ShortcutAction for TranscribeAction {
                                         } else {
                                             None
                                         };
+                                        let changed_last = corrected.is_some();
                                         let final_text = corrected.unwrap_or_else(|| {
                                             crate::cursor_text::fit_for_paste(
                                                 &paste_settings,
@@ -1317,6 +1318,11 @@ impl ShortcutAction for TranscribeAction {
                                         if RECORDING_SESSION.load(Ordering::SeqCst) == session {
                                             if outcome == TranscriptionOutcome::Failed {
                                                 report_paste_failure(&ah_clone, &paste_text);
+                                            } else if changed_last && !sound_lost {
+                                                utils::show_notice_overlay(
+                                                    &ah_clone,
+                                                    OverlayNotice::LastChanged,
+                                                );
                                             } else {
                                                 finish_overlay(&ah_clone, sound_lost);
                                             }

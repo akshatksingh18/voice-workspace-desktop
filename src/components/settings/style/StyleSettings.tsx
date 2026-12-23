@@ -157,7 +157,7 @@ export const StyleSettings: React.FC = () => {
                         onClick={() => choose(kind, style)}
                         className={`cursor-pointer border-line-strong px-2 py-1.5 text-center text-sm transition-colors first:rounded-s-[4px] last:rounded-e-[4px] not-first:border-s focus:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary disabled:cursor-not-allowed ${
                           selected
-                            ? "bg-background-ui font-semibold text-white"
+                            ? "bg-background-ui font-semibold text-background"
                             : "hover:bg-wash"
                         }`}
                       >
@@ -166,7 +166,7 @@ export const StyleSettings: React.FC = () => {
                     );
                   })}
                 </div>
-                <p className="mt-2.5 border-s-[3px] border-signal ps-3 text-[15px] leading-snug">
+                <p className="mt-2.5 rounded-lg bg-wash px-3 py-2 text-[15px] leading-snug">
                   {t(`style.styles.${current}.sample`)}
                 </p>
                 <p className="mt-1 ps-[15px] text-[13px] text-ink-2">

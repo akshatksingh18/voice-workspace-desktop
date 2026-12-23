@@ -24,7 +24,7 @@ pub fn redact_text(text: &str) -> &str {
 
 /// Main window's opening page size, in logical pixels.
 pub const MAIN_WINDOW_SIZE: (f64, f64) = (1040.0, 720.0);
-/// Its smallest: every tab still fits side by side, and onboarding is not cut.
+/// Its smallest: the sidebar still shows its names, and onboarding is not cut.
 pub const MAIN_WINDOW_MIN_SIZE: (f64, f64) = (760.0, 600.0);
 
 /// Title bar height in logical pixels (macOS draws it inside the inner size).

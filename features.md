@@ -109,7 +109,9 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   "What time is"), "Why not", "What about", a whole-sentence check-in ("Any questions", "Sound
   good", "Make sense") or a tag ending (", right", ", isn't it"); a short lead ("So", "Hey
   John,") is skipped. "Do it now.", "Have a good day.", "What I mean is …", "Sounds good." and
-  "So do I." stay. Styles keep the question mark (Casual drops only a period). A decimal clock time
+  "So do I." stay. Styles keep the question mark (Casual drops only a period). An hour in words
+  before a.m. or p.m. gets digits ("quarter to three p.m." → "quarter to 3 p.m."; since v0.24.0);
+  "which one am I" and "one PM per team" stay. A decimal clock time
   gets a colon ("3.30 pm" → "3:30 pm"; "Thursday at 3.30" → "3:30" when at, around, until, till,
   before or after comes first and the sentence names a day, part of the day or a meeting).
   Versions, amounts with a unit or "$" and percentages stay; a bare price beside a day word
@@ -322,6 +324,14 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     _Correct the Last Dictation_ under Advanced turns it off. The box is read under the limits of
     fitting a paste, and the last text is kept in memory only. Checked against a standard Windows
     text box and a rich one (24 cases); not live-tested in everyday programs.
+  - _Commands for the last dictation_ (`last_commands.rs`; since v0.24.0), each a recording
+    of its own under the same limits: "Scratch the last sentence" (or word, or "the last two
+    words"); "Correct Maria to Priya"; "Wednesday, not Tuesday"; "Change Tuesday to Wednesday" for
+    days, months and times only; "Make that a question", "all caps", "lowercase", "a list" or "a
+    numbered list" (one sentence a line); "Put that in quotes"; "Capitalize project falcon". Words
+    to swap must stand in the last dictation exactly once. A notice then says what Ctrl+Z does. "Delete that",
+    "Undo that", "Change red to blue" and "Replace axios with fetch" are typed as said: people say
+    those to a coding assistant. Rust tests cover them; not live-tested.
   - _False starts without a cue_ (`9c1e8da5`): "Let's meet at the, let's meet in the lobby."
     and "I want to, I want to ship it today." keep only the restart: the sentence's first two
     words come again within eight words, right after a word that cannot end a thought ("the",
@@ -688,7 +698,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     description or a few other words for it (`src/lib/settingsSearch.ts`), and says which page it is
     on. Enter or a click opens that page, scrolls to the setting and lights it up. Settings that are
     hidden now are left out. A page test checks that every listed setting is where the search says.
-  - _Keys in the window:_ Ctrl+1 to Ctrl+7 open the tabs in order and Ctrl+, opens Settings
+  - _Keys in the window:_ Ctrl+1 to Ctrl+7 open the pages in order and Ctrl+, opens Settings
     (Cmd on a Mac).
   - _Text Size_ (About; Ctrl+plus, Ctrl+minus and Ctrl+0): 90 to 140 percent for the main window,
     remembered on this computer only, so not in the settings file.
@@ -824,19 +834,26 @@ sentence lacked its final period, which the final-period rule above addresses.
 
 ## Look and layout
 
-Own design since v0.21.0, replacing the inherited Handy interface; not modelled on another app.
+Since v0.24.0 the window follows Wispr Flow's layout and feel, as Akshat asked, with this project's
+own logo, icons, wording and system fonts (page titles in Sitka, the rest in Segoe UI). It replaced
+the green and amber design of v0.21.0, which had replaced Handy's.
 
-- **Main window** (1040 by 720, at least 760 by 600): a dark green band across the top with a tab
-  for Dictation (the first page), Meetings, Notes, Dictionary, Snippets, Style and Insights, and
-  Settings at the right (General, Models, Advanced, About). Pages are white sheets under a dark
-  rule. Amber marks only the open tab and anything that is listening.
-- **Dictation** holds what used to be the History page, with the status panel beside it: ready or
-  listening, the shortcuts, the microphone and _Test microphone_.
-- **Dictation bar:** a dark block in both themes with a lamp, a trace of the last seconds of sound,
-  the running time and a cancel button. Notices, live text and the voice edit's card use it too.
-- **First start** uses the same band and sheet. App and tray icons are drawn by
+- **Main window** (1040 by 720, at least 760 by 600): a warm grey sidebar with the pages
+  (Dictation, Meetings, Notes, Dictionary, Snippets, Style, Insights), and Settings and the model
+  in use at its foot; the page is one white rounded sheet beside it. Settings has its own list
+  (General, Models, Advanced, About) inside the sheet. Below 760 px, which larger text sizes reach,
+  the sidebar keeps only its icons, with the names read out and as tooltips.
+- **Dictation** opens with a greeting and three figures (days in a row, words, words a minute), then
+  a cream panel: ready or listening, the keys to hold, the microphone and _Test microphone_, the
+  other shortcuts and _What you can say_ (the spoken phrases that are on). Below it the
+  dictations are cards by day; a row's player and buttons show when the pointer or the keyboard is
+  on it.
+- **Dictation bar:** a small black pill in both themes with a violet dot, white sound bars, the
+  running time and a cancel button. Notices, live text and the voice edit's card use it too.
+- **Colours:** near-black buttons; violet for what is picked, charts and live sound; one cream panel
+  a page. App and tray icons (violet; cream while recording, black while transcribing) are drawn by
   `scripts/make-icons.py`.
-- Checked by Playwright at 900 by 750 and by eye in light and dark; 0 page errors.
+- Checked by Playwright at 900 by 750 and by eye in light, dark and a narrow window.
 
 ## Meetings
 

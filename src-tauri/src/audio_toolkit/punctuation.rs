@@ -857,6 +857,22 @@ static CUED_TIME: Lazy<Regex> = Lazy::new(|| {
 });
 static JOINED_MERIDIEM: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"(?i)\b(\d{1,2})(:[0-5]\d)?(am|pm)\b").expect("joined am/pm pattern"));
+/// An hour in words before a.m. or p.m. ("three p.m.", "three thirty pm"), as
+/// the recognizer writes some short recordings. A bare "am" is a verb, and a
+/// capital "PM" a job, so those need a time cue before the hour.
+static WORD_MERIDIEM: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(
+        r"\b(?:(?P<cue>(?i:at|around|until|till|before|after|by|from|to|past)\s+))?(?P<hour>(?i:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve))(?:[\s:]+(?P<minutes>(?i:oh\s+(?:one|two|three|four|five|six|seven|eight|nine)|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|(?:twenty|thirty|forty|fifty)(?:[\s-](?:one|two|three|four|five|six|seven|eight|nine))?)))?(?P<space>\s+)(?P<half>a\.m\.|p\.m\.|pm\b|am\b|AM\b|PM\b|A\.M\.|P\.M\.)",
+    )
+    .expect("word a.m./p.m. pattern")
+});
+/// "From one to 3 p.m.": the first hour of a range, once the second has digits.
+static RANGE_START: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(
+        r"(?i)\b(from|between)(\s+)(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(\s+(?:to|and|until|till)\s+\d{1,2}(?::\d\d)?\s?[ap]\.?m\b)",
+    )
+    .expect("range start pattern")
+});
 /// An hour and minutes said as words with the recognizer's colon between them
 /// ("eleven: thirty"): the colon shows it is a time.
 static WORD_TIME: Lazy<Regex> = Lazy::new(|| {
@@ -1034,6 +1050,32 @@ fn valid_time(hour: &str, max_hour: u32) -> bool {
 /// Writes "3.30 pm" as "3:30 pm", and "at 3.30" as "at 3:30" when the
 /// sentence is about a time of day.
 fn fix_clock_times(text: &str) -> String {
+    let halved = WORD_MERIDIEM.replace_all(text, |caps: &Captures| {
+        let whole = caps.get(0).expect("match");
+        let half = &caps["half"];
+        let cue = caps.name("cue").map_or("", |cue| cue.as_str());
+        // "Twenty-one p.m." goes on from another number.
+        let in_number = cue.is_empty()
+            && (text[..whole.start()].ends_with('-')
+                || text[..whole.start()]
+                    .split_whitespace()
+                    .next_back()
+                    .is_some_and(|word| word_value(&plain(word)).is_some_and(|value| value > 0)));
+        if in_number || (cue.is_empty() && matches!(half, "am" | "AM" | "PM")) {
+            return whole.as_str().to_string();
+        }
+        let hour = word_value(&caps["hour"]).unwrap_or_default();
+        let minutes = caps
+            .name("minutes")
+            .and_then(|words| word_value(words.as_str()))
+            .map_or(String::new(), |minutes| format!(":{minutes:02}"));
+        format!("{cue}{hour}{minutes}{}{half}", &caps["space"])
+    });
+    let ranged = RANGE_START.replace_all(&halved, |caps: &Captures| {
+        let hour = word_value(&caps[3]).unwrap_or_default();
+        format!("{}{}{hour}{}", &caps[1], &caps[2], &caps[4])
+    });
+    let text: &str = ranged.as_ref();
     let worded = WORD_TIME.replace_all(text, |caps: &Captures| {
         let whole = caps.get(0).expect("match");
         let cued = text[..whole.start()]
@@ -1284,6 +1326,36 @@ mod tests {
             ),
         ];
         for (input, expected) in cases {
+            assert_eq!(fix_english_punctuation(input), expected, "{input}");
+        }
+    }
+
+    #[test]
+    fn hours_in_words_before_am_or_pm_become_digits() {
+        for (input, expected) in [
+            ("Let's meet at one p.m.", "Let's meet at 1 p.m."),
+            (
+                "Let's meet at quarter to three p.m. today.",
+                "Let's meet at quarter to 3 p.m. today.",
+            ),
+            ("The call is three thirty pm.", "The call is 3:30 pm."),
+            ("Wake me at six oh five a.m.", "Wake me at 6:05 a.m."),
+            ("Three p.m. works.", "3 p.m. works."),
+            (
+                "I'm free from one to three p.m.",
+                "I'm free from 1 to 3 p.m.",
+            ),
+            ("It's ten to three p.m.", "It's ten to 3 p.m."),
+            ("Call me at eight AM.", "Call me at 8 AM."),
+            // A verb, a job and a longer number.
+            ("Which one am I?", "Which one am I?"),
+            ("We have one PM per team.", "We have one PM per team."),
+            ("Of the two, one am I.", "Of the two, one am I."),
+            (
+                "Page twenty-one p.m. edition.",
+                "Page twenty-one p.m. edition.",
+            ),
+        ] {
             assert_eq!(fix_english_punctuation(input), expected, "{input}");
         }
     }

@@ -18,11 +18,11 @@ const AppMark = ({
     className={className}
     xmlns="http://www.w3.org/2000/svg"
   >
-    <rect x={3} y={3} width={58} height={58} rx={11} fill="#14615c" />
-    <circle cx={20} cy={23} r={8.5} fill="#f2b53c" />
+    <rect x={3} y={3} width={58} height={58} rx={16} fill="#6a4dc2" />
+    <circle cx={20} cy={23} r={8.5} fill="#fbe3a4" />
     <path
       d="M36 23 H50 M14 38 H50 M14 49 H37"
-      stroke="#eaf3f0"
+      stroke="#ffffff"
       strokeWidth={5}
       strokeLinecap="round"
     />

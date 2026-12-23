@@ -292,7 +292,10 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
   const progressPercent = getProgressPercent();
 
   return (
-    <div className={`flex items-center gap-2 ${className}`}>
+    <div
+      data-playing={isPlaying || undefined}
+      className={`flex items-center gap-2 ${className}`}
+    >
       <audio ref={audioRef} src={src ?? undefined} preload="metadata" />
 
       <button

@@ -15,7 +15,7 @@ export const SettingsGroup: React.FC<SettingsGroupProps> = ({
     <div>
       {title && (
         <div className="mb-2">
-          <h2 className="font-display text-[18px] font-semibold leading-snug">
+          <h2 className="font-display text-[15px] font-semibold leading-snug">
             {title}
           </h2>
           {description && (

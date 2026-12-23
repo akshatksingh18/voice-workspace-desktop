@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { commands, events, type MicrophoneTest } from "@/bindings";
 import { Button } from "../ui/Button";
+import { WhatToSay } from "./WhatToSay";
 import { Keycaps } from "../shared/Keycaps";
 import { useSettings } from "../../hooks/useSettings";
 import { useOsType } from "../../hooks/useOsType";
@@ -54,21 +55,8 @@ const useRecording = () => {
   return recording;
 };
 
-const Part: React.FC<{
-  title: string;
-  children: React.ReactNode;
-  className?: string;
-}> = ({ title, children, className = "" }) => (
-  <section className={`border-t border-line px-4 py-3 ${className}`}>
-    <h2 className="mb-1.5 font-display text-[13px] text-ink-2">{title}</h2>
-    {children}
-  </section>
-);
-
 /** What the app is ready to do, with which keys, microphone and model. */
-export const Console: React.FC<{ className?: string }> = ({
-  className = "",
-}) => {
+export const Console: React.FC = () => {
   const { t } = useTranslation();
   const { getSetting, audioDevices } = useSettings();
   const osType = useOsType();
@@ -116,102 +104,108 @@ export const Console: React.FC<{ className?: string }> = ({
   return (
     <aside
       aria-label={t("console.title")}
-      className={`on-band overflow-hidden rounded-xl bg-band max-[799px]:grid max-[799px]:grid-cols-2 max-[799px]:grid-rows-[auto_1fr] ${className}`}
+      className="overflow-hidden rounded-panel bg-hero"
     >
-      <div className="px-4 pb-4 pt-3.5">
-        <p className="flex items-center gap-2.5 font-display text-[22px] font-semibold leading-tight">
-          <span
-            aria-hidden="true"
-            className={`size-3 shrink-0 rounded-full ${
-              recording
-                ? "animate-pulse bg-band-signal motion-reduce:animate-none"
+      <div className="flex gap-8 px-6 pb-5 pt-5 max-[700px]:flex-col max-[700px]:gap-4">
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-2 text-[13px] text-ink-2">
+            <span
+              aria-hidden="true"
+              className={`size-2 shrink-0 rounded-full ${
+                recording
+                  ? "animate-pulse bg-signal motion-reduce:animate-none"
+                  : ready
+                    ? "bg-moss"
+                    : "border-2 border-line-strong"
+              }`}
+            />
+            <span>
+              {recording
+                ? t("console.listening")
                 : ready
-                  ? "bg-moss"
-                  : "border-2 border-line-strong"
-            }`}
-          />
-          <span>
-            {recording
-              ? t("console.listening")
-              : ready
-                ? t("console.ready")
-                : t("console.notReady")}
-          </span>
-        </p>
-        {ready ? (
-          dictateKey && (
-            <>
-              <div className="mt-3.5">
-                <Keycaps binding={dictateKey} osType={osType} />
-              </div>
-              <p className="mt-3 text-[13px] leading-snug text-ink-2">
+                  ? t("console.ready")
+                  : t("console.notReady")}
+            </span>
+          </p>
+          <h2 className="mt-1.5 font-title text-[25px] leading-tight text-balance">
+            {ready ? t("console.headline") : t("console.noModel")}
+          </h2>
+          {ready && dictateKey && (
+            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3">
+              <Keycaps binding={dictateKey} osType={osType} />
+              <p className="min-w-40 max-w-[34ch] flex-1 text-[13px] leading-snug text-ink-2">
                 {t(
                   `settings.general.shortcutActivation.descriptions.${
                     getSetting("shortcut_activation") ?? "hold_or_toggle"
                   }`,
                 )}
               </p>
-            </>
-          )
-        ) : (
-          <p className="mt-2 text-[13px] leading-snug text-ink-2">
-            {t("console.noModel")}
+            </div>
+          )}
+        </div>
+
+        <section className="w-52 shrink-0 max-[700px]:w-full">
+          <p className="text-[13px] text-ink-2">{t("console.microphone")}</p>
+          <p className="mt-0.5 break-words text-sm leading-snug">
+            {microphone}
           </p>
-        )}
+          {standIn && (
+            <p
+              className="mt-1 text-[13px] leading-snug text-ink-2"
+              role="status"
+            >
+              {t("console.microphoneAway", {
+                name: standIn.name ?? t("console.systemDefault"),
+              })}
+            </p>
+          )}
+          <Button
+            onClick={testMicrophone}
+            disabled={micCheck.status === "listening"}
+            variant="secondary"
+            size="sm"
+            className="mt-3"
+          >
+            {micCheck.status === "listening"
+              ? t("console.micTest.listening")
+              : t("console.micTest.button")}
+          </Button>
+          {micCheck.status === "done" && (
+            <p
+              className="mt-2 text-[13px] leading-snug text-ink-2"
+              role="status"
+            >
+              {t(`console.micTest.${micVerdict(micCheck.result)}`, {
+                peak: Math.round(micCheck.result.peak_db),
+              })}
+            </p>
+          )}
+          {micCheck.status === "failed" && (
+            <p
+              className="mt-2 text-[13px] leading-snug text-ink-2"
+              role="status"
+            >
+              {t("console.micTest.failed", { error: micCheck.error })}
+            </p>
+          )}
+        </section>
       </div>
 
       {shortcuts.length > 0 && (
-        <Part
-          title={t("console.shortcuts")}
-          className="max-[799px]:col-start-2 max-[799px]:row-span-2 max-[799px]:row-start-1 max-[799px]:border-s max-[799px]:border-t-0"
+        <dl
+          aria-label={t("console.shortcuts")}
+          className="flex flex-wrap gap-x-6 gap-y-1.5 border-t border-line px-6 py-3 text-[13px] leading-snug"
         >
-          <dl className="space-y-1.5 text-[13px] leading-snug">
-            {shortcuts.map(({ id, keys }) => (
-              <div
-                key={id}
-                className="flex items-baseline justify-between gap-3"
-              >
-                <dt>{t(`settings.general.shortcut.bindings.${id}.name`)}</dt>
-                <dd className="shrink-0 font-display text-ink-2">{keys}</dd>
-              </div>
-            ))}
-          </dl>
-        </Part>
+          {shortcuts.map(({ id, keys }) => (
+            <div key={id} className="flex items-baseline gap-2">
+              <dt>{t(`settings.general.shortcut.bindings.${id}.name`)}</dt>
+              <dd className="text-ink-2">{keys}</dd>
+            </div>
+          ))}
+        </dl>
       )}
 
-      <Part title={t("console.microphone")}>
-        <p className="break-words text-[13px] leading-snug">{microphone}</p>
-        {standIn && (
-          <p className="mt-1 text-[13px] leading-snug text-ink-2" role="status">
-            {t("console.microphoneAway", {
-              name: standIn.name ?? t("console.systemDefault"),
-            })}
-          </p>
-        )}
-        <Button
-          onClick={testMicrophone}
-          disabled={micCheck.status === "listening"}
-          variant="secondary"
-          size="sm"
-          className="mt-2.5"
-        >
-          {micCheck.status === "listening"
-            ? t("console.micTest.listening")
-            : t("console.micTest.button")}
-        </Button>
-        {micCheck.status === "done" && (
-          <p className="mt-2 text-[13px] leading-snug text-ink-2" role="status">
-            {t(`console.micTest.${micVerdict(micCheck.result)}`, {
-              peak: Math.round(micCheck.result.peak_db),
-            })}
-          </p>
-        )}
-        {micCheck.status === "failed" && (
-          <p className="mt-2 text-[13px] leading-snug text-ink-2" role="status">
-            {t("console.micTest.failed", { error: micCheck.error })}
-          </p>
-        )}
-      </Part>
+      <WhatToSay />
     </aside>
   );
 };

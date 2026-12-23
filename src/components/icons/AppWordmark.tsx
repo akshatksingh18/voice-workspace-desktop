@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import AppMark from "./AppMark";
 
-/** The app mark beside its name, for the top bar and the welcome screen. */
+/** The app mark beside its name, for the sidebar and the welcome screen. */
 const AppWordmark = ({
   className = "",
   nameClassName = "",
@@ -12,9 +12,9 @@ const AppWordmark = ({
   const { t } = useTranslation();
   return (
     <div className={`flex items-center gap-2.5 ${className}`}>
-      <AppMark width={28} className="shrink-0" />
+      <AppMark width={26} className="shrink-0" />
       <span
-        className={`font-display text-[15px] font-semibold leading-tight ${nameClassName}`}
+        className={`font-display text-sm font-semibold leading-tight ${nameClassName}`}
       >
         {t("appName")}
       </span>

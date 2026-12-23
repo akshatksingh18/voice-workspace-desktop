@@ -73,8 +73,9 @@ the hands-on sitting in the lab's `testing-guide.md`, then meeting notes ([todo.
   the `handy_app_lib` crate name, `HANDY_*` environment variables, the `handy_keys` module,
   `handy-*.wav` recording names, the `handy.png` tray resource names and the x64 laptop's
   `%LOCALAPPDATA%\handy-build-deps` folder.
-- The look is this project's own (features.md, _Look and layout_): keep it unlike both Handy's and
-  Wispr Flow's.
+- The look follows Wispr Flow's layout and feel (features.md, _Look and layout_), at Akshat's
+  request, with this project's own logo, icons, wording, colour values and system fonts: never copy
+  Wispr Flow's code, artwork, fonts or text, and keep it unlike Handy's.
 - Releases: bump the version in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` (and its
   lock entry) and `package.json` together, then run `release.yml`; it refuses an existing tag.
   Push nothing that changes `.github/workflows/` until it has published: GitHub then refuses to
