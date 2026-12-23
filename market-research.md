@@ -371,6 +371,13 @@ From their changelogs; vendor claims, not tried here.
   the next one, for Caps Lock as the shortcut, and for a stop after some silence. VoiceInk's ask
   for a week-over-week comparison and a daily goal in the statistics. Willow added a way back to
   the last conversation from its idle bar, and MacWhisper 16.2 date-first file names for exports.
+- Eighth look (December 23, releases and open requests on GitHub): VoiceInk 2.30 redesigned its app,
+  added a search inside it and a volume for its sounds, and leaves the text on the clipboard when a
+  paste fails. OpenWhispr 1.12.7 resizes its window with Ctrl+plus. Asked for at both: correcting the
+  text before it is pasted. Handy's first-start window is cut off at 150% display scaling, and its
+  newest release is still 0.10.3. Taken in Iteration 113: a settings search, page keys, text size, the
+  week-over-week comparison, dated meeting files and the stop after silence. Waiting: correcting
+  before the paste, a headset's Play/Pause key and Caps Lock as the shortcut.
 
 ## Sources
 

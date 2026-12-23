@@ -120,6 +120,10 @@ pub fn history_markdown(entries: &[HistoryEntry], utc_offset_seconds: i64) -> (S
 pub struct UsageStats {
     pub dictations: u32,
     pub words: u32,
+    /// Words in the seven days before these, up to the same time of day.
+    /// `None` when History does not reach back past them, so a deleted
+    /// dictation never passes for a quiet week.
+    pub previous_words: Option<u32>,
     /// Words on each of the last seven local days, oldest first, today last.
     pub daily_words: Vec<u32>,
     /// Speaking speed over the dictations whose recordings are still kept,
@@ -817,7 +821,39 @@ impl HistoryManager {
         });
         apps.truncate(TOP_APPS);
         stats.top_apps = apps;
+        stats.previous_words = Self::words_between(
+            conn,
+            since - USAGE_WEEK_DAYS * DAY_SECONDS,
+            now - USAGE_WEEK_DAYS * DAY_SECONDS,
+        )?;
         Ok(stats)
+    }
+
+    /// Words dictated from `start` to `end`, or `None` when no dictation older
+    /// than `start` is left. Saved ones do not count as older: they stay when
+    /// the rest is deleted.
+    fn words_between(conn: &Connection, start: i64, end: i64) -> Result<Option<u32>> {
+        let reaches_back: bool = conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM transcription_history
+             WHERE timestamp < ?1 AND saved = 0 AND source_name IS NULL)",
+            params![start],
+            |row| row.get(0),
+        )?;
+        if !reaches_back {
+            return Ok(None);
+        }
+        let mut stmt = conn.prepare(
+            "SELECT COALESCE(post_processed_text, transcription_text)
+             FROM transcription_history
+             WHERE timestamp >= ?1 AND timestamp <= ?2
+               AND source_name IS NULL AND transcription_text != ''",
+        )?;
+        let texts = stmt.query_map(params![start, end], |row| row.get::<_, String>(0))?;
+        let mut words = 0u32;
+        for text in texts {
+            words = words.saturating_add(text?.split_whitespace().count() as u32);
+        }
+        Ok(Some(words))
     }
 
     /// All-time words and the day streak; `utc_offset_seconds` places day
@@ -1441,6 +1477,7 @@ mod tests {
             UsageStats {
                 dictations: 3,
                 words: 10,
+                previous_words: None,
                 daily_words: vec![4, 0, 0, 0, 2, 0, 4],
                 words_per_minute: None,
                 top_apps: vec![],
@@ -1466,6 +1503,36 @@ mod tests {
             .expect("none");
         assert_eq!(empty.dictations, 0);
         assert_eq!(empty.daily_words, vec![0; 7]);
+    }
+
+    #[test]
+    fn usage_compares_with_the_week_before_only_when_history_reaches_it() {
+        let conn = setup_conn();
+        let now = 200 * DAY_SECONDS + 12 * 60 * 60;
+        let at = |day: i64, hour: i64| day * DAY_SECONDS + hour * 60 * 60;
+        insert_entry(&conn, at(200, 9), "this week", None);
+        insert_entry(&conn, at(187, 0), "first day before", None);
+        insert_entry(&conn, at(193, 12), "same hour", None);
+        // Later than now on the last day of that week: this week has not got
+        // there yet.
+        insert_entry(&conn, at(193, 13), "one hour later than now", None);
+        let previous = || {
+            HistoryManager::usage_week_with_conn(&conn, now, 0, |_| None)
+                .expect("stats")
+                .previous_words
+        };
+        assert_eq!(previous(), None);
+
+        insert_entry(&conn, at(150, 9), "kept", None);
+        conn.execute(
+            "UPDATE transcription_history SET saved = 1 WHERE transcription_text = 'kept'",
+            [],
+        )
+        .expect("save it");
+        assert_eq!(previous(), None);
+
+        insert_entry(&conn, at(186, 23), "older", None);
+        assert_eq!(previous(), Some(5));
     }
 
     #[test]

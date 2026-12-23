@@ -37,16 +37,20 @@ const WeekChart: React.FC<{ words: number[] }> = ({ words }) => {
       className="flex items-end justify-between px-4 pt-2"
     >
       {words.map((count, i) => {
-        const name = t("insights.week.day", { day: days[i], count });
+        const name = t("insights.week.day", {
+          day: days[i],
+          count,
+          shown: new Intl.NumberFormat(i18n.language).format(count),
+        });
         const today = i === words.length - 1;
         // Today and the busiest day carry their number; the rest on hover.
         const labelled = count > 0 && (today || count === most);
         return (
-          <Tooltip key={i} text={name}>
+          <Tooltip key={i} text={name} className="flex-1">
             <li
               aria-label={name}
               tabIndex={0}
-              className="group flex flex-1 flex-col items-center focus:outline-none"
+              className="group flex flex-col items-center focus:outline-none"
             >
               <span className="flex h-36 w-full flex-col items-center justify-end border-b border-line-strong">
                 {labelled && (
@@ -80,9 +84,33 @@ const WeekChart: React.FC<{ words: number[] }> = ({ words }) => {
   );
 };
 
+/** This week's words against the week before, in one sentence. */
+const Compared: React.FC<{ words: number; before: number }> = ({
+  words,
+  before,
+}) => {
+  const { t, i18n } = useTranslation();
+  const change = words - before;
+  return (
+    <p className="border-t border-line px-4 py-3 text-sm text-ink-2">
+      {t(
+        change === 0
+          ? "insights.week.same"
+          : change > 0
+            ? "insights.week.more"
+            : "insights.week.fewer",
+        {
+          count: Math.abs(change),
+          shown: new Intl.NumberFormat(i18n.language).format(Math.abs(change)),
+        },
+      )}
+    </p>
+  );
+};
+
 /** Where the words went, as bars from one edge. */
 const TopApps: React.FC<{ apps: UsageStats["top_apps"] }> = ({ apps }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const most = Math.max(...apps.map((app) => app.words), 1);
   return (
     <ul aria-label={t("insights.apps")} className="space-y-3 px-4 py-4">
@@ -91,7 +119,10 @@ const TopApps: React.FC<{ apps: UsageStats["top_apps"] }> = ({ apps }) => {
           <span className="flex items-baseline justify-between gap-3 text-sm">
             <span className="truncate">{app.name}</span>
             <span className="shrink-0 font-display text-[13px] text-ink-2">
-              {t("insights.words", { count: app.words })}
+              {t("insights.words", {
+                count: app.words,
+                shown: new Intl.NumberFormat(i18n.language).format(app.words),
+              })}
             </span>
           </span>
           <span
@@ -168,6 +199,9 @@ export const InsightsPage: React.FC = () => {
               )}
             </dl>
             <WeekChart words={usage.daily_words} />
+            {usage.previous_words !== null && (
+              <Compared words={usage.words} before={usage.previous_words} />
+            )}
           </>
         )}
       </SettingsGroup>

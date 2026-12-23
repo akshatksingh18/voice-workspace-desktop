@@ -659,6 +659,14 @@
           "push_to_talk": "Records while you hold the shortcut",
           "toggle": "Tap the shortcut to start recording, tap again to stop"
         }
+      },
+      "silenceStop": {
+        "title": "Stop After Silence",
+        "description": "Ends a recording that goes on without the shortcut held once you have not spoken for this long. It waits for your first word.",
+        "needsVad": "Needs Voice Activity Detection, under Advanced.",
+        "off": "Never",
+        "after_one": "{{count}} second",
+        "after_other": "{{count}} seconds"
       }
     },
     "models": {
@@ -1486,6 +1494,28 @@
       "yours": "yours: {{names}}"
     }
   },
+  "textSize": {
+    "title": "Text Size",
+    "description": "How large everything in this window is. Ctrl with plus or minus changes it too, and Ctrl+0 puts it back.",
+    "percent": "{{value}}%"
+  },
+  "settingsSearch": {
+    "label": "Find a setting",
+    "results": "Settings found",
+    "none": "No setting by that name.",
+    "count_one": "{{count}} setting found",
+    "count_other": "{{count}} settings found",
+    "words": {
+      "shortcut": "hotkey keyboard keys key",
+      "microphone": "mic input headset",
+      "startup": "startup start boot login sign in",
+      "bar": "recording bar pill indicator",
+      "file": "backup export import move computer",
+      "delete": "delete remove keep days privacy",
+      "theme": "dark light mode color colour appearance",
+      "textSize": "zoom font bigger larger smaller"
+    }
+  },
   "sections": {
     "label": "Pages",
     "settingsList": "Settings sections",
@@ -1532,13 +1562,18 @@
     "savedLabel": "Minutes saved against typing at {{typing}} words a minute",
     "none": "No dictations in the last 7 days.",
     "apps": "Where the words went",
-    "words_one": "{{count}} word",
-    "words_other": "{{count}} words",
+    "words_one": "{{shown}} word",
+    "words_other": "{{shown}} words",
     "week": {
       "heading": "Last 7 days",
       "title": "Words per day",
-      "day_one": "{{day}}: {{count}} word",
-      "day_other": "{{day}}: {{count}} words"
+      "day_one": "{{day}}: {{shown}} word",
+      "day_other": "{{day}}: {{shown}} words",
+      "more_one": "{{shown}} word more than in the 7 days before.",
+      "more_other": "{{shown}} words more than in the 7 days before.",
+      "fewer_one": "{{shown}} word fewer than in the 7 days before.",
+      "fewer_other": "{{shown}} words fewer than in the 7 days before.",
+      "same": "As many words as in the 7 days before."
     },
     "total": {
       "heading": "All time",

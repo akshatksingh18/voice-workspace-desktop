@@ -32,7 +32,9 @@ import { DebugSettings, ModelsSettings } from "./components/settings";
 import { FileDropOverlay } from "./components/FileDropOverlay";
 import {
   SECTIONS_CONFIG,
+  SETTINGS_SEARCH_ID,
   SettingsList,
+  TABS,
   TopBar,
   isSettingsSection,
   type Section,
@@ -40,6 +42,8 @@ import {
 import { useSettings } from "./hooks/useSettings";
 import { useSettingsStore } from "./stores/settingsStore";
 import { commands } from "@/bindings";
+import type { FoundSetting } from "@/lib/settingsSearch";
+import { useTextSize } from "@/lib/utils/textSize";
 import { deleteRetiredModel } from "@/lib/models/retired";
 import { getLanguageDirection, initializeRTL } from "@/lib/utils/rtl";
 
@@ -76,6 +80,29 @@ const renderSettingsContent = (
   const ActiveComponent =
     SECTIONS_CONFIG[section]?.component || SECTIONS_CONFIG.dictation.component;
   return <ActiveComponent />;
+};
+
+/** Shows the setting called `title` on the page just opened: scrolls to it and
+ * lights it up for a moment. Some rows wait for the backend, so it looks again
+ * for a second. */
+const showSetting = (title: string) => {
+  const from = performance.now();
+  const look = () => {
+    const row = document.querySelector<HTMLElement>(
+      `[data-setting="${CSS.escape(title)}"]`,
+    );
+    if (row) {
+      row.scrollIntoView({ block: "center" });
+      row.tabIndex = -1;
+      row.focus({ preventScroll: true });
+      row.classList.remove("found-setting");
+      void row.offsetWidth; // Starts the light again for a second search.
+      row.classList.add("found-setting");
+    } else if (performance.now() - from < 1000) {
+      requestAnimationFrame(look);
+    }
+  };
+  requestAnimationFrame(look);
 };
 
 /** Sections that fill the window instead of scrolling the page. */
@@ -156,6 +183,37 @@ function App() {
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [settings?.debug_mode, updateSetting]);
+
+  // Ctrl+1 to 7 open the tabs, Ctrl+comma Settings, Ctrl+F there its search;
+  // Ctrl with plus, minus and zero change the text size (Cmd on a Mac).
+  useEffect(() => {
+    const openPage = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      const { step } = useTextSize.getState();
+      const inApp = onboardingStep === "done" && !onboardingPreview;
+      const tab = event.shiftKey ? undefined : TABS[Number(event.key) - 1];
+      if (event.key === "+" || event.key === "=") step(1);
+      else if (event.key === "-") step(-1);
+      else if (event.key === "0") step(0);
+      else if (inApp && tab) setCurrentSection(tab);
+      else if (inApp && event.key === ",") setCurrentSection("general");
+      else if (
+        inApp &&
+        event.key.toLowerCase() === "f" &&
+        isSettingsSection(currentSection)
+      ) {
+        document.getElementById(SETTINGS_SEARCH_ID)?.focus();
+      } else return;
+      event.preventDefault();
+    };
+    document.addEventListener("keydown", openPage);
+    return () => document.removeEventListener("keydown", openPage);
+  }, [onboardingStep, onboardingPreview, currentSection]);
+
+  const openSetting = (setting: FoundSetting) => {
+    setCurrentSection(setting.section);
+    showSetting(setting.title);
+  };
 
   // Listen for recording errors from the backend and show a toast
   useEffect(() => {
@@ -457,6 +515,7 @@ function App() {
             <SettingsList
               activeSection={currentSection}
               onSectionChange={setCurrentSection}
+              onFound={openSetting}
             />
           )}
           {/* Scrollable content area */}

@@ -576,6 +576,8 @@ pub struct AudioRecordingManager {
     /// The last recording holds much less sound than time passed.
     last_sound_lost: Arc<AtomicBool>,
     session: Arc<Mutex<Session>>,
+    /// When this recording last heard speech, or `None` before the first word.
+    last_speech: Arc<Mutex<Option<Instant>>>,
     /// The copy on disk of the recording in progress.
     unfinished: Arc<Mutex<Option<UnfinishedAudio>>>,
 }
@@ -599,9 +601,12 @@ impl AudioRecordingManager {
             Arc::new(move |levels| utils::emit_levels(&app_handle, &levels))
         };
         let unfinished: Arc<Mutex<Option<UnfinishedAudio>>> = Arc::new(Mutex::new(None));
+        let last_speech = Arc::new(Mutex::new(None));
         let on_audio: AudioFrameCallback = {
             let unfinished = Arc::clone(&unfinished);
+            let last_speech = Arc::clone(&last_speech);
             Arc::new(move |frame| {
+                *last_speech.lock().unwrap() = Some(Instant::now());
                 if let Some(copy) = unfinished.lock().unwrap().as_mut() {
                     copy.write(frame);
                 }
@@ -630,6 +635,7 @@ impl AudioRecordingManager {
             last_input_silent: Arc::new(AtomicBool::new(false)),
             last_sound_lost: Arc::new(AtomicBool::new(false)),
             session: Arc::new(Mutex::new(Session::new(VadPolicy::Disabled, None))),
+            last_speech,
             unfinished,
         };
 
@@ -1174,6 +1180,12 @@ impl AudioRecordingManager {
         }
     }
 
+    /// How long ago this recording last heard speech; `None` before the first
+    /// word. Without voice detection every sound counts as speech.
+    pub fn since_speech(&self) -> Option<Duration> {
+        self.last_speech.lock().unwrap().map(|at| at.elapsed())
+    }
+
     /// The copy on disk of the recording that just stopped. It is deleted
     /// when dropped.
     pub fn take_unfinished(&self) -> Option<UnfinishedAudio> {
@@ -1197,6 +1209,7 @@ impl AudioRecordingManager {
         // A recorder can fail just before this start, ahead of its failure
         // handler; the start then reports it. Reopen and try once more.
         let mut reopened = false;
+        *self.last_speech.lock().unwrap() = None;
         *self.unfinished.lock().unwrap() = self
             .app_handle
             .try_state::<Arc<HistoryManager>>()

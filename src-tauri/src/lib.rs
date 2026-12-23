@@ -788,6 +788,7 @@ pub fn run(cli_args: CliArgs) {
             shortcut::change_auto_submit_key_setting,
             shortcut::change_spoken_send_setting,
             shortcut::change_paste_to_start_setting,
+            shortcut::change_silence_stop_setting,
             shortcut::change_post_process_enabled_setting,
             shortcut::change_experimental_enabled_setting,
             shortcut::change_post_process_base_url_setting,

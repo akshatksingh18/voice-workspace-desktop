@@ -1,8 +1,11 @@
-import React from "react";
+import React, { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Settings2 } from "lucide-react";
 import AppWordmark from "./icons/AppWordmark";
+import { useOsType } from "../hooks/useOsType";
 import { useSettings } from "../hooks/useSettings";
+import { findSettings, type FoundSetting } from "../lib/settingsSearch";
+import { Input } from "./ui/Input";
 import { waitingWords } from "./settings/dictionary/customWords";
 import {
   GeneralSettings,
@@ -106,6 +109,9 @@ const sectionsIn = (place: SectionConfig["place"], settings: unknown) =>
       config.place === place && (config.enabled?.(settings) ?? true),
   );
 
+/** The tabs in order: Ctrl+1 opens the first. */
+export const TABS = sectionsIn("tab", null).map(([id]) => id);
+
 export const isSettingsSection = (section: Section) =>
   SECTIONS_CONFIG[section].place === "settings";
 
@@ -115,7 +121,7 @@ interface NavigationProps {
 }
 
 const TAB =
-  "relative flex shrink-0 cursor-pointer items-center gap-1.5 rounded-t-lg px-3 font-display text-[14px] leading-none transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-band-signal";
+  "relative flex shrink-0 cursor-pointer items-center gap-1.5 rounded-t-lg px-3 max-[760px]:px-2 font-display text-[14px] leading-none transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-band-signal";
 const TAB_ON =
   "h-9 bg-desk font-semibold text-text before:absolute before:inset-x-0 before:top-0 before:h-[3px] before:rounded-t-lg before:bg-signal";
 const TAB_OFF = "h-8 text-band-dim hover:bg-band-line hover:text-band-ink";
@@ -136,7 +142,7 @@ export const TopBar: React.FC<NavigationProps> = ({
   return (
     <nav
       aria-label={t("sections.label")}
-      className="flex h-[52px] shrink-0 items-end gap-0.5 bg-band px-4"
+      className="flex h-[52px] shrink-0 items-end gap-0.5 overflow-x-auto bg-band px-4 [scrollbar-width:none]"
     >
       <AppWordmark
         className="me-3 shrink-0 self-center text-band-ink"
@@ -180,19 +186,77 @@ export const TopBar: React.FC<NavigationProps> = ({
   );
 };
 
-/** The Settings page's own list of sections. */
-export const SettingsList: React.FC<NavigationProps> = ({
-  activeSection,
-  onSectionChange,
-}) => {
+export const SETTINGS_SEARCH_ID = "settings-search";
+
+/** The Settings page's own list of sections, with a search over all of them. */
+export const SettingsList: React.FC<
+  NavigationProps & { onFound: (setting: FoundSetting) => void }
+> = ({ activeSection, onSectionChange, onFound }) => {
   const { t } = useTranslation();
   const { settings } = useSettings();
+  const os = useOsType();
+  const [query, setQuery] = useState("");
+  const results = useRef<HTMLUListElement>(null);
+  const found = findSettings(query, { settings: settings ?? {}, os }, t);
+
   return (
     <nav
       aria-label={t("sections.settingsList")}
-      className="w-40 shrink-0 overflow-y-auto py-6 ps-4"
+      className="flex w-48 shrink-0 flex-col gap-4 overflow-y-auto py-6 ps-4"
     >
-      <ul className="border-s border-line">
+      <Input
+        id={SETTINGS_SEARCH_ID}
+        type="search"
+        variant="compact"
+        className="w-full"
+        aria-label={t("settingsSearch.label")}
+        placeholder={t("settingsSearch.label")}
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && found[0]) onFound(found[0]);
+          if (event.key === "Escape") setQuery("");
+          if (event.key === "ArrowDown") {
+            event.preventDefault();
+            results.current?.querySelector("button")?.focus();
+          }
+        }}
+      />
+      {query.trim() !== "" && (
+        <>
+          <p role="status" className="sr-only">
+            {t("settingsSearch.count", { count: found.length })}
+          </p>
+          {found.length === 0 && (
+            <p className="text-[13px] leading-snug text-ink-2">
+              {t("settingsSearch.none")}
+            </p>
+          )}
+          <ul
+            ref={results}
+            aria-label={t("settingsSearch.results")}
+            className="space-y-0.5"
+          >
+            {found.map((setting) => (
+              <li key={`${setting.section} ${setting.title}`}>
+                <button
+                  type="button"
+                  onClick={() => onFound(setting)}
+                  className="block w-full cursor-pointer rounded-md px-2 py-1.5 text-start transition-colors hover:bg-wash focus:outline-none focus-visible:bg-wash"
+                >
+                  <span className="block text-[13px] leading-snug">
+                    {setting.title}
+                  </span>
+                  <span className="block text-[12px] text-ink-2">
+                    {t(SECTIONS_CONFIG[setting.section].labelKey)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <ul hidden={query.trim() !== ""} className="border-s border-line">
         {sectionsIn("settings", settings).map(([id, config]) => {
           const active = activeSection === id;
           return (

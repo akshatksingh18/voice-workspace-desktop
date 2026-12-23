@@ -1,4 +1,4 @@
-use crate::managers::meetings::{Meeting, MeetingPage, MeetingTranscript};
+use crate::managers::meetings::{meeting_file_name, Meeting, MeetingPage, MeetingTranscript};
 use crate::managers::notes::NotesStore;
 use crate::managers::transcription_jobs::read_media_file;
 use crate::meeting::blocks::{transcript_text, Block};
@@ -126,7 +126,7 @@ pub async fn export_meeting(
     subtitles: bool,
 ) -> Result<bool, String> {
     let transcript = notes.meeting_transcript(id).map_err(message)?;
-    let name = crate::managers::notes::export_file_name(&transcript.meeting.title);
+    let name = meeting_file_name(&transcript.meeting);
     let (filter, extension, name, contents) = if subtitles {
         let stem = name.strip_suffix(".md").unwrap_or(&name);
         (

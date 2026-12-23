@@ -331,15 +331,16 @@ impl CoordinatorState {
         matches!(self.stage, Stage::Recording(_))
     }
 
-    /// The screen was locked: the recording ends as if its key came up, since
-    /// that release never arrives.
-    fn on_screen_locked(&mut self) -> Option<Effect> {
+    /// Ends the recording as if its key came up, for a `reason` other than the
+    /// keyboard: the screen was locked, so that release never arrives, or
+    /// nobody has spoken for a while.
+    fn end_recording(&mut self, reason: &str) -> Option<Effect> {
         let Stage::Recording(binding_id) = &self.stage else {
             return None;
         };
         let binding_id = binding_id.clone();
         self.pending_release = None;
-        Some(self.begin_processing(binding_id, "screen-locked".to_string()))
+        Some(self.begin_processing(binding_id, reason.to_string()))
     }
 
     /// A recording is running and outlives its key (a tap, or toggle mode).
@@ -728,8 +729,13 @@ impl TranscriptionCoordinator {
                                 };
                                 if locked_checks >= 2 {
                                     locked_checks = 0;
-                                    if let Some(effect) = state.on_screen_locked() {
+                                    if let Some(effect) = state.end_recording("screen-locked") {
                                         info!("The screen was locked; the recording ends");
+                                        run_effect(&app, &mut state, effect);
+                                    }
+                                } else if state.is_recording_locked() && gone_quiet(&app) {
+                                    if let Some(effect) = state.end_recording("silence") {
+                                        info!("Nobody spoke for a while; the recording ends");
                                         run_effect(&app, &mut state, effect);
                                     }
                                 }
@@ -867,6 +873,17 @@ impl TranscriptionCoordinator {
             warn!("Transcription coordinator channel closed");
         }
     }
+}
+
+/// Whether the recording has been without speech for as long as Stop After
+/// Silence allows.
+fn gone_quiet(app: &AppHandle) -> bool {
+    let limit = crate::settings::get_settings(app).silence_stop_seconds;
+    limit > 0
+        && app
+            .try_state::<Arc<AudioRecordingManager>>()
+            .and_then(|audio| audio.since_speech())
+            .is_some_and(|quiet| quiet >= Duration::from_secs(limit.into()))
 }
 
 fn run_effect(app: &AppHandle, state: &mut CoordinatorState, effect: Effect) {
@@ -1470,15 +1487,15 @@ mod tests {
         for mode in [ShortcutActivation::PushToTalk, ShortcutActivation::Toggle] {
             let mut state = CoordinatorState::new();
             let t0 = Instant::now();
-            assert!(state.on_screen_locked().is_none());
+            assert!(state.end_recording("screen-locked").is_none());
             assert!(state.on_input(input(mode, true), t0).is_some());
             assert!(matches!(
-                state.on_screen_locked(),
+                state.end_recording("screen-locked"),
                 Some(Effect::Stop { .. })
             ));
             assert_eq!(state.stage, Stage::Processing);
             assert!(state.on_input(input(mode, false), t0 + ms(9000)).is_none());
-            assert!(state.on_screen_locked().is_none());
+            assert!(state.end_recording("screen-locked").is_none());
         }
     }
 

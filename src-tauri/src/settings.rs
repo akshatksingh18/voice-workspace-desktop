@@ -635,6 +635,10 @@ pub struct AppSettings {
     /// front when it ends (Windows only).
     #[serde(default)]
     pub paste_to_start_enabled: bool,
+    /// Opt-in: a recording that goes on without its key held ends after this
+    /// many seconds without speech; 0 leaves it running.
+    #[serde(default)]
+    pub silence_stop_seconds: u32,
     #[serde(default = "default_post_process_enabled")]
     pub post_process_enabled: bool,
     #[serde(default = "default_post_process_provider_id")]
@@ -1306,6 +1310,7 @@ pub fn get_default_settings() -> AppSettings {
         auto_submit_key: AutoSubmitKey::default(),
         spoken_send_enabled: false,
         paste_to_start_enabled: false,
+        silence_stop_seconds: 0,
         post_process_enabled: default_post_process_enabled(),
         post_process_provider_id: default_post_process_provider_id(),
         post_process_providers: default_post_process_providers(),

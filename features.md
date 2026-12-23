@@ -653,6 +653,21 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   Through a lab bench copy running its own server, 17 of 28 messy clips came out exact and
   0 of 78 clean texts changed; a sent text took a median 465 ms. Killing the app ended
   its server.
+- **Finding your way (built after v0.21.0, not live-tested):**
+  - _Find a setting_ (above the Settings list; Ctrl+F there): finds a setting by its name, its
+    description or a few other words for it (`src/lib/settingsSearch.ts`), and says which page it is
+    on. Enter or a click opens that page, scrolls to the setting and lights it up. Settings that are
+    hidden now are left out. A page test checks that every listed setting is where the search says.
+  - _Keys in the window:_ Ctrl+1 to Ctrl+7 open the tabs in order and Ctrl+, opens Settings
+    (Cmd on a Mac).
+  - _Text Size_ (About; Ctrl+plus, Ctrl+minus and Ctrl+0): 90 to 140 percent for the main window,
+    remembered on this computer only, so not in the settings file.
+  - _Compared with the week before:_ Insights says how many words more or fewer than in the 7 days
+    before, up to the same time of day. It stays away when History no longer reaches back that far.
+  - _Stop After Silence_ (General, off by default; 3 to 60 seconds): a dictation left running by a
+    tap ends by itself once nobody has spoken for that long. It waits for the first word, and
+    holding the key is never cut off. Needs voice detection.
+  - _Meeting file names_ start with the date ("2026-12-23 Title.md"), for one export and Export all.
 - **Voice edit (experimental; since v0.13.0, not live-tested):** select text in any app, press **Voice Edit**
   (`alt+shift+e`) and say what to change. When the shortcut stops the app copies the selection
   (Ctrl+C, then the clipboard is put back; `clipboard::copy_selection`) and notes the window, and

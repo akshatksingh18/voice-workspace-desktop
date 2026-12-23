@@ -144,6 +144,8 @@ Voice Workspace is a cross-platform desktop speech-to-text application built wit
 - `bindings.ts` - Auto-generated Tauri type bindings (via tauri-specta)
 - `overlay/` - Recording overlay window entry point
 - `lib/types.ts` - Shared TypeScript type definitions
+- `lib/settingsSearch.ts` - The settings the search box knows; a new setting needs a row here
+- `lib/utils/textSize.ts` - The window's text size, kept in this computer's web storage
 
 ### Key Architecture Patterns
 

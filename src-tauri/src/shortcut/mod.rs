@@ -1210,12 +1210,25 @@ pub fn change_spoken_send_setting(app: AppHandle, enabled: bool) -> Result<(), S
     Ok(())
 }
 
+const MAX_SILENCE_STOP_SECONDS: u32 = 120;
+
 /// Turns pasting into the window the dictation started in on or off.
 #[tauri::command]
 #[specta::specta]
 pub fn change_paste_to_start_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
     let mut settings = settings::get_settings(&app);
     settings.paste_to_start_enabled = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+/// Ends a recording that goes on without its key held after `seconds` without
+/// speech; 0 leaves it running.
+#[tauri::command]
+#[specta::specta]
+pub fn change_silence_stop_setting(app: AppHandle, seconds: u32) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.silence_stop_seconds = seconds.min(MAX_SILENCE_STOP_SECONDS);
     settings::write_settings(&app, settings);
     Ok(())
 }

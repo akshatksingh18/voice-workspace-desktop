@@ -41,7 +41,7 @@ export const AppNamesField: React.FC<AppNamesFieldProps> = ({
   };
 
   return (
-    <div className="px-4 py-3 text-sm">
+    <div data-setting={label} className="px-4 py-3 text-sm">
       <label className="flex flex-wrap items-center gap-2">
         <span>{label}</span>
         <Input

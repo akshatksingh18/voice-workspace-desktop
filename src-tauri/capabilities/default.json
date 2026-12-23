@@ -5,6 +5,7 @@
   "windows": ["main", "recording_overlay"],
   "permissions": [
     "core:default",
+    "core:webview:allow-set-webview-zoom",
     "opener:default",
     "store:default",
     "process:default",

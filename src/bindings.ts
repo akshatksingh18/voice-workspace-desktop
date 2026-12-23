@@ -252,6 +252,18 @@ async changeSpokenSendSetting(enabled: boolean) : Promise<Result<null, string>> 
 }
 },
 /**
+ * Ends a recording that goes on without its key held after `seconds` without
+ * speech; 0 leaves it running.
+ */
+async changeSilenceStopSetting(seconds: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_silence_stop_setting", { seconds }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Turns pasting into the window the dictation started in on or off.
  */
 async changePasteToStartSetting(enabled: boolean) : Promise<Result<null, string>> {
@@ -2012,7 +2024,12 @@ spoken_send_enabled?: boolean;
  * Opt-in: paste into the window the dictation started in, not the one in
  * front when it ends (Windows only).
  */
-paste_to_start_enabled?: boolean; post_process_enabled?: boolean; post_process_provider_id?: string; post_process_providers?: PostProcessProvider[]; post_process_api_keys?: SecretMap; post_process_models?: Partial<{ [key in string]: string }>; post_process_prompts?: LLMPrompt[]; post_process_selected_prompt_id?: string | null; mute_while_recording?: boolean; /**
+paste_to_start_enabled?: boolean; 
+/**
+ * Opt-in: a recording that goes on without its key held ends after this
+ * many seconds without speech; 0 leaves it running.
+ */
+silence_stop_seconds?: number; post_process_enabled?: boolean; post_process_provider_id?: string; post_process_providers?: PostProcessProvider[]; post_process_api_keys?: SecretMap; post_process_models?: Partial<{ [key in string]: string }>; post_process_prompts?: LLMPrompt[]; post_process_selected_prompt_id?: string | null; mute_while_recording?: boolean; /**
  * With `mute_while_recording`, other sound is turned down instead of
  * muted (`lower_audio.rs`).
  */
@@ -2592,6 +2609,12 @@ export type DictionaryImport = { words: number; rules: number; snippets: number;
  */
 export type StyleKind = "personal" | "work" | "email" | "other"
 export type UsageStats = { dictations: number; words: number; 
+/**
+ * Words in the seven days before these, up to the same time of day.
+ * `None` when History does not reach back past them, so a deleted
+ * dictation never passes for a quiet week.
+ */
+previous_words: number | null; 
 /**
  * Words on each of the last seven local days, oldest first, today last.
  */

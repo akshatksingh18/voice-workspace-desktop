@@ -69,7 +69,7 @@ other apps, and Iteration 104 is the everyday-reliability batch; both released i
 (`4d7c78a3`) and installed there. Iteration 107 was released in v0.17.0 (`ed42e659`) and
 Iteration 108 in v0.18.0 (`0a58543d`), both installed there. Iterations 109
 and 110 were released in v0.20.0 (`2866f2cc`) and installed there; v0.19.0 was built but never
-published. Iterations 111 and 112 are for v0.21.0.
+published. Iterations 111 and 112 were released in v0.21.0 (`c79e01d3`) and installed there.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
 **Candidates for the next batch** (market-research.md, December looks): correcting a dictation on
@@ -497,14 +497,21 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
      when Explorer builds the taskbar (Handy #2673; `tao` in `Cargo.toml`). In a bench copy a
      made-up four-person call of 2:16 became a meeting in 44 s with its four speakers; Pause and Stop
      had waited for speech already read, and now act after the sentence in progress. 161 clips
-     came out unchanged (two changed under load and matched when run alone). For v0.21.0; not
+     came out unchanged (two changed under load and matched when run alone). In v0.21.0; not
      live-tested.
 112. **Iteration 112** (Akshat's request: an interface unlike Handy's and Wispr Flow's): the whole
      look and layout redone (features.md, _Look and layout_): tabs across the top, Dictation as the
      first page, Snippets and Insights on pages of their own, a new dictation bar, first start and
      icons. CI green on the batch branch (618 Rust tests, 68 page tests, the Windows ARM64
      build). In a bench copy all eleven pages opened without an error or sideways scrolling, and Pause
-     and Stop on an opened recording now act promptly. For v0.21.0; not live-tested.
+     and Stop on an opened recording now act promptly. 161 clips came out unchanged (one changed
+     under load and matched when run alone). In v0.21.0; not live-tested.
+113. **Iteration 113** (features.md, _Finding your way_): a settings search, keys for the tabs, text
+     size, words compared with the week before, meeting files named by date, and an optional stop
+     after silence. Chosen from the eighth market look. CI green on the batch branch (619 Rust
+     tests, 73 page tests, the Windows ARM64 build). In a bench copy the search, the keys, the text
+     size (kept after a reload) and the silence setting worked, with no page error. After v0.21.0; not
+     live-tested.
 
 ## Backlog
 

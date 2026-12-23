@@ -524,10 +524,8 @@ impl NotesStore {
         for id in &ids {
             let transcript = self.meeting_transcript(*id)?;
             let meeting = &transcript.meeting;
-            let day = local_time(meeting.started_at, "%Y-%m-%d");
-            let name = export_file_name(&format!("{day} {}", meeting.title));
             write_atomically(
-                &folder.join(unique_file_name(&name, &mut used)),
+                &folder.join(unique_file_name(&meeting_file_name(meeting), &mut used)),
                 &self.meeting_markdown(&transcript)?,
             )?;
         }
@@ -810,6 +808,13 @@ fn local_time(ms: i64, format: &str) -> String {
         Some(time) => time.format(format).to_string(),
         None => String::new(),
     }
+}
+
+/// The file name of an exported meeting: its day, then its title, so a folder
+/// of them sorts by date.
+pub fn meeting_file_name(meeting: &Meeting) -> String {
+    let day = local_time(meeting.started_at, "%Y-%m-%d");
+    export_file_name(&format!("{day} {}", meeting.title))
 }
 
 /// "Meeting, Dec 16, 2026 14:05" in local time.

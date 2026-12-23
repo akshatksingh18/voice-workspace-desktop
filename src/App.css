@@ -285,6 +285,18 @@
 
 /* A page of the log: white paper under a heavy rule, no box around it. */
 @layer components {
+  /* The row a search over the settings opened. */
+  .found-setting {
+    animation: found-setting 2.4s ease-out;
+    outline: none;
+  }
+  @keyframes found-setting {
+    0%,
+    55% {
+      background-color: var(--color-moss-wash);
+      box-shadow: inset 3px 0 0 0 var(--color-logo-primary);
+    }
+  }
   .sheet {
     background-color: var(--color-background);
     border-top: 2px solid var(--color-text);

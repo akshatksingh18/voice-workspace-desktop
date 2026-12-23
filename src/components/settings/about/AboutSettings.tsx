@@ -7,6 +7,7 @@ import { SettingContainer } from "../../ui/SettingContainer";
 import { Button } from "../../ui/Button";
 import { commands, type UpdateCheck } from "@/bindings";
 import { AppDataDirectory } from "../AppDataDirectory";
+import { TextSize } from "../TextSize";
 import { ThemeSelector } from "../ThemeSelector";
 import { LogDirectory } from "../debug";
 
@@ -53,6 +54,7 @@ export const AboutSettings: React.FC = () => {
     <div className="max-w-3xl w-full mx-auto space-y-8">
       <SettingsGroup title={t("settings.about.title")}>
         <ThemeSelector descriptionMode="tooltip" grouped={true} />
+        <TextSize grouped={true} />
         <SettingContainer
           title={t("settings.about.version.title")}
           description={t("settings.about.version.description")}

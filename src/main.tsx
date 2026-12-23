@@ -8,6 +8,7 @@ import {
   getStoredTheme,
   syncThemeFromSettings,
 } from "./lib/utils/theme";
+import { applyStoredTextSize } from "./lib/utils/textSize";
 
 installCompatShims();
 
@@ -18,6 +19,7 @@ document.documentElement.dataset.platform = platform();
 // the wrong palette, then reconcile with the persisted setting once it loads.
 applyTheme(getStoredTheme());
 syncThemeFromSettings();
+applyStoredTextSize();
 
 // Initialize i18n
 import "./i18n";

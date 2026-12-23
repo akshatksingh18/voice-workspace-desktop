@@ -5,6 +5,8 @@
  * Replacement from it, and the Hindi option's visibility. Made-up data only.
  */
 import { test, expect, type Page } from "@playwright/test";
+import en from "../src/i18n/locales/en/translation.json" with { type: "json" };
+import { SETTING_ROWS } from "../src/lib/settingsSearch";
 
 // Runs in the page before the app.
 const installBackend = (options: { spoken: string[] }) => {
@@ -83,6 +85,7 @@ const installBackend = (options: { spoken: string[] }) => {
       cancel: binding("cancel", "escape"),
       paste_last: binding("paste_last", "alt+shift+z"),
       quick_note: binding("quick_note", "alt+shift+n"),
+      mark_moment: binding("mark_moment", "alt+shift+m"),
       voice_edit: binding("voice_edit", "alt+shift+e"),
       add_word: binding("add_word", "alt+shift+w"),
       add_snippet: binding("add_snippet", "alt+shift+s"),
@@ -99,6 +102,7 @@ const installBackend = (options: { spoken: string[] }) => {
     usage: {
       dictations: 3,
       words: 120,
+      previous_words: 1360,
       daily_words: [0, 20, 0, 40, 0, 0, 60],
       words_per_minute: 120,
       top_apps: [
@@ -257,6 +261,14 @@ const installBackend = (options: { spoken: string[] }) => {
       settings.lower_while_recording = enabled;
       return null;
     },
+    change_silence_stop_setting: ({ seconds }) => {
+      settings.silence_stop_seconds = seconds;
+      return null;
+    },
+    "plugin:webview|set_webview_zoom": ({ value }) => {
+      backend.zoom = value;
+      return null;
+    },
     change_paste_to_start_setting: ({ enabled }) => {
       settings.paste_to_start_enabled = enabled;
       return null;
@@ -336,7 +348,12 @@ const installBackend = (options: { spoken: string[] }) => {
       settings.shortcut_excluded_apps = apps;
       return apps;
     },
+    check_custom_sounds: () => ({ start: false, stop: false }),
     get_audio_file_path: () => "clip.wav",
+    get_available_accelerators: () => ({
+      transcribe: ["auto", "cpu"],
+      gpu_devices: [],
+    }),
     update_app_style_apps: ({ apps }) => {
       settings.app_style_apps = apps;
       return apps;
@@ -420,7 +437,7 @@ const openApp = async (page: Page, spoken = ["en"]) => {
 };
 
 // These open inside Settings; every other page has its own tab.
-const SETTINGS_PAGES = ["General", "Models", "Advanced", "About"];
+const SETTINGS_PAGES = ["General", "Models", "Advanced", "Debug", "About"];
 const goTo = async (page: Page, name: string) => {
   if (SETTINGS_PAGES.includes(name)) {
     await page.getByText("Settings", { exact: true }).first().click();
@@ -540,6 +557,9 @@ test.describe("Everyday screens", () => {
     await expect(week.getByRole("listitem").last()).toHaveAccessibleName(
       /: 60 words$/,
     );
+    await expect(
+      page.getByText("1,240 words fewer than in the 7 days before."),
+    ).toBeVisible();
     // The programs dictated into most, from History's program names.
     await expect(
       page
@@ -547,6 +567,137 @@ test.describe("Everyday screens", () => {
         .getByRole("listitem"),
     ).toHaveText(["Slack70 words", "WINWORD1 word"]);
     await shot(page, "insights");
+  });
+
+  test("every setting the search knows is on its page", async ({ page }) => {
+    test.slow();
+    await openApp(page);
+    // Everything that can be switched on is, from the next start.
+    await page.addInitScript(() =>
+      Object.assign((window as any).backend.settings, {
+        experimental_enabled: true,
+        debug_mode: true,
+      }),
+    );
+    await page.reload();
+    const text = (key: string) =>
+      key.split(".").reduce((at: any, part) => at[part], en) as string;
+    const missing: string[] = [];
+    const pages = [...new Set(SETTING_ROWS.map((row) => row.section))];
+    for (const section of pages) {
+      await goTo(page, text(`sections.${section}`));
+      for (const row of SETTING_ROWS.filter((r) => r.section === section)) {
+        const title = text(row.title);
+        expect(
+          row.description && text(row.description),
+          row.title,
+        ).toBeTruthy();
+        // A backup needs a microphone chosen first.
+        if (row.title.includes("backupMicrophones")) continue;
+        const shown = page.locator(`[data-setting="${title}"]`).first();
+        await shown
+          .waitFor({ state: "attached", timeout: 2000 })
+          .catch(() => missing.push(`${section}: ${title}`));
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  test("a setting is found by its name or by another word for it", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await expect(page.getByRole("navigation", { name: "Pages" })).toBeVisible();
+    await page.keyboard.press("Control+,");
+    await page.keyboard.press("Control+f");
+    const search = page.getByRole("searchbox", { name: "Find a setting" });
+    await expect(search).toBeFocused();
+    await search.fill("dark mode");
+    const found = page
+      .getByRole("list", { name: "Settings found" })
+      .getByRole("button");
+    await expect(found).toHaveText(["Application ThemeAbout"]);
+    await found.click();
+    const theme = page.locator('[data-setting="Application Theme"]');
+    await expect(theme).toBeFocused();
+    await expect(theme).toHaveClass(/found-setting/);
+
+    // Enter opens the best match, and it is scrolled into view.
+    await search.fill("history");
+    await expect(found.first()).toHaveText("History LimitAdvanced");
+    await search.press("Enter");
+    await expect(
+      page.locator('[data-setting="History Limit"]'),
+    ).toBeInViewport();
+    await shot(page, "settings search");
+
+    // Settings that are switched off stay out of it.
+    await search.fill("voice edit model");
+    await expect(page.getByText("No setting by that name.")).toBeVisible();
+    await search.press("Escape");
+    await expect(
+      page.getByRole("button", { name: "Advanced", exact: true }),
+    ).toBeVisible();
+  });
+
+  test("Ctrl with a number opens a tab, with plus and minus resizes", async ({
+    page,
+  }) => {
+    await openApp(page);
+    const tab = (name: string) =>
+      page
+        .getByRole("navigation", { name: "Pages" })
+        .getByRole("button", { name, exact: true });
+    await expect(tab("Insights")).toBeVisible();
+    await page.keyboard.press("Control+7");
+    await expect(tab("Insights")).toHaveAttribute("aria-current", "page");
+    await page.keyboard.press("Control+4");
+    await expect(tab("Dictionary")).toHaveAttribute("aria-current", "page");
+
+    const zoom = () => page.evaluate(() => (window as any).backend.zoom);
+    await page.keyboard.press("Control+=");
+    await page.keyboard.press("Control+=");
+    await expect.poll(zoom).toBe(1.25);
+    await goTo(page, "About");
+    const size = page.locator('[data-setting="Text Size"]');
+    await expect(size.getByRole("button", { name: "125%" })).toBeVisible();
+    await page.keyboard.press("Control+-");
+    await expect.poll(zoom).toBe(1.1);
+    // It is still there the next time the window opens.
+    await page.reload();
+    await expect.poll(zoom).toBe(1.1);
+    await page.keyboard.press("Control+0");
+    await expect.poll(zoom).toBe(1);
+  });
+
+  test("the largest text leaves every tab within reach", async ({ page }) => {
+    await openApp(page);
+    // The smallest window at 140%.
+    await page.setViewportSize({ width: 543, height: 430 });
+    await page.getByText("Settings", { exact: true }).first().click();
+    const search = page.getByRole("searchbox", { name: "Find a setting" });
+    await expect(search).toBeInViewport();
+    await shot(page, "largest text");
+    const wider = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    );
+    expect(wider).toBe(0);
+  });
+
+  test("a recording left running can end after a silence", async ({ page }) => {
+    await openApp(page);
+    await goTo(page, "General");
+    const row = page.locator('[data-setting="Stop After Silence"]');
+    await row.getByRole("button", { name: "Never" }).click();
+    await row.getByRole("button", { name: "5 seconds" }).click();
+    await expect(row.getByRole("button", { name: "5 seconds" })).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => (window as any).backend.settings.silence_stop_seconds,
+      ),
+    ).toBe(5);
   });
 
   test("microphone test reports what it heard", async ({ page }) => {
