@@ -10,6 +10,7 @@
 //!
 //! `learn_fixes.rs` reads the same way, under the same limits, with its own
 //! switch: it looks at the box again after the paste (`HeldBox`).
+//! `box_names.rs` reads the box when recording starts, with its own switch.
 
 #[cfg(target_os = "windows")]
 mod reader;
@@ -140,6 +141,27 @@ pub fn warm_up(settings: &AppSettings) {
         let settings = settings.clone();
         std::thread::spawn(move || drop(read(&settings)));
     }
+}
+
+/// All the text of the box in front, or its first part when it is long, for
+/// `box_names.rs`; the caller checks its own setting.
+#[cfg(target_os = "windows")]
+pub fn box_text(settings: &AppSettings) -> Option<String> {
+    if !may_read_front(settings) {
+        return None;
+    }
+    let held = HeldBox::focused()?;
+    held.start_text().or_else(|| {
+        // A browser's first answer can come before its tree is built.
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        held.start_text()
+    })
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn box_text(settings: &AppSettings) -> Option<String> {
+    let _ = may_read_front(settings);
+    None
 }
 
 /// The cursor's line up to the cursor, for Local Cleanup.

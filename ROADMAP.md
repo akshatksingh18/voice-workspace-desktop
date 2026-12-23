@@ -64,8 +64,19 @@ release provenance), released in v0.13.2 and installed on the ARM64 laptop. Iter
 that release and fixed the two problems it found, released in v0.13.3 and installed there.
 Iteration 102, the first catch-up item, fits a paste to the text at the cursor,
 released in v0.14.0 and installed there. Iteration 103, the second, suggests names corrected in
-other apps, and Iteration 104 is the everyday-reliability batch; both released in v0.15.0.
+other apps, and Iteration 104 is the everyday-reliability batch; both released in v0.15.0
+(`720e52fd`) and installed there. Iterations 105 and 106 are built and wait for v0.16.0.
 Waiting on Akshat: his first live meeting test and voice edit test.
+
+**Next batch (Iteration 107), picked from the December 23 research:**
+
+1. Meetings go on after a lost microphone or output device (unplugging the one in use ends that
+   source today; a changed default is followed already).
+2. A dictation during a meeting stays out of its "You" blocks.
+3. Saved Edits: own named instructions for Voice Edit, said by name ("polish this").
+4. Voice Edit with nothing selected writes new text at the cursor, after a lab check on Granite.
+5. Notes and meeting search by any of the words, best match first.
+6. A hint while an administrator window is in front, where shortcuts do not arrive.
 
 ## Completed iterations
 
@@ -453,6 +464,11 @@ Waiting on Akshat: his first live meeting test and voice edit test.
      crash, other sound can be turned down instead of muted, a Word for Word shortcut, and
      recordings without words are not kept (features.md). CI green on the batch branch (571 Rust
      tests, the page tests). Not released.
+106. **Iteration 106** (catch-up item 7 and market requests): names from the text box as Custom Words
+     for one dictation, Fix Highlighted Text, Save Highlighted Text as a snippet, recent dictations
+     in the tray, meeting export (Markdown, `.srt`), and a question before a very long file
+     (features.md). CI green (587 Rust tests, 46 page tests, the Windows ARM64 build); in a bench copy the
+     switch, the shortcut rows and the file length worked. Not live-tested.
 
 ## Backlog
 
@@ -506,7 +522,7 @@ gaps matter in real use.
    a live test in real apps.
 3. **Voice Edit without a selection, and saved rewrites.** Write new text at the cursor from an
    instruction, and give own prompts ("make this a clear AI prompt", "turn into a list") a shortcut
-   each. Always previewed, since Granite sometimes changes meaning. The new screen needs a mockup.
+   each (one fixed rewrite, Fix Highlighted Text, is in Iteration 106). Always previewed, since Granite sometimes changes meaning. The new screen needs a mockup.
 4. **Everyday reliability.** In v0.15.0 (Iteration 104; features.md). Left: a live test, and a hint while an administrator window is in front
    (shortcuts do not reach the app there).
 5. **Lab test of OpenWhispr's local models** (Text Edit 0.8B and 2B against Spokenly Cleanup 1,
@@ -515,10 +531,9 @@ gaps matter in real use.
 6. **Meetings.** Offer to start when a call begins (never automatic), and re-transcribe the
    whole call afterwards for a better transcript; meeting audio is not kept today, so that needs a
    retention choice. Only after a real call has been tested (G2/G3).
-7. **Smaller:** on-screen names as one-dictation Custom Words (after item 1); website rules by
-   URL rather than tab title; file tagging in Cursor and VS Code chats; highlighted text into a
-   snippet; a question before transcribing a very long file. (The cleanup model already stays
-   loaded, so warming it while speaking would gain nothing.)
+7. **Smaller:** website rules by URL rather than tab title; file tagging in Cursor and VS Code
+   chats. (The cleanup model already stays loaded, so warming it while speaking would gain
+   nothing.)
 
 Left out on purpose: cloud sync, calendar and app connectors, leaderboards and pets, 100+
 languages, and meeting summaries or questions (N2, unless Akshat reopens them).

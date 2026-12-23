@@ -65,7 +65,14 @@ struct MenuInputs {
     /// `(id, name)` of downloaded models, sorted by name.
     downloaded_models: Vec<(String, String)>,
     locale: String,
+    /// `(id, label)` of the last dictations, newest first; empty while busy,
+    /// when the menu has no place for them.
+    recent: Vec<(i64, String)>,
 }
+
+/// How many dictations the menu offers to copy, and how much of each it shows.
+const RECENT_DICTATIONS: usize = 5;
+const RECENT_LABEL_CHARS: usize = 48;
 
 /// Complete description of what the tray should look like.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -320,6 +327,11 @@ fn sync_tray_with(app: &AppHandle, update: impl FnOnce(&mut TrayInner)) {
 
 fn compute_desired(app: &AppHandle, icon_state: TrayIconState) -> TrayDesired {
     let settings = settings::get_settings(app);
+    let recent = if icon_state.is_busy() {
+        Vec::new()
+    } else {
+        recent_dictations(app)
+    };
     let theme = get_current_theme(app);
     let warning = crate::secure_input::tray_warning_active(app);
     let tm = app.state::<Arc<TranscriptionManager>>();
@@ -345,6 +357,7 @@ fn compute_desired(app: &AppHandle, icon_state: TrayIconState) -> TrayDesired {
             selected_model: settings.selected_model,
             downloaded_models,
             locale: settings.app_language,
+            recent,
         },
     }
 }
@@ -548,6 +561,22 @@ fn build_menu(app: &AppHandle, inputs: &MenuInputs) -> tauri::Result<(Menu<tauri
             model_submenu.append(&item)?;
         }
 
+        let recent_submenu = Submenu::with_id(
+            app,
+            "recent_dictations",
+            &strings.recent_dictations,
+            !inputs.recent.is_empty(),
+        )?;
+        for (id, label) in &inputs.recent {
+            recent_submenu.append(&MenuItem::with_id(
+                app,
+                format!("{COPY_DICTATION}{id}"),
+                label,
+                true,
+                None::<&str>,
+            )?)?;
+        }
+
         let unload_model_i = MenuItem::with_id(
             app,
             "unload_model",
@@ -562,6 +591,7 @@ fn build_menu(app: &AppHandle, inputs: &MenuInputs) -> tauri::Result<(Menu<tauri
                 &version_i,
                 &separator()?,
                 &copy_last_transcript_i,
+                &recent_submenu,
                 &separator()?,
                 &model_submenu,
                 &unload_model_i,
@@ -583,6 +613,59 @@ fn build_menu(app: &AppHandle, inputs: &MenuInputs) -> tauri::Result<(Menu<tauri
     }
 
     Ok((menu, tooltip))
+}
+
+/// The menu id of a recent dictation starts with this and ends with its id.
+pub const COPY_DICTATION: &str = "copy_dictation:";
+
+fn recent_dictations(app: &AppHandle) -> Vec<(i64, String)> {
+    let Some(history) = app.try_state::<Arc<HistoryManager>>() else {
+        return Vec::new();
+    };
+    match history.get_recent_dictations(RECENT_DICTATIONS) {
+        Ok(entries) => entries
+            .iter()
+            .map(|entry| (entry.id, menu_label(last_transcript_text(entry))))
+            .filter(|(_, label)| !label.is_empty())
+            .collect(),
+        Err(err) => {
+            error!("Failed to fetch recent dictations: {err}");
+            Vec::new()
+        }
+    }
+}
+
+/// The start of a dictation on one line. A menu reads "&" as an underline, so
+/// it is doubled.
+fn menu_label(text: &str) -> String {
+    let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let mut label: String = line.chars().take(RECENT_LABEL_CHARS).collect();
+    if label.len() < line.len() {
+        label = format!("{}…", label.trim_end());
+    }
+    label.replace('&', "&&")
+}
+
+/// Copies the dictation a [`COPY_DICTATION`] menu item stands for.
+pub fn copy_dictation(app: &AppHandle, id: i64) {
+    let history = Arc::clone(&app.state::<Arc<HistoryManager>>());
+    let text = match history.get_recent_dictations(RECENT_DICTATIONS) {
+        Ok(entries) => entries
+            .iter()
+            .find(|entry| entry.id == id)
+            .map(|entry| last_transcript_text(entry).to_string()),
+        Err(err) => {
+            error!("Failed to fetch a recent dictation: {err}");
+            None
+        }
+    };
+    let Some(text) = text else {
+        warn!("The dictation picked in the tray menu is gone.");
+        return;
+    };
+    if let Err(err) = app.clipboard().write_text(text) {
+        error!("Failed to copy a recent dictation: {err}");
+    }
 }
 
 fn last_transcript_text(entry: &HistoryEntry) -> &str {
@@ -667,7 +750,10 @@ pub fn copy_last_transcript(app: &AppHandle) {
 
 #[cfg(test)]
 mod tests {
-    use super::{last_transcript_text, load_tray_icon, MenuInputs, TrayDesired, TrayIconState};
+    use super::{
+        last_transcript_text, load_tray_icon, menu_label, MenuInputs, TrayDesired, TrayIconState,
+        RECENT_LABEL_CHARS,
+    };
     use crate::managers::history::HistoryEntry;
 
     fn build_entry(transcription: &str, post_processed: Option<&str>) -> HistoryEntry {
@@ -696,7 +782,23 @@ mod tests {
             selected_model: "small".to_string(),
             downloaded_models: vec![("small".to_string(), "Small".to_string())],
             locale: "en".to_string(),
+            recent: vec![(1, "Send the report".to_string())],
         }
+    }
+
+    #[test]
+    fn a_recent_dictation_is_one_short_line() {
+        assert_eq!(menu_label("Q&A\n at  noon"), "Q&&A at noon");
+        let label = menu_label(&"word ".repeat(40));
+        assert!(label.ends_with("word…") || label.ends_with("wo…") || label.ends_with("wor…"));
+        assert!(label.chars().count() <= RECENT_LABEL_CHARS + 1);
+    }
+
+    #[test]
+    fn a_new_or_deleted_dictation_rebuilds_the_menu() {
+        let mut later = inputs(false);
+        later.recent.clear();
+        assert_ne!(inputs(false), later);
     }
 
     #[test]

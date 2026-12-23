@@ -90,6 +90,7 @@ export const AdvancedSettings: React.FC = () => {
           <LocalCleanup descriptionMode="tooltip" grouped={true} />
           <VoiceEditModel descriptionMode="tooltip" grouped={true} />
           <ShortcutInput shortcutId="voice_edit" grouped={true} />
+          <ShortcutInput shortcutId="fix_text" grouped={true} />
           <KeyboardImplementationSelector
             descriptionMode="tooltip"
             grouped={true}

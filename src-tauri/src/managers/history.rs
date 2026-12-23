@@ -485,6 +485,7 @@ impl HistoryManager {
         {
             error!("Failed to emit history-updated event: {}", e);
         }
+        crate::tray::update_tray_menu(&self.app_handle);
 
         Ok(entry)
     }
@@ -536,6 +537,7 @@ impl HistoryManager {
         {
             error!("Failed to emit history-updated event: {}", e);
         }
+        crate::tray::update_tray_menu(&self.app_handle);
 
         Ok(entry)
     }
@@ -586,6 +588,8 @@ impl HistoryManager {
                 }
             }
         }
+
+        crate::tray::update_tray_menu(&self.app_handle);
 
         Ok(deleted_count)
     }
@@ -698,6 +702,7 @@ impl HistoryManager {
         {
             error!("Failed to emit history-updated event: {}", e);
         }
+        crate::tray::update_tray_menu(&self.app_handle);
         Ok(entry)
     }
 
@@ -953,6 +958,15 @@ impl HistoryManager {
     }
 
     fn get_latest_completed_entry_with_conn(conn: &Connection) -> Result<Option<HistoryEntry>> {
+        Ok(Self::recent_dictations_with_conn(conn, 1)?.pop())
+    }
+
+    /// The last `limit` dictations with text, newest first; files are left out.
+    pub fn get_recent_dictations(&self, limit: usize) -> Result<Vec<HistoryEntry>> {
+        Self::recent_dictations_with_conn(&self.get_connection()?, limit)
+    }
+
+    fn recent_dictations_with_conn(conn: &Connection, limit: usize) -> Result<Vec<HistoryEntry>> {
         let mut stmt = conn.prepare(
             "SELECT
                 id,
@@ -969,12 +983,14 @@ impl HistoryManager {
                 app_name
              FROM transcription_history
              WHERE transcription_text != '' AND source_name IS NULL
-             ORDER BY timestamp DESC
-             LIMIT 1",
+             ORDER BY timestamp DESC, id DESC
+             LIMIT ?1",
         )?;
 
-        let entry = stmt.query_row([], Self::map_history_entry).optional()?;
-        Ok(entry)
+        let entries = stmt
+            .query_map([limit as i64], Self::map_history_entry)?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(entries)
     }
 
     pub async fn toggle_saved_status(&self, id: i64) -> Result<()> {
@@ -1060,6 +1076,7 @@ impl HistoryManager {
         if let Err(e) = (HistoryUpdatePayload::Deleted { id }).emit(&self.app_handle) {
             error!("Failed to emit history-updated event: {}", e);
         }
+        crate::tray::update_tray_menu(&self.app_handle);
 
         Ok(())
     }
@@ -1084,6 +1101,7 @@ impl HistoryManager {
                 error!("Failed to emit history-updated event: {}", e);
             }
         }
+        crate::tray::update_tray_menu(&self.app_handle);
         Ok(deleted)
     }
 
@@ -1605,6 +1623,20 @@ mod tests {
 
         assert_eq!(entry.timestamp, 100);
         assert_eq!(entry.transcription_text, "completed");
+    }
+
+    #[test]
+    fn recent_dictations_come_newest_first() {
+        let conn = setup_conn();
+        for (timestamp, text) in [(100, "one"), (300, "three"), (200, "two"), (400, "")] {
+            insert_entry(&conn, timestamp, text, None);
+        }
+        let texts: Vec<String> = HistoryManager::recent_dictations_with_conn(&conn, 2)
+            .expect("fetch recent dictations")
+            .into_iter()
+            .map(|entry| entry.transcription_text)
+            .collect();
+        assert_eq!(texts, ["three", "two"]);
     }
 
     #[test]

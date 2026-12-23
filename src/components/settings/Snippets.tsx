@@ -1,12 +1,13 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { listen } from "@tauri-apps/api/event";
 import { toast } from "sonner";
 import { useSettings } from "../../hooks/useSettings";
 import { Input } from "../ui/Input";
 import { Textarea } from "../ui/Textarea";
 import { Button } from "../ui/Button";
 import { SettingContainer } from "../ui/SettingContainer";
-import type { Snippet } from "@/bindings";
+import { commands, type Snippet } from "@/bindings";
 
 interface SnippetsProps {
   descriptionMode?: "inline" | "tooltip";
@@ -64,6 +65,24 @@ export const Snippets: React.FC<SnippetsProps> = React.memo(
       setEditing(null);
     };
 
+    // Text highlighted in another app (App.tsx opens this page for it).
+    const cueField = useRef<HTMLInputElement>(null);
+    useEffect(() => {
+      const openDraft = async () => {
+        const draft = await commands.takeSnippetDraft();
+        if (!draft) return;
+        reset();
+        setText(draft);
+        cueField.current?.scrollIntoView({ block: "center" });
+        cueField.current?.focus();
+      };
+      openDraft();
+      const unlisten = listen("snippet-draft", openDraft);
+      return () => {
+        unlisten.then((fn) => fn());
+      };
+    }, []);
+
     const handleSave = () => {
       if (!canSave) return;
       const clash = snippets.findIndex(
@@ -116,6 +135,7 @@ export const Snippets: React.FC<SnippetsProps> = React.memo(
         >
           <div className="flex flex-col gap-2">
             <Input
+              ref={cueField}
               type="text"
               className="max-w-60"
               value={cue}

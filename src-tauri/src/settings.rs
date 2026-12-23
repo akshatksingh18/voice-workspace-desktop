@@ -577,14 +577,18 @@ pub struct AppSettings {
     /// this computer, never saved).
     #[serde(default = "default_fit_cursor_text")]
     pub fit_cursor_text_enabled: bool,
-    /// Apps whose text is never read, for that or for `learn_fixes_enabled`,
-    /// by executable name.
+    /// Apps whose text is never read, for that, for `learn_fixes_enabled` or
+    /// for `box_names_enabled`, by executable name.
     #[serde(default)]
     pub cursor_text_excluded_apps: Vec<String>,
     /// Opt-in: look at the pasted text again for a while and suggest names
     /// the user corrected in it (Windows only).
     #[serde(default)]
     pub learn_fixes_enabled: bool,
+    /// Opt-in: names already in the text box count as Custom Words for the
+    /// dictation into it (Windows only; read on this computer, never saved).
+    #[serde(default)]
+    pub box_names_enabled: bool,
     #[serde(default)]
     pub suggested_words: Vec<SuggestedWord>,
     /// Suggestions the user turned down; never made again.
@@ -1192,6 +1196,27 @@ pub fn get_default_settings() -> AppSettings {
         },
     );
     bindings.insert(
+        crate::add_snippet::BINDING.to_string(),
+        ShortcutBinding {
+            id: crate::add_snippet::BINDING.to_string(),
+            name: "Save as Snippet".to_string(),
+            description: "Puts the text highlighted in any app into a new snippet.".to_string(),
+            default_binding: "alt+shift+s".to_string(),
+            current_binding: "alt+shift+s".to_string(),
+        },
+    );
+    bindings.insert(
+        crate::actions::FIX_TEXT_BINDING.to_string(),
+        ShortcutBinding {
+            id: crate::actions::FIX_TEXT_BINDING.to_string(),
+            name: "Fix Highlighted Text".to_string(),
+            description: "Fixes spelling, grammar and punctuation in the selected text."
+                .to_string(),
+            default_binding: "alt+shift+g".to_string(),
+            current_binding: "alt+shift+g".to_string(),
+        },
+    );
+    bindings.insert(
         "cancel".to_string(),
         ShortcutBinding {
             id: "cancel".to_string(),
@@ -1239,6 +1264,7 @@ pub fn get_default_settings() -> AppSettings {
         fit_cursor_text_enabled: default_fit_cursor_text(),
         cursor_text_excluded_apps: Vec::new(),
         learn_fixes_enabled: false,
+        box_names_enabled: false,
         suggested_words: Vec::new(),
         dismissed_words: Vec::new(),
         model_unload_timeout: ModelUnloadTimeout::default(),

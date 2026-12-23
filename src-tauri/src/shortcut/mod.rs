@@ -946,6 +946,16 @@ pub fn change_learn_fixes_setting(app: AppHandle, enabled: bool) -> Result<(), S
     Ok(())
 }
 
+/// Turns using the names already in the text box on or off.
+#[tauri::command]
+#[specta::specta]
+pub fn change_box_names_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.box_names_enabled = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
 /// The answer to a suggested name: add it to Custom Words, or never offer it
 /// again.
 #[tauri::command]

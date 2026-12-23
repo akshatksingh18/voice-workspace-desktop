@@ -189,6 +189,16 @@ function App() {
     };
   }, []);
 
+  // Text highlighted in another app is waiting to become a snippet there.
+  useEffect(() => {
+    const unlisten = listen("snippet-draft", () =>
+      setCurrentSection("dictionary"),
+    );
+    return () => {
+      unlisten.then((fn) => fn());
+    };
+  }, []);
+
   // Listen for paste failures and show a toast.
   // The technical error detail is logged to voice-workspace.log on the Rust side
   // (see actions.rs `error!("Failed to paste transcription: ...")`),

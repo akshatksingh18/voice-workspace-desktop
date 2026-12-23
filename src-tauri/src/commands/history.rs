@@ -250,6 +250,20 @@ pub fn cancel_history_entry_transcription(jobs: State<'_, Arc<TranscriptionJobMa
     jobs.cancel(id);
 }
 
+/// How long the file's audio is, from its header; nothing when that does not say.
+#[tauri::command]
+#[specta::specta]
+pub async fn audio_file_seconds(path: String) -> Option<u32> {
+    // A malformed file may panic the reader; its length is then unknown.
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::audio_toolkit::audio_file_seconds(&PathBuf::from(path))
+    })
+    .await
+    .ok()
+    .flatten()
+    .and_then(|seconds| u32::try_from(seconds).ok())
+}
+
 /// Adds an audio or video file to History and queues its transcription.
 /// Fails without adding anything if the file has no audio Handy can read.
 #[tauri::command]

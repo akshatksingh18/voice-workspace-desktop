@@ -86,6 +86,8 @@ const installBackend = (options: { spoken: string[] }) => {
       quick_note: binding("quick_note", "alt+shift+n"),
       voice_edit: binding("voice_edit", "alt+shift+e"),
       add_word: binding("add_word", "alt+shift+w"),
+      add_snippet: binding("add_snippet", "alt+shift+s"),
+      fix_text: binding("fix_text", "alt+shift+g"),
       word_for_word: binding("word_for_word", "alt+shift+x"),
     },
   };
@@ -120,6 +122,10 @@ const installBackend = (options: { spoken: string[] }) => {
     download_bytes: 1_942_564_800,
   };
   backend.voiceEditDownloads = 0;
+  // Files the picker returns, with their lengths.
+  backend.fileSeconds = {};
+  backend.transcribed = [];
+  backend.questions = [];
   w.backend = backend;
   // The backend's History filter: Saved, then search over title, text and app.
   const shown = (e: any, search: string | null, savedOnly: boolean) =>
@@ -189,6 +195,30 @@ const installBackend = (options: { spoken: string[] }) => {
     change_learn_fixes_setting: ({ enabled }) => {
       settings.learn_fixes_enabled = enabled;
       return null;
+    },
+    change_box_names_setting: ({ enabled }) => {
+      settings.box_names_enabled = enabled;
+      return null;
+    },
+    take_snippet_draft: () => {
+      const draft = backend.snippetDraft ?? null;
+      backend.snippetDraft = null;
+      return draft;
+    },
+    audio_file_seconds: ({ path }) => backend.fileSeconds[path] ?? null,
+    transcribe_file: ({ path }) => {
+      backend.transcribed.push(path);
+      return entry(9, "");
+    },
+    "plugin:dialog|open": () => Object.keys(backend.fileSeconds),
+    // The dialog plugin asks through one of these, depending on its version.
+    "plugin:dialog|message": ({ message }) => {
+      backend.questions.push(message);
+      return "Skip";
+    },
+    "plugin:dialog|ask": ({ message }) => {
+      backend.questions.push(message);
+      return false;
     },
     answer_suggested_word: ({ word, add }) => {
       settings.suggested_words = settings.suggested_words.filter(
@@ -975,6 +1005,69 @@ test.describe("Everyday screens", () => {
     await expect.poll(stored).toEqual([["Postgres", "Redis"], ["Kubernetes"]]);
     await expect(waiting).toHaveCount(0);
     await expect(page.getByLabel(/words? to look at/)).toHaveCount(0);
+  });
+
+  test("names from the text box are used only when switched on", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await goTo(page, "Dictionary");
+    const toggle = page.getByRole("checkbox", {
+      name: "Spell names as in the box I'm typing in",
+    });
+    await expect(toggle).not.toBeChecked();
+    await toggle.dispatchEvent("click");
+    await expect(toggle).toBeChecked();
+    expect(
+      await page.evaluate(
+        () => (window as any).backend.settings.box_names_enabled,
+      ),
+    ).toBe(true);
+  });
+
+  test("text highlighted in another app opens as a new snippet", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await expect(page.getByLabel("Snippet cue")).toHaveCount(0);
+    const highlight = (text: string) =>
+      page.evaluate((text) => {
+        const { backend } = window as any;
+        backend.snippetDraft = text;
+        backend.emit("snippet-draft", null);
+      }, text);
+    // From another page, then with the Dictionary already open.
+    await highlight("Best,\nDana");
+    await expect(page.getByLabel("Snippet text")).toHaveValue("Best,\nDana");
+    await expect(page.getByLabel("Snippet cue")).toBeFocused();
+    await shot(page, "dictionary-snippet-draft");
+    await highlight("12 Main Street");
+    await expect(page.getByLabel("Snippet text")).toHaveValue("12 Main Street");
+    await expect(page.getByLabel("Snippet cue")).toHaveValue("");
+  });
+
+  test("a very long file is transcribed only after a yes", async ({ page }) => {
+    await openApp(page);
+    await page.evaluate(() => {
+      (window as any).backend.fileSeconds = {
+        "C:\\talks\\short.mp3": 600,
+        "C:\\talks\\unknown.mp3": undefined,
+        "C:\\talks\\conference.mp3": 3 * 3600 + 25 * 60,
+      };
+    });
+    await goTo(page, "History");
+    await page.getByRole("button", { name: "Transcribe File" }).click();
+    const asked = () =>
+      page.evaluate(() => {
+        const { questions, transcribed } = (window as any).backend;
+        return [questions, transcribed];
+      });
+    await expect
+      .poll(asked)
+      .toEqual([
+        [expect.stringContaining("conference.mp3 is 3 h 25 min long.")],
+        ["C:\\talks\\short.mp3", "C:\\talks\\unknown.mp3"],
+      ]);
   });
 
   test("dictionary import reports what it added", async ({ page }) => {

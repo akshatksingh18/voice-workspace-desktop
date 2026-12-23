@@ -1,9 +1,11 @@
 use crate::managers::meetings::{Meeting, MeetingPage, MeetingTranscript};
 use crate::managers::notes::NotesStore;
 use crate::meeting::blocks::transcript_text;
+use crate::meeting::export;
 use crate::meeting::runtime::{MeetingManager, MeetingStatus};
 use std::sync::Arc;
 use tauri::{AppHandle, Manager, State};
+use tauri_plugin_dialog::DialogExt;
 
 type Notes<'a> = State<'a, Arc<NotesStore>>;
 type Meetings<'a> = State<'a, MeetingManager>;
@@ -82,6 +84,60 @@ pub async fn get_meeting(notes: Notes<'_>, id: i64) -> Result<MeetingTranscript,
 pub async fn get_meeting_text(notes: Notes<'_>, id: i64) -> Result<String, String> {
     let transcript = notes.meeting_transcript(id).map_err(message)?;
     Ok(transcript_text(&transcript.blocks, &transcript.names))
+}
+
+/// Asks where to save the meeting and writes it there: Markdown, or SubRip
+/// subtitles. Returns whether it was saved; the interface never chooses the
+/// path itself.
+#[tauri::command]
+#[specta::specta]
+pub async fn export_meeting(
+    app: AppHandle,
+    notes: Notes<'_>,
+    id: i64,
+    subtitles: bool,
+) -> Result<bool, String> {
+    let MeetingTranscript {
+        meeting,
+        blocks,
+        names,
+    } = notes.meeting_transcript(id).map_err(message)?;
+    let name = crate::managers::notes::export_file_name(&meeting.title);
+    let (filter, extension, name, contents) = if subtitles {
+        let stem = name.strip_suffix(".md").unwrap_or(&name);
+        (
+            "Subtitles",
+            "srt",
+            format!("{stem}.srt"),
+            export::srt(&blocks, &names),
+        )
+    } else {
+        let when = chrono::DateTime::from_timestamp_millis(meeting.started_at)
+            .map(|time| {
+                time.with_timezone(&chrono::Local)
+                    .format("%B %-d, %Y, %-I:%M %p")
+                    .to_string()
+            })
+            .unwrap_or_default();
+        (
+            "Markdown",
+            "md",
+            name,
+            export::markdown(&meeting.title, &when, &blocks, &names),
+        )
+    };
+    let Some(path) = app
+        .dialog()
+        .file()
+        .add_filter(filter, &[extension])
+        .set_file_name(name)
+        .blocking_save_file()
+    else {
+        return Ok(false);
+    };
+    let path = path.into_path().map_err(|e| e.to_string())?;
+    std::fs::write(&path, contents).map_err(|e| e.to_string())?;
+    Ok(true)
 }
 
 #[tauri::command]

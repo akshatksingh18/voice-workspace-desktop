@@ -32,11 +32,12 @@ longer tracks Handy's code or downloads anything from Handy's servers.
   app runs from files it downloads only when you ask; both off by default.
 - An experimental **voice edit**: select text, press the shortcut and say what
   to change; a local model rewrites it and a card shows the change before it
-  replaces the selection.
+  replaces the selection. A second shortcut only fixes spelling and grammar.
 - **Notes** with tags and search, and **meetings** transcribed live from your
   microphone ("You") and what the computer plays ("Others"), started by hand
   with no bot joining the call. An optional speaker model, downloaded only when
   you ask, tells the voices in "Others" apart as Speaker 1, Speaker 2 and so on.
+  A finished meeting exports as Markdown or subtitles.
 
 The interface is English only. There is no self-updater: About → Check for updates
 only opens the release page, and new versions are

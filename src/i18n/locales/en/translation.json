@@ -3,6 +3,7 @@
   "tray": {
     "settings": "Settings...",
     "copyLastTranscript": "Copy Last Transcript",
+    "recentDictations": "Copy a Recent Dictation",
     "unloadModel": "Unload Model",
     "model": "Model",
     "quit": "Quit",
@@ -70,6 +71,10 @@
     "blockSelected": "One block selected.",
     "clearSelection": "Clear",
     "copyAll": "Copy all",
+    "export": "Export",
+    "exportText": "Text (.md)",
+    "exportSubtitles": "Subtitles (.srt)",
+    "exported": "Meeting saved.",
     "copyBlock": "Copy block",
     "copiedAll": "Transcript copied.",
     "copiedBlock": "Block copied.",
@@ -139,6 +144,10 @@
   "dictionary": {
     "intro": "Teach the app your words. Custom Words help it recognize names and terms, Word Replacements fix what it keeps mishearing, and Snippets write saved text when you say a cue. Fixing an entry in History can suggest words and replacements.",
     "wordsTitle": "Words to recognize",
+    "boxNames": {
+      "toggle": "Spell names as in the box I'm typing in",
+      "description": "Reply to “Hi Siobhan” and saying the name writes it that way. When a dictation starts, the app reads that text box on this computer and treats the names in it as Custom Words for that dictation only; nothing is saved. Never read: password boxes, terminals, password managers and the apps excluded on the Style page."
+    },
     "learn": {
       "toggle": "Suggest words I correct in other apps",
       "description": "Fix a misheard name in text the app just pasted, and it is offered here; nothing is added without your click. The app rereads that box for up to two minutes, on this computer, and keeps only the name and what it replaced. Never read: password boxes, terminals, password managers and the apps excluded on the Style page.",
@@ -569,6 +578,14 @@
           "add_word": {
             "name": "Add Highlighted Word",
             "description": "Highlight a name or term in any app and press this to add it to Custom Words."
+          },
+          "add_snippet": {
+            "name": "Save Highlighted Text",
+            "description": "Highlight text in any app and press this to open it here as a new snippet; type a cue and save it."
+          },
+          "fix_text": {
+            "name": "Fix Highlighted Text",
+            "description": "Select text and press this to correct its spelling, grammar and punctuation; a card shows the change before it replaces the selection. Needs the Voice Edit Model."
           },
           "voice_edit": {
             "name": "Voice Edit",
@@ -1012,6 +1029,10 @@
       "mediaFiles": "Audio and video",
       "fileUnsupported": "Couldn't read audio from {{name}}.",
       "readingFile": "Reading {{name}}...",
+      "longFile": "{{name}} is {{length}} long. Transcribing it takes a while and uses a lot of memory. Transcribe it?",
+      "longFileTitle": "Long recording",
+      "longFileYes": "Transcribe",
+      "longFileNo": "Skip",
       "transcribeFailed": "Transcription failed. Please try again.",
       "waiting": "Waiting to transcribe",
       "transcribingPercent": "Transcribing, {{percent}}%",
@@ -1357,8 +1378,10 @@
     "wordAdded": "Added to Custom Words",
     "wordKnown": "Already a Custom Word",
     "notAWord": "Select one word or name",
+    "nothingToFix": "Nothing to fix",
     "voiceEdit": {
       "said": "You said:",
+      "fix": "Fix spelling and grammar",
       "keep": "Keep original",
       "keepKey": "Esc",
       "replace": "Replace",

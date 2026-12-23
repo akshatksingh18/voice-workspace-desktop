@@ -26,7 +26,7 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::collections::HashMap;
 use std::future::Future;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::Manager;
@@ -714,6 +714,7 @@ impl ShortcutAction for TranscribeAction {
         let plan_started = Instant::now();
         let settings = get_settings(app);
         let is_always_on = settings.always_on_microphone;
+        crate::box_names::read_for_recording(&settings, !self.to_note && !self.voice_edit);
         if !self.to_note && !self.voice_edit {
             crate::cursor_text::warm_up(&settings);
             set_start_window(
@@ -914,6 +915,7 @@ impl ShortcutAction for TranscribeAction {
         let to_note = self.to_note;
         let voice_edit = self.voice_edit;
         let word_for_word = self.word_for_word;
+        let box_names = crate::box_names::take();
         let note_id = if to_note { take_note_target() } else { None };
         let start_window = if to_note || voice_edit {
             None
@@ -1017,7 +1019,8 @@ impl ShortcutAction for TranscribeAction {
                     // otherwise a batch run of the samples. A cancel is surfaced
                     // as an error, so it never starts a batch run.
                     let transcription_time = Instant::now();
-                    let transcription_result = tm.transcribe_recording(samples, word_for_word);
+                    let transcription_result =
+                        tm.transcribe_recording(samples, word_for_word, &box_names);
                     let asr_ms = transcription_time.elapsed().as_millis();
 
                     // Await WAV save and verify
@@ -1616,6 +1619,101 @@ impl ShortcutAction for AddWordAction {
     }
 }
 
+/// "Save as Snippet" shortcut: copies on release, once the keys are up.
+struct AddSnippetAction;
+
+impl ShortcutAction for AddSnippetAction {
+    fn start(&self, _app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {}
+
+    fn stop(&self, app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {
+        let app = app.clone();
+        if let Err(e) = std::thread::Builder::new()
+            .name("add-snippet".into())
+            .spawn(move || {
+                wait_for_modifier_release();
+                crate::add_snippet::open_selection_as_snippet(&app);
+            })
+        {
+            error!("Failed to start the add-snippet thread: {:?}", e);
+        }
+    }
+}
+
+/// "Fix Highlighted Text" shortcut: the voice edit's model and preview, with
+/// nothing to say.
+pub const FIX_TEXT_BINDING: &str = "fix_text";
+
+struct FixTextAction;
+
+/// One fix at a time; a second press while the model answers does nothing.
+static FIXING: AtomicBool = AtomicBool::new(false);
+
+impl ShortcutAction for FixTextAction {
+    fn start(&self, _app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {}
+
+    fn stop(&self, app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {
+        // A dictation has the overlay and the keys until it is done.
+        if crate::tray::dictation_in_progress(app) || FIXING.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let app = app.clone();
+        if let Err(e) = std::thread::Builder::new()
+            .name("fix-text".into())
+            .spawn(move || {
+                wait_for_modifier_release();
+                fix_highlighted_text(&app);
+                FIXING.store(false, Ordering::SeqCst);
+            })
+        {
+            FIXING.store(false, Ordering::SeqCst);
+            error!("Failed to start the fix-text thread: {:?}", e);
+        }
+    }
+}
+
+/// Runs on a worker thread, once the shortcut's keys are up.
+fn fix_highlighted_text(app: &AppHandle) {
+    use crate::voice_edit::{EditError, Refusal};
+    if !crate::voice_edit::ready(app) {
+        utils::show_notice_overlay(app, OverlayNotice::EditUnavailable);
+        return;
+    }
+    let target = crate::app_style::foreground_app();
+    let selection = match crate::clipboard::copy_selection(app) {
+        Ok(Some(selection)) if !selection.trim().is_empty() => selection,
+        Ok(_) => {
+            utils::show_notice_overlay(app, OverlayNotice::NothingSelected);
+            return;
+        }
+        Err(error) => {
+            error!("Could not copy the highlighted text: {error}");
+            utils::show_notice_overlay(app, OverlayNotice::EditFailed);
+            return;
+        }
+    };
+    show_processing_overlay(app);
+    let fixed = tauri::async_runtime::block_on(crate::voice_edit::proofread(app, &selection));
+    // A dictation started meanwhile; the overlay and Esc are its now.
+    if crate::tray::dictation_in_progress(app) {
+        return;
+    }
+    match fixed {
+        Ok(after) => crate::voice_edit::show_preview(app, target, String::new(), selection, after),
+        Err(error) => {
+            info!("Fix highlighted text: {error}");
+            utils::show_notice_overlay(
+                app,
+                match error {
+                    EditError::NotInstalled => OverlayNotice::EditUnavailable,
+                    EditError::TooLong => OverlayNotice::SelectionTooLong,
+                    EditError::Refused(Refusal::Unchanged) => OverlayNotice::NothingToFix,
+                    EditError::Unavailable(_) | EditError::Refused(_) => OverlayNotice::EditFailed,
+                },
+            );
+        }
+    }
+}
+
 struct TestAction;
 
 impl ShortcutAction for TestAction {
@@ -1714,6 +1812,14 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
     map.insert(
         crate::add_word::BINDING.to_string(),
         Arc::new(AddWordAction) as Arc<dyn ShortcutAction>,
+    );
+    map.insert(
+        crate::add_snippet::BINDING.to_string(),
+        Arc::new(AddSnippetAction) as Arc<dyn ShortcutAction>,
+    );
+    map.insert(
+        FIX_TEXT_BINDING.to_string(),
+        Arc::new(FixTextAction) as Arc<dyn ShortcutAction>,
     );
     map.insert(
         "test".to_string(),

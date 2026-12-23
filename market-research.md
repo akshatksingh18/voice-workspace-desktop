@@ -97,21 +97,21 @@ From Wispr's help pages and this app's code, December 2026. "Has it" means built
 or on a bench copy; almost none of it is accepted with live speech (todo.md G1), so this compares
 features, not quality.
 
-| Area               | Wispr Flow                                                                                                                       | This app                                                                                                          |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Text at the cursor | Reads it to match capitals, spacing and punctuation (on the device even with Context Awareness off) and to spell on-screen names | In v0.14.0, not live-tested: capitals, spacing and the final period fit the text there; no on-screen names yet    |
-| Learning           | Learns words from corrections made in other apps                                                                                 | From History edits, and (opt-in, since v0.15.0, not live-tested) from fixes in other apps; always on a click      |
-| Cleanup            | On for every dictation, by level, with undo                                                                                      | Rules always; the local model is off by default until tested live; undo in History                                |
-| Voice commands     | Edits a selection, or writes new text at the cursor when nothing is selected                                                     | Edits a selection, with a preview; with no selection it says "Select some text first"                             |
-| Saved rewrites     | Transforms: Polish, Prompt Engineer and own prompts, each with a shortcut                                                        | Missing                                                                                                           |
-| Microphones        | Ranked list, lid-closed switch, no-sound warning                                                                                 | One choice with ranked backups (since v0.15.0), then the system default; no-sound warning                         |
-| Shortcuts          | Four per action, mouse buttons, double-tap hands-free                                                                            | One per action, hold or tap for hands-free; middle and side mouse buttons (since v0.15.0, not tried with a mouse) |
-| Coding             | File tagging and variable names from the editor                                                                                  | Spoken cases, flags, operators and file names; nothing read from the editor                                       |
-| Chat apps          | Drops the final period by itself                                                                                                 | Built as a Style, but every kind starts as Formal                                                                 |
-| Meetings           | Detects calls, calendar, full second pass after the call, summaries, questions, folders                                          | Started by hand; live transcript only (no summaries by Akshat's choice); no second pass                           |
-| Platforms          | Mac, Windows, Linux, iPhone, iPad, Android, with sync                                                                            | Windows tested; Mac and Linux only built                                                                          |
-| Languages          | 100+                                                                                                                             | English                                                                                                           |
-| Privacy and cost   | Cloud only; free tier with a weekly cap, Pro $15 a month                                                                         | Everything on the device, works offline, free, no cap                                                             |
+| Area               | Wispr Flow                                                                                                                       | This app                                                                                                                          |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Text at the cursor | Reads it to match capitals, spacing and punctuation (on the device even with Context Awareness off) and to spell on-screen names | In v0.14.0, not live-tested: capitals, spacing and the final period fit the text there; names in that box, opt-in (Iteration 106) |
+| Learning           | Learns words from corrections made in other apps                                                                                 | From History edits, and (opt-in, since v0.15.0, not live-tested) from fixes in other apps; always on a click                      |
+| Cleanup            | On for every dictation, by level, with undo                                                                                      | Rules always; the local model is off by default until tested live; undo in History                                                |
+| Voice commands     | Edits a selection, or writes new text at the cursor when nothing is selected                                                     | Edits a selection, with a preview; with no selection it says "Select some text first"                                             |
+| Saved rewrites     | Transforms: Polish, Prompt Engineer and own prompts, each with a shortcut                                                        | One: Fix Highlighted Text (Iteration 106); no own prompts yet                                                                     |
+| Microphones        | Ranked list, lid-closed switch, no-sound warning                                                                                 | One choice with ranked backups (since v0.15.0), then the system default; no-sound warning                                         |
+| Shortcuts          | Four per action, mouse buttons, double-tap hands-free                                                                            | One per action, hold or tap for hands-free; middle and side mouse buttons (since v0.15.0, not tried with a mouse)                 |
+| Coding             | File tagging and variable names from the editor                                                                                  | Spoken cases, flags, operators and file names; nothing read from the editor                                                       |
+| Chat apps          | Drops the final period by itself                                                                                                 | Built as a Style, but every kind starts as Formal                                                                                 |
+| Meetings           | Detects calls, calendar, full second pass after the call, summaries, questions, folders                                          | Started by hand; live transcript only (no summaries by Akshat's choice); no second pass                                           |
+| Platforms          | Mac, Windows, Linux, iPhone, iPad, Android, with sync                                                                            | Windows tested; Mac and Linux only built                                                                                          |
+| Languages          | 100+                                                                                                                             | English                                                                                                                           |
+| Privacy and cost   | Cloud only; free tier with a weekly cap, Pro $15 a month                                                                         | Everything on the device, works offline, free, no cap                                                                             |
 
 Limits Wispr documents: 20 minutes per dictation, no text context in Google Docs on Windows, no
 context in banking apps, password fields skipped, and no direct paste into WSL or remote windows.
@@ -327,6 +327,16 @@ From their changelogs; vendor claims, not tried here.
 - Taken in Iteration 105: the lost microphone, the crash copy, turning sound down, and leaving out
   recordings without words. Not taken: muting calls (it changes another app's state), drawing on the
   screen, and a dictation length limit (this app has none to count down to).
+- Taken in Iteration 106: a question before a very long file (Spokenly), names from the text box and
+  a one-key fix (Wispr Flow), recent dictations in the tray, snippets from highlighted text, and
+  meeting export with subtitles.
+
+- Second look (December 23): Aqua's Avalon 2.0 also turns spoken numbers into digits; Superwhisper
+  made Cohere Transcribe 2 its Mac default; Willow keeps a dictation out of the running meeting's
+  recording and allows 20-minute dictations on Windows; Spokenly transcribes files in the
+  background with a cancel for each; Wispr searches meetings by any of the words, best match first;
+  OpenWhispr records call audio from every output device. Its users' top open requests: tap and hold
+  together, a cancel while holding, and transcribing a meeting's audio after the call.
 
 ## Sources
 

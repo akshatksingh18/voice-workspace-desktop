@@ -32,6 +32,7 @@ const NOTICE_KEYS = {
   "word-added": "overlay.wordAdded",
   "word-known": "overlay.wordKnown",
   "not-a-word": "overlay.notAWord",
+  "nothing-to-fix": "overlay.nothingToFix",
 } as const;
 type NoticeState = keyof typeof NOTICE_KEYS;
 const isNotice = (state: string): state is NoticeState => state in NOTICE_KEYS;
@@ -431,7 +432,13 @@ const RecordingOverlay: React.FC = () => {
       <div dir={direction} className={`ov-stage ${position}`}>
         <div className="scard eedit" role="dialog" aria-live="polite">
           <div className="esaid">
-            {t("overlay.voiceEdit.said")} <b>{editPreview.instruction}</b>
+            {editPreview.instruction ? (
+              <>
+                {t("overlay.voiceEdit.said")} <b>{editPreview.instruction}</b>
+              </>
+            ) : (
+              <b>{t("overlay.voiceEdit.fix")}</b>
+            )}
           </div>
           <p className="ediff">
             {wordDiff(editPreview.before, editPreview.after).map((piece, i) =>
@@ -478,7 +485,8 @@ const RecordingOverlay: React.FC = () => {
     const added =
       state === "note-added" ||
       state === "word-added" ||
-      state === "word-known";
+      state === "word-known" ||
+      state === "nothing-to-fix";
     return (
       <div
         dir={direction}

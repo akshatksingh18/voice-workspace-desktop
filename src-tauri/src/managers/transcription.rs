@@ -1052,21 +1052,23 @@ impl TranscriptionManager {
     /// Transcribe a whole clip in batch: a re-transcribed history entry, or
     /// a file from the CLI.
     pub fn transcribe(&self, audio: Vec<f32>) -> Result<String> {
-        self.complete(Instant::now(), audio, None, false)
+        self.complete(Instant::now(), audio, None, false, &[])
             .map(|final_text| final_text.text)
     }
 
     /// Transcribe a finished recording: what its live decode produced, or a
     /// batch run of the whole recording when there is no live result.
-    /// `word_for_word` leaves out every text cleanup.
+    /// `word_for_word` leaves out every text cleanup; `names` count as Custom
+    /// Words for this recording only.
     pub fn transcribe_recording(
         &self,
         samples: Vec<f32>,
         word_for_word: bool,
+        names: &[String],
     ) -> Result<FinalText> {
         let started = Instant::now();
         let live = self.finalize_live(samples.len())?;
-        self.complete(started, samples, live, word_for_word)
+        self.complete(started, samples, live, word_for_word, names)
     }
 
     /// The final text of one transcription, from its live result or else a
@@ -1077,6 +1079,7 @@ impl TranscriptionManager {
         audio: Vec<f32>,
         live: Option<RunOutcome>,
         word_for_word: bool,
+        names: &[String],
     ) -> Result<FinalText> {
         #[cfg(debug_assertions)]
         if std::env::var("HANDY_FORCE_TRANSCRIPTION_FAILURE").is_ok() {
@@ -1095,12 +1098,13 @@ impl TranscriptionManager {
 
         let outcome = match live {
             Some(outcome) => outcome,
-            None => self.decode_batch(audio)?,
+            None => self.decode_batch(audio, names)?,
         };
         let mut settings = get_settings(&self.app_handle);
         if word_for_word {
             settings = settings.without_cleanup();
         }
+        add_names(&mut settings.custom_words, names);
         let final_result = finish_text(outcome, &settings);
 
         let translation_note = if settings.translate_to_english {
@@ -1135,18 +1139,18 @@ impl TranscriptionManager {
 
     /// Decode a whole clip with the loaded model, loading it first if a load
     /// is under way.
-    fn decode_batch(&self, audio: Vec<f32>) -> Result<RunOutcome> {
+    fn decode_batch(&self, audio: Vec<f32>, names: &[String]) -> Result<RunOutcome> {
         // A cancel from here on (during the model-load wait or chunk planning
         // included) stops every run of this transcription.
         let mark = self.engine.cancel_mark();
         self.touch_activity();
-        let batch = self.batch_context()?;
+        let batch = self.batch_context(names)?;
         self.transcribe_cpp(mark, batch, audio)
     }
 
     /// Waits out any model load, then reads what a batch transcription runs
     /// with: the loaded model, the settings, and the language resolved for it.
-    fn batch_context(&self) -> Result<BatchContext> {
+    fn batch_context(&self, names: &[String]) -> Result<BatchContext> {
         {
             let mut is_loading = self.is_loading.lock().unwrap();
             while *is_loading {
@@ -1157,7 +1161,8 @@ impl TranscriptionManager {
             return Err(anyhow::anyhow!("Model is not loaded for transcription."));
         };
 
-        let settings = get_settings(&self.app_handle);
+        let mut settings = get_settings(&self.app_handle);
+        add_names(&mut settings.custom_words, names);
         // Validate against the model that's actually loaded (which can differ
         // from settings.selected_model when a caller loaded a specific model —
         // e.g. the --transcribe-file path's --model), not the persisted
@@ -1635,6 +1640,20 @@ fn with_model_detected_language(
             OutputLanguageEvidence::ModelDetected(language)
         }
         (evidence, _) => evidence,
+    }
+}
+
+/// Adds the names of one recording's text box to the Custom Words, after the
+/// user's own; a word the user already has keeps the user's spelling.
+fn add_names(custom_words: &mut Vec<String>, names: &[String]) {
+    for name in names {
+        let lower = name.to_lowercase();
+        if !custom_words
+            .iter()
+            .any(|known| known.trim().to_lowercase() == lower)
+        {
+            custom_words.push(name.clone());
+        }
     }
 }
 

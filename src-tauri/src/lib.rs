@@ -1,4 +1,5 @@
 mod actions;
+mod add_snippet;
 mod add_word;
 mod app_style;
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
@@ -6,6 +7,7 @@ mod apple_intelligence;
 mod audio_feedback;
 pub mod audio_toolkit;
 mod autostart;
+mod box_names;
 mod catalog;
 mod chinese_script;
 pub mod cli;
@@ -369,6 +371,11 @@ fn initialize_core_logic(app_handle: &AppHandle) {
             }
             "quit" => {
                 app.exit(0);
+            }
+            id if id.starts_with(tray::COPY_DICTATION) => {
+                if let Ok(id) = id[tray::COPY_DICTATION.len()..].parse() {
+                    tray::copy_dictation(app, id);
+                }
             }
             id if id.starts_with("model_select:") => {
                 let model_id = id.strip_prefix("model_select:").unwrap().to_string();
@@ -798,6 +805,8 @@ pub fn run(cli_args: CliArgs) {
             shortcut::update_app_style_apps,
             shortcut::update_cursor_text_setting,
             shortcut::change_learn_fixes_setting,
+            shortcut::change_box_names_setting,
+            add_snippet::take_snippet_draft,
             shortcut::answer_suggested_word,
             shortcut::program_style_kind,
             shortcut::suspend_all_bindings,
@@ -898,6 +907,7 @@ pub fn run(cli_args: CliArgs) {
             commands::history::delete_history_entry,
             commands::history::retry_history_entry_transcription,
             commands::history::cancel_history_entry_transcription,
+            commands::history::audio_file_seconds,
             commands::history::transcribe_file,
             commands::history::update_history_limit,
             commands::history::update_recording_retention_period,
@@ -930,6 +940,7 @@ pub fn run(cli_args: CliArgs) {
             commands::meetings::list_meetings,
             commands::meetings::get_meeting,
             commands::meetings::get_meeting_text,
+            commands::meetings::export_meeting,
             commands::meetings::rename_meeting,
             commands::meetings::name_meeting_speaker,
             commands::meetings::delete_meeting,

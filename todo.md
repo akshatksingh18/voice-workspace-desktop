@@ -18,6 +18,8 @@ Both laptops:
 - [ ] Live-check _Suggest words I correct in other apps_ (features.md): switch it on
       (Dictionary page), dictate into Edge and a chat app, correct a misheard name, and look at
       the Dictionary page a couple of minutes later.
+- [ ] Once v0.16.0 is installed, live-check _Spell names as in the box I'm typing in_ (reply to a
+      message with an unusual name in the box and say it) and _Fix Highlighted Text_ (features.md).
 - [ ] Run the hands-on sitting in the lab's testing-guide.md; it covers the next four items and the
       plugged-in timing.
 - [ ] Broaden technical/punctuation fixtures (T01–T07 written, not yet spoken) and measure live

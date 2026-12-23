@@ -8,7 +8,10 @@ import { useSettings } from "../../../hooks/useSettings";
 import { useOsType } from "../../../hooks/useOsType";
 import { waitingWords } from "./customWords";
 
-/** Names the user corrected in other apps, waiting to be added or dismissed. */
+/**
+ * Names from other apps: those in the box being typed in, used at once, and
+ * those the user corrected, waiting to be added or dismissed.
+ */
 export const LearnFixes: React.FC = () => {
   const { t } = useTranslation();
   const { settings, getSetting, updateSetting, isUpdating, refreshSettings } =
@@ -37,6 +40,20 @@ export const LearnFixes: React.FC = () => {
 
   return (
     <>
+      <ToggleSwitch
+        checked={getSetting("box_names_enabled") ?? false}
+        onChange={(next) => updateSetting("box_names_enabled", next)}
+        isUpdating={isUpdating("box_names_enabled")}
+        disabled={!supported}
+        label={t("dictionary.boxNames.toggle")}
+        description={
+          supported
+            ? t("dictionary.boxNames.description")
+            : t("dictionary.learn.unsupported")
+        }
+        descriptionMode="inline"
+        grouped
+      />
       <ToggleSwitch
         checked={getSetting("learn_fixes_enabled") ?? false}
         onChange={(next) => updateSetting("learn_fixes_enabled", next)}

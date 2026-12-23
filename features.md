@@ -570,6 +570,23 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     History.
   - Checked: rules in unit tests; on the ARM64 laptop, turning the sound down (12 ms) and back
     (3 ms). Not checked: a real microphone unplugged, a real crash, speech.
+- **Less retyping (built after v0.15.0, not released or live-tested):**
+  - _Spell names as in the box I'm typing in_ (Dictionary page, Windows, off by default;
+    `box_names.rs`): when a dictation starts, up to 40 names in the text box in front ("Hi
+    Siobhan") count as Custom Words for that dictation only. It reads the box as the cursor
+    reading above does and skips the same boxes and apps; common words, links, addresses and
+    anything with a digit are left out; nothing is saved. Not used for notes or voice edits.
+  - _Fix Highlighted Text_ shortcut (default Alt+Shift+G, Advanced → Experimental): the Voice Edit
+    Model corrects the selection's spelling, grammar and punctuation without a spoken instruction,
+    always through the voice edit's card. An answer that is a different text (the model obeyed the
+    selection or answered it) is refused. It misses some mistakes: 13 of 14 and 8 of 12 synthetic
+    texts came out right (the lab's performance.md).
+  - _Save Highlighted Text_ shortcut (default Alt+Shift+S, Dictionary page; `add_snippet.rs`):
+    opens the selection as a new snippet there; it is saved once it has a cue.
+  - _Copy a Recent Dictation_ in the tray menu: the last dictations by their first words; a click
+    copies one.
+  - _Long files_: a file over two hours is transcribed only after a yes, when its length can be
+    read from its header.
 - **Local Cleanup (experimental, off by default; since v0.13.0, CI-tested and bench-tested
   only):** Advanced → Experimental → Local Cleanup sends dictation that the messy-text gate flags
   (fillers, spoken corrections, false starts, run-ons; `audio_toolkit/cleanup_gate.rs`) to
@@ -682,7 +699,9 @@ summaries, by design.
   caret until it is final; a missing stretch of audio shows as a warning row. Click a block to
   select it, then **Copy block**, otherwise **Copy all** (`Name [m:ss]: text`, blank line between
   blocks). Click a speaker's name to rename that speaker in this meeting only. Stop opens the
-  finished meeting, which can be renamed, copied or deleted (asks first). Leaving the page does
+  finished meeting, which can be renamed, copied, exported or deleted (asks first). Export (built
+  after v0.15.0; `meeting/export.rs`) saves it as Markdown or as subtitles (`.srt`) where the user
+  picks. Leaving the page does
   not stop a meeting; coming back shows it running.
 - **Capture and transcription** (`src-tauri/src/meeting/`): system audio by WASAPI loopback on
   the default output and the microphone chosen in Settings (matched by name; its backups, then

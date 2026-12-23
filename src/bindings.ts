@@ -411,6 +411,23 @@ async updateCursorTextSetting(enabled: boolean, excludedApps: string[]) : Promis
 }
 },
 /**
+ * Turns using the names already in the text box on or off.
+ */
+async changeBoxNamesSetting(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_box_names_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The highlighted text waiting to become a snippet, handed over once.
+ */
+async takeSnippetDraft() : Promise<string | null> {
+    return await TAURI_INVOKE("take_snippet_draft");
+},
+/**
  * Turns suggesting names from fixes made in other apps on or off.
  */
 async changeLearnFixesSetting(enabled: boolean) : Promise<Result<null, string>> {
@@ -1278,6 +1295,12 @@ async cancelHistoryEntryTranscription(id: number) : Promise<void> {
     await TAURI_INVOKE("cancel_history_entry_transcription", { id });
 },
 /**
+ * How long the file's audio is, from its header; nothing when that does not say.
+ */
+async audioFileSeconds(path: string) : Promise<number | null> {
+    return await TAURI_INVOKE("audio_file_seconds", { path });
+},
+/**
  * Adds an audio or video file to History and queues its transcription.
  * Fails without adding anything if the file has no audio Handy can read.
  */
@@ -1559,6 +1582,19 @@ async getMeetingText(id: number) : Promise<Result<string, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Asks where to save the meeting and writes it there: Markdown, or SubRip
+ * subtitles. Returns whether it was saved; the interface never chooses the
+ * path itself.
+ */
+async exportMeeting(id: number, subtitles: boolean) : Promise<Result<boolean, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("export_meeting", { id, subtitles }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async renameMeeting(id: number, title: string) : Promise<Result<Meeting, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("rename_meeting", { id, title }) };
@@ -1733,15 +1769,20 @@ app_style_apps?: AppStyleApp[];
  */
 fit_cursor_text_enabled?: boolean; 
 /**
- * Apps whose text is never read, for that or for `learn_fixes_enabled`,
- * by executable name.
+ * Apps whose text is never read, for that, for `learn_fixes_enabled` or
+ * for `box_names_enabled`, by executable name.
  */
 cursor_text_excluded_apps?: string[]; 
 /**
  * Opt-in: look at the pasted text again for a while and suggest names
  * the user corrected in it (Windows only).
  */
-learn_fixes_enabled?: boolean; suggested_words?: SuggestedWord[]; 
+learn_fixes_enabled?: boolean; 
+/**
+ * Opt-in: names already in the text box count as Custom Words for the
+ * dictation into it (Windows only; read on this computer, never saved).
+ */
+box_names_enabled?: boolean; suggested_words?: SuggestedWord[]; 
 /**
  * Suggestions the user turned down; never made again.
  */

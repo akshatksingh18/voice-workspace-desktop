@@ -100,6 +100,12 @@ impl HeldBox {
     pub fn text(&self) -> Option<String> {
         unsafe { box_text(&self.automation, &self.element) }
     }
+
+    /// Its text, cut at the end when there is much of it. `None` like
+    /// [`Self::text`].
+    pub fn start_text(&self) -> Option<String> {
+        unsafe { box_start(&self.automation, &self.element) }.map(|(text, _)| text)
+    }
 }
 
 /// # Safety
@@ -108,12 +114,20 @@ pub unsafe fn box_text(
     automation: &IUIAutomation,
     element: &IUIAutomationElement,
 ) -> Option<String> {
+    box_start(automation, element).and_then(|(text, whole)| whole.then_some(text))
+}
+
+/// The box's first `MAX_BOX_CHARS` characters and whether that is all.
+unsafe fn box_start(
+    automation: &IUIAutomation,
+    element: &IUIAutomationElement,
+) -> Option<(String, bool)> {
     if element.CurrentIsPassword().ok()?.as_bool() {
         return None;
     }
     let (_, own) = text_of(automation, element)?;
     let text = own.GetText(MAX_BOX_CHARS + 1).ok()?;
-    (text.len() <= MAX_BOX_CHARS as usize).then(|| text.to_string())
+    Some((text.to_string(), text.len() <= MAX_BOX_CHARS as usize))
 }
 
 /// # Safety

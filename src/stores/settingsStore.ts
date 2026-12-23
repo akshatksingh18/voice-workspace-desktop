@@ -193,6 +193,8 @@ const settingUpdaters: {
     ),
   learn_fixes_enabled: (value) =>
     commands.changeLearnFixesSetting(value as boolean),
+  box_names_enabled: (value) =>
+    commands.changeBoxNamesSetting(value as boolean),
   word_correction_threshold: (value) =>
     commands.changeWordCorrectionThresholdSetting(value as number),
   paste_delay_ms: (value) =>

@@ -10,7 +10,7 @@ use std::path::Path;
 use symphonia::core::audio::SampleBuffer;
 use symphonia::core::codecs::{DecoderOptions, CODEC_TYPE_NULL};
 use symphonia::core::errors::Error as SymphoniaError;
-use symphonia::core::formats::FormatOptions;
+use symphonia::core::formats::{FormatOptions, FormatReader, Track};
 use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::MetadataOptions;
 use symphonia::core::probe::Hint;
@@ -20,16 +20,27 @@ use crate::audio_toolkit::constants::WHISPER_SAMPLE_RATE;
 /// Frames the resampler takes per step.
 const RESAMPLER_CHUNK_FRAMES: usize = 1024;
 
-/// The whole of `path`'s first audio track, downmixed to mono and resampled
-/// to 16 kHz.
-pub fn decode_audio_file(path: &Path) -> Result<Vec<f32>> {
+/// How long the file's audio is, from its header alone. `None` when the header
+/// does not say or the file cannot be read.
+pub fn audio_file_seconds(path: &Path) -> Option<u64> {
+    let format = open_format(path).ok()?;
+    let params = &audio_track(format.as_ref()).ok()?.codec_params;
+    let frames = params.n_frames?;
+    match (params.time_base, params.sample_rate) {
+        (Some(base), _) => Some(base.calc_time(frames).seconds),
+        (None, Some(rate)) if rate > 0 => Some(frames / u64::from(rate)),
+        _ => None,
+    }
+}
+
+fn open_format(path: &Path) -> Result<Box<dyn FormatReader>> {
     let file = File::open(path).with_context(|| format!("Failed to open {}", path.display()))?;
     let source = MediaSourceStream::new(Box::new(file), Default::default());
     let mut hint = Hint::new();
     if let Some(extension) = path.extension().and_then(|e| e.to_str()) {
         hint.with_extension(extension);
     }
-    let mut format = symphonia::default::get_probe()
+    Ok(symphonia::default::get_probe()
         .format(
             &hint,
             source,
@@ -37,12 +48,22 @@ pub fn decode_audio_file(path: &Path) -> Result<Vec<f32>> {
             &MetadataOptions::default(),
         )
         .map_err(|e| anyhow!("Not a supported audio or video file: {}", e))?
-        .format;
-    let track = format
+        .format)
+}
+
+fn audio_track(format: &dyn FormatReader) -> Result<&Track> {
+    format
         .tracks()
         .iter()
         .find(|t| t.codec_params.codec != CODEC_TYPE_NULL)
-        .ok_or_else(|| anyhow!("The file has no audio track"))?;
+        .ok_or_else(|| anyhow!("The file has no audio track"))
+}
+
+/// The whole of `path`'s first audio track, downmixed to mono and resampled
+/// to 16 kHz.
+pub fn decode_audio_file(path: &Path) -> Result<Vec<f32>> {
+    let mut format = open_format(path)?;
+    let track = audio_track(format.as_ref())?;
     let track_id = track.id;
     let mut decoder = symphonia::default::get_codecs()
         .make(&track.codec_params, &DecoderOptions::default())

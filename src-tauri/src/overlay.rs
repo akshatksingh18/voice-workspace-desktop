@@ -687,6 +687,8 @@ pub enum OverlayNotice {
     WordKnown,
     /// More than a name or term was highlighted.
     NotAWord,
+    /// The one-key fix found nothing wrong.
+    NothingToFix,
 }
 
 impl OverlayNotice {
@@ -708,6 +710,7 @@ impl OverlayNotice {
             Self::WordAdded => "word-added",
             Self::WordKnown => "word-known",
             Self::NotAWord => "not-a-word",
+            Self::NothingToFix => "nothing-to-fix",
         }
     }
 }

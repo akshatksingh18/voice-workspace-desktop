@@ -1,6 +1,6 @@
 /** A finished meeting: read, copy, rename speakers, or delete it. */
 import React, { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Trash2 } from "lucide-react";
+import { ArrowLeft, Download, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { commands, type MeetingTranscript } from "@/bindings";
@@ -49,7 +49,18 @@ export const PastMeeting: React.FC<{ id: number; onClose: () => void }> = ({
     }
   };
 
+  const save = async (subtitles: boolean) => {
+    try {
+      if (ok(await commands.exportMeeting(id, subtitles))) {
+        toast.success(t("meetings.exported"));
+      }
+    } catch (error) {
+      toast.error(t("meetings.failed", { error: errorText(error) }));
+    }
+  };
+
   const meeting = saved?.meeting;
+  const hasText = saved?.blocks.some((block) => block.text) ?? false;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
@@ -64,12 +75,34 @@ export const PastMeeting: React.FC<{ id: number; onClose: () => void }> = ({
           <span>{t("meetings.back")}</span>
         </Button>
         {meeting && (
-          <IconButton
-            label={t("meetings.delete")}
-            onClick={() => setAsking(true)}
-          >
-            <Trash2 className="h-4 w-4" aria-hidden="true" />
-          </IconButton>
+          <div className="flex items-center gap-2">
+            <span className="flex items-center gap-1.5 text-xs text-ink-3">
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              {t("meetings.export")}
+            </span>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={!hasText}
+              onClick={() => save(false)}
+            >
+              {t("meetings.exportText")}
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={!hasText}
+              onClick={() => save(true)}
+            >
+              {t("meetings.exportSubtitles")}
+            </Button>
+            <IconButton
+              label={t("meetings.delete")}
+              onClick={() => setAsking(true)}
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+            </IconButton>
+          </div>
         )}
       </div>
       {failed && (

@@ -94,6 +94,7 @@ export const DictionarySettings: React.FC = () => {
       </SettingsGroup>
       <SettingsGroup title={t("dictionary.snippetsTitle")}>
         <Snippets descriptionMode="inline" grouped />
+        <ShortcutInput shortcutId="add_snippet" grouped />
       </SettingsGroup>
     </div>
   );

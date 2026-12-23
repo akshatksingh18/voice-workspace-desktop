@@ -192,6 +192,11 @@ const installBackend = () => {
         })),
     }),
     get_meeting: ({ id }) => structuredClone(find(id)),
+    export_meeting: ({ id, subtitles }) => {
+      backend.calls.push(`export ${id} ${subtitles ? "srt" : "md"}`);
+      // The second save dialog is cancelled.
+      return !subtitles;
+    },
     rename_meeting: ({ id, title }) => {
       const found = find(id);
       found.meeting.title = title;
@@ -454,6 +459,14 @@ test.describe("Meetings page", () => {
       page.getByText("Others: 3 s missing (Capture stopped)"),
     ).toBeVisible();
     await shot(page, "past");
+
+    await page.getByRole("button", { name: "Text (.md)" }).click();
+    await expect(page.getByText("Meeting saved.")).toHaveCount(1);
+    await page.getByRole("button", { name: "Subtitles (.srt)" }).click();
+    await expect
+      .poll(() => page.evaluate(() => (window as any).backend.calls))
+      .toEqual(expect.arrayContaining(["export 1 md", "export 1 srt"]));
+    await expect(page.getByText("Meeting saved.")).toHaveCount(1);
 
     await page.getByLabel("Meeting title").fill("Header review");
     await page.getByLabel("Meeting title").press("Enter");

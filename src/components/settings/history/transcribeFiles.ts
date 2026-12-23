@@ -1,4 +1,4 @@
-import { open } from "@tauri-apps/plugin-dialog";
+import { ask, open } from "@tauri-apps/plugin-dialog";
 import { toast } from "sonner";
 import i18n from "@/i18n";
 import { commands } from "@/bindings";
@@ -21,11 +21,36 @@ const MEDIA_EXTENSIONS = [
 
 const fileName = (path: string) => path.split(/[\\/]/).pop() || path;
 
+// A longer file is worth a question first: it is read into memory whole and
+// can take many minutes.
+const LONG_FILE_SECONDS = 2 * 60 * 60;
+
+const hoursAndMinutes = (seconds: number) =>
+  `${Math.floor(seconds / 3600)} h ${Math.floor(seconds / 60) % 60} min`;
+
+const wanted = async (path: string): Promise<boolean> => {
+  const seconds = await commands.audioFileSeconds(path);
+  if (!seconds || seconds <= LONG_FILE_SECONDS) return true;
+  return ask(
+    i18n.t("settings.history.longFile", {
+      name: fileName(path),
+      length: hoursAndMinutes(seconds),
+    }),
+    {
+      title: i18n.t("settings.history.longFileTitle"),
+      kind: "warning",
+      okLabel: i18n.t("settings.history.longFileYes"),
+      cancelLabel: i18n.t("settings.history.longFileNo"),
+    },
+  );
+};
+
 // Adds each file to History and queues it to be transcribed. Resolves to
 // how many were added.
 export const transcribeFiles = async (paths: string[]): Promise<number> => {
   let added = 0;
   for (const path of paths) {
+    if (!(await wanted(path))) continue;
     // Its audio is read in full before it appears in History.
     const reading = toast.loading(
       i18n.t("settings.history.readingFile", { name: fileName(path) }),
