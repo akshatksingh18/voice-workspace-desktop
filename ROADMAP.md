@@ -70,9 +70,10 @@ other apps, and Iteration 104 is the everyday-reliability batch; both released i
 Iteration 108 in v0.18.0 (`0a58543d`), both installed there. Iteration 109 is for v0.19.0.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
-**Candidates for the next batch** (market-research.md, third and fifth December looks): words per
-app on Status, Opus files in _Transcribe a file_, never pasting a lone period, double-tap to
-start, tags for meetings, and correcting a dictation on the overlay before it is pasted.
+**Candidates for the next batch** (market-research.md, third and fifth December looks): never
+pasting a lone period the engine made up (a spoken "period" must still paste one), double-tap to
+start, tags for meetings, and correcting a dictation on the overlay before it is pasted. Opus files
+in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need Akshat's OK.
 
 ## Completed iterations
 

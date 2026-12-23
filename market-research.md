@@ -351,7 +351,7 @@ From their changelogs; vendor claims, not tried here.
   meeting's time in your notes. Tags for meetings wait.
 - Fifth look (December 23, dictation): Wispr Flow had no new Windows dictation feature; it added a
   Linux app, Logitech keys that start it, and one page for dictation and meeting statistics with
-  words per app. OpenWhispr 1.12.6 shows its pill on the screen in use (here already). Handy
+  words per app (Status here already lists the top programs). OpenWhispr 1.12.6 shows its pill on the screen in use (here already). Handy
   0.10.1 to 0.10.3 stopped pasting a transcript that is only a period, reads Opus files (`.ogg`,
   `.webm`), falls back to another sound buffer when Windows refuses one, and says when the
   microphone sends only silence. Its most wanted ideas that are missing here: double-tap to
