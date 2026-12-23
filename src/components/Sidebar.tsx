@@ -159,7 +159,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <Icon width={24} height={24} />
                 {section.id === "dictionary" && waiting > 0 && (
                   <span
-                    className="absolute -end-1.5 -top-1.5 min-w-4 rounded-full border border-line bg-wash px-1 text-center text-[10px] leading-4"
+                    className="absolute -end-1.5 -top-1.5 min-w-4 rounded-full border border-line bg-background px-1 text-center text-[10px] leading-4"
                     title={t("dictionary.learn.count", { count: waiting })}
                     aria-label={t("dictionary.learn.count", { count: waiting })}
                   >
