@@ -254,6 +254,25 @@ impl NotesStore {
         })
     }
 
+    /// Replaces a block's words with the user's correction; returns them as
+    /// saved. Search finds the new words.
+    pub fn correct_block(&self, meeting_id: i64, block_id: u64, text: &str) -> Result<String> {
+        let text = text.trim();
+        if text.is_empty() {
+            return Err(anyhow!("The correction is empty"));
+        }
+        self.with(|conn| {
+            let changed = conn.execute(
+                "UPDATE meeting_blocks SET text = ?3 WHERE meeting_id = ?1 AND block_id = ?2",
+                params![meeting_id, block_id as i64, text],
+            )?;
+            if changed == 0 {
+                return Err(anyhow!("That part of the meeting was not found"));
+            }
+            Ok(text.to_string())
+        })
+    }
+
     pub fn meeting_transcript(&self, id: i64) -> Result<MeetingTranscript> {
         self.with(|conn| {
             let meeting = get_meeting(conn, id)?;
@@ -583,6 +602,34 @@ mod tests {
         let all = store.list_meetings(None, 0, 1).unwrap();
         assert_eq!(all.meetings[0].id, launch.id, "newest first");
         assert!(all.has_more);
+    }
+
+    #[test]
+    fn a_corrected_block_is_saved_and_found() {
+        let store = store();
+        let meeting = store.start_meeting("Plan", &[Source::Mic], "").unwrap();
+        for (id, text) in [(1, "Ask Priya about it."), (2, "Fine.")] {
+            store
+                .save_block(meeting.id, &block(id, Source::Mic, "you", text, id * 1000))
+                .unwrap();
+        }
+        let saved = store
+            .correct_block(meeting.id, 1, "  Ask Bria about it.\n")
+            .unwrap();
+        assert_eq!(saved, "Ask Bria about it.");
+        let transcript = store.meeting_transcript(meeting.id).unwrap();
+        assert_eq!(transcript.blocks[0].text, "Ask Bria about it.");
+        assert_eq!(transcript.blocks[1].text, "Fine.");
+        let found = |word| {
+            store
+                .list_meetings(Some(word), 0, 10)
+                .unwrap()
+                .meetings
+                .len()
+        };
+        assert_eq!((found("bria"), found("priya")), (1, 0));
+        assert!(store.correct_block(meeting.id, 1, " ").is_err());
+        assert!(store.correct_block(meeting.id, 9, "x").is_err());
     }
 
     #[test]

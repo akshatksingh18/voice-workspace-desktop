@@ -573,6 +573,8 @@ pub struct AudioRecordingManager {
     cached_device: Arc<Mutex<Option<(String, String)>>>,
     /// The last recording was all-zero samples, not just audio without speech.
     last_input_silent: Arc<AtomicBool>,
+    /// The last recording holds much less sound than time passed.
+    last_sound_lost: Arc<AtomicBool>,
     session: Arc<Mutex<Session>>,
     /// The copy on disk of the recording in progress.
     unfinished: Arc<Mutex<Option<UnfinishedAudio>>>,
@@ -626,6 +628,7 @@ impl AudioRecordingManager {
             capture_generation: Arc::new(AtomicU64::new(0)),
             cached_device: Arc::new(Mutex::new(None)),
             last_input_silent: Arc::new(AtomicBool::new(false)),
+            last_sound_lost: Arc::new(AtomicBool::new(false)),
             session: Arc::new(Mutex::new(Session::new(VadPolicy::Disabled, None))),
             unfinished,
         };
@@ -1007,12 +1010,15 @@ impl AudioRecordingManager {
                 self.return_vad(captured.vad);
                 self.last_input_silent
                     .store(captured.input_silent, Ordering::Release);
+                self.last_sound_lost
+                    .store(captured.sound_lost, Ordering::Release);
                 captured.samples
             }
             Err(e) => {
                 // The recording and its detector are lost with the sink.
                 error!("Failed to stop recording: {e}");
                 self.last_input_silent.store(false, Ordering::Release);
+                self.last_sound_lost.store(false, Ordering::Release);
                 if e.kind() != ErrorKind::NotRecording {
                     microphone.failed.store(true, Ordering::Release);
                 }
@@ -1351,6 +1357,11 @@ impl AudioRecordingManager {
         self.last_input_silent.load(Ordering::Acquire)
     }
 
+    /// Whether much of the last stopped recording's sound never arrived.
+    pub fn last_sound_lost(&self) -> bool {
+        self.last_sound_lost.load(Ordering::Acquire)
+    }
+
     pub fn was_cancelled_since(&self, generation: u64) -> bool {
         self.cancel_generation.load(Ordering::Acquire) != generation
     }
@@ -1393,6 +1404,7 @@ impl AudioRecordingManager {
                     None => {
                         error!("Recorder not available");
                         self.last_input_silent.store(false, Ordering::Release);
+                        self.last_sound_lost.store(false, Ordering::Release);
                         Vec::new()
                     }
                 };
@@ -1401,6 +1413,7 @@ impl AudioRecordingManager {
                     if session.interruptions > 0 {
                         // Only the last microphone's part was judged.
                         self.last_input_silent.store(false, Ordering::Release);
+                        self.last_sound_lost.store(false, Ordering::Release);
                     }
                     session.finish(samples)
                 };

@@ -959,6 +959,21 @@ pub fn update_cursor_text_setting(
     Ok(saved)
 }
 
+/// Saves the apps in which no shortcut starts anything, cleaned, and returns
+/// the saved list.
+#[tauri::command]
+#[specta::specta]
+pub fn update_shortcut_excluded_apps(
+    app: AppHandle,
+    apps: Vec<String>,
+) -> Result<Vec<String>, String> {
+    let mut settings = settings::get_settings(&app);
+    settings.shortcut_excluded_apps = crate::cursor_text::clean_excluded_apps(apps);
+    let saved = settings.shortcut_excluded_apps.clone();
+    settings::write_settings(&app, settings);
+    Ok(saved)
+}
+
 /// Turns suggesting names from fixes made in other apps on or off.
 #[tauri::command]
 #[specta::specta]

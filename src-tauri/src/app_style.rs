@@ -56,6 +56,14 @@ pub fn normalize_app_name(name: &str) -> String {
     bare.chars().take(MAX_APP_NAME).collect()
 }
 
+/// Whether the app in front is one of `names` (as `normalize_app_name` leaves
+/// them).
+pub fn front_is_one_of(names: &[String]) -> bool {
+    !names.is_empty()
+        && foreground_app()
+            .is_some_and(|(executable, _)| names.contains(&normalize_app_name(&executable)))
+}
+
 /// A program's name as History shows it: no folder and no `.exe`, its case
 /// kept ("Slack", "WINWORD"); `None` when nothing is left.
 pub fn app_display_name(executable: &str) -> Option<String> {

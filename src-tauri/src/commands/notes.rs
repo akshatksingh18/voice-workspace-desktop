@@ -164,6 +164,35 @@ pub async fn restore_note(notes: Notes<'_>, id: i64) -> Result<(), String> {
     notes.restore(id).map_err(message)
 }
 
+/// Keeps a note at the top of the list, or lets it go.
+#[tauri::command]
+#[specta::specta]
+pub async fn pin_note(notes: Notes<'_>, id: i64, pinned: bool) -> Result<(), String> {
+    notes.pin(id, pinned).map_err(message)
+}
+
+/// The user's own notes in a meeting, if there are any yet.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_meeting_note(notes: Notes<'_>, meeting_id: i64) -> Result<Option<Note>, String> {
+    let found = notes.meeting_notes(meeting_id).map_err(message)?;
+    Ok(found.into_iter().next())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn create_meeting_note(
+    notes: Notes<'_>,
+    meeting_id: i64,
+    title: String,
+    body: String,
+    tags: Vec<String>,
+) -> Result<Note, String> {
+    notes
+        .create_meeting_note(meeting_id, &title, &body, &tags)
+        .map_err(message)
+}
+
 /// Deletes a note in the trash for good.
 #[tauri::command]
 #[specta::specta]

@@ -1,4 +1,5 @@
 use std::sync::{mpsc, Arc};
+use std::time::{Duration, Instant};
 
 use handy_recorder::{AudioChunk, Sink};
 
@@ -74,6 +75,9 @@ pub struct CapturedAudio {
     /// Every sample received (pre-VAD) was exactly zero, e.g. a muted mic.
     /// False when no audio arrived at all.
     pub input_silent: bool,
+    /// Much less audio arrived than time passed, so words are missing. Some
+    /// Bluetooth headsets do this without reporting an error.
+    pub sound_lost: bool,
     /// The detector the recording borrowed, for the next one.
     pub vad: CaptureVad,
 }
@@ -92,6 +96,20 @@ pub struct CaptureSink {
     ready: Option<mpsc::Sender<()>>,
     samples: Vec<f32>,
     heard_sound: bool,
+    /// Samples received (pre-VAD), and when the first of them came.
+    received: usize,
+    first_chunk: Option<Instant>,
+}
+
+/// Recordings shorter than this are not judged for lost sound.
+const MIN_JUDGED: Duration = Duration::from_secs(3);
+/// The share of a recording's sound that may be missing unnoticed.
+const MAX_LOST_SHARE: f64 = 0.3;
+
+/// Whether `received` 16 kHz samples are too few for the time they took.
+fn sound_lost(received: usize, elapsed: Duration) -> bool {
+    let got = received as f64 / f64::from(constants::WHISPER_SAMPLE_RATE);
+    elapsed >= MIN_JUDGED && got < elapsed.as_secs_f64() * (1.0 - MAX_LOST_SHARE)
 }
 
 /// Spectrum window at 16 kHz: 32 ms, near the overlay's ~30 Hz refresh.
@@ -128,6 +146,8 @@ impl CaptureSink {
             ready: Some(ready),
             samples: Vec::new(),
             heard_sound: false,
+            received: 0,
+            first_chunk: None,
         }
     }
 
@@ -155,8 +175,18 @@ impl CaptureSink {
                 );
             }
         }
+        let elapsed = self.first_chunk.map(|at| at.elapsed()).unwrap_or_default();
+        let sound_lost = sound_lost(self.received, elapsed);
+        if sound_lost {
+            log::warn!(
+                "The microphone delivered {} ms of sound in {} ms",
+                self.received * 1000 / constants::WHISPER_SAMPLE_RATE as usize,
+                elapsed.as_millis()
+            );
+        }
         CapturedAudio {
             samples: self.samples,
+            sound_lost,
             // `ready` is spent on the first chunk, so `None` means audio came.
             input_silent: self.ready.is_none() && !self.heard_sound,
             vad: self.vad,
@@ -180,6 +210,8 @@ impl Sink for CaptureSink {
 
         // Mono by construction: the recorder mixes down or picks one channel.
         let real = &chunk.samples[..chunk.valid_frames];
+        self.first_chunk.get_or_insert_with(Instant::now);
+        self.received += real.len();
         if let Some(levels) = self.visualizer.feed(real) {
             (self.on_levels)(levels);
         }

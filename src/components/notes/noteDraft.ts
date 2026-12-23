@@ -21,6 +21,8 @@ type DraftStatus = "saved" | "saving" | "failed" | "conflict";
 
 const AUTOSAVE_MS = 800;
 
+const NO_TEXT: NoteFields = { title: "", body: "", tags: [] };
+
 const fieldsOf = (note: Note): NoteFields => ({
   title: note.title,
   body: note.body,
@@ -94,9 +96,13 @@ export class NoteDraft {
     note: Note | null,
     private backend: NoteBackend,
     private delay = AUTOSAVE_MS,
+    /** What a new note holds from the start; it alone is not saved. */
+    start: NoteFields = NO_TEXT,
+    /** The meeting these notes were taken in. */
+    readonly meetingId: number | null = null,
   ) {
     this.note = note;
-    this.fields = note ? fieldsOf(note) : { title: "", body: "", tags: [] };
+    this.fields = note ? fieldsOf(note) : start;
     this.base = this.fields;
   }
 
@@ -121,6 +127,13 @@ export class NoteDraft {
       this.schedule();
     }
     this.changed();
+  }
+
+  /** The title follows its meeting's, unless it was changed by itself. */
+  retitle(from: string, to: string) {
+    if (from === to || this.fields.title !== from) return;
+    if (!this.note && !this.running) this.base = { ...this.base, title: to };
+    this.edit({ title: to });
   }
 
   /** The stored note changed elsewhere: a dictation was added. */

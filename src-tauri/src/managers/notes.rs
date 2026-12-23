@@ -69,6 +69,13 @@ static MIGRATIONS: &[M] = &[
     M::up(super::meetings::MEETINGS_MIGRATION),
 ];
 
+/// The pinned notes. Not a migration, so an older app version can still open
+/// the database.
+const PINS_TABLE: &str = "CREATE TABLE IF NOT EXISTS note_pins (
+    note_id INTEGER PRIMARY KEY REFERENCES notes(id) ON DELETE CASCADE
+);";
+const PINNED: &str = "EXISTS (SELECT 1 FROM note_pins p WHERE p.note_id = n.id) AS pinned";
+
 const PREVIEW_CHARS: usize = 160;
 const MAX_LIST: u32 = 200;
 const MAX_FILE_STEM_CHARS: usize = 80;
@@ -103,6 +110,8 @@ pub struct NoteSummary {
     pub tags: Vec<String>,
     pub created_at: i64,
     pub updated_at: i64,
+    /// Kept at the top of the inbox.
+    pub pinned: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
@@ -111,7 +120,8 @@ pub struct NotePage {
     pub has_more: bool,
 }
 
-/// Which notes to list, newest change first (best match first when searching).
+/// Which notes to list: pinned ones first, then the newest change (best match
+/// first when searching).
 #[derive(Clone, Debug, Default, Serialize, Deserialize, Type)]
 pub struct NoteFilter {
     /// Every word must appear in the title, body or tags; the start of a word
@@ -181,6 +191,7 @@ impl NotesStore {
         conn.pragma_update(None, "secure_delete", true)?;
         Migrations::new(MIGRATIONS.to_vec()).to_latest(&mut conn)?;
         forget_deleted_words(&mut conn)?;
+        conn.execute_batch(PINS_TABLE)?;
         Ok(conn)
     }
 
@@ -328,9 +339,9 @@ impl NotesStore {
             let mut notes: Vec<NoteSummary> = if query.is_empty() {
                 let mut stmt = conn.prepare(&format!(
                     "SELECT n.id, n.title, substr(n.body, 1, 1000) AS preview, n.tags,
-                         n.created_at, n.updated_at
+                         n.created_at, n.updated_at, {PINNED}
                      FROM notes n WHERE {condition}
-                     ORDER BY n.updated_at DESC, n.id DESC LIMIT ?3 OFFSET ?4"
+                     ORDER BY pinned DESC, n.updated_at DESC, n.id DESC LIMIT ?3 OFFSET ?4"
                 ))?;
                 let rows =
                     stmt.query_map(params![filter.trash, tag, limit + 1, offset], map_summary)?;
@@ -364,7 +375,7 @@ impl NotesStore {
                 };
                 let mut stmt = conn.prepare(&format!(
                     "SELECT n.id, n.title, snippet(notes_fts, 1, '', '', '…', 24) AS preview,
-                         n.tags, n.created_at, n.updated_at
+                         n.tags, n.created_at, n.updated_at, {PINNED}
                      FROM notes_fts JOIN notes n ON n.id = notes_fts.rowid
                      WHERE notes_fts MATCH ?5 AND {condition}
                      ORDER BY bm25(notes_fts, 4.0, 1.0, 2.0), n.updated_at DESC, n.id DESC
@@ -409,14 +420,71 @@ impl NotesStore {
 
     fn set_deleted(&self, id: i64, deleted_at: Option<i64>) -> Result<()> {
         self.with(|conn| {
-            let changed = conn.execute(
+            let tx = conn.transaction()?;
+            let changed = tx.execute(
                 "UPDATE notes SET deleted_at = ?2, revision = revision + 1 WHERE id = ?1",
                 params![id, deleted_at],
             )?;
             if changed == 0 {
                 return Err(not_found(id));
             }
+            if deleted_at.is_some() {
+                tx.execute("DELETE FROM note_pins WHERE note_id = ?1", [id])?;
+            }
+            tx.commit()?;
             Ok(())
+        })
+    }
+
+    /// Keeps a note at the top of the inbox, or lets it go. Not a change of
+    /// the note, so an open editor's next save still fits.
+    pub fn pin(&self, id: i64, pinned: bool) -> Result<()> {
+        self.with(|conn| {
+            get_editable(conn, id)?;
+            conn.execute(
+                if pinned {
+                    "INSERT OR IGNORE INTO note_pins (note_id) VALUES (?1)"
+                } else {
+                    "DELETE FROM note_pins WHERE note_id = ?1"
+                },
+                [id],
+            )?;
+            Ok(())
+        })
+    }
+
+    /// The user's own notes in a meeting, oldest first, without the trash.
+    /// There is normally one; a restored one can make it two.
+    pub fn meeting_notes(&self, meeting_id: i64) -> Result<Vec<Note>> {
+        self.with(|conn| {
+            let ids = conn
+                .prepare(
+                    "SELECT id FROM notes WHERE meeting_id = ?1 AND deleted_at IS NULL ORDER BY id",
+                )?
+                .query_map([meeting_id], |row| row.get::<_, i64>(0))?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            ids.into_iter().map(|id| get(conn, id)).collect()
+        })
+    }
+
+    pub fn create_meeting_note(
+        &self,
+        meeting_id: i64,
+        title: &str,
+        body: &str,
+        tags: &[String],
+    ) -> Result<Note> {
+        self.with(|conn| {
+            let tx = conn.transaction()?;
+            let now = now_ms();
+            tx.execute(
+                "INSERT INTO notes (title, body, tags, meeting_id, created_at, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?5)",
+                params![clean_title(title), body, join_tags(tags), meeting_id, now],
+            )?;
+            let note = get(&tx, tx.last_insert_rowid())?;
+            tx.commit()?;
+            Ok(note)
         })
     }
 
@@ -436,8 +504,8 @@ impl NotesStore {
 
     /// Applies the "keep for" settings at `now`: finished meetings that ended
     /// more than `meetings` days ago are deleted, notes unchanged for `notes`
-    /// days go to the trash, and notes in the trash for `trash` days are
-    /// deleted for good. `None` keeps them forever.
+    /// days go to the trash (pinned ones stay), and notes in the trash for
+    /// `trash` days are deleted for good. `None` keeps them forever.
     pub fn apply_retention(
         &self,
         now: i64,
@@ -458,7 +526,8 @@ impl NotesStore {
             if let Some(days) = notes {
                 removed.notes_trashed = tx.execute(
                     "UPDATE notes SET deleted_at = ?2, revision = revision + 1
-                     WHERE deleted_at IS NULL AND updated_at < ?1",
+                     WHERE deleted_at IS NULL AND updated_at < ?1
+                         AND id NOT IN (SELECT note_id FROM note_pins)",
                     params![before(days), now],
                 )?;
             }
@@ -592,6 +661,7 @@ fn map_summary(row: &Row<'_>) -> rusqlite::Result<NoteSummary> {
         tags: split_tags(&row.get::<_, String>("tags")?),
         created_at: row.get("created_at")?,
         updated_at: row.get("updated_at")?,
+        pinned: row.get("pinned")?,
     })
 }
 
@@ -869,6 +939,56 @@ mod tests {
         assert_eq!(store.export_all(&dir).unwrap(), 3);
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 4);
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn pinned_notes_come_first_and_are_kept() {
+        let store = store();
+        let day = 24 * 60 * 60 * 1000;
+        let old = store.create("Old", "keep on top", &[]).unwrap();
+        store.create("New", "later", &[]).unwrap();
+        store.pin(old.id, true).unwrap();
+        store.pin(old.id, true).unwrap();
+        let titles = || {
+            let page = store.list(&NoteFilter::default(), 0, 10).unwrap();
+            page.notes
+                .into_iter()
+                .map(|note| format!("{}{}", if note.pinned { "* " } else { "" }, note.title))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(titles(), ["* Old", "New"]);
+        // Pinning is not an edit, so an open editor can still save.
+        assert_eq!(store.get(old.id).unwrap().revision, old.revision);
+
+        let removed = store
+            .apply_retention(now_ms() + 40 * day, None, Some(30), None)
+            .unwrap();
+        assert_eq!(removed.notes_trashed, 1);
+        assert_eq!(titles(), ["* Old"]);
+
+        // The trash lets go of the pin.
+        store.trash(old.id).unwrap();
+        assert!(store.pin(old.id, true).is_err());
+        store.restore(old.id).unwrap();
+        assert_eq!(titles(), ["Old"]);
+        store.pin(old.id, true).unwrap();
+        store.pin(old.id, false).unwrap();
+        assert_eq!(titles(), ["Old"]);
+    }
+
+    #[test]
+    fn a_meeting_finds_its_own_notes() {
+        let store = store();
+        assert!(store.meeting_notes(7).unwrap().is_empty());
+        let note = store
+            .create_meeting_note(7, "Standup", "Ask about the date", &[])
+            .unwrap();
+        assert_eq!(note.meeting_id, Some(7));
+        store.create("Other", "", &[]).unwrap();
+        assert_eq!(store.meeting_notes(7).unwrap(), [note.clone()]);
+        assert!(store.meeting_notes(8).unwrap().is_empty());
+        store.trash(note.id).unwrap();
+        assert!(store.meeting_notes(7).unwrap().is_empty());
     }
 
     #[test]

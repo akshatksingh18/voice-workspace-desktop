@@ -610,6 +610,26 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     never arrives; its text goes to the clipboard and History, not into a window.
   - Checked: rules in unit tests, the page tests. Not checked: a real device unplugged in a
     meeting, a real screen lock, speech.
+- **Notes in meetings, games left alone (since v0.18.0, not live-tested):**
+  - _Your own notes in a meeting:_ a text box under the transcript, during the meeting and after.
+    It saves itself as one ordinary note named after the meeting, so it is on the Notes page too
+    and stays there when the meeting is deleted. The Markdown export puts it above the transcript.
+  - _Correct a transcript:_ the pencil on a block of a finished meeting. Enter saves, Escape
+    leaves it; copy, export and search use the corrected words.
+  - _Pinned notes:_ the pin in the list keeps a note at the top, and _Keep Notes_ never moves it
+    to the trash. Moving it there by hand unpins it. Pins are a table of their own (`note_pins`),
+    not a new database version, so an older app still opens `notes.db`.
+  - _No shortcuts in these apps_ (General, Windows and macOS): program names such as a game's.
+    While one is in front every shortcut does nothing, except stopping or cancelling a recording
+    already running (`shortcut/handler.rs`). The key press itself may still not reach that
+    program. Commands from other programs (`--toggle-transcription`) are not held back.
+  - _Mic lost some sound:_ shown after a recording of 3 seconds or more that holds less than 70%
+    of the sound its length should have. Some Bluetooth headsets on Windows do this without an
+    error. The text is pasted as usual (`audio/sink.rs`).
+  - _Closing the window_ stops a recording playing in History.
+  - Checked: rules in unit tests, the page tests, and all but the shortcut block and the
+    lost-sound rule by hand in a bench copy. Not checked: a real game, a real Bluetooth headset, a
+    real call.
 - **Local Cleanup (experimental, off by default; since v0.13.0, CI-tested and bench-tested
   only):** Advanced → Experimental → Local Cleanup sends dictation that the messy-text gate flags
   (fillers, spoken corrections, false starts, run-ons; `audio_toolkit/cleanup_gate.rs`) to
@@ -672,7 +692,7 @@ In v0.11.0 and later, live-tested: personal notes (N1) and their page.
   [security.md](security.md) owns the other privacy controls (logs, egress test, CSP).
 
 - **Page** (`src/components/notes/`), in the sidebar after History: a list with search, tags and
-  Trash, and one note at a time with Dictate, its dictations as transcribed, export, title, tags and
+  Trash, pinned notes first, and one note at a time with Dictate, its dictations as transcribed, export, title, tags and
   Trash. A new note is stored once it has text. Restore and Delete forever (asks first) are in
   Trash.
 - **Store** (`src-tauri/src/managers/notes.rs`): its own `notes.db` in the app data folder, opened

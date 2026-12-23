@@ -441,6 +441,18 @@ async takeSnippetDraft() : Promise<string | null> {
     return await TAURI_INVOKE("take_snippet_draft");
 },
 /**
+ * Saves the apps in which no shortcut starts anything, cleaned, and returns
+ * the saved list.
+ */
+async updateShortcutExcludedApps(apps: string[]) : Promise<Result<string[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_shortcut_excluded_apps", { apps }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Turns suggesting names from fixes made in other apps on or off.
  */
 async changeLearnFixesSetting(enabled: boolean) : Promise<Result<null, string>> {
@@ -1460,6 +1472,36 @@ async restoreNote(id: number) : Promise<Result<null, string>> {
 }
 },
 /**
+ * Keeps a note at the top of the list, or lets it go.
+ */
+async pinNote(id: number, pinned: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("pin_note", { id, pinned }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The user's own notes in a meeting, if there are any yet.
+ */
+async getMeetingNote(meetingId: number) : Promise<Result<Note | null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_meeting_note", { meetingId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async createMeetingNote(meetingId: number, title: string, body: string, tags: string[]) : Promise<Result<Note, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("create_meeting_note", { meetingId, title, body, tags }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Deletes a note in the trash for good.
  */
 async deleteNoteForever(id: number) : Promise<Result<null, string>> {
@@ -1628,6 +1670,18 @@ async nameMeetingSpeaker(meetingId: number, speakerKey: string, name: string) : 
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Replaces the words of one block in a finished meeting; returns them as
+ * saved.
+ */
+async correctMeetingBlock(meetingId: number, blockId: number, text: string) : Promise<Result<string, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("correct_meeting_block", { meetingId, blockId, text }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async deleteMeeting(id: number) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("delete_meeting", { id }) };
@@ -1790,6 +1844,11 @@ fit_cursor_text_enabled?: boolean;
  * for `box_names_enabled`, by executable name.
  */
 cursor_text_excluded_apps?: string[]; 
+/**
+ * Apps that keep the shortcuts to themselves (games), by executable
+ * name: no shortcut starts anything while one is in front.
+ */
+shortcut_excluded_apps?: string[]; 
 /**
  * Opt-in: look at the pasted text again for a while and suggest names
  * the user corrected in it (Windows only).
@@ -2073,7 +2132,11 @@ export type NoteSave = { outcome: "saved"; note: Note } | { outcome: "conflict";
  * A note as the inbox lists it: the start of its body, or the part that
  * matched the search.
  */
-export type NoteSummary = { id: number; title: string; preview: string; tags: string[]; created_at: number; updated_at: number }
+export type NoteSummary = { id: number; title: string; preview: string; tags: string[]; created_at: number; updated_at: number;
+/**
+ * Kept at the top of the inbox.
+ */
+pinned: boolean }
 export type OverlayPosition = "top" | "bottom"
 /**
  * Which recording overlay to display. `Minimal` and `Live` share one base

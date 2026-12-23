@@ -112,6 +112,14 @@ pub async fn export_meeting(
             export::srt(&blocks, &names),
         )
     } else {
+        let own_notes = notes
+            .meeting_notes(id)
+            .map_err(message)?
+            .iter()
+            .map(|note| note.body.trim())
+            .filter(|body| !body.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n\n");
         let when = chrono::DateTime::from_timestamp_millis(meeting.started_at)
             .map(|time| {
                 time.with_timezone(&chrono::Local)
@@ -123,7 +131,7 @@ pub async fn export_meeting(
             "Markdown",
             "md",
             name,
-            export::markdown(&meeting.title, &when, &blocks, &names),
+            export::markdown(&meeting.title, &when, &own_notes, &blocks, &names),
         )
     };
     let Some(path) = app
@@ -158,6 +166,25 @@ pub async fn name_meeting_speaker(
 ) -> Result<(), String> {
     notes
         .name_speaker(meeting_id, &speaker_key, &name)
+        .map_err(message)
+}
+
+/// Replaces the words of one block in a finished meeting; returns them as
+/// saved.
+#[tauri::command]
+#[specta::specta]
+pub async fn correct_meeting_block(
+    notes: Notes<'_>,
+    meetings: Meetings<'_>,
+    meeting_id: i64,
+    block_id: u64,
+    text: String,
+) -> Result<String, String> {
+    if meetings.is_recording(meeting_id) {
+        return Err("Stop the meeting before correcting it".to_string());
+    }
+    notes
+        .correct_block(meeting_id, block_id, &text)
         .map_err(message)
 }
 

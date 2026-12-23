@@ -209,7 +209,7 @@ export const NoteEditor: React.FC<{
     window.addEventListener("blur", saveNow);
     return () => {
       window.removeEventListener("blur", saveNow);
-      void closeDraft(draft);
+      closeDraft(draft);
     };
   }, [draft]);
 

@@ -8,7 +8,7 @@ Open items only, highest priority first; finished items are in Git history. Proj
 
 Both laptops:
 
-- [ ] Accept one build: v0.16.0 (v0.12.4's dictation and Notes plus the Meetings page with live
+- [ ] Accept one build: v0.17.0 (v0.12.4's dictation and Notes plus the Meetings page with live
       transcripts and speakers, the Dictionary page, Snippets, per-app Styles, pastes that fit the text at the cursor, the Light cleanup
       preset, and Local Cleanup and voice edit in Experimental; features.md). It is installed on
       the ARM64 laptop; install it on the x64 one too (lab setup.md records what each runs) and
@@ -83,7 +83,7 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
       live check of each.
 - [ ] Selected-text voice edit (Experimental; v0.13.0; features.md): preview card,
       Enter/Esc, a changed-window check and a number/name/negation check of the answer are built;
-      next is Akshat's live test (v0.16.0, with the check, is installed on the ARM64 laptop).
+      next is Akshat's live test (v0.17.0, with the check, is installed on the ARM64 laptop).
 - [ ] Bounded opt-in correction learning: a History edit offers its fixes as Word Replacements, added
       only by a click (v0.13.0; features.md); next is a live check. Names corrected in other apps
       are offered too, opt-in (v0.15.0).
@@ -97,6 +97,10 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
 - [ ] Fewer dead ends (v0.17.0; features.md): live-check a headset unplugged and plugged back in
       during a meeting, a dictation during one, a saved edit said by name, "write a short reply…"
       with nothing selected, and Win+L while a dictation is held.
+- [ ] Notes in meetings, games left alone (v0.18.0; features.md): live-check notes typed during a
+      meeting and in its export, a corrected block, a pinned note, the shortcut in a program named
+      under _No shortcuts in these apps_, and that a Bluetooth headset does not show _Mic lost some
+      sound_ after a good recording.
 - [ ] Wispr Flow-style Snippets, per-app Styles and the no-sound warning (v0.13.0;
       features.md): live-check a whole and an inline snippet cue (one with
       `{date}`), each style in a chat, Slack-type and email app and in an app or site added under

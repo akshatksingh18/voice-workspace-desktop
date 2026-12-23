@@ -20,6 +20,7 @@ import {
   fromBlocks,
 } from "./meetingTranscript";
 import { CopyBar, TitleField } from "./meetingParts";
+import { MeetingNotes } from "./MeetingNotes";
 import { TranscriptView, type Names } from "./TranscriptView";
 
 /** RMS to a bar width: -60 dB is empty, 0 dB is full. */
@@ -237,6 +238,7 @@ export const LiveMeeting: React.FC<{
         live
         emptyText={paused ? t("meetings.pausedEmpty") : t("meetings.listening")}
       />
+      <MeetingNotes meeting={meeting} />
     </div>
   );
 };

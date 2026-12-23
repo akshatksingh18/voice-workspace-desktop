@@ -591,6 +591,10 @@ pub struct AppSettings {
     /// for `box_names_enabled`, by executable name.
     #[serde(default)]
     pub cursor_text_excluded_apps: Vec<String>,
+    /// Apps that keep the shortcuts to themselves (games), by executable
+    /// name: no shortcut starts anything while one is in front.
+    #[serde(default)]
+    pub shortcut_excluded_apps: Vec<String>,
     /// Opt-in: look at the pasted text again for a while and suggest names
     /// the user corrected in it (Windows only).
     #[serde(default)]
@@ -1274,6 +1278,7 @@ pub fn get_default_settings() -> AppSettings {
         app_style_apps: Vec::new(),
         fit_cursor_text_enabled: default_fit_cursor_text(),
         cursor_text_excluded_apps: Vec::new(),
+        shortcut_excluded_apps: Vec::new(),
         learn_fixes_enabled: false,
         box_names_enabled: false,
         suggested_words: Vec::new(),

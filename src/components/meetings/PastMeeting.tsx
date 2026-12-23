@@ -1,17 +1,19 @@
-/** A finished meeting: read, copy, rename speakers, or delete it. */
-import React, { useCallback, useEffect, useState } from "react";
+/** A finished meeting: read, copy, correct, rename speakers, or delete it. */
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Download, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { commands, type MeetingTranscript } from "@/bindings";
+import { commands, type Block, type MeetingTranscript } from "@/bindings";
 import { formatDateTime } from "@/utils/dateFormat";
 import { Alert } from "../ui/Alert";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { IconButton } from "../notes/IconButton";
 import { errorText, ok } from "../notes/noteBackend";
+import type { NoteDraft } from "../notes/noteDraft";
 import { duration } from "./meetingTranscript";
 import { CopyBar, TitleField } from "./meetingParts";
+import { MeetingNotes } from "./MeetingNotes";
 import { TranscriptView } from "./TranscriptView";
 
 export const PastMeeting: React.FC<{ id: number; onClose: () => void }> = ({
@@ -23,6 +25,7 @@ export const PastMeeting: React.FC<{ id: number; onClose: () => void }> = ({
   const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
   const [asking, setAsking] = useState(false);
+  const notes = useRef<NoteDraft | null>(null);
 
   const load = useCallback(async () => {
     setFailed(false);
@@ -49,8 +52,22 @@ export const PastMeeting: React.FC<{ id: number; onClose: () => void }> = ({
     }
   };
 
+  const correct = async (block: Block, text: string) => {
+    const words = ok(await commands.correctMeetingBlock(id, block.id, text));
+    setSaved(
+      (shown) =>
+        shown && {
+          ...shown,
+          blocks: shown.blocks.map((other) =>
+            other.id === block.id ? { ...other, text: words } : other,
+          ),
+        },
+    );
+  };
+
   const save = async (subtitles: boolean) => {
     try {
+      await notes.current?.flush();
       if (ok(await commands.exportMeeting(id, subtitles))) {
         toast.success(t("meetings.exported"));
       }
@@ -145,8 +162,10 @@ export const PastMeeting: React.FC<{ id: number; onClose: () => void }> = ({
             onNames={(names) => setSaved({ ...saved, names })}
             selected={selected}
             onSelect={setSelected}
+            onCorrect={correct}
             emptyText={t("meetings.nothingHeard")}
           />
+          <MeetingNotes meeting={meeting} draftRef={notes} />
         </>
       )}
       <Dialog

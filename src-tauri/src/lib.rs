@@ -807,6 +807,7 @@ pub fn run(cli_args: CliArgs) {
             shortcut::update_app_styles,
             shortcut::update_app_style_apps,
             shortcut::update_cursor_text_setting,
+            shortcut::update_shortcut_excluded_apps,
             shortcut::change_learn_fixes_setting,
             shortcut::change_box_names_setting,
             add_snippet::take_snippet_draft,
@@ -926,6 +927,9 @@ pub fn run(cli_args: CliArgs) {
             commands::notes::get_note_dictations,
             commands::notes::trash_note,
             commands::notes::restore_note,
+            commands::notes::pin_note,
+            commands::notes::get_meeting_note,
+            commands::notes::create_meeting_note,
             commands::notes::delete_note_forever,
             commands::notes::export_note,
             commands::dictionary::export_dictionary,
@@ -946,6 +950,7 @@ pub fn run(cli_args: CliArgs) {
             commands::meetings::export_meeting,
             commands::meetings::rename_meeting,
             commands::meetings::name_meeting_speaker,
+            commands::meetings::correct_meeting_block,
             commands::meetings::delete_meeting,
             helpers::clamshell::is_laptop,
         ])
@@ -1276,6 +1281,8 @@ pub fn run(cli_args: CliArgs) {
             tauri::WindowEvent::CloseRequested { api, .. } => {
                 api.prevent_close();
                 let _res = window.hide();
+                // A hidden page is not told; a playing recording stops on this.
+                let _ = tauri::Emitter::emit(window, "main-window-closed", ());
 
                 #[cfg(target_os = "macos")]
                 {

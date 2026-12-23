@@ -319,6 +319,11 @@ const installBackend = (options: { spoken: string[] }) => {
       settings.cursor_text_excluded_apps = excludedApps;
       return excludedApps;
     },
+    update_shortcut_excluded_apps: ({ apps }) => {
+      settings.shortcut_excluded_apps = apps;
+      return apps;
+    },
+    get_audio_file_path: () => "clip.wav",
     update_app_style_apps: ({ apps }) => {
       settings.app_style_apps = apps;
       return apps;
@@ -975,6 +980,48 @@ test.describe("Everyday screens", () => {
 
     await page.getByPlaceholder("Search dictations").fill("zebra");
     await expect(page.getByText("No dictations match “zebra”")).toBeVisible();
+  });
+
+  test("closing the window stops a playing recording", async ({ page }) => {
+    await openApp(page);
+    // There is no sound to play here, only the player's events.
+    await page.evaluate(() => {
+      for (const name of ["play", "pause"] as const) {
+        HTMLMediaElement.prototype[name] = async function (
+          this: HTMLMediaElement,
+        ) {
+          this.dispatchEvent(new Event(name));
+        };
+      }
+    });
+    await goTo(page, "History");
+    await page.getByRole("button", { name: "Play" }).first().click();
+    const pause = page.getByRole("button", { name: "Pause" });
+    await expect(pause).toHaveCount(1);
+    await page.evaluate(() =>
+      (window as any).backend.emit("main-window-closed", null),
+    );
+    await expect(pause).toHaveCount(0);
+  });
+
+  test("the shortcuts can be kept out of chosen apps", async ({ page }) => {
+    await openApp(page);
+    await goTo(page, "General");
+    const stored = () =>
+      page.evaluate(
+        () => (window as any).backend.settings.shortcut_excluded_apps,
+      );
+    const apps = page.getByLabel("No shortcuts in these apps");
+    await expect(apps).toHaveValue("");
+    await apps.fill("C:\\Games\\Chess.exe, Racer, chess");
+    await apps.press("Enter");
+    await expect.poll(stored).toEqual(["chess", "racer"]);
+    await expect(apps).toHaveValue("chess, racer");
+    await apps.scrollIntoViewIfNeeded();
+    await shot(page, "shortcut-apps");
+    await apps.fill("");
+    await apps.blur();
+    await expect.poll(stored).toEqual([]);
   });
 
   test("several Custom Words can be added at once", async ({ page }) => {

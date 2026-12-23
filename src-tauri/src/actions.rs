@@ -182,6 +182,16 @@ fn empty_outcome(input_silent: bool) -> TranscriptionOutcome {
     }
 }
 
+/// Ends the overlay after a dictation, saying so when words may be missing
+/// because the microphone left out sound.
+fn finish_overlay(app: &AppHandle, sound_lost: bool) {
+    if sound_lost {
+        utils::show_notice_overlay(app, OverlayNotice::SoundLost);
+    } else {
+        utils::hide_recording_overlay(app);
+    }
+}
+
 const CANCELLATION_POLL_INTERVAL: Duration = Duration::from_millis(25);
 
 /// Bumped per recording session, so a late paste from an earlier session
@@ -980,6 +990,7 @@ impl ShortcutAction for TranscribeAction {
                 // Read now: by the time transcribing ends, another take may
                 // have replaced it.
                 let input_silent = rm.last_input_silent();
+                let sound_lost = rm.last_sound_lost();
                 debug!(
                     "Recording stopped and samples retrieved in {:?}, sample count: {}",
                     stop_recording_time.elapsed(),
@@ -999,7 +1010,7 @@ impl ShortcutAction for TranscribeAction {
                     // Tear down any streaming worker so its channel doesn't leak
                     // and block the next start_stream.
                     tm.cancel_stream();
-                    utils::hide_recording_overlay(&ah);
+                    finish_overlay(&ah, sound_lost);
                     set_tray_state(&ah, TrayIconState::Idle);
                     emit_transcription_complete(&ah, empty_outcome(input_silent), 0, stop_time);
                 } else {
@@ -1193,7 +1204,7 @@ impl ShortcutAction for TranscribeAction {
                             }
 
                             if processed.final_text.is_empty() {
-                                utils::hide_recording_overlay(&ah);
+                                finish_overlay(&ah, sound_lost);
                                 set_tray_state(&ah, TrayIconState::Idle);
                                 emit_transcription_complete(
                                     &ah,
@@ -1210,7 +1221,7 @@ impl ShortcutAction for TranscribeAction {
                                     // Nothing was pasted, so say where it went.
                                     utils::show_notice_overlay(&ah, OverlayNotice::NoteAdded);
                                 } else {
-                                    utils::hide_recording_overlay(&ah);
+                                    finish_overlay(&ah, sound_lost);
                                 }
                                 set_tray_state(&ah, TrayIconState::Idle);
                                 emit_transcription_complete(&ah, outcome, sample_count, stop_time);
@@ -1288,7 +1299,7 @@ impl ShortcutAction for TranscribeAction {
                                             if outcome == TranscriptionOutcome::Failed {
                                                 report_paste_failure(&ah_clone, &paste_text);
                                             } else {
-                                                utils::hide_recording_overlay(&ah_clone);
+                                                finish_overlay(&ah_clone, sound_lost);
                                             }
                                             set_tray_state(&ah_clone, TrayIconState::Idle);
                                         } else if outcome == TranscriptionOutcome::Failed {

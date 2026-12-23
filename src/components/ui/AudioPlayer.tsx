@@ -7,6 +7,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { Play, Pause } from "lucide-react";
 
 interface AudioPlayerProps {
@@ -32,6 +33,17 @@ export const AudioPlayerGroup: React.FC<React.PropsWithChildren> = ({
   children,
 }) => {
   const activeAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  // Closing the window only hides it, so the sound would go on.
+  useEffect(() => {
+    const unlisten = listen("main-window-closed", () =>
+      activeAudioRef.current?.pause(),
+    );
+    return () => {
+      unlisten.then((stop) => stop());
+    };
+  }, []);
+
   const value = useMemo<AudioPlayerGroupContextValue>(
     () => ({
       requestPlayback: (audio) => {

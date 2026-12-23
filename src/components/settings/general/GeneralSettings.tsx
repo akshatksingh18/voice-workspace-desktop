@@ -5,6 +5,7 @@ import { MicrophoneSelector } from "../MicrophoneSelector";
 import { BackupMicrophones } from "../BackupMicrophones";
 import { ChannelSelector } from "../ChannelSelector";
 import { ShortcutInput } from "../ShortcutInput";
+import { AppNamesField } from "../AppNamesField";
 import { SettingsGroup } from "../../ui/SettingsGroup";
 import { OutputDeviceSelector } from "../OutputDeviceSelector";
 import { ShortcutActivationSetting } from "../ShortcutActivation";
@@ -45,6 +46,14 @@ export const GeneralSettings: React.FC = () => {
         <ShortcutInput shortcutId="paste_last" grouped={true} />
         <ShortcutInput shortcutId="word_for_word" grouped={true} />
         <ShortcutInput shortcutId="quick_note" grouped={true} />
+        {/* The app in front is not known on Linux. */}
+        {!isLinux && (
+          <AppNamesField
+            setting="shortcut_excluded_apps"
+            label={t("settings.general.shortcutExcluded.label")}
+            hint={t("settings.general.shortcutExcluded.hint")}
+          />
+        )}
       </SettingsGroup>
       <SettingsGroup title={t("settings.languages.title")}>
         <PreferredLanguages descriptionMode="tooltip" grouped={true} />

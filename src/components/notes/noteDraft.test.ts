@@ -127,6 +127,26 @@ await test("a new note is created by its first text, then saved", async () => {
   assert.equal(draft.note!.revision, 2);
 });
 
+await test("a new note's given title alone is not saved", async () => {
+  const start = { title: "Standup", body: "", tags: [] };
+  const store = new FakeStore(null);
+  const draft = new NoteDraft(null, store, 60_000, start, 3);
+  draft.retitle("Standup", "Monday standup");
+  await draft.flush();
+  assert.equal(store.created, false);
+  draft.edit({ body: "typed" });
+  await draft.flush();
+  assert.equal(store.note!.title, "Monday standup");
+  // It follows its meeting, until it has a title of its own.
+  draft.retitle("Monday standup", "Weekly");
+  await draft.flush();
+  assert.equal(store.note!.title, "Weekly");
+  draft.edit({ title: "Mine" });
+  draft.retitle("Weekly", "Other");
+  await draft.flush();
+  assert.equal(store.note!.title, "Mine");
+});
+
 await test("an empty new note can be stored to dictate into", async () => {
   const store = new FakeStore(null);
   const draft = new NoteDraft(null, store, 60_000);

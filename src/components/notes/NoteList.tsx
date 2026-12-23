@@ -1,6 +1,6 @@
-/** The notes, newest change first: search, tags and the trash. */
+/** The notes, pinned ones and then the newest change first: search, tags and the trash. */
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Download, Plus } from "lucide-react";
+import { Download, Pin, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import {
@@ -12,6 +12,7 @@ import {
 import { formatDateTime } from "@/utils/dateFormat";
 import { Alert } from "../ui/Alert";
 import { Button } from "../ui/Button";
+import { IconButton } from "./IconButton";
 import { errorText, ok } from "./noteBackend";
 
 const PAGE_SIZE = 30;
@@ -39,7 +40,9 @@ const Chip: React.FC<{
 const NoteRow: React.FC<{
   note: NoteSummary;
   onOpen: () => void;
-}> = ({ note, onOpen }) => {
+  /** Not for a note in the trash. */
+  onPin?: () => void;
+}> = ({ note, onOpen, onPin }) => {
   const { t, i18n } = useTranslation();
   const date = formatDateTime(
     String(Math.floor(note.updated_at / 1000)),
@@ -50,33 +53,49 @@ const NoteRow: React.FC<{
   const preview = note.title ? note.preview : "";
 
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="block w-full cursor-pointer px-4 py-2.5 text-start transition-colors hover:bg-wash focus:outline-none focus-visible:bg-wash"
-    >
-      <span className="flex items-baseline justify-between gap-3">
-        <span className="truncate text-sm font-semibold">{heading}</span>
-        <span className="shrink-0 text-xs text-ink-3">{date}</span>
-      </span>
-      {preview && (
-        <span className="mt-0.5 block truncate text-sm text-ink-2">
-          {preview}
+    <div className="flex items-start">
+      <button
+        type="button"
+        onClick={onOpen}
+        className="block min-w-0 flex-1 cursor-pointer px-4 py-2.5 text-start transition-colors hover:bg-wash focus:outline-none focus-visible:bg-wash"
+      >
+        <span className="flex items-baseline justify-between gap-3">
+          <span className="truncate text-sm font-semibold">{heading}</span>
+          <span className="shrink-0 text-xs text-ink-3">{date}</span>
         </span>
+        {preview && (
+          <span className="mt-0.5 block truncate text-sm text-ink-2">
+            {preview}
+          </span>
+        )}
+        {note.tags.length > 0 && (
+          <span className="mt-1.5 flex flex-wrap gap-1.5">
+            {note.tags.map((tag) => (
+              <span
+                key={tag}
+                className="rounded-md border border-line-strong px-2 text-xs text-ink-2"
+              >
+                {tag}
+              </span>
+            ))}
+          </span>
+        )}
+      </button>
+      {onPin && (
+        <div className="shrink-0 pe-2 pt-1.5">
+          <IconButton
+            label={t(note.pinned ? "notes.unpin" : "notes.pin")}
+            pressed={note.pinned}
+            onClick={onPin}
+          >
+            <Pin
+              className={`h-4 w-4 ${note.pinned ? "fill-current text-logo-primary" : ""}`}
+              aria-hidden="true"
+            />
+          </IconButton>
+        </div>
       )}
-      {note.tags.length > 0 && (
-        <span className="mt-1.5 flex flex-wrap gap-1.5">
-          {note.tags.map((tag) => (
-            <span
-              key={tag}
-              className="rounded-md border border-line-strong px-2 text-xs text-ink-2"
-            >
-              {tag}
-            </span>
-          ))}
-        </span>
-      )}
-    </button>
+    </div>
   );
 };
 
@@ -175,6 +194,15 @@ export const NoteList: React.FC<NoteListProps> = ({
     return () => observer.disconnect();
   }, [hasMore, load, notes.length]);
 
+  const pin = async (note: NoteSummary) => {
+    try {
+      ok(await commands.pinNote(note.id, !note.pinned));
+      await load(0);
+    } catch (error) {
+      toast.error(t("notes.failed", { error: errorText(error) }));
+    }
+  };
+
   const exportAll = async () => {
     try {
       const count = ok(await commands.exportAllNotes());
@@ -272,6 +300,7 @@ export const NoteList: React.FC<NoteListProps> = ({
                     key={note.id}
                     note={note}
                     onOpen={() => onOpen(note.id)}
+                    onPin={filter.trash ? undefined : () => pin(note)}
                   />
                 ))}
               </div>

@@ -1,12 +1,16 @@
 /**
  * A meeting's blocks and gaps in time order. Click a block to select it for
- * Copy; click a speaker's name to rename that speaker in this meeting.
+ * Copy; click a speaker's name to rename that speaker in this meeting; the
+ * pencil corrects a finished meeting's block.
  */
 import React, { useLayoutEffect, useRef, useState } from "react";
+import { Pencil } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { commands, type Block, type Gap } from "@/bindings";
+import { IconButton } from "../notes/IconButton";
 import { errorText, ok } from "../notes/noteBackend";
+import { Button } from "../ui/Button";
 import { speakerName, timestamp } from "./meetingTranscript";
 
 export type Names = Partial<Record<string, string>>;
@@ -77,6 +81,61 @@ const SpeakerName: React.FC<{
   );
 };
 
+/** A block's words being corrected: Enter saves, Escape leaves them. */
+const CorrectionField: React.FC<{
+  block: Block;
+  onSave: (text: string) => Promise<void>;
+  onClose: () => void;
+}> = ({ block, onSave, onClose }) => {
+  const { t } = useTranslation();
+  const [text, setText] = useState(block.text);
+  const [saving, setSaving] = useState(false);
+
+  const save = async () => {
+    if (saving) return;
+    const words = text.trim();
+    if (!words || words === block.text) return onClose();
+    setSaving(true);
+    try {
+      await onSave(words);
+      onClose();
+    } catch (error) {
+      setSaving(false);
+      toast.error(t("meetings.failed", { error: errorText(error) }));
+    }
+  };
+
+  return (
+    <div onClick={(event) => event.stopPropagation()}>
+      <textarea
+        autoFocus
+        value={text}
+        readOnly={saving}
+        rows={Math.min(8, Math.max(2, Math.ceil(text.length / 80)))}
+        aria-label={t("meetings.correctLabel")}
+        onChange={(event) => setText(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return;
+          if (event.key === "Enter" && !event.shiftKey) {
+            event.preventDefault();
+            void save();
+          }
+          if (event.key === "Escape") onClose();
+        }}
+        className="mt-1 block w-full resize-y rounded-md border border-logo-primary bg-background px-2 py-1 text-sm leading-relaxed focus:outline-none"
+      />
+      <div className="mt-1.5 flex items-center gap-2">
+        <Button variant="primary" size="sm" disabled={saving} onClick={save}>
+          {t("meetings.correctSave")}
+        </Button>
+        <Button variant="secondary" size="sm" onClick={onClose}>
+          {t("meetings.cancel")}
+        </Button>
+      </div>
+    </div>
+  );
+};
+
 interface TranscriptViewProps {
   meetingId: number;
   blocks: Block[];
@@ -85,6 +144,8 @@ interface TranscriptViewProps {
   onNames: (names: Names) => void;
   selected: number | null;
   onSelect: (id: number | null) => void;
+  /** Saves corrected words; rejects when that failed. */
+  onCorrect?: (block: Block, text: string) => Promise<void>;
   /** Follow new text while the view is scrolled to the end. */
   live?: boolean;
   emptyText: string;
@@ -98,12 +159,14 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
   onNames,
   selected,
   onSelect,
+  onCorrect,
   live = false,
   emptyText,
 }) => {
   const { t } = useTranslation();
   const scrollRef = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
+  const [correcting, setCorrecting] = useState<number | null>(null);
 
   const rows: Row[] = [
     ...blocks.map(
@@ -181,20 +244,41 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
                     <span className="text-xs tabular-nums text-ink-3">
                       {timestamp(row.block.start_ms)}
                     </span>
-                  </div>
-                  <p
-                    className={`mt-0.5 select-text whitespace-pre-wrap break-words text-sm leading-relaxed ${
-                      row.block.is_final ? "text-text" : "text-ink-3"
-                    }`}
-                  >
-                    {row.block.text}
-                    {!row.block.is_final && (
+                    {onCorrect && correcting !== row.block.id && (
                       <span
-                        aria-hidden="true"
-                        className="ml-0.5 inline-block h-3.5 w-0.5 translate-y-0.5 bg-logo-primary motion-safe:animate-pulse"
-                      />
+                        className="ms-auto self-start"
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        <IconButton
+                          label={t("meetings.correct")}
+                          onClick={() => setCorrecting(row.block.id)}
+                        >
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        </IconButton>
+                      </span>
                     )}
-                  </p>
+                  </div>
+                  {onCorrect && correcting === row.block.id ? (
+                    <CorrectionField
+                      block={row.block}
+                      onSave={(text) => onCorrect(row.block, text)}
+                      onClose={() => setCorrecting(null)}
+                    />
+                  ) : (
+                    <p
+                      className={`mt-0.5 select-text whitespace-pre-wrap break-words text-sm leading-relaxed ${
+                        row.block.is_final ? "text-text" : "text-ink-3"
+                      }`}
+                    >
+                      {row.block.text}
+                      {!row.block.is_final && (
+                        <span
+                          aria-hidden="true"
+                          className="ml-0.5 inline-block h-3.5 w-0.5 translate-y-0.5 bg-logo-primary motion-safe:animate-pulse"
+                        />
+                      )}
+                    </p>
+                  )}
                 </div>
               </li>
             ),

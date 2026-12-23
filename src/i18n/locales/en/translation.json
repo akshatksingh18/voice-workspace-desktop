@@ -68,6 +68,11 @@
     "nothingHeard": "Nothing was transcribed in this meeting.",
     "transcript": "Transcript",
     "copyHint": "Click a block to copy just that block.",
+    "notes": "Your notes",
+    "notesPlaceholder": "Your own notes. They are saved on the Notes page too.",
+    "correct": "Correct this text",
+    "correctLabel": "Corrected text",
+    "correctSave": "Save",
     "blockSelected": "One block selected.",
     "clearSelection": "Clear",
     "copyAll": "Copy all",
@@ -85,7 +90,7 @@
     "back": "All meetings",
     "delete": "Delete meeting",
     "deleteTitle": "Delete this meeting?",
-    "deleteBody": "Its transcript and speaker names are deleted. This cannot be undone.",
+    "deleteBody": "Its transcript and speaker names are deleted. This cannot be undone. Your own notes stay on the Notes page.",
     "deleted": "Meeting deleted.",
     "cancel": "Cancel",
     "failed": "Something went wrong: {{error}}"
@@ -101,6 +106,8 @@
     "empty": "No notes yet. Start one, or dictate it.",
     "loadFailed": "Notes could not be loaded.",
     "tryAgain": "Try again",
+    "pin": "Pin to the top",
+    "unpin": "Unpin",
     "back": "Back to notes",
     "dictate": "Dictate",
     "starting": "Starting…",
@@ -509,9 +516,9 @@
       },
       "notes": {
         "title": "Keep Notes",
-        "description": "Notes not changed for this long move to the trash, now and each time the app starts. You can restore them from the trash until it is emptied.",
+        "description": "Notes not changed for this long move to the trash, now and each time the app starts. Pinned notes stay. You can restore them from the trash until it is emptied.",
         "confirmTitle": "Keep notes for {{period}}?",
-        "confirmBody": "Notes not changed for this long move to the trash now and each time the app starts. You can restore them from the trash."
+        "confirmBody": "Notes not changed for this long move to the trash now and each time the app starts. Pinned notes stay. You can restore them from the trash."
       },
       "trash": {
         "title": "Empty Notes Trash",
@@ -543,6 +550,10 @@
     },
     "general": {
       "title": "General",
+      "shortcutExcluded": {
+        "label": "No shortcuts in these apps",
+        "hint": "For games, for example. While one is in front, the shortcuts start nothing; a recording can still be stopped."
+      },
       "shortcut": {
         "title": "Voice Workspace Shortcuts",
         "description": "Configure keyboard shortcuts to trigger speech-to-text recording",
@@ -1395,6 +1406,7 @@
     "wordKnown": "Already a Custom Word",
     "notAWord": "Select one word or name",
     "nothingToFix": "Nothing to fix",
+    "soundLost": "Mic lost some sound",
     "voiceEdit": {
       "said": "You said:",
       "fix": "Fix spelling and grammar",

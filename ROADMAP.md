@@ -66,11 +66,12 @@ Iteration 102, the first catch-up item, fits a paste to the text at the cursor,
 released in v0.14.0 and installed there. Iteration 103, the second, suggests names corrected in
 other apps, and Iteration 104 is the everyday-reliability batch; both released in v0.15.0
 (`720e52fd`) and installed there. Iterations 105 and 106 were released in v0.16.0
-(`4d7c78a3`) and installed there.
+(`4d7c78a3`) and installed there. Iteration 107 was released in v0.17.0 (`ed42e659`) and
+installed there.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
-**Next batch:** none picked yet; the next round starts with a test of the current build and a
-fresh look at the market.
+**Candidate for the next batch:** correcting a dictation on the overlay before it is pasted
+(market-research.md, third December look).
 
 ## Completed iterations
 
@@ -467,6 +468,12 @@ fresh look at the market.
      and leave dictations out, Saved Edits, new text by voice, search by any word, and a screen
      lock ends a recording (features.md). CI green (594 Rust tests, 47 page tests, the Windows ARM64
      build); in a bench copy the search, Saved Edits and both cards worked. In v0.17.0; not
+     live-tested.
+108. **Iteration 108** (market requests and notes in meetings): own notes in a meeting, correcting
+     a transcript block, pinned notes, no shortcuts in chosen apps, a notice for lost microphone
+     sound, and History playback that stops with the window (features.md). CI green (599 Rust
+     tests, 53 page tests, the Windows ARM64 build); in a bench copy every one of them worked (the
+     lost-sound notice by a sent event) and 161 clips came out unchanged. In v0.18.0; not
      live-tested.
 
 ## Backlog

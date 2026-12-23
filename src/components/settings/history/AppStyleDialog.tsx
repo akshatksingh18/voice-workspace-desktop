@@ -5,11 +5,8 @@ import { commands, type AppStyleApp, type StyleKind } from "@/bindings";
 import { useSettings } from "@/hooks/useSettings";
 import { Button } from "../../ui/Button";
 import { Dialog } from "../../ui/Dialog";
-import {
-  APP_KINDS,
-  MAX_OWN_APPS,
-  normalizeAppName,
-} from "../style/StyleSettings";
+import { normalizeAppName } from "../AppNamesField";
+import { APP_KINDS, MAX_OWN_APPS } from "../style/StyleSettings";
 
 interface AppStyleDialogProps {
   /** The program as History shows it ("Slack"); null when closed. */

@@ -193,6 +193,8 @@ const settingUpdaters: {
       useSettingsStore.getState().settings?.fit_cursor_text_enabled ?? true,
       value as string[],
     ),
+  shortcut_excluded_apps: (value) =>
+    commands.updateShortcutExcludedApps(value as string[]),
   learn_fixes_enabled: (value) =>
     commands.changeLearnFixesSetting(value as boolean),
   box_names_enabled: (value) =>

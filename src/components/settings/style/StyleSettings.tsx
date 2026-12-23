@@ -6,6 +6,7 @@ import { useSettings } from "../../../hooks/useSettings";
 import { useOsType } from "../../../hooks/useOsType";
 import { Button } from "../../ui/Button";
 import { Input } from "../../ui/Input";
+import { AppNamesField, normalizeAppName } from "../AppNamesField";
 import type {
   AppStyleApp,
   AppStyles,
@@ -23,32 +24,12 @@ export const STYLES: DictationStyle[] = [
 
 // Same limits and cleaning as the backend's app_style.rs.
 export const MAX_OWN_APPS = 50;
-const MAX_APP_NAME = 60;
-
-/** An app or site name as it is matched: no folder, no `.exe`, lowercase. */
-export const normalizeAppName = (name: string) => {
-  const base = name.trim().split(/[\\/]/).pop() ?? "";
-  const lower = base.split(/\s+/).filter(Boolean).join(" ").toLowerCase();
-  return (lower.endsWith(".exe") ? lower.slice(0, -4) : lower)
-    .trimEnd()
-    .slice(0, MAX_APP_NAME);
-};
 
 /** Fitting a paste to the text at the cursor, and the apps it never reads. */
 const CursorTextGroup: React.FC = () => {
   const { t } = useTranslation();
   const { getSetting, updateSetting, isUpdating } = useSettings();
   const supported = useOsType() === "windows";
-  const saved = (getSetting("cursor_text_excluded_apps") ?? []).join(", ");
-  const [draft, setDraft] = useState<string | null>(null);
-
-  const saveExcluded = () => {
-    if (draft === null) return;
-    const names = draft.split(",").map(normalizeAppName).filter(Boolean);
-    setDraft(null);
-    if (names.join(", ") !== saved)
-      updateSetting("cursor_text_excluded_apps", [...new Set(names)]);
-  };
 
   return (
     <SettingsGroup>
@@ -67,22 +48,10 @@ const CursorTextGroup: React.FC = () => {
         grouped
       />
       {supported && (
-        <label className="flex flex-wrap items-center gap-2 px-4 py-3 text-sm">
-          <span>{t("style.cursor.excluded")}</span>
-          <Input
-            type="text"
-            className="min-w-56 flex-1"
-            value={draft ?? saved}
-            onChange={(e) => setDraft(e.target.value)}
-            onBlur={saveExcluded}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") saveExcluded();
-            }}
-            placeholder={t("style.cursor.excludedPlaceholder")}
-            variant="compact"
-            maxLength={2000}
-          />
-        </label>
+        <AppNamesField
+          setting="cursor_text_excluded_apps"
+          label={t("style.cursor.excluded")}
+        />
       )}
     </SettingsGroup>
   );

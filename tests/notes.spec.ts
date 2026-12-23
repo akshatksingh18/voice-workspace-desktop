@@ -14,6 +14,7 @@ const installBackend = () => {
     updated_at: number;
     revision: number;
     deleted_at: number | null;
+    pinned: boolean;
   };
   const w = window as any;
   const at = new Date(2026, 0, 5, 9, 30).getTime();
@@ -27,6 +28,7 @@ const installBackend = () => {
     updated_at: at + id * 60_000,
     revision: 1,
     deleted_at: null as number | null,
+    pinned: false,
   });
   const notes: Note[] = [
     make(1, "Garden", "Water the beans.\nMove the pots.", ["home"]),
@@ -100,7 +102,10 @@ const installBackend = () => {
             !filter.search ||
             (n.title + n.body).toLowerCase().includes(filter.search),
         )
-        .sort((a, b) => b.updated_at - a.updated_at)
+        .sort(
+          (a, b) =>
+            Number(b.pinned) - Number(a.pinned) || b.updated_at - a.updated_at,
+        )
         .map((n) => ({ ...n, preview: n.body.split("\n").join(" ") })),
     }),
     list_note_tags: () => [
@@ -127,6 +132,10 @@ const installBackend = () => {
     get_note_dictations: ({ id }) => [...(dictations[id] ?? [])],
     trash_note: ({ id }) => {
       find(id).deleted_at = at;
+      return null;
+    },
+    pin_note: ({ id, pinned }) => {
+      find(id).pinned = pinned;
       return null;
     },
     restore_note: ({ id }) => {
@@ -238,6 +247,24 @@ test.describe("Notes page", () => {
     await page.getByPlaceholder("Search notes").fill("zebra");
     await expect(page.getByText("No note matches.")).toBeVisible();
     await shot(page, "no match");
+  });
+
+  test("a pinned note stays at the top", async ({ page }) => {
+    const open = page.getByRole("button", { name: /Garden|Trip|projector/ });
+    await expect(open).toHaveText([/Trip list/, /projector/, /Garden/]);
+    await page.getByRole("button", { name: "Pin to the top" }).last().click();
+    await expect(open).toHaveText([/Garden/, /Trip list/, /projector/]);
+    await shot(page, "pinned");
+    await page.getByRole("button", { name: "Unpin" }).click();
+    await expect(open).toHaveText([/Trip list/, /projector/, /Garden/]);
+    // Nothing to pin in the trash.
+    await row(page, "Garden").click();
+    await page.getByRole("button", { name: "Move to Trash" }).click();
+    await page.getByRole("button", { name: "Trash", exact: true }).click();
+    await expect(row(page, "Garden")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Pin to the top" }),
+    ).toHaveCount(0);
   });
 
   test("a new note saves itself and is in the list", async ({ page }) => {

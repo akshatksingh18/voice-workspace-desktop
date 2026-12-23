@@ -689,6 +689,8 @@ pub enum OverlayNotice {
     NotAWord,
     /// The one-key fix found nothing wrong.
     NothingToFix,
+    /// The microphone delivered much less sound than time passed.
+    SoundLost,
 }
 
 impl OverlayNotice {
@@ -711,6 +713,7 @@ impl OverlayNotice {
             Self::WordKnown => "word-known",
             Self::NotAWord => "not-a-word",
             Self::NothingToFix => "nothing-to-fix",
+            Self::SoundLost => "sound-lost",
         }
     }
 }

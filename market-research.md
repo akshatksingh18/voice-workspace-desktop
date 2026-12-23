@@ -338,6 +338,17 @@ From their changelogs; vendor claims, not tried here.
   OpenWhispr records call audio from every output device. Its users' top open requests: tap and hold
   together, a cancel while holding, and transcribing a meeting's audio after the call. Taken in
   Iteration 107: keeping dictations out of a meeting and search by any word.
+- Third look (December 23, open requests at Handy and OpenWhispr): audio in History that plays on
+  after the window closes, a Bluetooth microphone on Windows that loses most of a recording
+  without an error, no dictation in chosen apps, correcting the text before it is pasted, and tags
+  and a timeline for meetings. The first three were taken in
+  Iteration 108; correcting before the paste waits. Wispr Flow had no new Windows
+  dictation feature.
+- Fourth look (December 23, meeting apps): MacWhisper remembers speakers' voices across recordings,
+  Char moves a transcript part to another speaker by hand, AirgapAI Transcribe renames a speaker
+  everywhere, Summit and Hedy mark highlights in a meeting, and Steno folds notes typed during the
+  recording into its summary. Candidates for the next batch: moving a part to another speaker,
+  marking a moment in a live meeting, and tags for meetings.
 
 ## Sources
 

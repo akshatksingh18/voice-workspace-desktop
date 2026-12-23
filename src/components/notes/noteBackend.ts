@@ -22,14 +22,45 @@ const backend: NoteBackend = {
  * it again, so its text is not lost.
  */
 let unsaved: NoteDraft | null = null;
+/** Settles when the drafts of closed pages are saved. */
+let closing: Promise<unknown> = Promise.resolve();
 
 export const openDraft = (note: Note | null) => new NoteDraft(note, backend);
 
 /** Saves a draft whose page closed. */
-export const closeDraft = async (draft: NoteDraft) => {
-  unsaved = draft;
-  const saved = await draft.flush();
-  if (saved && unsaved === draft) unsaved = null;
+export const closeDraft = (draft: NoteDraft) => {
+  const save = async () => {
+    unsaved = draft;
+    const saved = await draft.flush();
+    if (saved && unsaved === draft) unsaved = null;
+  };
+  closing = Promise.all([closing, save()]);
+};
+
+/** The user's own notes in a meeting; the note is made with its first text. */
+export const openMeetingDraft = async (meetingId: number, title: string) => {
+  // The page of the running meeting may still be saving them.
+  await closing;
+  if (unsaved?.meetingId === meetingId) return unsaved;
+  const note = ok(await commands.getMeetingNote(meetingId));
+  return new NoteDraft(
+    note,
+    {
+      ...backend,
+      create: async (fields) =>
+        ok(
+          await commands.createMeetingNote(
+            meetingId,
+            fields.title,
+            fields.body,
+            fields.tags,
+          ),
+        ),
+    },
+    undefined,
+    { title, body: "", tags: [] },
+    meetingId,
+  );
 };
 
 /** Read while rendering, which React may repeat, so it changes nothing. */

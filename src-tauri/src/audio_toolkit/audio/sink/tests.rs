@@ -1,7 +1,8 @@
-use super::{AudioFrameCallback, CaptureSink, CaptureVad, LevelCallback, VadPolicy};
+use super::{sound_lost, AudioFrameCallback, CaptureSink, CaptureVad, LevelCallback, VadPolicy};
 use crate::audio_toolkit::vad::{VadFrame, VoiceActivityDetector};
 use handy_recorder::{AudioChunk, Sink};
 use std::sync::{mpsc, Arc, Mutex};
+use std::time::Duration;
 
 /// Keeps frames whose first sample is non-zero, and records how the sink
 /// configured it.
@@ -144,6 +145,23 @@ fn sound_counts_even_when_vad_drops_it() {
     let captured = h.sink.finish();
     assert!(captured.samples.is_empty());
     assert!(!captured.input_silent);
+}
+
+#[test]
+fn a_microphone_that_delivers_too_little_is_noticed() {
+    let seconds = |s: f64| (s * 16_000.0) as usize;
+    let time = Duration::from_secs_f64;
+    assert!(sound_lost(seconds(4.0), time(10.0)));
+    assert!(sound_lost(0, time(10.0)));
+    // The usual few buffers in flight, and recordings too short to judge.
+    assert!(!sound_lost(seconds(9.8), time(10.0)));
+    assert!(!sound_lost(seconds(0.5), time(2.0)));
+
+    // Dropped silence is not lost sound: it is counted before the detector.
+    let mut h = harness(VadPolicy::Offline);
+    h.sink.process_chunk(chunk(&[0.0; FRAME], FRAME));
+    assert_eq!(h.sink.received, FRAME);
+    assert!(!h.sink.finish().sound_lost);
 }
 
 #[test]

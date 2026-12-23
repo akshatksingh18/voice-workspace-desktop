@@ -60,6 +60,7 @@ const installBackend = () => {
   ];
   const backend = {
     meetings,
+    notes: [] as any[],
     running: null as null | { meeting: any; paused: boolean },
     copied: null as string | null,
     calls: [] as string[],
@@ -194,6 +195,7 @@ const installBackend = () => {
     get_meeting: ({ id }) => structuredClone(find(id)),
     export_meeting: ({ id, subtitles }) => {
       backend.calls.push(`export ${id} ${subtitles ? "srt" : "md"}`);
+      backend.calls.push(`notes: ${backend.notes.map((n) => n.body)}`);
       // The second save dialog is cancelled.
       return !subtitles;
     },
@@ -207,6 +209,36 @@ const installBackend = () => {
       if (name) names[speakerKey] = name;
       else delete names[speakerKey];
       return null;
+    },
+    correct_meeting_block: ({ meetingId, blockId, text }) => {
+      const block = find(meetingId).blocks.find((b: any) => b.id === blockId);
+      if (text === "refuse") throw "disk full";
+      block.text = text;
+      return text;
+    },
+    get_meeting_note: ({ meetingId }) => {
+      const note = backend.notes.find((n) => n.meeting_id === meetingId);
+      return note ? { ...note } : null;
+    },
+    create_meeting_note: ({ meetingId, title, body, tags }) => {
+      const note = {
+        id: 100 + backend.notes.length,
+        meeting_id: meetingId,
+        title,
+        body,
+        tags,
+        created_at: at,
+        updated_at: at,
+        revision: 1,
+        deleted_at: null,
+      };
+      backend.notes.push(note);
+      return { ...note };
+    },
+    save_note: ({ id, title, body, tags }) => {
+      const note = backend.notes.find((n) => n.id === id);
+      Object.assign(note, { title, body, tags, revision: note.revision + 1 });
+      return { outcome: "saved", note: { ...note } };
     },
     delete_meeting: ({ id }) => {
       meetings.splice(meetings.indexOf(find(id)), 1);
@@ -460,6 +492,82 @@ test.describe("Meetings page", () => {
     await expect(page.getByText("Recording")).toBeVisible();
     await upsert(page, 1, [1, "mic", "Still here.", 500]);
     await expect(page.getByText("Still here.")).toBeVisible();
+  });
+
+  test("own notes start in the meeting and stay with it", async ({ page }) => {
+    const notes = page.getByLabel("Your notes");
+    const saved = () =>
+      page.evaluate(() =>
+        (window as any).backend.notes.map((n: any) => [n.title, n.body]),
+      );
+    await page.getByLabel("Meeting title").fill("Standup");
+    await page.getByRole("button", { name: "Start meeting" }).click();
+    await expect(notes).toHaveValue("");
+    // Opening the box alone makes no note.
+    expect(await saved()).toEqual([]);
+    await notes.fill("Ask about the date");
+    await shot(page, "live notes");
+    // Stopped before the autosave: the finished meeting still has them.
+    await page.getByRole("button", { name: "Stop" }).click();
+    await expect(
+      page.getByRole("button", { name: "All meetings" }),
+    ).toBeVisible();
+    await expect(notes).toHaveValue("Ask about the date");
+    expect(await saved()).toEqual([["Standup", "Ask about the date"]]);
+
+    // The note's title follows the meeting's.
+    await page.getByLabel("Meeting title").fill("Monday standup");
+    await page.getByLabel("Meeting title").press("Enter");
+    await notes.fill("Ask about the date and the room");
+    await expect
+      .poll(saved)
+      .toEqual([["Monday standup", "Ask about the date and the room"]]);
+  });
+
+  test("an export has the notes typed just before it", async ({ page }) => {
+    await page.getByRole("button", { name: /Design review/ }).click();
+    await page.getByLabel("Your notes").fill("Blue, not green");
+    await page.getByRole("button", { name: "Text (.md)" }).click();
+    await expect(page.getByText("Meeting saved.")).toBeVisible();
+    expect((await backend(page)).calls).toContain("notes: Blue, not green");
+  });
+
+  test("corrects the words of a past meeting", async ({ page }) => {
+    await page.getByRole("button", { name: /Design review/ }).click();
+    const pencils = page.getByRole("button", {
+      name: "Correct this text",
+      exact: true,
+    });
+    const field = page.getByLabel("Corrected text");
+    await expect(pencils).toHaveCount(2);
+
+    // Escape and an empty text change nothing.
+    await pencils.last().click();
+    await field.fill("Something else");
+    await field.press("Escape");
+    await expect(page.getByText("Yes, the colours look off.")).toBeVisible();
+    await pencils.last().click();
+    await field.fill(" ");
+    await field.press("Enter");
+    await expect(page.getByText("Yes, the colours look off.")).toBeVisible();
+
+    // A failed save keeps what was typed.
+    await pencils.last().click();
+    await field.fill("refuse");
+    await field.press("Enter");
+    await expect(page.getByText(/disk full/)).toBeVisible();
+    await expect(field).toHaveValue("refuse");
+    await field.fill("Yes, the corners look off.");
+    await shot(page, "correcting");
+    await field.press("Enter");
+    await expect(field).toHaveCount(0);
+    await expect(page.getByText("Yes, the corners look off.")).toBeVisible();
+    expect((await backend(page)).meetings[0].blocks[1].text).toBe(
+      "Yes, the corners look off.",
+    );
+    // Copying uses the corrected words, and none of this selected a block.
+    await page.getByRole("button", { name: "Copy all" }).click();
+    expect((await backend(page)).copied).toContain("corners");
   });
 
   test("renames and deletes a past meeting", async ({ page }) => {
