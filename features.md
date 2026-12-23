@@ -396,7 +396,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     a file's new entries, keeping what is already there (words compare without case, rules by the
     phrase heard, snippets by cue, apps and sites by cleaned name, up to 50); the toast counts
     what was added and skipped. _Import_ also reads a word list saved as CSV or text, one word or
-    `misspelling,correction` a line (the format Wispr Flow imports; after v0.14.0). Files over
+    `misspelling,correction` a line (the format Wispr Flow imports; since v0.15.0). Files over
     2 MB and JSON files not marked as a Voice Workspace dictionary are refused.
   - _All time_ on Status: dictations and words History keeps, and the run of days with a
     dictation up to today (or yesterday), split at local midnight.
@@ -503,8 +503,8 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     browser page (2–11 ms). The open Edge, Claude and ChatGPT windows expose their text; Wispr
     Flow's does not. In a bench copy of the ARM64
     build the switch and the list saved. Not checked: a spoken dictation into a real app.
-- **Suggest words I correct in other apps (Windows; off by default; built after v0.14.0, not
-  released):** a switch on the Dictionary page. After a dictation is pasted, the app looks at that
+- **Suggest words I correct in other apps (Windows; off by default; since v0.15.0, not
+  live-tested):** a switch on the Dictionary page. After a dictation is pasted, the app looks at that
   same box again once a second for up to two minutes (`learn_fixes.rs`, with the reader above).
   When a name was written over a mishearing in the pasted words ("readies" → "Redis"), the
   Dictionary page shows "You changed “readies” to “Redis”" with _Add “Redis” to Custom Words_ and
@@ -522,7 +522,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     box, where both fixes were found after the message was sent, the box was removed or its text
     redrawn, and the password box was refused (about 2 ms a look; 67 ms at 18,000 characters,
     hence the limit). Not checked: a spoken dictation corrected in a real app.
-- **Everyday reliability (built after v0.14.0, not live-tested):**
+- **Everyday reliability (since v0.15.0, not live-tested):**
   - _Backup Microphones_ (General → Sound, shown when a specific microphone is chosen): up to five,
     used in order while the chosen one is not connected, before the system default; meetings use
     the same order. The choice is kept while it is unplugged (it used to be reset to Default) and

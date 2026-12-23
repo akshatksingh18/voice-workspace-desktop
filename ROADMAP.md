@@ -64,7 +64,7 @@ release provenance), released in v0.13.2 and installed on the ARM64 laptop. Iter
 that release and fixed the two problems it found, released in v0.13.3 and installed there.
 Iteration 102, the first catch-up item, fits a paste to the text at the cursor,
 released in v0.14.0 and installed there. Iteration 103, the second, suggests names corrected in
-other apps, and Iteration 104 is the everyday-reliability batch; both built, not released.
+other apps, and Iteration 104 is the everyday-reliability batch; both released in v0.15.0.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
 ## Completed iterations
@@ -443,8 +443,7 @@ Waiting on Akshat: his first live meeting test and voice edit test.
 103. **Iteration 103** (catch-up item 2, Akshat's yes): names corrected in other apps are offered
      as Custom Words on the Dictionary page, opt-in (`88f8ff64`,
      `e564dfe2`). CI green (560 Rust tests, the page test, the Windows ARM64 build); the reader
-     followed four kinds of box on an Edge test page. Not released, not tried in the real app
-     window or with speech.
+     followed four kinds of box on an Edge test page. In v0.15.0; not tried with speech.
 104. **Iteration 104** (catch-up item 4 and market requests; `8658f639`): Backup Microphones, "Send
      it" by voice, Paste Where I Started, the administrator-window notice, the Add Highlighted Word
      shortcut, dictionary import from CSV and text lists, and mouse buttons as shortcuts
@@ -498,12 +497,12 @@ gaps matter in real use.
 
 1. **Fit the text at the cursor.** In v0.14.0 (Iteration 102; features.md). Left: a live test
    with Akshat's speech in real apps.
-2. **Learn from fixes made in other apps.** Built (Iteration 103; features.md), opt-in. Left: a
-   release and a live test in real apps.
+2. **Learn from fixes made in other apps.** In v0.15.0 (Iteration 103; features.md), opt-in. Left:
+   a live test in real apps.
 3. **Voice Edit without a selection, and saved rewrites.** Write new text at the cursor from an
    instruction, and give own prompts ("make this a clear AI prompt", "turn into a list") a shortcut
    each. Always previewed, since Granite sometimes changes meaning. The new screen needs a mockup.
-4. **Everyday reliability.** Built (Iteration 104; features.md). Left: a live test, picking up a
+4. **Everyday reliability.** In v0.15.0 (Iteration 104; features.md). Left: a live test, picking up a
    microphone that drops during a recording, and a hint while an administrator window is in front
    (shortcuts do not reach the app there).
 5. **Lab test of OpenWhispr's local models** (Text Edit 0.8B and 2B against Spokenly Cleanup 1,
