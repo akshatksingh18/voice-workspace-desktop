@@ -13,6 +13,7 @@ mod chinese_script;
 pub mod cli;
 mod clipboard;
 mod commands;
+mod correct_last;
 mod cursor_text;
 mod edit_check;
 #[cfg(test)]
@@ -789,6 +790,8 @@ pub fn run(cli_args: CliArgs) {
             shortcut::change_spoken_send_setting,
             shortcut::change_paste_to_start_setting,
             shortcut::change_silence_stop_setting,
+            shortcut::change_correct_last_setting,
+            shortcut::change_daily_word_goal_setting,
             shortcut::change_post_process_enabled_setting,
             shortcut::change_experimental_enabled_setting,
             shortcut::change_post_process_base_url_setting,
@@ -899,6 +902,7 @@ pub fn run(cli_args: CliArgs) {
             commands::transcription::set_model_unload_timeout,
             commands::transcription::get_model_load_status,
             commands::transcription::unload_model_manually,
+            commands::transcription::try_text_rules,
             commands::history::get_history_entries,
             commands::history::toggle_history_entry_saved,
             commands::history::edit_history_entry_text,

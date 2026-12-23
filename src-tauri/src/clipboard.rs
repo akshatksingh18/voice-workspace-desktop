@@ -889,6 +889,18 @@ pub fn press_submit_key(app_handle: &AppHandle) -> Result<(), String> {
     with_enigo(app_handle, move |enigo| send_return_key(enigo, key))
 }
 
+/// Removes what is highlighted in the focused app. Call from a worker thread,
+/// once the shortcut's keys are up.
+pub fn delete_selection(app_handle: &AppHandle) -> Result<(), String> {
+    let _paste = PASTE_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
+    refuse_admin_window(get_settings(app_handle).paste_method)?;
+    with_enigo(app_handle, |enigo| {
+        enigo
+            .key(Key::Backspace, Direction::Click)
+            .map_err(|error| format!("Failed to press Backspace: {error}"))
+    })
+}
+
 /// Pastes `text` into the focused app. Call from a worker thread, never the main
 /// thread: it sleeps between steps (input injection hops via `with_enigo`).
 pub fn paste(text: String, app_handle: AppHandle) -> Result<(), String> {

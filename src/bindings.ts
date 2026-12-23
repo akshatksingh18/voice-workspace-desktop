@@ -616,6 +616,28 @@ async changeSpokenCorrectionsSetting(enabled: boolean) : Promise<Result<null, st
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Lets a new dictation correct the one just pasted, or not.
+ */
+async changeCorrectLastSetting(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_correct_last_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Words to dictate a day; 0 is no goal.
+ */
+async changeDailyWordGoalSetting(words: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_daily_word_goal_setting", { words }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async changeLocalCleanupSetting(enabled: boolean) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("change_local_cleanup_setting", { enabled }) };
@@ -1155,6 +1177,18 @@ async setModelUnloadTimeout(timeout: ModelUnloadTimeout) : Promise<void> {
 async getModelLoadStatus() : Promise<Result<ModelLoadStatus, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("get_model_load_status") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * `text` as the current text rules would write it, to try them without
+ * speaking. Nothing is saved.
+ */
+async tryTextRules(text: string) : Promise<Result<string, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("try_text_rules", { text }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1901,6 +1935,15 @@ technical_formatting_enabled?: boolean;
  * off unless turned on.
  */
 spoken_corrections_enabled?: boolean; 
+/**
+ * With Spoken Corrections on, a new dictation may correct the one just
+ * pasted (Windows only; `correct_last.rs`).
+ */
+correct_last_enabled?: boolean; 
+/**
+ * Words to dictate a day, shown on the Insights page; 0 is no goal.
+ */
+daily_word_goal?: number; 
 /**
  * Messy dictation (fillers, restarts, run-ons) cleaned by Spokenly
  * Cleanup 1 on a loopback llama.cpp server (`local_cleanup.rs`). Off by

@@ -378,6 +378,13 @@ From their changelogs; vendor claims, not tried here.
   newest release is still 0.10.3. Taken in Iteration 113: a settings search, page keys, text size, the
   week-over-week comparison, dated meeting files and the stop after silence. Waiting: correcting
   before the paste, a headset's Play/Pause key and Caps Lock as the shortcut.
+- Ninth look (December 23, changelogs): Superwhisper 3.9 adds screenshots inside a dictation and a
+  search through its modes, 3.8 starts faster with Bluetooth headphones, and 3.6 brought Cohere
+  Transcribe 2 offline. Wispr Flow has a Linux app where Caps Lock is held to talk. OpenWhispr 1.12
+  pastes into the app where recording started (here since v0.15.0) and dropped its wake words.
+  Windows' own dictation undoes the last one with "scratch that". Taken in Iteration 116: correcting
+  or taking back the last dictation, the daily goal and a place to try the text rules. Caps Lock
+  already works here as a shortcut. Waiting: correcting before the paste, and Play/Pause.
 
 ## Sources
 

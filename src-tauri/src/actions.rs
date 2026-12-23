@@ -1254,12 +1254,27 @@ impl ShortcutAction for TranscribeAction {
                                         // Only the paste fits the cursor; History and a
                                         // copy keep the text as its own sentence.
                                         let paste_settings = get_settings(&ah_clone);
-                                        let final_text = crate::cursor_text::fit_for_paste(
-                                            &paste_settings,
-                                            final_text,
-                                        );
+                                        // "Sorry, quarter to 3." changes the
+                                        // dictation just pasted.
+                                        let corrected = if in_place && !word_for_word {
+                                            crate::correct_last::correct(
+                                                &paste_settings,
+                                                &final_text,
+                                            )
+                                        } else {
+                                            None
+                                        };
+                                        let final_text = corrected.unwrap_or_else(|| {
+                                            crate::cursor_text::fit_for_paste(
+                                                &paste_settings,
+                                                final_text,
+                                            )
+                                        });
                                         let pasted = final_text.clone();
-                                        let paste_result = if in_place {
+                                        let paste_result = if in_place && final_text.is_empty() {
+                                            wait_for_modifier_release();
+                                            utils::delete_selection(&ah_clone)
+                                        } else if in_place {
                                             utils::paste_and_submit(
                                                 final_text,
                                                 ah_clone.clone(),
@@ -1280,6 +1295,10 @@ impl ShortcutAction for TranscribeAction {
                                                         "dictation_latency capture_ms={} asr_ms={} output_ms={} paste_ms={} stop_to_paste_ms={}",
                                                         capture_ms, asr_ms, output_ms,
                                                         paste_time.elapsed().as_millis(), stop_time.elapsed().as_millis()
+                                                    );
+                                                    crate::correct_last::remember(
+                                                        &paste_settings,
+                                                        &pasted,
                                                     );
                                                     crate::learn_fixes::after_paste(
                                                         &ah_clone,

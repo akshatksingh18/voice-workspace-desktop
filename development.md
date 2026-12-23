@@ -82,7 +82,8 @@ Voice Workspace is a cross-platform desktop speech-to-text application built wit
   - Text stages. `managers/transcription.rs` runs word replacements and Custom Words, spoken
     marks, spoken corrections, filler removal, technical formatting, the final period, English
     punctuation, email layout, then inline snippets. `text.rs` holds the word, filler, period and
-    snippet steps; `spoken_punctuation.rs` (spoken marks and layout), `spoken_repair.rs`,
+    snippet steps; `spoken_punctuation.rs` (spoken marks and layout), `spoken_repair.rs` with
+    `aligned_repair.rs` (spoken corrections),
     `technical_formatter.rs` (commands, flags, paths, emails, numbers; calls `numbered_list.rs`),
     `punctuation.rs` (question marks and clock times without a model) and `email_layout.rs`
     (greeting, body, sign-off) hold the rest
@@ -94,6 +95,8 @@ Voice Workspace is a cross-platform desktop speech-to-text application built wit
 - `box_names.rs` - Names in the text box in front, as Custom Words for one dictation
 - `add_snippet.rs`, `add_word.rs` - Shortcuts that take the highlighted text into Snippets or
   Custom Words
+- `correct_last.rs` - A new dictation that corrects or takes back the one just pasted; the reader
+  highlights that text only when it stands right before the cursor
 - `learn_fixes.rs` - Follows the box just pasted into and suggests names the user corrected in it
   as Custom Words (`dictionary/LearnFixes.tsx`); stricter rules than `history/learnFromEdit.ts`
 - `local_cleanup.rs` - Local Cleanup: posts gated text to Spokenly Cleanup 1 on a loopback

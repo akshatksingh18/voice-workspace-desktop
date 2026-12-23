@@ -169,6 +169,15 @@
     "failed": "That did not work: {{error}}"
   },
   "dictionary": {
+    "try": {
+      "title": "Try your rules",
+      "description": "Type something as you would say it to see what is pasted, with your words, replacements, snippets, corrections and formatting. Nothing is saved.",
+      "label": "Sentence to try",
+      "placeholder": "Let's meet on Tuesday. Sorry, Wednesday.",
+      "pasted": "Pasted as",
+      "same": "Pasted just as typed.",
+      "nothing": "Nothing is pasted."
+    },
     "intro": "Teach the app your words. Custom Words help it recognize names and terms, and Word Replacements fix what it keeps mishearing. Correcting an entry on the Dictation page can suggest both.",
     "wordsTitle": "Words to recognize",
     "boxNames": {
@@ -996,7 +1005,11 @@
       },
       "spokenCorrections": {
         "title": "Spoken Corrections",
-        "description": "When you correct yourself in one recording, only the correction is kept: \"Let's meet at 7 pm. Sorry, let's meet at 6 pm.\" becomes \"Let's meet at 6 pm.\" Works on clear repairs that start with sorry, I mean, actually, wait or no, and on scratch that and never mind. History keeps what you said too."
+        "description": "When you correct yourself in one recording, only the correction is kept: \"Let's meet at 7 pm. Sorry, let's meet at 6 pm.\" becomes \"Let's meet at 6 pm.\" \"On Tuesday. Sorry, Wednesday.\" becomes \"On Wednesday.\" Works on clear repairs that start with sorry, I mean, oops, actually, wait or no, and on scratch that and never mind. History keeps what you said too."
+      },
+      "correctLast": {
+        "label": "Correct the Last Dictation",
+        "description": "Say \"Sorry, Wednesday\" as a new recording to change the text just pasted, or \"Scratch that\" to remove it. Works for two minutes while that text still stands right before the cursor; otherwise your words are pasted as usual. Needs Spoken Corrections. Password boxes, terminals and the apps excluded on the Style page are never read."
       },
       "technicalFormatting": {
         "title": "Technical & Shortcut Formatting",
@@ -1571,6 +1584,13 @@
       "fewer_one": "{{shown}} word fewer than in the 7 days before.",
       "fewer_other": "{{shown}} words fewer than in the 7 days before.",
       "same": "As many words as in the 7 days before."
+    },
+    "goal": {
+      "title": "Daily goal",
+      "description": "Choose how many words you want to dictate each day.",
+      "off": "No goal",
+      "progress": "{{today}} of {{goal}} words today.",
+      "reached": "Goal reached: {{today}} of {{goal}} words today."
     },
     "total": {
       "heading": "All time",

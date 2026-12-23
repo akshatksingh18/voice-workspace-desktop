@@ -695,6 +695,13 @@ pub struct AppSettings {
     /// the switch existed keep it off.
     #[serde(default)]
     pub spoken_corrections_enabled: bool,
+    /// With Spoken Corrections on, a new dictation may correct the one just
+    /// pasted (Windows only; `correct_last.rs`).
+    #[serde(default = "default_correct_last")]
+    pub correct_last_enabled: bool,
+    /// Words to dictate a day, shown on the Insights page; 0 is no goal.
+    #[serde(default)]
+    pub daily_word_goal: u32,
     /// Messy dictation (fillers, restarts, run-ons) cleaned by Spokenly
     /// Cleanup 1 on a loopback llama.cpp server (`local_cleanup.rs`). Off by
     /// default and in the test profile.
@@ -833,6 +840,10 @@ fn default_chinese_script() -> ChineseScript {
 
 fn default_debug_mode() -> bool {
     false
+}
+
+fn default_correct_last() -> bool {
+    true
 }
 
 fn default_fit_cursor_text() -> bool {
@@ -1335,6 +1346,8 @@ pub fn get_default_settings() -> AppSettings {
         filler_word_removal_enabled: default_filler_word_removal_enabled(),
         technical_formatting_enabled: default_technical_formatting_enabled(),
         spoken_corrections_enabled: true,
+        correct_last_enabled: default_correct_last(),
+        daily_word_goal: 0,
         local_cleanup_enabled: false,
         structured_paragraphs_enabled: false,
         meeting_retention: KeepFor::Forever,

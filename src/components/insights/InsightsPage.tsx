@@ -8,6 +8,7 @@ import {
 } from "@/bindings";
 import { SettingsGroup } from "../ui/SettingsGroup";
 import { Tooltip } from "../ui/Tooltip";
+import { DailyGoal } from "./DailyGoal";
 import { SPEAKING_WPM, TYPING_WPM, lastDays, minutesSaved } from "./usage";
 
 /** One figure and what it counts. */
@@ -205,6 +206,7 @@ export const InsightsPage: React.FC = () => {
           </>
         )}
       </SettingsGroup>
+      <DailyGoal today={usage.daily_words[usage.daily_words.length - 1] ?? 0} />
       {usage.top_apps.length > 0 && (
         <SettingsGroup title={t("insights.apps")}>
           <TopApps apps={usage.top_apps} />

@@ -1211,6 +1211,7 @@ pub fn change_spoken_send_setting(app: AppHandle, enabled: bool) -> Result<(), S
 }
 
 const MAX_SILENCE_STOP_SECONDS: u32 = 120;
+const MAX_DAILY_WORD_GOAL: u32 = 100_000;
 
 /// Turns pasting into the window the dictation started in on or off.
 #[tauri::command]
@@ -1631,6 +1632,26 @@ pub fn change_technical_formatting_setting(app: AppHandle, enabled: bool) -> Res
 pub fn change_spoken_corrections_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
     let mut settings = settings::get_settings(&app);
     settings.spoken_corrections_enabled = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+/// Lets a new dictation correct the one just pasted, or not.
+#[tauri::command]
+#[specta::specta]
+pub fn change_correct_last_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.correct_last_enabled = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+/// Words to dictate a day; 0 is no goal.
+#[tauri::command]
+#[specta::specta]
+pub fn change_daily_word_goal_setting(app: AppHandle, words: u32) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.daily_word_goal = words.min(MAX_DAILY_WORD_GOAL);
     settings::write_settings(&app, settings);
     Ok(())
 }

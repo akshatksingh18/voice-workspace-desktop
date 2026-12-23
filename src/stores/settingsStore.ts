@@ -259,6 +259,10 @@ const settingUpdaters: {
     commands.changeTechnicalFormattingSetting(value as boolean),
   spoken_corrections_enabled: (value) =>
     commands.changeSpokenCorrectionsSetting(value as boolean),
+  correct_last_enabled: (value) =>
+    commands.changeCorrectLastSetting(value as boolean),
+  daily_word_goal: (value) =>
+    commands.changeDailyWordGoalSetting(value as number),
   local_cleanup_enabled: (value) =>
     commands.changeLocalCleanupSetting(value as boolean),
   structured_paragraphs_enabled: (value) =>

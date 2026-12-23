@@ -1,3 +1,4 @@
+mod aligned_repair;
 pub mod audio;
 pub mod chunking;
 pub mod cleanup_gate;

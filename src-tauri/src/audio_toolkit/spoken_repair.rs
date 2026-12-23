@@ -45,10 +45,14 @@
 //!   time to time to see" and "a coward, a coward" stay. Over the same 43,164
 //!   book sentences it changed none.
 //!
+//! - Other corrections that line up with the words before them ("on Tuesday.
+//!   Sorry, Wednesday.", "$50. No, $60.") are in `aligned_repair.rs`.
+//!
 //! A cue without punctuation after it ("Sorry I missed it"), one inside a
 //! sentence ("She said sorry, …") or a sentence about something else stays as
 //! spoken. The unedited recognition stays in History for recovery.
 
+use super::aligned_repair::{repair_inside, repair_with_fragment};
 use once_cell::sync::Lazy;
 use regex::{Captures, Regex};
 
@@ -61,6 +65,9 @@ const STRONG_CUES: &[&str] = &[
     "wait no",
     "i mean",
     "sorry",
+    "whoops",
+    "oops",
+    "my bad",
     "rather",
     "wait",
 ];
@@ -121,8 +128,8 @@ const MAX_CHANGED_WORDS: usize = 4;
 /// A number with an optional unit, then a cue, then the number meant instead.
 /// Number words may run together ("five thousand", "twenty-five", and the
 /// recognizer's "eleven: thirty" for a time).
-const NUMBER: &str = r"(?:\d[\d:.,]*\d|\d|(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million)\b(?:(?:\s+|-|:\s*)(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million)\b)*)";
-const UNIT: &str = r"(?:\s*(?:a\.m\.|p\.m\.|am|pm)|\s+(?:o'clock|percent|minutes?|hours?|days?|weeks?|months?|years?|dollars?|items?|people))?%?";
+pub(super) const NUMBER: &str = r"(?:\d[\d:.,]*\d|\d|(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million)\b(?:(?:\s+|-|:\s*)(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million)\b)*)";
+pub(super) const UNIT: &str = r"(?:\s*(?:a\.m\.|p\.m\.|am|pm)|\s+(?:o'clock|percent|minutes?|hours?|days?|weeks?|months?|years?|dollars?|items?|people))?%?";
 
 /// "7 pm, sorry, 6 pm," or "7 pm—sorry, 6 pm—", and without commas for the
 /// clearer cues: "at 2 actually 3", "four actually make it six".
@@ -131,7 +138,7 @@ static INLINE_REPAIR: Lazy<Regex> =
 
 /// What may stand before the hour, or before a range's second number: "quarter
 /// to", "half past", "ten past", "2 to".
-fn clock() -> String {
+pub(super) fn clock() -> String {
     format!(
         r"(?:(?:a\s+)?(?:quarter|half)\s+(?:to|past|after|before|till|of)|{NUMBER}\s+(?:minutes?\s+)?(?:to|past|till|until))\s+"
     )
@@ -144,7 +151,7 @@ const WHEN: &str = r"(?:(?:on\s+)?(?:today|tomorrow|tonight|monday|tuesday|wedne
 const PREPOSITION: &str = r"(?:at|on|by|for|around)\s+";
 
 /// The days of the week, which a repair swaps like numbers.
-const DAY: &str = r"(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b";
+pub(super) const DAY: &str = r"(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b";
 
 /// "Tuesday, actually Wednesday" or "Tuesday sorry, Wednesday".
 static DAY_REPAIR: Lazy<Regex> = Lazy::new(|| inline_repair("", DAY, "", ""));
@@ -165,7 +172,7 @@ fn inline_repair(clock: &str, value: &str, unit: &str, when: &str) -> Regex {
     // actually Wednesday", "at 7 no wait 8", "Tuesday wait no Thursday".
     let clear = r"(?:no\s*,?\s+)?(?:(?:actually\s*,?\s+)?(?:make (?:it|that)|sorry|i mean|or rather|wait(?:\s*,?\s+no)?)|actually)";
     Regex::new(&format!(
-        r"(?i)\b(?P<old_clock>{clock})?{value}(?P<old_unit>{unit})(?P<old_when>{when})?(?:\s*(?:,|—|–|\s-)\s*(?:{clear}|no|rather)|\s+(?:{clear}))\s*,?\s+(?P<again>{PREPOSITION})?(?P<new_cur>[$€£₹])?(?P<new_clock>{clock})?(?P<new>{value})(?P<new_unit>{unit})(?P<new_when>{when})?(?P<end>\s*(?:,|—|–|\s-\s?)\s*)?"
+        r"(?i)\b(?P<old_clock>{clock})?(?P<old>{value})(?P<old_unit>{unit})(?P<old_when>{when})?(?:\s*(?:,|—|–|\s-)\s*(?:{clear}|no|rather)|\s+(?:{clear}))\s*,?\s+(?P<again>{PREPOSITION})?(?P<new_cur>[$€£₹])?(?P<new_clock>{clock})?(?P<new>{value})(?P<new_unit>{unit})(?P<new_when>{when})?(?P<end>\s*(?:,|—|–|\s-\s?)\s*)?"
     ))
     .unwrap()
 }
@@ -175,15 +182,15 @@ fn inline_repair(clock: &str, value: &str, unit: &str, when: &str) -> Regex {
 static NUMBER_FRAGMENT: Lazy<Regex> = Lazy::new(|| {
     let clock = clock();
     Regex::new(&format!(
-        r"(?i)^(?:(?:actually|sorry|i mean|no|wait|or rather|rather|make (?:it|that))\s*[,:;—–-]?\s*)+(?P<again>{PREPOSITION})?(?P<clock>{clock})?(?P<number>{NUMBER})(?P<unit>{UNIT})(?P<tail>(?:\s+[\w']+){{0,4}})\s*[.!?]?$"
+        r"(?i)^(?:(?:actually|sorry|i meant|i mean|no|wait|or rather|rather|make (?:it|that)|oops|whoops|my bad|correction)\b\s*[,:;—–-]?\s*)+(?P<again>{PREPOSITION})?(?P<clock>{clock})?(?P<number>{NUMBER})(?P<unit>{UNIT})(?P<tail>(?:\s+[\w']+){{0,4}})\s*[.!?]?$"
     ))
     .unwrap()
 });
 
 /// Cues that correct a question instead of answering it: "At 2? Sorry, 3."
 /// but not "Is it 9? No, 10."
-static CORRECTS_A_QUESTION: Lazy<Regex> = Lazy::new(|| {
-    Regex::new(r"(?i)^(?:sorry|i mean|or rather|no,?\s+wait|wait,?\s+no|make)\b").unwrap()
+pub(super) static CORRECTS_A_QUESTION: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"(?i)^(?:sorry|i mean|i meant|or rather|no,?\s+wait|wait,?\s+no|make|oops|whoops|my bad|correction)\b").unwrap()
 });
 
 /// A number with its clock words and unit, anywhere in a sentence.
@@ -211,8 +218,8 @@ pub fn apply_spoken_repairs(text: &str) -> String {
         if std::mem::take(&mut skip) {
             continue;
         }
-        let sentence = repair_mid_sentence(&repair_inline(&drop_mid_sentence(&drop_false_start(
-            &drop_repeated_phrase(sentence),
+        let sentence = repair_inside(&repair_mid_sentence(&repair_inline(&drop_mid_sentence(
+            &drop_false_start(&drop_repeated_phrase(sentence)),
         ))));
         let more = index + 1 < sentences.len();
         if let Some(repaired) = kept
@@ -229,7 +236,11 @@ pub fn apply_spoken_repairs(text: &str) -> String {
             LONE_CUES
                 .iter()
                 .any(|word| cue.eq_ignore_ascii_case(word))
-                .then(|| repair_number_fragment(previous, &format!("Sorry, {next}")))?
+                .then(|| {
+                    let joined = format!("Sorry, {next}");
+                    repair_number_fragment(previous, &joined)
+                        .or_else(|| repair_with_fragment(previous, &joined))
+                })?
         }) {
             *kept.last_mut().unwrap() = repaired;
             skip = true;
@@ -264,6 +275,10 @@ pub fn apply_spoken_repairs(text: &str) -> String {
                 let rest = unpunctuated_drop(&sentence).unwrap_or_default();
                 *kept.last_mut().unwrap() = capitalize_first(rest);
             }
+            (Some(previous), _) => match repair_with_fragment(previous, &sentence) {
+                Some(repaired) => *kept.last_mut().unwrap() = repaired,
+                None => kept.push(sentence),
+            },
             _ => kept.push(sentence),
         }
     }
@@ -778,6 +793,13 @@ fn swap_inline(pattern: &Regex, sentence: &str) -> String {
                     .map_or(true, |c| c.is_ascii_punctuation())
                 || !new_when.is_empty()
                 || new_unit.to_lowercase().ends_with(['m', '.']);
+            // "At 5, sorry, 5 is too early" says something new about the 5.
+            let said_again = caps["old"].eq_ignore_ascii_case(&caps["new"])
+                && caps.name("end").is_none()
+                && rest.trim_start().starts_with(char::is_alphabetic);
+            if said_again && new_unit.is_empty() {
+                return whole.as_str().to_string();
+            }
             if !says_again(before, group(caps, "again")) || (!old_when.is_empty() && !closes) {
                 return whole.as_str().to_string();
             }
@@ -1357,6 +1379,7 @@ mod tests {
             "Meet at 2 p.m. today. Sorry for the short notice.",
             "Meet at 2 p.m. today and bring the report. Thanks.",
             "We ran 5 today, sorry, 6 people called.",
+            "We leave at 5, sorry, 5 is too early.",
             "We have 5 chairs. Sorry, 6 tables are missing.",
             "Meet at 2 in the lobby. Sorry, 3 tomorrow.",
             "Is it at 2? Actually, 3.",

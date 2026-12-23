@@ -1,4 +1,4 @@
-use crate::managers::transcription::TranscriptionManager;
+use crate::managers::transcription::{apply_text_rules, TranscriptionManager};
 use crate::settings::{get_settings, write_settings, ModelUnloadTimeout};
 use serde::Serialize;
 use specta::Type;
@@ -38,4 +38,17 @@ pub fn unload_model_manually(
     transcription_manager.ensure_model_unlocked()?;
     transcription_manager.request_unload();
     Ok(())
+}
+
+/// `text` as the current text rules would write it, to try them without
+/// speaking. Nothing is saved.
+#[tauri::command]
+#[specta::specta]
+pub async fn try_text_rules(app: AppHandle, text: String) -> Result<String, String> {
+    const MAX_CHARS: usize = 2_000;
+    let text: String = text.chars().take(MAX_CHARS).collect();
+    let settings = get_settings(&app);
+    tauri::async_runtime::spawn_blocking(move || apply_text_rules(text, &settings))
+        .await
+        .map_err(|error| error.to_string())
 }

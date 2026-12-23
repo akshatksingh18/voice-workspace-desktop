@@ -100,6 +100,7 @@ export const SETTING_ROWS: SettingRow[] = [
   advanced("fillerWordRemoval.title"),
   advanced("technicalFormatting.title"),
   advanced("spokenCorrections.title"),
+  advanced("correctLast.label", { when: ({ os }) => os === "windows" }),
   advanced("structuredParagraphs.title"),
   row("advanced", "settings.debug.appendTrailingSpace.label"),
   row("advanced", "settings.debug.historyLimit.title"),
@@ -129,6 +130,7 @@ export const SETTING_ROWS: SettingRow[] = [
   row("style", "style.cursor.toggle", {
     description: "style.cursor.description",
   }),
+  row("insights", "insights.goal.title"),
   row("dictionary", "dictionary.boxNames.toggle"),
   row("dictionary", "dictionary.learn.toggle"),
   row("debug", "settings.debug.logLevel.title", { when: debug }),

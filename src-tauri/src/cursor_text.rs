@@ -193,6 +193,22 @@ pub fn fit_for_paste(settings: &AppSettings, text: String) -> String {
     fitted
 }
 
+/// Highlights `text` when it stands right before the cursor of the app in
+/// front, for `correct_last.rs`. False when it does not, or the app or its box
+/// may not be read; nothing is highlighted then.
+#[cfg(target_os = "windows")]
+pub fn select_before(settings: &AppSettings, text: &str) -> bool {
+    settings.paste_method != PasteMethod::None
+        && settings.paste_method != PasteMethod::ExternalScript
+        && may_read_front(settings)
+        && reader::select_before(text, settings.append_trailing_space)
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn select_before(settings: &AppSettings, _text: &str) -> bool {
+    may_read_front(settings)
+}
+
 fn is_break(c: char) -> bool {
     matches!(c, '\n' | '\r' | '\u{b}' | '\u{c}' | '\u{2028}' | '\u{2029}')
 }

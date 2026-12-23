@@ -49,6 +49,8 @@ const CARRIED: &[&str] = &[
     "custom_filler_words",
     "technical_formatting_enabled",
     "spoken_corrections_enabled",
+    "correct_last_enabled",
+    "daily_word_goal",
     "structured_paragraphs_enabled",
 ];
 /// Its shortcut exists only while online cleanup is set up.

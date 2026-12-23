@@ -3,7 +3,7 @@
 use super::{is_break, is_invisible, CursorText};
 use std::sync::mpsc;
 use std::time::Duration;
-use windows::core::Interface;
+use windows::core::{Interface, BSTR};
 use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED,
 };
@@ -72,6 +72,75 @@ fn read_focused() -> Option<CursorText> {
         let (automation, focused) = focused_element()?;
         read_element(&automation, &focused)
     }
+}
+
+/// Highlights `text` when it is what stands right before the cursor, together
+/// with one space after it when `with_space`. On its own thread: COM ends with
+/// it, and every question to the app gives up after `WAIT`.
+pub fn select_before(text: &str, with_space: bool) -> bool {
+    let text = text.to_string();
+    std::thread::spawn(move || {
+        let _com = Com::start()?;
+        unsafe {
+            let (automation, focused) = focused_element()?;
+            select_in(&automation, &focused, &text, with_space)
+        }
+    })
+    .join()
+    .ok()
+    .flatten()
+    .is_some()
+}
+
+/// # Safety
+/// COM must be initialized on this thread.
+pub unsafe fn select_in(
+    automation: &IUIAutomation,
+    focused: &IUIAutomationElement,
+    text: &str,
+    with_space: bool,
+) -> Option<()> {
+    if focused.CurrentIsPassword().ok()?.as_bool() {
+        return None;
+    }
+    let (pattern, own) = text_of(automation, focused)?;
+    let cursor = pattern.GetSelection().ok()?.GetElement(0).ok()?;
+    // Something is highlighted already, and the paste is meant for that.
+    if cursor.CompareEndpoints(START, &cursor, END).ok()? != 0 {
+        return None;
+    }
+    // Chromium reports a cursor at the very end as just past the box.
+    let past_end = cursor.CompareEndpoints(START, &own, END).ok()? > 0;
+    if !past_end {
+        own.MoveEndpointByRange(END, &cursor, START).ok()?;
+    }
+    let found = own.FindText(&BSTR::from(text), true, false).ok()?;
+    if found.GetText(-1).ok()? != text {
+        return None;
+    }
+    let gap = found.Clone().ok()?;
+    gap.MoveEndpointByRange(END, &cursor, START).ok()?;
+    gap.MoveEndpointByRange(START, &found, END).ok()?;
+    let between = gap.GetText(MAX_CHARS).ok()?.to_string();
+    let between = between.trim_matches(|c| is_invisible(c) || c == '\u{fffc}');
+    let space = matches!(between, " " | "\u{a0}");
+    if !(between.is_empty() || space || (past_end && is_blank(&gap)?)) {
+        return None;
+    }
+    if space && with_space {
+        found.MoveEndpointByRange(END, &cursor, START).ok()?;
+    }
+    found.Select().ok()?;
+    // The app must agree before anything is pasted over it.
+    for _ in 0..10 {
+        std::thread::sleep(Duration::from_millis(20));
+        let now = pattern.GetSelection().ok()?.GetElement(0).ok()?;
+        if now.GetText(-1).ok()?.to_string().trim() == text {
+            return Some(());
+        }
+    }
+    let _ = cursor.Select();
+    None
 }
 
 /// One box, kept to read it again later even when it is no longer focused.

@@ -304,6 +304,24 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     after a question is swapped for "Sorry", "I mean", "or rather", "no wait" and "make it", not
     for "No" or "Actually", which may be answers. In 17,582 paragraphs of seven public-domain books
     these rules changed nothing the earlier ones did not.
+  - _Anything that lines up with what it corrects_ (`audio_toolkit/aligned_repair.rs`; since
+    v0.23.0): days and parts of the day ("Tuesday. Sorry, Wednesday.", "tomorrow at 2.
+    Sorry, today at 3."), noon and midnight, dates ("March 3rd, sorry, March 5th"), amounts ("$50.
+    No, $60."), "to John, no, to Jane", "he is, sorry, she is", and one ordinary word between or
+    after words that agree ("the red one, sorry, the blue one"). "I meant", "Oops", "Whoops", "My
+    bad", "Actually, let's make it 3" and "Not 2, 3." count as cues. As its own sentence the
+    correction must be only the new words, so "Sorry, Wednesday works better for the team." stays;
+    so do "I gave it to John. Sorry, Jane." (it may be said to Jane) and "Is it Monday? No,
+    Tuesday." In the seven books it changed nothing, and one false change of the older rules
+    ("a very quiet one, no one being present") is gone.
+  - _Correcting the last dictation_ (`correct_last.rs`; Windows; since v0.23.0): with
+    Spoken Corrections on, a new recording that says "Sorry, quarter to 3" changes the text just
+    pasted by the same rules, and "Scratch that" on its own removes it. It works for two minutes, in
+    the same window, while that exact text still stands right before the cursor; the app highlights
+    it and pastes over it, so Ctrl+Z brings it back. Otherwise the words are pasted as said.
+    _Correct the Last Dictation_ under Advanced turns it off. The box is read under the limits of
+    fitting a paste, and the last text is kept in memory only. Checked against a standard Windows
+    text box and a rich one (24 cases); not live-tested in everyday programs.
   - _False starts without a cue_ (`9c1e8da5`): "Let's meet at the, let's meet in the lobby."
     and "I want to, I want to ship it today." keep only the restart: the sentence's first two
     words come again within eight words, right after a word that cannot end a thought ("the",
@@ -406,6 +424,8 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     what was added and skipped. _Import_ also reads a word list saved as CSV or text, one word or
     `misspelling,correction` a line (the format Wispr Flow imports; since v0.15.0). Files over
     2 MB and JSON files not marked as a Voice Workspace dictionary are refused.
+  - _Daily goal_ on Insights (since v0.23.0): a number of words to dictate each day and
+    how far today has come; off unless chosen.
   - _All time_ on Insights: dictations and words History keeps, and the run of days with a
     dictation up to today (or yesterday), split at local midnight.
   - _Custom Words_ take several words at once, separated by commas, semicolons or line breaks;
@@ -554,7 +574,8 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     on one line. The overlay says whether it was added, was there already or is not a word.
   - _Mouse buttons as shortcuts_: the middle and side buttons can be recorded like a key and are
     shown by name. The app in front does not get a button used this way. Needs the default Handy
-    Keys keyboard mode.
+    Keys keyboard mode. Caps Lock can be recorded too; while it is a shortcut, Windows does not get
+    the key (from the library's code; not tried by hand).
   - Checked: rules in unit tests; "send it" on 20 synthetic clips (all 8 spoken after a pause came
     out as a sentence of their own, none of the others triggered); bringing a window back from
     behind another (98 ms) and from minimized (121 ms). Not checked: speech, a real microphone

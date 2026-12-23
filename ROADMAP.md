@@ -70,13 +70,14 @@ other apps, and Iteration 104 is the everyday-reliability batch; both released i
 Iteration 108 in v0.18.0 (`0a58543d`), both installed there. Iterations 109
 and 110 were released in v0.20.0 (`2866f2cc`) and installed there; v0.19.0 was built but never
 published. Iterations 111 and 112 were released in v0.21.0 (`c79e01d3`) and installed there.
-Iterations 113 to 115 are in v0.22.0.
+Iterations 113 to 115 were released in v0.22.0 (`f2db71c0`) and installed there. Iteration 116
+is in v0.23.0.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
 **Candidates for the next batch** (market-research.md, December looks): correcting a dictation on
-the overlay before it is pasted; a headset's Play/Pause key as the shortcut; an opt-in stop after
-some silence in a hands-free dictation; this week against last week, and a daily goal, in the
-statistics; and the date first in exported file names. Later: a model for each shortcut. Opus files
+the overlay before it is pasted, and a headset's Play/Pause key as the shortcut (Windows sends no
+release for it, so it needs a headset to test); clock times the recognizer writes in words ("one
+p.m.", "quarter to three p.m.") as digits. Later: a model for each shortcut. Opus files
 in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need Akshat's OK.
 
 ## Completed iterations
@@ -525,6 +526,16 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
      of the 12 correction clips right. The 161 earlier clips came out unchanged. In a bench copy the
      permissions Iteration 114 removed are refused and every page works. In v0.22.0; passed with
      synthetic speech, not yet repeated with Akshat's own voice.
+116. **Iteration 116** (follow-up to 115): 59 ways of correcting oneself were tried; v0.22.0 missed
+     many. Corrections that line up with the words before them now work (features.md, _Anything that
+     lines up with what it corrects_): 55 of the 59, with controls that must stay. Left on purpose:
+     "John. Sorry, Jane." and "Change that to". Fourteen new lab clips (F139–F152). With it, from the
+     ninth market look: a new dictation corrects the last one or takes it back (features.md,
+     _Correcting the last dictation_), a daily goal on Insights, and _Try your rules_ on the
+     Dictionary page. Caps Lock already worked as a shortcut key; only the documents lacked it.
+     Clips F139–F152 in two voices: 27/28 (v0.22.0's rules 10/28; the miss is "one p.m." in words).
+     The highlighting passed 24 cases on two kinds of Windows text box, and the new screens work in a
+     bench copy of the app. In v0.23.0; correcting the last dictation is not live-tested.
 
 ## Backlog
 

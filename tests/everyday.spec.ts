@@ -305,6 +305,20 @@ const installBackend = (options: { spoken: string[] }) => {
       settings.spoken_corrections_enabled = enabled;
       return null;
     },
+    change_correct_last_setting: ({ enabled }) => {
+      settings.correct_last_enabled = enabled;
+      return null;
+    },
+    change_daily_word_goal_setting: ({ words }) => {
+      settings.daily_word_goal = words;
+      return null;
+    },
+    try_text_rules: ({ text }) =>
+      (settings.word_replacements ?? []).reduce(
+        (now: string, rule: { from: string; to: string }) =>
+          now.replaceAll(rule.from, rule.to),
+        text.trim() === "scratch that" ? "" : text.trim(),
+      ),
     change_experimental_enabled_setting: ({ enabled }) => {
       settings.experimental_enabled = enabled;
       return null;
@@ -567,6 +581,64 @@ test.describe("Everyday screens", () => {
         .getByRole("listitem"),
     ).toHaveText(["Slack70 words", "WINWORD1 word"]);
     await shot(page, "insights");
+  });
+
+  test("a daily goal shows how far today has come", async ({ page }) => {
+    await openApp(page);
+    await goTo(page, "Insights");
+    const bar = page.getByRole("progressbar", { name: "Daily goal" });
+    await expect(bar).toHaveCount(0);
+    const row = page.locator('[data-setting="Daily goal"]');
+    await row.getByRole("button", { name: "No goal" }).click();
+    await row.getByRole("button", { name: "250 words" }).click();
+    await expect(page.getByText("60 of 250 words today.")).toBeVisible();
+    await expect(bar).toHaveAttribute("aria-valuenow", "60");
+    await shot(page, "insights goal");
+    await row.getByRole("button", { name: "250 words" }).click();
+    await row.getByRole("button", { name: "No goal" }).click();
+    await expect(bar).toHaveCount(0);
+  });
+
+  test("the text rules can be tried without speaking", async ({ page }) => {
+    await openApp(page);
+    await page.evaluate(() => {
+      (window as any).backend.settings.word_replacements = [
+        { from: "jay son", to: "JSON" },
+      ];
+    });
+    await goTo(page, "Dictionary");
+    const box = page.getByRole("textbox", { name: "Sentence to try" });
+    const result = page.getByTestId("rules-result");
+    await box.fill("Send the jay son file.");
+    await expect(result).toHaveText("Send the JSON file.");
+    await shot(page, "dictionary try");
+    await box.fill("Nothing to change.");
+    await expect(page.getByText("Pasted just as typed.")).toBeVisible();
+    await expect(result).toHaveCount(0);
+    await box.fill("scratch that");
+    await expect(result).toHaveText("Nothing is pasted.");
+    await box.fill("");
+    await expect(result).toHaveCount(0);
+  });
+
+  test("correcting the last dictation needs Spoken Corrections", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await goTo(page, "Advanced");
+    const last = page.getByRole("checkbox", {
+      name: "Correct the Last Dictation",
+    });
+    await expect(last).toBeChecked();
+    await last.dispatchEvent("click");
+    await expect(last).not.toBeChecked();
+    await last.dispatchEvent("click");
+    await expect(last).toBeChecked();
+    await page
+      .getByRole("checkbox", { name: "Spoken Corrections" })
+      .dispatchEvent("click");
+    await expect(last).not.toBeChecked();
+    await expect(last).toBeDisabled();
   });
 
   test("every setting the search knows is on its page", async ({ page }) => {

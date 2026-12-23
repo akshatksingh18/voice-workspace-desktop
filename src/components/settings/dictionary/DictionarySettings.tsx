@@ -9,6 +9,7 @@ import { ShortcutInput } from "../ShortcutInput";
 import { CustomWords } from "../CustomWords";
 import { WordReplacements } from "../WordReplacements";
 import { LearnFixes } from "./LearnFixes";
+import { TryRules } from "./TryRules";
 
 /** The words the app should know and the fixes it applies, on one page. */
 export const DictionarySettings: React.FC = () => {
@@ -93,6 +94,7 @@ export const DictionarySettings: React.FC = () => {
       <SettingsGroup title={t("dictionary.fixesTitle")}>
         <WordReplacements descriptionMode="inline" grouped />
       </SettingsGroup>
+      <TryRules />
     </div>
   );
 };

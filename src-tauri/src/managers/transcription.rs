@@ -1299,6 +1299,18 @@ fn finish_text(outcome: RunOutcome, settings: &AppSettings) -> FinalText {
     )
 }
 
+/// `text` through the same rules as a dictation in English, for trying them.
+pub fn apply_text_rules(text: String, settings: &AppSettings) -> String {
+    post_process_keeping_uncorrected(
+        text,
+        settings,
+        false,
+        &OutputLanguageEvidence::UserSelected("en".into()),
+        &["en".to_string()],
+    )
+    .text
+}
+
 /// The post-processed text and, when Spoken Corrections are on and changed
 /// it, the same text post-processed without them. Nothing when the engine
 /// heard no word: a lone "." is what silence can come out as (a spoken
