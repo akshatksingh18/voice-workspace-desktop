@@ -254,9 +254,12 @@ export const PastMeeting: React.FC<{
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
               <FolderMenu
-                named
-                meetingId={id}
-                folder={saved.folder}
+                side="start"
+                label={
+                  folders.find((folder) => folder.id === saved.folder)?.name ??
+                  t("meetings.folders.add")
+                }
+                meetings={[{ id, folder: saved.folder }]}
                 folders={folders}
                 onMoved={(folder) => {
                   setSaved((shown) => shown && { ...shown, folder });

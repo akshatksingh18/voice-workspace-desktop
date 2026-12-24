@@ -880,7 +880,8 @@ Since v0.24.0 the window follows Wispr Flow's layout and feel, as Akshat asked, 
 own logo, icons, wording and system fonts (page titles in Sitka, the rest in Segoe UI). It replaced
 the green and amber design of v0.21.0, which had replaced Handy's.
 
-- **Main window** (1040 by 720, at least 760 by 600): a warm grey sidebar with the pages
+- **Main window** (1040 by 720, larger with Windows' own text size (since v0.29.0, checked by a unit test only), never more than
+  the screen holds; at least 760 by 600): a warm grey sidebar with the pages
   (Dictation, Meetings, Notes, Dictionary, Snippets, Style, Insights), and Settings and the model
   in use at its foot; the page is one white rounded sheet beside it. Settings has its own list
   (General, Models, Advanced, About) inside the sheet. Below 760 px, which larger text sizes reach,
@@ -921,7 +922,7 @@ summaries, by design.
   last day shown leaves that out while older meetings are still to load. A search whose words are
   not all in one meeting puts the closest first, so a day can then appear twice.
 - **Folders** (since v0.28.0; `meeting_folders.rs`, `MeetingFolders.tsx`, `FolderMenu.tsx`): tiles
-  above the timeline with each folder's count. A meeting is in one folder or none; the folder button
+  above the timeline with each folder's count, and one for the meetings in none. A meeting is in one folder or none; the folder button
   in its row or under its title moves it, takes it out, or makes a new folder for it. An open folder
   lists only its meetings (search and tags work inside it), can be renamed, deleted (its meetings
   stay) or exported, and a meeting or recording started there goes into it. _Export all_ puts each
@@ -931,6 +932,17 @@ summaries, by design.
   made on the page, a meeting moved from its row, the open folder, search in it, names already in
   use, and deleting a folder keeps its meeting). Not checked: exporting from the real folder picker,
   and a live meeting started in an open folder.
+- **Folders that fill themselves** (since v0.29.0): the title box offers the last 50 titles, and a
+  title used before (capitals and spacing aside) puts the new meeting into the folder the latest
+  filed meeting of that name is in. The start card says so first, with an X to refuse. An open
+  folder wins, and a recording opened as a meeting is named after its file, so it only follows an
+  open folder. An open folder's heading shows its meetings' total time.
+- **Several at once** (since v0.29.0; `MeetingPicks.tsx`): _Select_ above the list turns the rows
+  into check boxes; the picked meetings are moved together (all or none) or deleted after asking.
+  _Select all_ picks the meetings listed so far. One that a search or tag has since hidden is left
+  alone. Checked, with the item above: unit and page tests, and in a bench copy with two opened
+  recordings (moved together, their title then offering the folder and refused, the total, and
+  deleted together). Not checked: a live meeting started with a known title.
 - **Capture and transcription** (`src-tauri/src/meeting/`): system audio by WASAPI loopback on
   the default output and the microphone chosen in Settings (matched by name; its backups, then
   the default microphone, when it is not connected) as the meeting's own stream, each cut into utterances by Silero VAD, with a provisional version

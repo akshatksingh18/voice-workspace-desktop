@@ -14,7 +14,7 @@ type View =
 export const MeetingsPage: React.FC = () => {
   const [view, setView] = useState<View>({ name: "home" });
   const [folder, setFolder] = useState<number | null>(null);
-  const { folders, reload } = useFolders();
+  const { folders, loose, reload } = useFolders();
 
   // A meeting started before this page opened is still running.
   useEffect(() => {
@@ -39,6 +39,7 @@ export const MeetingsPage: React.FC = () => {
           folder={folder}
           onFolder={setFolder}
           folders={folders}
+          loose={loose}
           reloadFolders={reload}
           onStarted={(status) => setView({ name: "live", status })}
           onOpen={(id, search) => setView({ name: "past", id, search })}

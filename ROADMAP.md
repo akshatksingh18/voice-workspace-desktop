@@ -567,6 +567,10 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
 122. **Iteration 122** (Akshat asked for both): past meetings as a daily timeline, and folders for
      them: made, renamed, deleted, exported, and filled from a meeting's row or page, or by starting
      a meeting in one (features.md). The Meetings page has the same width as the others. In v0.28.0.
+123. **Iteration 123** (fourteenth market look): a meeting whose title was used before goes into that
+     one's folder, with earlier titles offered while typing; the meetings in no folder as a list of
+     their own; several meetings moved or deleted at once; each folder's total time; and the main
+     window opens larger when Windows' text size is raised (features.md). In v0.29.0.
 
 ## Backlog
 

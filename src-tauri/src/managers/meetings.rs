@@ -522,7 +522,7 @@ impl NotesStore {
                 .prepare(
                     "SELECT m.id FROM meetings m
                      LEFT JOIN meeting_folders mf ON mf.meeting_id = m.id
-                     WHERE m.ended_at IS NOT NULL AND (?1 IS NULL OR mf.folder_id = ?1)
+                     WHERE m.ended_at IS NOT NULL AND (?1 IS NULL OR COALESCE(mf.folder_id, 0) = ?1)
                      ORDER BY m.started_at, m.id",
                 )?
                 .query_map([only], |row| row.get::<_, i64>(0))?
@@ -587,8 +587,8 @@ impl NotesStore {
         })
     }
 
-    /// Meetings newest first, only those with `tag` and in `folder` if they are
-    /// given; a search matches the title, any block's words or a tag. When none of them has
+    /// Meetings newest first, only those with `tag` and in `folder` (`NO_FOLDER`
+    /// for those in none) if they are given; a search matches the title, any block's words or a tag. When none of them has
     /// every word, the meetings with the most of them come first.
     pub fn list_meetings(
         &self,
@@ -629,7 +629,7 @@ impl NotesStore {
                     t.tags, mf.folder_id
                  FROM meetings m LEFT JOIN meeting_tags t ON t.meeting_id = m.id
                  LEFT JOIN meeting_folders mf ON mf.meeting_id = m.id
-                 WHERE (?6 IS NULL OR mf.folder_id = ?6)
+                 WHERE (?6 IS NULL OR COALESCE(mf.folder_id, 0) = ?6)
                  AND (?4 = ''
                     OR instr(char(10) || t.tags || char(10), char(10) || ?4 || char(10)) > 0)
                  AND (?1 IS NULL
@@ -699,7 +699,7 @@ fn closest_meetings(
         })
         .collect();
     let in_folder = folder
-        .map(|id| format!("AND mf.folder_id = {id}"))
+        .map(|id| format!("AND COALESCE(mf.folder_id, 0) = {id}"))
         .unwrap_or_default();
     let mut statement = conn.prepare(&format!(
         "SELECT m.id, m.title, m.started_at, m.ended_at,
@@ -845,7 +845,7 @@ pub fn meeting_file_name(meeting: &Meeting) -> String {
 }
 
 /// "Meeting, Dec 16, 2026 14:05" in local time.
-fn default_title(started_at: i64) -> String {
+pub(super) fn default_title(started_at: i64) -> String {
     match Local.timestamp_millis_opt(started_at).single() {
         Some(time) => format!("Meeting, {}", time.format("%b %-d, %Y %H:%M")),
         None => "Meeting".to_string(),

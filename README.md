@@ -39,8 +39,8 @@ longer tracks Handy's code or downloads anything from Handy's servers.
   microphone ("You") and what the computer plays ("Others"), started by hand
   with no bot joining the call. An optional speaker model, downloaded only when
   you ask, tells the voices in "Others" apart as Speaker 1, Speaker 2 and so on.
-  Finished meetings are listed by day and can be searched, corrected, sorted into folders and
-  exported as Markdown or subtitles.
+  Finished meetings are listed by day and can be searched, corrected, sorted into folders (one
+  at a time, several together, or by a title used before) and exported as Markdown or subtitles.
 
 The interface is English only. There is no self-updater: About → Check for updates
 only opens the release page, and new versions are

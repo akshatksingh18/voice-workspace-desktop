@@ -1,4 +1,4 @@
-use crate::managers::meeting_folders::MeetingFolder;
+use crate::managers::meeting_folders::{MeetingFolder, MeetingFolders, MeetingTitle};
 use crate::managers::meetings::{meeting_file_name, Meeting, MeetingPage, MeetingTranscript};
 use crate::managers::notes::NotesStore;
 use crate::managers::transcription_jobs::read_media_file;
@@ -160,9 +160,9 @@ pub async fn export_meeting(
 }
 
 /// Asks where to and writes every finished meeting, or only those in the
-/// meeting folder `folder`, as Markdown into a "Voice Workspace meetings"
-/// folder there. Returns how many were written, or nothing when the user
-/// cancels.
+/// meeting folder `folder` (0 for those in none), as Markdown into a "Voice
+/// Workspace meetings" folder there. Returns how many were written, or nothing
+/// when the user cancels.
 #[tauri::command]
 #[specta::specta]
 pub async fn export_all_meetings(
@@ -322,11 +322,19 @@ pub async fn list_meeting_tags(notes: Notes<'_>) -> Result<Vec<String>, String> 
     notes.meeting_tags().map_err(message)
 }
 
-/// Every meeting folder, in alphabetical order.
+/// Every meeting folder, in alphabetical order, and how many meetings are in
+/// none.
 #[tauri::command]
 #[specta::specta]
-pub async fn list_meeting_folders(notes: Notes<'_>) -> Result<Vec<MeetingFolder>, String> {
+pub async fn list_meeting_folders(notes: Notes<'_>) -> Result<MeetingFolders, String> {
     notes.meeting_folders().map_err(message)
+}
+
+/// The titles of earlier meetings, the latest first, each with its folder.
+#[tauri::command]
+#[specta::specta]
+pub async fn list_meeting_titles(notes: Notes<'_>) -> Result<Vec<MeetingTitle>, String> {
+    notes.meeting_titles().map_err(message)
 }
 
 /// Makes a meeting folder; a name already in use gives that folder instead.
@@ -357,11 +365,15 @@ pub async fn delete_meeting_folder(notes: Notes<'_>, id: i64) -> Result<(), Stri
     notes.delete_meeting_folder(id).map_err(message)
 }
 
-/// Moves a meeting into a folder, or out of any.
+/// Moves meetings into a folder, or out of any.
 #[tauri::command]
 #[specta::specta]
-pub async fn file_meeting(notes: Notes<'_>, id: i64, folder: Option<i64>) -> Result<(), String> {
-    notes.file_meeting(id, folder).map_err(message)
+pub async fn file_meetings(
+    notes: Notes<'_>,
+    ids: Vec<i64>,
+    folder: Option<i64>,
+) -> Result<(), String> {
+    notes.file_meetings(&ids, folder).map_err(message)
 }
 
 /// Names given to speakers in any meeting, the latest first.

@@ -31,12 +31,13 @@ pub const MAIN_WINDOW_MIN_SIZE: (f64, f64) = (760.0, 600.0);
 const MAIN_WINDOW_FRAME: (f64, f64) = (32.0, 56.0);
 
 /// The size the main window opens with where `room` (in logical pixels) is
-/// free: a small screen at 150% is lower than the usual size.
+/// free: a small screen at 150% is lower than the usual size. Larger Windows
+/// text (`text_scale`) zooms the page, so the window grows with it.
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
-fn main_window_size_in(room: (f64, f64)) -> (f64, f64) {
+fn main_window_size_in(room: (f64, f64), text_scale: f64) -> (f64, f64) {
     (
-        MAIN_WINDOW_SIZE.0.min(room.0 - MAIN_WINDOW_FRAME.0),
-        MAIN_WINDOW_SIZE.1.min(room.1 - MAIN_WINDOW_FRAME.1),
+        (MAIN_WINDOW_SIZE.0 * text_scale).min(room.0 - MAIN_WINDOW_FRAME.0),
+        (MAIN_WINDOW_SIZE.1 * text_scale).min(room.1 - MAIN_WINDOW_FRAME.1),
     )
 }
 
@@ -51,8 +52,10 @@ pub fn fit_main_window(window: &tauri::WebviewWindow) {
     let Some(monitor) = monitor else { return };
     let scale = monitor.scale_factor();
     let area = monitor.work_area().size;
-    let (width, height) =
-        main_window_size_in((area.width as f64 / scale, area.height as f64 / scale));
+    let (width, height) = main_window_size_in(
+        (area.width as f64 / scale, area.height as f64 / scale),
+        crate::overlay::windows_text_scale_factor(),
+    );
     if (width, height) == MAIN_WINDOW_SIZE {
         return;
     }
@@ -246,10 +249,13 @@ mod tests {
     #[test]
     fn the_main_window_fits_a_small_enlarged_screen() {
         // 1920 x 1080 at 100%, and at 150% with the taskbar showing.
-        assert_eq!(main_window_size_in((1920.0, 1032.0)), MAIN_WINDOW_SIZE);
-        let (width, height) = main_window_size_in((1280.0, 672.0));
+        assert_eq!(main_window_size_in((1920.0, 1032.0), 1.0), MAIN_WINDOW_SIZE);
+        let (width, height) = main_window_size_in((1280.0, 672.0), 1.0);
         assert_eq!(width, MAIN_WINDOW_SIZE.0);
         assert!(height < 672.0 && height > MAIN_WINDOW_MIN_SIZE.1);
+        // Larger text takes more room, never more than there is.
+        assert_eq!(main_window_size_in((1920.0, 1032.0), 1.25), (1300.0, 900.0));
+        assert_eq!(main_window_size_in((1920.0, 1032.0), 2.25), (1888.0, 976.0));
     }
 
     #[test]

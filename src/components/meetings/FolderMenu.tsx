@@ -1,14 +1,20 @@
-/** The button that moves a meeting into a folder, and the list it opens. */
+/** The button that moves meetings into a folder, and the list it opens. */
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Folder, FolderInput, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { commands, type MeetingFolder } from "@/bindings";
+import { commands, type MeetingFolder, type MeetingFolders } from "@/bindings";
 import { errorText, ok } from "../notes/noteBackend";
 
-/** The folders, and a way to read them again after a change. */
+/** Stands for "in no folder" where a list takes a folder, as in the backend. */
+export const NO_FOLDER = 0;
+
+/** The folders, how many meetings are in none, and a way to read them again. */
 export const useFolders = () => {
-  const [folders, setFolders] = useState<MeetingFolder[]>([]);
+  const [{ folders, loose }, setFound] = useState<MeetingFolders>({
+    folders: [],
+    loose: 0,
+  });
   const request = useRef(0);
 
   // Meetings work without them, so a failure only leaves them out.
@@ -16,7 +22,7 @@ export const useFolders = () => {
     const current = ++request.current;
     const found = await commands.listMeetingFolders();
     if (current !== request.current) return;
-    if (found.status === "ok") setFolders(found.data);
+    if (found.status === "ok") setFound(found.data);
     else console.error("Failed to load meeting folders:", found.error);
   }, []);
 
@@ -28,7 +34,7 @@ export const useFolders = () => {
     [],
   );
 
-  return { folders, reload };
+  return { folders, loose, reload };
 };
 
 export const FolderNameField: React.FC<{
@@ -65,19 +71,27 @@ const item =
   "flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-start text-sm transition-colors hover:bg-wash focus:outline-none focus-visible:bg-wash";
 
 export const FolderMenu: React.FC<{
-  meetingId: number;
-  folder: number | null;
+  meetings: { id: number; folder: number | null }[];
   folders: MeetingFolder[];
   onMoved: (folder: number | null) => void;
-  /** Shows the folder's name on the button, not only its icon. */
-  named?: boolean;
-}> = ({ meetingId, folder, folders, onMoved, named = false }) => {
+  /** Words on the button beside its icon. */
+  label?: string;
+  /** The side of the button its list lines up with. */
+  side?: "start" | "end";
+}> = ({ meetings, folders, onMoved, label, side = "end" }) => {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [adding, setAdding] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  // The folder they are all in, if there is one.
+  const folder =
+    meetings.length > 0 &&
+    meetings.every((meeting) => meeting.folder === meetings[0].folder)
+      ? meetings[0].folder
+      : undefined;
   const current = folders.find((other) => other.id === folder);
+  const filed = meetings.some((meeting) => meeting.folder !== null);
 
   const close = () => {
     setOpen(false);
@@ -99,7 +113,12 @@ export const FolderMenu: React.FC<{
     try {
       const wanted = await find();
       if (wanted === folder) return;
-      ok(await commands.fileMeeting(meetingId, wanted));
+      ok(
+        await commands.fileMeetings(
+          meetings.map((meeting) => meeting.id),
+          wanted,
+        ),
+      );
       onMoved(wanted);
     } catch (error) {
       toast.error(t("meetings.failed", { error: errorText(error) }));
@@ -124,9 +143,10 @@ export const FolderMenu: React.FC<{
         aria-label={t("meetings.folders.move")}
         title={t("meetings.folders.move")}
         aria-expanded={open}
+        disabled={meetings.length === 0}
         onClick={() => (open ? close() : setOpen(true))}
-        className={`flex cursor-pointer items-center gap-1.5 rounded-md p-1.5 text-xs text-ink-3 transition-colors hover:bg-wash hover:text-text focus:outline-none focus-visible:ring-1 focus-visible:ring-logo-primary ${
-          named ? "px-2" : ""
+        className={`flex cursor-pointer items-center gap-1.5 rounded-md p-1.5 text-xs text-ink-3 transition-colors hover:bg-wash hover:text-text focus:outline-none focus-visible:ring-1 focus-visible:ring-logo-primary disabled:pointer-events-none disabled:opacity-50 ${
+          label ? "px-2" : ""
         }`}
       >
         {current ? (
@@ -134,18 +154,14 @@ export const FolderMenu: React.FC<{
         ) : (
           <FolderInput className="h-4 w-4" aria-hidden="true" />
         )}
-        {named && (
-          <span className="max-w-40 truncate">
-            {current?.name ?? t("meetings.folders.add")}
-          </span>
-        )}
+        {label && <span className="max-w-40 truncate">{label}</span>}
       </button>
       {open && (
         <div
           role="group"
           aria-label={t("meetings.folders.move")}
           className={`absolute top-full z-30 mt-1 w-60 rounded-xl border border-line-strong bg-background p-1.5 shadow-lg ${
-            named ? "start-0" : "end-0"
+            side === "start" ? "start-0" : "end-0"
           }`}
         >
           <div className="max-h-56 overflow-y-auto">
@@ -192,13 +208,15 @@ export const FolderMenu: React.FC<{
               {t("meetings.folders.new")}
             </button>
           )}
-          {current && (
+          {filed && (
             <button
               type="button"
               onClick={() => move(async () => null)}
               className={`${item} mt-1 border-t border-line text-ink-2`}
             >
-              {t("meetings.folders.takeOut", { name: current.name })}
+              {current
+                ? t("meetings.folders.takeOut", { name: current.name })
+                : t("meetings.folders.takeOutAll")}
             </button>
           )}
         </div>

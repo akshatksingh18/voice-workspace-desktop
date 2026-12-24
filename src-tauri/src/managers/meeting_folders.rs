@@ -8,7 +8,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
-use super::meetings::{clean, get_meeting};
+use super::meetings::{clean, default_title, get_meeting};
 use super::notes::{export_file_name, unique_file_name, NotesStore};
 
 /// Not migrations, so an older app version can still open the database.
@@ -24,18 +24,83 @@ CREATE INDEX IF NOT EXISTS meeting_folders_by_folder ON meeting_folders(folder_i
 
 const FOLDER_CHARS: usize = 60;
 
+/// Stands for "in no folder" where a list or an export takes a folder.
+pub const NO_FOLDER: i64 = 0;
+
+/// How many earlier titles are offered for a new meeting.
+const TITLES: usize = 50;
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
 pub struct MeetingFolder {
     pub id: i64,
     pub name: String,
     /// How many meetings are in it.
     pub meetings: i64,
+    /// How long they ran together.
+    pub ms: i64,
+}
+
+/// Every folder, and how many meetings are in none.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+pub struct MeetingFolders {
+    pub folders: Vec<MeetingFolder>,
+    pub loose: i64,
+}
+
+/// A title given to earlier meetings, and the folder the latest filed one of
+/// them is in.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+pub struct MeetingTitle {
+    pub title: String,
+    pub folder: Option<i64>,
 }
 
 impl NotesStore {
     /// Every folder, in alphabetical order.
-    pub fn meeting_folders(&self) -> Result<Vec<MeetingFolder>> {
-        self.with(|conn| all_folders(conn))
+    pub fn meeting_folders(&self) -> Result<MeetingFolders> {
+        self.with(|conn| {
+            Ok(MeetingFolders {
+                folders: all_folders(conn)?,
+                loose: conn.query_row(
+                    "SELECT COUNT(*) FROM meetings
+                     WHERE id NOT IN (SELECT meeting_id FROM meeting_folders)",
+                    [],
+                    |row| row.get(0),
+                )?,
+            })
+        })
+    }
+
+    /// The titles of earlier meetings, the latest first and each once however
+    /// it is capitalised; not those a meeting without a title got.
+    pub fn meeting_titles(&self) -> Result<Vec<MeetingTitle>> {
+        self.with(|conn| {
+            let mut statement = conn.prepare(
+                "SELECT m.title, m.started_at, mf.folder_id FROM meetings m
+                 LEFT JOIN meeting_folders mf ON mf.meeting_id = m.id
+                 ORDER BY m.started_at DESC, m.id DESC",
+            )?;
+            let rows = statement
+                .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+                .collect::<rusqlite::Result<Vec<(String, i64, Option<i64>)>>>()?;
+            let mut titles: Vec<MeetingTitle> = Vec::new();
+            let mut known: HashMap<String, usize> = HashMap::new();
+            for (title, started_at, folder) in rows {
+                if title == default_title(started_at) {
+                    continue;
+                }
+                let at = *known.entry(title.to_lowercase()).or_insert_with(|| {
+                    titles.push(MeetingTitle {
+                        title,
+                        folder: None,
+                    });
+                    titles.len() - 1
+                });
+                titles[at].folder = titles[at].folder.or(folder);
+            }
+            titles.truncate(TITLES);
+            Ok(titles)
+        })
     }
 
     /// Makes a folder. A name already in use gives that folder instead.
@@ -50,6 +115,7 @@ impl NotesStore {
                 id: conn.last_insert_rowid(),
                 name,
                 meetings: 0,
+                ms: 0,
             })
         })
     }
@@ -82,27 +148,35 @@ impl NotesStore {
         })
     }
 
-    /// Moves a meeting into `folder`, or out of any with `None`.
-    pub fn file_meeting(&self, id: i64, folder: Option<i64>) -> Result<()> {
+    /// Moves meetings into `folder`, or out of any with `None`; all of them or,
+    /// if one cannot be moved, none.
+    pub fn file_meetings(&self, ids: &[i64], folder: Option<i64>) -> Result<()> {
         self.with(|conn| {
-            get_meeting(conn, id)?;
-            let Some(folder) = folder else {
-                conn.execute("DELETE FROM meeting_folders WHERE meeting_id = ?1", [id])?;
-                return Ok(());
-            };
-            let known: bool = conn.query_row(
-                "SELECT EXISTS(SELECT 1 FROM folders WHERE id = ?1)",
-                [folder],
-                |row| row.get(0),
-            )?;
-            if !known {
-                return Err(no_folder(folder));
+            let tx = conn.transaction()?;
+            if let Some(folder) = folder {
+                let known: bool = tx.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM folders WHERE id = ?1)",
+                    [folder],
+                    |row| row.get(0),
+                )?;
+                if !known {
+                    return Err(no_folder(folder));
+                }
             }
-            conn.execute(
-                "INSERT INTO meeting_folders (meeting_id, folder_id) VALUES (?1, ?2)
-                 ON CONFLICT (meeting_id) DO UPDATE SET folder_id = excluded.folder_id",
-                params![id, folder],
-            )?;
+            for id in ids {
+                get_meeting(&tx, *id)?;
+                match folder {
+                    Some(folder) => tx.execute(
+                        "INSERT INTO meeting_folders (meeting_id, folder_id) VALUES (?1, ?2)
+                         ON CONFLICT (meeting_id) DO UPDATE SET folder_id = excluded.folder_id",
+                        params![id, folder],
+                    )?,
+                    None => {
+                        tx.execute("DELETE FROM meeting_folders WHERE meeting_id = ?1", [id])?
+                    }
+                };
+            }
+            tx.commit()?;
             Ok(())
         })
     }
@@ -137,15 +211,17 @@ pub(super) fn folder_names_on_disk(conn: &Connection) -> Result<HashMap<i64, Str
 fn all_folders(conn: &Connection) -> Result<Vec<MeetingFolder>> {
     let mut folders = conn
         .prepare(
-            "SELECT f.id, f.name,
-                (SELECT COUNT(*) FROM meeting_folders m WHERE m.folder_id = f.id)
-             FROM folders f",
+            "SELECT f.id, f.name, COUNT(m.id), COALESCE(SUM(MAX(0, m.ended_at - m.started_at)), 0)
+             FROM folders f LEFT JOIN meeting_folders mf ON mf.folder_id = f.id
+             LEFT JOIN meetings m ON m.id = mf.meeting_id
+             GROUP BY f.id",
         )?
         .query_map([], |row| {
             Ok(MeetingFolder {
                 id: row.get(0)?,
                 name: row.get(1)?,
                 meetings: row.get(2)?,
+                ms: row.get(3)?,
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -209,13 +285,13 @@ mod tests {
         assert_eq!(store.create_meeting_folder("CLIENTS").unwrap(), clients);
         assert!(store.create_meeting_folder("  ").is_err());
 
-        store
-            .file_meeting(meeting(&store, "Plan"), Some(team.id))
-            .unwrap();
+        let plan = meeting(&store, "Plan");
+        store.file_meetings(&[plan], Some(team.id)).unwrap();
         let listed = |store: &NotesStore| {
             store
                 .meeting_folders()
                 .unwrap()
+                .folders
                 .into_iter()
                 .map(|f| (f.name, f.meetings))
                 .collect::<Vec<_>>()
@@ -245,10 +321,19 @@ mod tests {
         let chat = meeting(&store, "Chat");
         let work = store.create_meeting_folder("Work").unwrap().id;
         let home = store.create_meeting_folder("Home").unwrap().id;
-        store.file_meeting(plan, Some(home)).unwrap();
-        store.file_meeting(plan, Some(work)).unwrap();
-        assert!(store.file_meeting(plan, Some(99)).is_err());
-        assert!(store.file_meeting(99, Some(work)).is_err());
+        assert_eq!(store.meeting_folders().unwrap().loose, 2);
+        store.file_meetings(&[plan], Some(home)).unwrap();
+        store.file_meetings(&[plan], Some(work)).unwrap();
+        assert!(store.file_meetings(&[plan], Some(99)).is_err());
+        // One that is gone moves none of them.
+        assert!(store.file_meetings(&[chat, 99], Some(work)).is_err());
+        assert_eq!(store.meeting_folders().unwrap().loose, 1);
+        assert_eq!(titles(&store, None, Some(NO_FOLDER)), ["Chat"]);
+        assert!(titles(&store, Some("plan"), Some(NO_FOLDER)).is_empty());
+        assert_eq!(
+            titles(&store, Some("chat unheard"), Some(NO_FOLDER)),
+            ["Chat"]
+        );
 
         assert_eq!(titles(&store, None, Some(work)), ["Plan"]);
         assert!(titles(&store, None, Some(home)).is_empty());
@@ -268,8 +353,38 @@ mod tests {
         let folder = |id| all.iter().find(|m| m.id == id).unwrap().folder;
         assert_eq!((folder(plan), folder(chat)), (Some(work), None));
 
-        store.file_meeting(plan, None).unwrap();
+        store.file_meetings(&[plan, chat], None).unwrap();
         assert!(titles(&store, None, Some(work)).is_empty());
+        store.file_meetings(&[plan, chat], Some(work)).unwrap();
+        assert_eq!(titles(&store, None, Some(work)).len(), 2);
+    }
+
+    #[test]
+    fn earlier_titles_bring_their_folder() {
+        let store = store();
+        let work = store.create_meeting_folder("Work").unwrap().id;
+        let old = meeting(&store, "Weekly sync");
+        meeting(&store, "Chat");
+        meeting(&store, "");
+        meeting(&store, "weekly SYNC");
+        let listed = |store: &NotesStore| {
+            store
+                .meeting_titles()
+                .unwrap()
+                .into_iter()
+                .map(|t| (t.title, t.folder))
+                .collect::<Vec<_>>()
+        };
+        store.file_meetings(&[old], Some(work)).unwrap();
+        assert_eq!(
+            listed(&store),
+            [
+                ("weekly SYNC".to_string(), Some(work)),
+                ("Chat".to_string(), None)
+            ]
+        );
+        store.delete_meeting_folder(work).unwrap();
+        assert_eq!(listed(&store)[0].1, None);
     }
 
     #[test]
@@ -278,14 +393,13 @@ mod tests {
         let plan = meeting(&store, "Plan");
         let chat = meeting(&store, "Chat");
         let work = store.create_meeting_folder("Work").unwrap().id;
-        store.file_meeting(plan, Some(work)).unwrap();
-        store.file_meeting(chat, Some(work)).unwrap();
+        store.file_meetings(&[plan, chat], Some(work)).unwrap();
 
         store.delete_meeting(chat).unwrap();
-        assert_eq!(store.meeting_folders().unwrap()[0].meetings, 1);
+        assert_eq!(store.meeting_folders().unwrap().folders[0].meetings, 1);
         store.delete_meeting_folder(work).unwrap();
         assert!(store.delete_meeting_folder(work).is_err());
-        assert!(store.meeting_folders().unwrap().is_empty());
+        assert!(store.meeting_folders().unwrap().folders.is_empty());
         assert_eq!(titles(&store, None, None), ["Plan"]);
         assert_eq!(store.meeting_transcript(plan).unwrap().folder, None);
         // A new folder never takes over the old one's meetings.
@@ -302,10 +416,9 @@ mod tests {
         // Two names that are one on disk stay apart.
         let first = store.create_meeting_folder("A/B").unwrap().id;
         let second = store.create_meeting_folder("A:B").unwrap().id;
-        store.file_meeting(plan, Some(first)).unwrap();
-        store
-            .file_meeting(meeting(&store, "Plan"), Some(second))
-            .unwrap();
+        store.file_meetings(&[plan], Some(first)).unwrap();
+        let other = meeting(&store, "Plan");
+        store.file_meetings(&[other], Some(second)).unwrap();
 
         let files = |dir: &std::path::Path| {
             let mut names: Vec<String> = std::fs::read_dir(dir)
@@ -322,6 +435,7 @@ mod tests {
             let found = files(&dir);
             assert_eq!(found.len(), 3);
             assert!(found.iter().any(|name| name.ends_with(" Chat.md")));
+            assert_eq!(store.export_all_meetings(&dir, Some(NO_FOLDER)).unwrap(), 1);
             assert!(files(&dir.join("A B"))[0].ends_with(" Plan.md"));
             assert!(files(&dir.join("A B (2)"))[0].ends_with(" Plan.md"));
         }));

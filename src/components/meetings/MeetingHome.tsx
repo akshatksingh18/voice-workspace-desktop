@@ -1,6 +1,14 @@
 /** Start a meeting, or open a past one. */
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Download, FileAudio, Folder, Mic, MonitorSpeaker } from "lucide-react";
+import React, { useCallback, useEffect, useId, useRef, useState } from "react";
+import {
+  Download,
+  FileAudio,
+  Folder,
+  ListChecks,
+  Mic,
+  MonitorSpeaker,
+  X,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import {
@@ -8,13 +16,17 @@ import {
   type MeetingFolder,
   type MeetingStatus,
   type MeetingSummary,
+  type MeetingTitle,
 } from "@/bindings";
 import { pickMediaFile } from "../settings/history/transcribeFiles";
 import { Alert } from "../ui/Alert";
 import { Button } from "../ui/Button";
 import { errorText, ok } from "../notes/noteBackend";
 import { Chip } from "../notes/TagField";
-import { FolderHeading, FolderTiles } from "./MeetingFolders";
+import { IconButton } from "../notes/IconButton";
+import { NO_FOLDER } from "./FolderMenu";
+import { FolderHeading, FolderTiles, LooseHeading } from "./MeetingFolders";
+import { MeetingPicks } from "./MeetingPicks";
 import { MeetingTimeline } from "./MeetingTimeline";
 import { SpeakerModel } from "./SpeakerModel";
 
@@ -52,20 +64,47 @@ const SourceChoice: React.FC<{
 const StartCard: React.FC<{
   /** The open folder, which the meeting goes into. */
   folder?: MeetingFolder;
+  folders: MeetingFolder[];
   onStarted: (status: MeetingStatus) => void;
-}> = ({ folder, onStarted }) => {
+}> = ({ folder, folders, onStarted }) => {
   const { t } = useTranslation();
+  const titlesId = useId();
   const [title, setTitle] = useState("");
+  const [titles, setTitles] = useState<MeetingTitle[]>([]);
+  // The folder an earlier meeting of this name suggested and was refused.
+  const [refused, setRefused] = useState<number | null>(null);
   const [microphone, setMicrophone] = useState(true);
   const [systemAudio, setSystemAudio] = useState(true);
   const [starting, setStarting] = useState(false);
   const [reading, setReading] = useState(false);
   const busy = starting || reading;
 
+  // Without them nothing is suggested. The folders are read again after every
+  // move and deletion, which can change where a title goes.
+  useEffect(() => {
+    let open = true;
+    commands.listMeetingTitles().then((found) => {
+      if (open && found.status === "ok") setTitles(found.data);
+    });
+    return () => {
+      open = false;
+    };
+  }, [folders]);
+
+  // A meeting that comes round again goes where the last one of its name is.
+  const name = title.trim().replace(/\s+/g, " ").toLowerCase();
+  const known = titles.find((other) => other.title.toLowerCase() === name);
+  const suggested = folder
+    ? undefined
+    : folders.find(
+        (other) => other.id === known?.folder && other.id !== refused,
+      );
+  const goesInto = folder ?? suggested;
+
   // The meeting runs either way; only its folder can fail here.
-  const file = async (id: number) => {
-    if (!folder) return;
-    const filed = await commands.fileMeeting(id, folder.id);
+  const file = async (id: number, into?: MeetingFolder) => {
+    if (!into) return;
+    const filed = await commands.fileMeetings([id], into.id);
     if (filed.status === "error") {
       toast.error(t("meetings.failed", { error: filed.error }));
     }
@@ -77,7 +116,7 @@ const StartCard: React.FC<{
       const meeting = ok(
         await commands.startMeeting(title.trim(), microphone, systemAudio),
       );
-      await file(meeting.id);
+      await file(meeting.id, goesInto);
       onStarted({ meeting, paused: false, file_ms: null, done_ms: 0 });
     } catch (error) {
       setStarting(false);
@@ -91,7 +130,8 @@ const StartCard: React.FC<{
       const path = await pickMediaFile();
       if (path) {
         const status = ok(await commands.startMeetingFromFile(path));
-        await file(status.meeting.id);
+        // Its title is the name of the file, not the one typed.
+        await file(status.meeting.id, folder);
         onStarted(status);
       }
     } catch (error) {
@@ -107,6 +147,7 @@ const StartCard: React.FC<{
       </h2>
       <input
         value={title}
+        list={titlesId}
         maxLength={200}
         onChange={(event) => setTitle(event.target.value)}
         onKeyDown={(event) => {
@@ -117,6 +158,11 @@ const StartCard: React.FC<{
         aria-label={t("meetings.titleLabel")}
         className="w-full rounded-lg border border-line-strong bg-background px-3 py-1.5 text-sm focus:border-logo-primary focus:outline-none"
       />
+      <datalist id={titlesId}>
+        {titles.map((other) => (
+          <option key={other.title} value={other.title} />
+        ))}
+      </datalist>
       <div className="flex flex-wrap gap-2 min-[940px]:flex-col">
         <SourceChoice
           checked={microphone}
@@ -134,13 +180,21 @@ const StartCard: React.FC<{
         />
       </div>
       {systemAudio && <SpeakerModel />}
-      {folder && (
-        <p className="flex min-w-0 items-center gap-1.5 text-[13px] text-ink-2">
+      {goesInto && (
+        <div className="flex min-w-0 items-center gap-1.5 text-[13px] text-ink-2">
           <Folder className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span className="truncate">
-            {t("meetings.folders.goesIn", { name: folder.name })}
+            {t("meetings.folders.goesIn", { name: goesInto.name })}
           </span>
-        </p>
+          {suggested && (
+            <IconButton
+              label={t("meetings.folders.notThisTime")}
+              onClick={() => setRefused(suggested.id)}
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </IconButton>
+          )}
+        </div>
       )}
       <Button
         variant="primary"
@@ -175,10 +229,20 @@ export const MeetingHome: React.FC<{
   folder: number | null;
   onFolder: (folder: number | null) => void;
   folders: MeetingFolder[];
+  /** How many meetings are in no folder. */
+  loose: number;
   reloadFolders: () => void;
   onStarted: (status: MeetingStatus) => void;
   onOpen: (id: number, search?: string) => void;
-}> = ({ folder, onFolder, folders, reloadFolders, onStarted, onOpen }) => {
+}> = ({
+  folder,
+  onFolder,
+  folders,
+  loose,
+  reloadFolders,
+  onStarted,
+  onOpen,
+}) => {
   const { t } = useTranslation();
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState<string | null>(null);
@@ -187,6 +251,7 @@ export const MeetingHome: React.FC<{
   const [meetings, setMeetings] = useState<MeetingSummary[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
+  const [picked, setPicked] = useState<ReadonlySet<number> | null>(null);
   const request = useRef(0);
   const openFolder = folders.find((other) => other.id === folder);
 
@@ -244,16 +309,40 @@ export const MeetingHome: React.FC<{
     return () => clearTimeout(timer);
   }, [search, query]);
 
-  const moved = (id: number, wanted: number | null) => {
+  const goTo = (wanted: number | null) => {
+    setPicked(null);
+    onFolder(wanted);
+  };
+
+  const moved = (ids: number[], wanted: number | null) => {
     setMeetings((shown) =>
       shown
         .map((meeting) =>
-          meeting.id === id ? { ...meeting, folder: wanted } : meeting,
+          ids.includes(meeting.id) ? { ...meeting, folder: wanted } : meeting,
         )
-        .filter((meeting) => folder === null || meeting.folder === folder),
+        .filter(
+          (meeting) =>
+            folder === null || (meeting.folder ?? NO_FOLDER) === folder,
+        ),
     );
+    setPicked(null);
     reloadFolders();
   };
+
+  const deleted = (ids: number[]) => {
+    setMeetings((shown) =>
+      shown.filter((meeting) => !ids.includes(meeting.id)),
+    );
+    setPicked(null);
+    reloadFolders();
+  };
+
+  const pick = (id: number) =>
+    setPicked((before) => {
+      const next = new Set(before);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
 
   const exportAll = async () => {
     try {
@@ -266,40 +355,60 @@ export const MeetingHome: React.FC<{
 
   return (
     <div className="flex flex-col gap-6 min-[940px]:flex-row-reverse min-[940px]:items-start">
-      <StartCard folder={openFolder} onStarted={onStarted} />
+      <StartCard folder={openFolder} folders={folders} onStarted={onStarted} />
       <div className="flex min-w-0 flex-1 flex-col gap-3">
-        <div className="flex min-h-8 items-center justify-between gap-3">
+        <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-2">
           {openFolder ? (
             <FolderHeading
               key={openFolder.id}
               folder={openFolder}
-              onClose={() => onFolder(null)}
+              onClose={() => goTo(null)}
               onChanged={reloadFolders}
             />
+          ) : folder === NO_FOLDER ? (
+            <LooseHeading onClose={() => goTo(null)} />
           ) : (
             <h3 className="font-display text-[18px] font-semibold leading-snug">
               {t("meetings.past")}
             </h3>
           )}
           {(meetings.length > 0 || query || tag) && (
-            <Button
-              onClick={exportAll}
-              variant="secondary"
-              size="sm"
-              title={
-                openFolder
-                  ? t("meetings.folders.exportHint")
-                  : t("meetings.exportAllHint")
-              }
-              className="flex shrink-0 items-center gap-2"
-            >
-              <Download className="h-4 w-4" aria-hidden="true" />
-              <span>
-                {openFolder
-                  ? t("meetings.folders.export")
-                  : t("meetings.exportAll")}
-              </span>
-            </Button>
+            <div className="flex shrink-0 items-center gap-2">
+              {!picked && meetings.length > 0 && (
+                <Button
+                  onClick={() => setPicked(new Set())}
+                  variant="secondary"
+                  size="sm"
+                  title={t("meetings.select.startHint")}
+                  className="flex items-center gap-2"
+                >
+                  <ListChecks className="h-4 w-4" aria-hidden="true" />
+                  <span>{t("meetings.select.start")}</span>
+                </Button>
+              )}
+              <Button
+                onClick={exportAll}
+                variant="secondary"
+                size="sm"
+                title={
+                  openFolder
+                    ? t("meetings.folders.exportHint")
+                    : folder === NO_FOLDER
+                      ? t("meetings.folders.exportNoneHint")
+                      : t("meetings.exportAllHint")
+                }
+                className="flex items-center gap-2"
+              >
+                <Download className="h-4 w-4" aria-hidden="true" />
+                <span>
+                  {openFolder
+                    ? t("meetings.folders.export")
+                    : folder === NO_FOLDER
+                      ? t("meetings.folders.exportNone")
+                      : t("meetings.exportAll")}
+                </span>
+              </Button>
+            </div>
           )}
         </div>
         <input
@@ -312,10 +421,12 @@ export const MeetingHome: React.FC<{
         />
         {folder === null &&
           !query &&
+          !picked &&
           (folders.length > 0 || meetings.length > 0) && (
             <FolderTiles
               folders={folders}
-              onOpen={onFolder}
+              loose={loose}
+              onOpen={goTo}
               onChanged={reloadFolders}
             />
           )}
@@ -331,6 +442,21 @@ export const MeetingHome: React.FC<{
               </Chip>
             ))}
           </div>
+        )}
+        {picked && (
+          <MeetingPicks
+            // One that a search or a tag has hidden is left alone.
+            meetings={meetings.filter((meeting) => picked.has(meeting.id))}
+            folders={folders}
+            onAll={
+              meetings.every((meeting) => picked.has(meeting.id))
+                ? undefined
+                : () => setPicked(new Set(meetings.map(({ id }) => id)))
+            }
+            onMoved={moved}
+            onDeleted={deleted}
+            onDone={() => setPicked(null)}
+          />
         )}
         {state === "failed" ? (
           <>
@@ -348,9 +474,11 @@ export const MeetingHome: React.FC<{
                 <p className="sheet p-6 text-center text-sm text-ink-2">
                   {query || tag
                     ? t("meetings.noMatch")
-                    : folder !== null
-                      ? t("meetings.folders.empty")
-                      : t("meetings.empty")}
+                    : folder === NO_FOLDER
+                      ? t("meetings.folders.noneEmpty")
+                      : folder !== null
+                        ? t("meetings.folders.empty")
+                        : t("meetings.empty")}
                 </p>
               ) : (
                 <MeetingTimeline
@@ -358,8 +486,11 @@ export const MeetingHome: React.FC<{
                   hasMore={hasMore}
                   folders={folders}
                   inFolder={folder}
-                  onOpen={(id) => onOpen(id, query ?? undefined)}
-                  onMoved={moved}
+                  picked={picked}
+                  onOpen={(id) =>
+                    picked ? pick(id) : onOpen(id, query ?? undefined)
+                  }
+                  onMoved={(id, wanted) => moved([id], wanted)}
                 />
               )}
               {hasMore && (

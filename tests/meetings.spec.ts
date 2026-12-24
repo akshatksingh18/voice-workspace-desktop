@@ -239,7 +239,7 @@ const installBackend = () => {
       has_more: false,
       meetings: meetings
         .filter((m) => !tag || m.tags.includes(tag))
-        .filter((m) => folder === null || m.folder === folder)
+        .filter((m) => folder === null || (m.folder ?? 0) === folder)
         .filter(
           (m) =>
             !search ||
@@ -260,13 +260,22 @@ const installBackend = () => {
     list_meeting_tags: () =>
       [...new Set(meetings.flatMap((m) => m.tags))].sort(),
     tag_meeting: ({ id, tags }) => [...(find(id).tags = tags)],
-    list_meeting_folders: () =>
-      [...backend.folders]
+    list_meeting_folders: () => ({
+      folders: [...backend.folders]
         .sort((a, b) => a.name.localeCompare(b.name))
-        .map((f) => ({
-          ...f,
-          meetings: meetings.filter((m) => m.folder === f.id).length,
-        })),
+        .map((f) => {
+          const inside = meetings.filter((m) => m.folder === f.id);
+          return {
+            ...f,
+            meetings: inside.length,
+            ms: inside.reduce(
+              (sum, { meeting: m }) => sum + (m.ended_at - m.started_at),
+              0,
+            ),
+          };
+        }),
+      loose: meetings.filter((m) => m.folder === null).length,
+    }),
     create_meeting_folder: ({ name }) => {
       const known = backend.folders.find(
         (f) => f.name.toLowerCase() === name.toLowerCase(),
@@ -274,7 +283,7 @@ const installBackend = () => {
       if (known) return { ...known, meetings: 0 };
       const folder = { id: nextId++, name };
       backend.folders.push(folder);
-      return { ...folder, meetings: 0 };
+      return { ...folder, meetings: 0, ms: 0 };
     },
     rename_meeting_folder: ({ id, name }) => {
       if (backend.folders.some((f) => f.id !== id && f.name === name))
@@ -286,8 +295,22 @@ const installBackend = () => {
       for (const m of meetings) if (m.folder === id) m.folder = null;
       return null;
     },
-    file_meeting: ({ id, folder }) => {
-      find(id).folder = folder;
+    list_meeting_titles: () => {
+      const titles = new Map<string, any>();
+      for (const m of [...meetings].sort(
+        (a, b) => b.meeting.started_at - a.meeting.started_at,
+      )) {
+        const key = m.meeting.title.toLowerCase();
+        const known = titles.get(key) ?? {
+          title: m.meeting.title,
+          folder: null,
+        };
+        titles.set(key, { ...known, folder: known.folder ?? m.folder });
+      }
+      return [...titles.values()];
+    },
+    file_meetings: ({ ids, folder }) => {
+      for (const id of ids) find(id).folder = folder;
       return null;
     },
     split_meeting_block: ({ meetingId, blockId, first, second }) => {
@@ -349,7 +372,8 @@ const installBackend = () => {
     },
     list_speaker_names: () => ["Ana", "Sam"],
     export_all_meetings: ({ folder }) =>
-      meetings.filter((m) => folder === null || m.folder === folder).length,
+      meetings.filter((m) => folder === null || (m.folder ?? 0) === folder)
+        .length,
     get_meeting_note: ({ meetingId }) => {
       const note = backend.notes.find((n) => n.meeting_id === meetingId);
       return note ? { ...note } : null;
@@ -1042,6 +1066,122 @@ test.describe("Meetings page", () => {
     expect((await backend(page)).folders.map((f: any) => f.name)).toEqual([
       "Clients",
     ]);
+  });
+
+  test("puts a meeting that comes round again in its folder", async ({
+    page,
+  }) => {
+    await page.evaluate(() => {
+      const { folders, meetings } = (window as any).backend;
+      folders.push({ id: 901, name: "Team" });
+      meetings[1].folder = 901;
+    });
+    await page.getByText("Notes", { exact: true }).first().click();
+    await page.getByText("Meetings", { exact: true }).first().click();
+    const title = page.getByLabel("Meeting title");
+    await expect(page.locator("datalist option")).toHaveCount(2);
+    await title.fill("weekly  Sync ");
+    await expect(page.getByText("Goes into “Team”")).toBeVisible();
+    await shot(page, "a known title");
+    // Refused, it goes nowhere.
+    await page
+      .getByRole("button", { name: "Don’t put it in a folder" })
+      .click();
+    await expect(page.getByText("Goes into")).toHaveCount(0);
+    await page.getByRole("button", { name: "Start meeting" }).click();
+    await page.getByRole("button", { name: "Stop" }).click();
+    expect((await backend(page)).meetings[2].folder).toBe(null);
+    await page.getByRole("button", { name: "All meetings" }).click();
+    await title.fill("Weekly sync");
+    await expect(page.getByText("Goes into “Team”")).toBeVisible();
+    await page.getByRole("button", { name: "Start meeting" }).click();
+    await page.getByRole("button", { name: "Stop" }).click();
+    expect((await backend(page)).meetings[3].folder).toBe(901);
+    // One moved a moment ago on this page counts too.
+    await page.getByRole("button", { name: "All meetings" }).click();
+    await title.fill("Design review");
+    await expect(page.getByText("Goes into")).toHaveCount(0);
+    const design = page
+      .locator("section")
+      .filter({ has: page.getByRole("button", { name: /Design review/ }) });
+    await design.getByRole("button", { name: "Move to a folder" }).click();
+    await design.getByRole("button", { name: "Team", exact: true }).click();
+    await expect(page.getByText("Goes into “Team”")).toBeVisible();
+  });
+
+  test("moves and deletes several meetings at once", async ({ page }) => {
+    await page.evaluate(() => {
+      const { folders, meetings } = (window as any).backend;
+      folders.push({ id: 901, name: "Clients" });
+      const third = structuredClone(meetings[1]);
+      Object.assign(third.meeting, { id: 3, title: "Interview" });
+      third.folder = 901;
+      meetings.push(third);
+    });
+    await page.getByText("Notes", { exact: true }).first().click();
+    await page.getByText("Meetings", { exact: true }).first().click();
+    const tile = (name: RegExp) => page.getByRole("button", { name });
+    const box = (name: RegExp) => page.getByRole("checkbox", { name });
+    const bar = page.getByRole("group", { name: "Selected meetings" });
+
+    // Those in no folder are a list of their own.
+    await expect(tile(/^Clients 1 meeting$/)).toBeVisible();
+    await tile(/^Not in a folder 2 meetings$/).click();
+    await expect(
+      page.getByRole("heading", { name: "Not in a folder" }),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: /Interview/ })).toHaveCount(
+      0,
+    );
+    await page.getByRole("button", { name: "Export these" }).click();
+    await expect(page.getByText("Exported 2 meetings to the")).toBeVisible();
+
+    // Two picked and moved together.
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    await expect(bar.getByText("None selected")).toBeVisible();
+    await expect(bar.getByRole("button", { name: "Delete" })).toBeDisabled();
+    await box(/Design review/).click();
+    await bar.getByRole("button", { name: "Select all" }).click();
+    await expect(box(/Weekly sync/)).toBeChecked();
+    await expect(bar.getByRole("button", { name: "Select all" })).toHaveCount(
+      0,
+    );
+    await expect(bar.getByText("2 selected")).toBeVisible();
+    await shot(page, "several meetings picked");
+    await bar.getByRole("button", { name: "Move to a folder" }).click();
+    await shot(page, "several meetings to a folder");
+    await bar.getByRole("button", { name: "Clients" }).click();
+    await expect(page.getByText("Every meeting is in a folder.")).toBeVisible();
+    await expect(bar).toHaveCount(0);
+
+    // One hidden by a search is not deleted with the rest.
+    await page.getByRole("button", { name: "All folders" }).click();
+    await tile(/^Clients 3 meetings$/).click();
+    await expect(page.getByText(/^3 meetings · /)).toBeVisible();
+    // The usual window, with a name that needs the whole line.
+    await page.setViewportSize({ width: 1040, height: 720 });
+    await page.getByRole("button", { name: "Rename folder" }).click();
+    await page.getByLabel("Folder name").fill("Clients and partners abroad");
+    await page.getByLabel("Folder name").press("Enter");
+    const heading = page.getByRole("heading", { name: /^Clients and/ });
+    await expect(heading).toBeVisible();
+    expect(await heading.evaluate((h) => h.scrollWidth <= h.clientWidth)).toBe(
+      true,
+    );
+    await shot(page, "a folder with its total");
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    await box(/Design review/).click();
+    await box(/Interview/).click();
+    await page.getByPlaceholder("Search meetings").fill("interview");
+    await expect(bar.getByText("1 selected")).toBeVisible();
+    await bar.getByRole("button", { name: "Delete" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("Delete 1 meeting?");
+    await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(page.getByText("1 meeting deleted.")).toBeVisible();
+    expect(
+      (await backend(page)).meetings.map((m: any) => m.meeting.title),
+    ).toEqual(["Design review", "Weekly sync"]);
   });
 
   test("finds words in a transcript", async ({ page }) => {
