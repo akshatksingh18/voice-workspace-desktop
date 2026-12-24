@@ -6,13 +6,13 @@ import { LiveMeeting } from "./LiveMeeting";
 import { targetTaken, useOpenTarget } from "@/stores/openTargetStore";
 import { MeetingHome } from "./MeetingHome";
 import { MeetingTrash } from "./MeetingTrash";
-import { PastMeeting } from "./PastMeeting";
+import { PastMeeting, type Look } from "./PastMeeting";
 
 type View =
   | { name: "home" }
   | { name: "trash" }
   | { name: "live"; status: MeetingStatus }
-  | { name: "past"; id: number; search?: string };
+  | { name: "past"; id: number; look?: Look };
 
 export const MeetingsPage: React.FC = () => {
   const [view, setView] = useState<View>({ name: "home" });
@@ -26,7 +26,9 @@ export const MeetingsPage: React.FC = () => {
     if (target?.page !== "meetings") return;
     const { id, search } = target;
     targetTaken();
-    setView(id === null ? { name: "home" } : { name: "past", id, search });
+    setView(
+      id === null ? { name: "home" } : { name: "past", id, look: { search } },
+    );
   }, [target]);
 
   // A meeting started before this page opened, or before another was looked up,
@@ -58,7 +60,9 @@ export const MeetingsPage: React.FC = () => {
           trashed={trashed}
           reloadFolders={reload}
           onStarted={(status) => setView({ name: "live", status })}
-          onOpen={(id, search) => setView({ name: "past", id, search })}
+          onOpen={(id, search) =>
+            setView({ name: "past", id, look: { search } })
+          }
           onTrash={() => setView({ name: "trash" })}
         />
       )}
@@ -76,7 +80,7 @@ export const MeetingsPage: React.FC = () => {
         <PastMeeting
           key={view.id}
           id={view.id}
-          search={view.search}
+          look={view.look}
           folders={folders}
           reloadFolders={reload}
           onClose={() => setView({ name: "home" })}

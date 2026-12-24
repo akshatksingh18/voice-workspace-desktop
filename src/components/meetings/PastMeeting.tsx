@@ -30,21 +30,24 @@ import { FolderMenu } from "./FolderMenu";
 import { trashMeetings, useMeetingUndo } from "./meetingUndo";
 import { TranscriptView, type BlockActions } from "./TranscriptView";
 
+/** What a search was for, looked for in the transcript too. A new one for each
+ * time a search opens the meeting, also while it is open already. */
+export type Look = { search?: string };
+
 export const PastMeeting: React.FC<{
   id: number;
-  /** What the list was searched for, looked for in the transcript too. */
-  search?: string;
+  look?: Look;
   folders: MeetingFolder[];
   reloadFolders: () => void;
   onClose: () => void;
-}> = ({ id, search = "", folders, reloadFolders, onClose }) => {
+}> = ({ id, look, folders, reloadFolders, onClose }) => {
   const { t, i18n } = useTranslation();
   const [saved, setSaved] = useState<MeetingTranscript | null>(null);
   const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
   const undone = useMeetingUndo((state) => state.undone);
   const [onlyMarked, setOnlyMarked] = useState(false);
-  const [find, setFind] = useState(search);
+  const [find, setFind] = useState("");
   const [match, setMatch] = useState<number | null>(null);
   const notes = useRef<NoteDraft | null>(null);
 
@@ -53,15 +56,17 @@ export const PastMeeting: React.FC<{
     try {
       const found = ok(await commands.getMeeting(id));
       // The list may have matched the title, or words that are far apart.
-      if (!found.blocks.some((block) => hasMatch(block.text, search))) {
-        setFind("");
-      }
+      const search = look?.search ?? "";
+      const hit = found.blocks.some((block) => hasMatch(block.text, search));
+      setFind(hit ? search : "");
+      setMatch(null);
+      setOnlyMarked(false);
       setSaved(found);
     } catch (error) {
       console.error("Failed to load the meeting:", error);
       setFailed(true);
     }
-  }, [id, search]);
+  }, [id, look]);
 
   useEffect(() => {
     load();

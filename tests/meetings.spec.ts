@@ -1342,6 +1342,18 @@ test.describe("Meetings page", () => {
     await expect(field).toHaveCount(0);
     await expect(page.getByLabel("Meeting title")).toHaveValue("Design review");
     await expect(page.locator("mark")).toHaveText(["colours"]);
+    // Also at other words, or the same again, while it is open already.
+    const look = async (words: string) => {
+      await page.keyboard.press("Control+k");
+      await field.fill(words);
+      await expect(options).toHaveCount(1);
+      await field.press("Enter");
+      await expect(page.locator("mark")).toHaveText([words]);
+    };
+    await look("header");
+    await page.getByLabel("Find in this transcript").fill("");
+    await expect(page.locator("mark")).toHaveCount(0);
+    await look("header");
 
     // The running one opens where it is recorded.
     await page.getByRole("button", { name: "All meetings" }).click();
