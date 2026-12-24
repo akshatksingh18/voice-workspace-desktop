@@ -73,7 +73,8 @@ published. Iterations 111 and 112 were released in v0.21.0 (`c79e01d3`) and inst
 Iterations 113 to 115 were released in v0.22.0 (`f2db71c0`) and installed there. Iteration 116
 was released in v0.23.0 (`7a4746d5`) and installed there. Iterations 117 and 118
 were released in v0.24.0 (`f33354c8`) and installed there. Iteration 119
-was released in v0.25.0 (`551a3de9`) and installed there. Iteration 120 is in v0.26.0.
+was released in v0.25.0 (`551a3de9`) and installed there. Iteration 120 was released in
+v0.26.0 (`bf3e7d3b`) and installed there.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
 **Candidates for the next batch** (market-research.md, December looks): a daily

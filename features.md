@@ -854,6 +854,9 @@ sentence lacked its final period, which the final-period rule above addresses.
     pastes it into the window that was in front, Shift+Enter starts a new line, Escape (or ten
     minutes, or a new dictation) leaves it in History only. A changed text replaces the one in
     History. Only this card takes the keyboard.
+  - Checked in v0.26.0 in the same way: the pill's places, a drag that follows the mouse, the
+    microphone list, and the card with a spoken clip (it takes the keyboard, Enter keeps the changed
+    text). Not checked: a real drag, and pasting from the card into another program.
   - Checked in the real app on the ARM64 laptop with page clicks (not a mouse): where the pill sits, its
     menu, dictating and finishing, one undone cancel and the empty shortcut.
 
