@@ -207,35 +207,51 @@
   }
 }
 
-/* base row — lamp | trace or label | time | cancel, in every form. */
+/* base row — cancel | trace or label | time | finish, in every form. */
 .sbase {
   height: var(--ov-base-h);
   flex: none; /* the control row never squashes; only the text region gives */
-  padding-inline: 13px 8px;
+  padding-inline: 8px;
   display: flex;
   align-items: center;
   gap: 10px;
 }
-.sdot {
-  width: 9px;
-  height: 9px;
+/* The finish button doubles as the lamp: it lights once sound arrives. */
+.sfinish {
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   flex: none;
-  box-sizing: border-box;
+  padding: 0;
+  border: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
   transition:
     background-color 180ms ease,
     opacity 180ms ease;
 }
-.sdot.ready {
+.sfinish i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--color-band);
+}
+.sfinish.ready {
   background: var(--s-accent);
-  opacity: 1;
   animation: sdot-pulse 1.9s infinite;
 }
-/* A quiet neutral dot while the host has not delivered its first sample yet. */
-.sdot.arming {
+.sfinish.arming {
   background: var(--s-muted);
   opacity: 0.45;
-  animation: none;
+}
+.sfinish:hover {
+  background: var(--color-text);
+}
+.sfinish:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 1px;
 }
 @keyframes sdot-pulse {
   0% {
@@ -256,7 +272,7 @@
 }
 
 /* The level trace scrolls like a chart recorder: new ticks enter at the end
-   and old ones leave under the lamp. Flat and faint until the first sample. */
+   and old ones leave under the cancel button. Flat and faint until the first sample. */
 .strace {
   flex: 1 1 0;
   min-width: 0;
@@ -321,6 +337,7 @@
 .sspinner {
   width: 13px;
   height: 13px;
+  margin-inline-end: 4px; /* centred where the finish button was */
   border-radius: 50%;
   border: 2px solid var(--s-hair);
   border-top-color: var(--color-text);
@@ -359,6 +376,119 @@
 }
 .snotice.done {
   background: var(--color-moss);
+}
+
+.snotice.plain {
+  background: var(--s-muted);
+}
+.cnotice .sbase:has(.snotice) {
+  padding-inline-start: 13px;
+}
+.sundo {
+  flex: none;
+  border: 0;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-band);
+  background: var(--color-text);
+  cursor: pointer;
+}
+
+/* Between dictations: a small pill. The button around it fills the window, so
+   it is easy to hit; the window is no larger than that. */
+.rpill {
+  width: 100%;
+  height: 100%;
+  padding: 0 0 4px;
+  border: 0;
+  background: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  cursor: pointer;
+}
+.ov-stage.top .rpill {
+  align-items: flex-start;
+  padding: 4px 0 0;
+}
+.rpill i {
+  box-sizing: border-box;
+  width: 46px;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--s-surface);
+  border: 1px solid var(--s-border);
+  opacity: 0.85;
+  transition: opacity 120ms ease;
+}
+.rpill:hover i {
+  opacity: 1;
+}
+
+/* Under the mouse: what a click does, and the menu. */
+.scard.rhint {
+  box-sizing: border-box;
+  width: var(--ov-notice-w);
+  height: calc(var(--ov-base-h) + 2px);
+  flex-direction: row;
+  align-items: center;
+  padding-inline-end: 7px;
+}
+.rtalk {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  padding-inline: 14px 10px;
+  background: none;
+  font: inherit;
+  text-align: start;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+.rhint .sx svg {
+  width: 13px;
+  height: 13px;
+}
+.rtalk kbd {
+  flex: none;
+  font: inherit;
+  font-size: 12px;
+  color: var(--s-muted);
+  white-space: nowrap;
+}
+
+.rmenu {
+  box-sizing: border-box;
+  width: calc(100% - 4px);
+  padding: 6px;
+  border: 1px solid var(--s-border);
+  border-radius: 14px;
+  background: var(--s-surface);
+  display: flex;
+  flex-direction: column;
+}
+.rmenu button {
+  height: 32px;
+  border: 0;
+  border-radius: 9px;
+  padding-inline: 10px;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  text-align: start;
+  color: var(--color-text);
+  cursor: pointer;
+}
+.rmenu button:hover,
+.rmenu button:focus-visible {
+  background: var(--s-hair);
+  outline: none;
 }
 
 /* Voice edit preview (mockup A): what was said, the selection with removed
@@ -435,7 +565,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .scard,
-  .sdot.ready,
+  .sfinish.ready,
   .scaret {
     animation: none;
   }

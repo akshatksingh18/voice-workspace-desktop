@@ -101,7 +101,17 @@ fn native_windows_machine() -> Option<u16> {
 
 /// Centralized cancellation function that can be called from anywhere in the app.
 /// Handles cancelling both recording and transcription operations and updates UI state.
+/// The bar offers to take a cancelled recording back.
 pub fn cancel_current_operation(app: &AppHandle) {
+    cancel_operation(app, true);
+}
+
+/// Drops a recording nobody meant to make (a single tap), without an offer.
+pub fn discard_recording(app: &AppHandle) {
+    cancel_operation(app, false);
+}
+
+fn cancel_operation(app: &AppHandle, offer_undo: bool) {
     info!("Initiating operation cancellation...");
 
     // Unregister the cancel shortcut asynchronously
@@ -110,7 +120,7 @@ pub fn cancel_current_operation(app: &AppHandle) {
     // Cancel any ongoing recording
     let audio_manager = app.state::<Arc<AudioRecordingManager>>();
     let recording_was_active = audio_manager.is_recording();
-    audio_manager.cancel_recording();
+    let cancelled = audio_manager.cancel_recording();
 
     // Abandon any live streaming transcription, and stop a transcription
     // already in progress
@@ -120,7 +130,11 @@ pub fn cancel_current_operation(app: &AppHandle) {
 
     // Update tray icon and hide overlay
     set_tray_state(app, crate::tray::TrayIconState::Idle);
-    hide_recording_overlay(app);
+    let offered =
+        offer_undo && cancelled.is_some_and(|recording| crate::undo_cancel::offer(app, recording));
+    if !offered {
+        hide_recording_overlay(app);
+    }
 
     // Unload model if immediate unload is enabled. Done before notifying the
     // coordinator, so a recording started next always loads afresh; it

@@ -589,10 +589,15 @@
         "none": "No shortcuts configured",
         "notFound": "Shortcut not found",
         "pressKeys": "Press keys...",
+        "notSet": "Not set",
         "bindings": {
           "transcribe": {
             "name": "Transcribe Shortcut",
             "description": "The keyboard shortcut to record and transcribe your voice."
+          },
+          "transcribe_2": {
+            "name": "Second Transcribe Shortcut",
+            "description": "Other keys, or a mouse button, that do the same. Reset takes them away again."
           },
           "cancel": {
             "name": "Cancel Shortcut",
@@ -826,6 +831,10 @@
             "bottom": "Bottom",
             "top": "Top"
           }
+        },
+        "resting": {
+          "label": "Keep the bar on screen",
+          "description": "A small pill stays at the edge of the screen between dictations. Click it to dictate, right-click it for its menu. It leaves full-screen apps alone."
         }
       },
       "pasteMethod": {
@@ -1412,6 +1421,17 @@
     "nothingToMark": "No meeting words to mark",
     "meetingQuiet": "Meeting on, 10 min quiet",
     "lastChanged": "Changed. Ctrl+Z undoes it",
+    "cancelled": "Cancelled",
+    "undo": "Undo",
+    "finish": "Finish",
+    "bar": {
+      "click": "Click to dictate",
+      "menu": "More",
+      "pasteLast": "Paste last dictation",
+      "quickNote": "Dictate a quick note",
+      "openApp": "Open Voice Workspace",
+      "hideForHour": "Hide for 1 hour"
+    },
     "voiceEdit": {
       "said": "You said:",
       "fix": "Fix spelling and grammar",

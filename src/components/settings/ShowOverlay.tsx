@@ -1,7 +1,9 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
+import { useOsType } from "../../hooks/useOsType";
 import { Dropdown } from "../ui/Dropdown";
 import { SettingContainer } from "../ui/SettingContainer";
+import { ToggleSwitch } from "../ui/ToggleSwitch";
 import { useSettings } from "../../hooks/useSettings";
 import type { OverlayPosition, OverlayStyle } from "@/bindings";
 
@@ -13,6 +15,7 @@ interface ShowOverlayProps {
 export const ShowOverlay: React.FC<ShowOverlayProps> = React.memo(
   ({ descriptionMode = "tooltip", grouped = false }) => {
     const { t } = useTranslation();
+    const osType = useOsType();
     const { getSetting, updateSetting, isUpdating } = useSettings();
 
     const styleOptions = [
@@ -82,6 +85,18 @@ export const ShowOverlay: React.FC<ShowOverlayProps> = React.memo(
               disabled={isUpdating("overlay_position")}
             />
           </SettingContainer>
+        )}
+
+        {selectedStyle !== "none" && osType === "windows" && (
+          <ToggleSwitch
+            checked={getSetting("resting_bar") ?? true}
+            onChange={(enabled) => updateSetting("resting_bar", enabled)}
+            isUpdating={isUpdating("resting_bar")}
+            label={t("settings.advanced.overlay.resting.label")}
+            description={t("settings.advanced.overlay.resting.description")}
+            descriptionMode={descriptionMode}
+            grouped={grouped}
+          />
         )}
       </>
     );

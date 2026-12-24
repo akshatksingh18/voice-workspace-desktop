@@ -9,7 +9,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::actions::ACTION_MAP;
 use crate::managers::audio::AudioRecordingManager;
-use crate::settings::get_settings;
+use crate::settings::{get_settings, SECOND_TRANSCRIBE_BINDING};
 use crate::transcription_coordinator::is_transcribe_binding;
 use crate::TranscriptionCoordinator;
 
@@ -66,6 +66,16 @@ fn kept_by_front_app(
         })
 }
 
+/// The binding whose action this one runs: the second dictation shortcut is
+/// the first with other keys, so either can end what the other began.
+fn same_action(binding_id: &str) -> &str {
+    if binding_id == SECOND_TRANSCRIBE_BINDING {
+        "transcribe"
+    } else {
+        binding_id
+    }
+}
+
 /// Handle a shortcut event from either implementation.
 ///
 /// This function contains the shared logic for:
@@ -87,6 +97,7 @@ pub fn handle_shortcut_event(
     is_pressed: bool,
 ) {
     let settings = get_settings(app);
+    let binding_id = same_action(binding_id);
 
     if kept_by_front_app(
         app,
@@ -141,7 +152,16 @@ pub fn handle_shortcut_event(
 
 #[cfg(test)]
 mod tests {
-    use super::IgnoredPresses;
+    use super::*;
+
+    #[test]
+    fn the_second_dictation_shortcut_dictates() {
+        assert_eq!(same_action(SECOND_TRANSCRIBE_BINDING), "transcribe");
+        assert!(is_transcribe_binding(same_action(
+            SECOND_TRANSCRIBE_BINDING
+        )));
+        assert_eq!(same_action("paste_last"), "paste_last");
+    }
 
     #[test]
     fn an_ignored_press_takes_its_release_with_it() {

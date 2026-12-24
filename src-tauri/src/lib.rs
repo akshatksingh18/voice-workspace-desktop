@@ -7,6 +7,7 @@ mod apple_intelligence;
 mod audio_feedback;
 pub mod audio_toolkit;
 mod autostart;
+mod bar;
 mod box_names;
 mod catalog;
 mod chinese_script;
@@ -46,6 +47,7 @@ mod target_window;
 mod transcription_coordinator;
 mod tray;
 mod tray_i18n;
+mod undo_cancel;
 mod unfinished_audio;
 mod update_check;
 mod utils;
@@ -427,6 +429,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
 
     // Create the recording overlay window (hidden by default)
     utils::create_recording_overlay(app_handle);
+    bar::watch(app_handle);
 
     // Start Local Cleanup's server when the setting is on and it is installed.
     local_cleanup_server::sync(app_handle);
@@ -791,6 +794,7 @@ pub fn run(cli_args: CliArgs) {
             shortcut::change_spoken_send_setting,
             shortcut::change_paste_to_start_setting,
             shortcut::change_silence_stop_setting,
+            shortcut::change_resting_bar_setting,
             shortcut::change_correct_last_setting,
             shortcut::change_daily_word_goal_setting,
             shortcut::change_post_process_enabled_setting,
@@ -856,6 +860,12 @@ pub fn run(cli_args: CliArgs) {
             secure_input::run_keyboard_diagnostic,
             show_main_window_command,
             commands::cancel_operation,
+            bar::bar_ready,
+            bar::set_bar_view,
+            bar::bar_dictate,
+            bar::finish_dictation,
+            bar::bar_action,
+            undo_cancel::undo_cancelled_dictation,
             commands::is_portable,
             commands::get_app_dir_path,
             commands::get_app_settings,

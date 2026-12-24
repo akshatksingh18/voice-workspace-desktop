@@ -831,6 +831,22 @@ sentence lacked its final period, which the final-period rule above addresses.
     Styles, saved edits and the Dictionary as JSON and loads them on another computer. Lists only
     gain entries. Not in the file: microphones, models, online keys and scripts, and how long things
     are kept, since a shorter time would delete what is there.
+- **The bar between dictations (since v0.25.0, Windows, not live-tested):**
+  - _Keep the bar on screen_ (Advanced, on by default; `bar.rs`, `overlay/RestingBar.tsx`): a small
+    pill stays at the edge of the screen with the mouse. Under the mouse it widens to say what a
+    click does and names the shortcut. A click dictates until the finish button or the shortcut. It
+    never takes the keyboard from the app you are in, and it is gone while a full-screen app is in
+    front.
+  - _Its menu_ (right-click, or the dots): paste the last dictation, dictate a quick note, open the
+    app, hide the bar for an hour.
+  - _Finish button_ on the bar while recording: ends the dictation and types it, like the shortcut.
+    It lights up violet once the microphone is heard.
+  - _Undo a cancel_ (`undo_cancel.rs`): the "Cancelled" notice has an Undo button for 6 seconds. The
+    recording waits in memory only and is dropped after that. Not offered for a recording under a second, one without speech, a voice edit or with the bar set to None.
+  - _Second Transcribe Shortcut_ (General): other keys or a mouse button for the same dictation,
+    empty until set.
+  - Checked in the real app on the ARM64 laptop with page clicks (not a mouse): where the pill sits, its
+    menu, dictating and finishing, one undone cancel and the empty shortcut.
 
 ## Look and layout
 
@@ -848,8 +864,8 @@ the green and amber design of v0.21.0, which had replaced Handy's.
   other shortcuts and _What you can say_ (the spoken phrases that are on). Below it the
   dictations are cards by day; a row's player and buttons show when the pointer or the keyboard is
   on it.
-- **Dictation bar:** a small black pill in both themes with a violet dot, white sound bars, the
-  running time and a cancel button. Notices, live text and the voice edit's card use it too.
+- **Dictation bar:** a small black pill in both themes: cancel on the left, white sound bars, the
+  running time, and a violet finish button on the right. Notices, live text and the voice edit's card use it too.
 - **Colours:** near-black buttons; violet for what is picked, charts and live sound; one cream panel
   a page. App and tray icons (violet; cream while recording, black while transcribing) are drawn by
   `scripts/make-icons.py`.

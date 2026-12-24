@@ -91,6 +91,14 @@ laptop microphones, word caps on the free plan, a heavy Windows app (Linux since
 fix narrow, deterministic and tested against prose that must stay, keep the raw words in History,
 and run the fixture benchmark before each release.
 
+- Eleventh look (December 23, how the bar works): Claude's desktop app now dictates into other apps
+  (Quick Write, beta), and Raycast's dictation is free. Willow's Windows app allows 20-minute
+  dictations and imports a dictionary and shortcuts from Wispr Flow and Aqua. Wispr's help pages
+  describe a bar that can stay on screen: a click starts it hands-free, with stop and cancel
+  buttons, an undo on the cancel notice, a right-click menu (hide for an hour, paste the last
+  dictation), and up to four shortcuts per action. Taken in Iteration 119: all of these with this
+  app's own design, and a second shortcut rather than four.
+
 ## Wispr Flow against this app
 
 From Wispr's help pages and this app's code, December 2026. "Has it" means built and checked in CI
@@ -105,7 +113,7 @@ features, not quality.
 | Voice commands     | Edits a selection, or writes new text at the cursor when nothing is selected                                                     | The same, always shown on a card first (new text since v0.17.0)                                                                   |
 | Saved rewrites     | Transforms: Polish, Prompt Engineer and own prompts, each with a shortcut                                                        | Fix Highlighted Text has a shortcut; own prompts are said by name (v0.17.0)                                                       |
 | Microphones        | Ranked list, lid-closed switch, no-sound warning                                                                                 | One choice with ranked backups (since v0.15.0), then the system default; no-sound warning                                         |
-| Shortcuts          | Four per action, mouse buttons, double-tap hands-free                                                                            | One per action, hold or tap for hands-free; middle and side mouse buttons (since v0.15.0, not tried with a mouse)                 |
+| Shortcuts          | Four per action, mouse buttons, double-tap hands-free                                                                            | Two for dictation (since v0.25.0), one for the rest; hold, tap or double-tap; middle and side mouse buttons (not tried)           |
 | Coding             | File tagging and variable names from the editor                                                                                  | Spoken cases, flags, operators and file names; nothing read from the editor                                                       |
 | Chat apps          | Drops the final period by itself                                                                                                 | Built as a Style, but every kind starts as Formal                                                                                 |
 | Meetings           | Detects calls, calendar, full second pass after the call, summaries, questions, folders                                          | Started by hand; live transcript only (no summaries by Akshat's choice); no second pass                                           |
@@ -393,6 +401,9 @@ From their changelogs; vendor claims, not tried here.
 
 ## Sources
 
+Eleventh look: claude.com/changelog/dictate-with-quick-write, willowvoice.com/changelog,
+superwhisper.com/changelog, raycast.com/changelog/windows, wisprflow.ai/whats-new, docs.wisprflow.ai
+(moving the bar, hands-free, shortcuts, bar not appearing).
 December follow-up: support.microsoft.com (Voice Access "Edit text with voice", Dragon Medical One
 voice commands), willowvoice.com/changelog, spokenly.app/windows, wisprflow.ai/whats-new, releasebot.io/updates/wispr-flow,
 producthunt.com/products/wisprflow, openwhispr.com/changelog, github.com/OpenWhispr/openwhispr/issues,

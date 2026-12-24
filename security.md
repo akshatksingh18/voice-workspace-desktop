@@ -24,6 +24,7 @@ in memory on this computer. The switch and the excluded apps are on the Style pa
 While a dictation is recorded its audio is also written to the recordings folder, so a crash does
 not lose it. That file is deleted when the dictation ends or is cancelled; after a crash it becomes
 a normal recording in History at the next start, and History's keep-for setting then applies to it.
+A cancelled dictation stays in memory for the 6 seconds its notice offers Undo, and then is dropped.
 
 Threats in scope: a web page or file content reaching the app's web view (script injection), text
 leaking into logs or crash reports, a hidden network call, deleted text that can still be read from

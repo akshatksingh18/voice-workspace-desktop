@@ -253,6 +253,12 @@ pub enum RecordingState {
     Stopping,
 }
 
+/// What a cancelled dictation had recorded, and the shortcut it was for.
+pub struct CancelledRecording {
+    pub binding_id: String,
+    pub samples: Vec<f32>,
+}
+
 #[derive(Clone, Debug)]
 pub enum MicrophoneMode {
     AlwaysOn,
@@ -554,6 +560,7 @@ pub struct AudioRecordingManager {
     mute_state: Arc<Mutex<MuteState>>,
     close_generation: Arc<AtomicU64>,
     cancel_generation: Arc<AtomicU64>,
+    restored: Arc<Mutex<Option<Vec<f32>>>>,
     /// Lock-free mirror of "is the state in {Recording, Stopping}",
     /// maintained by `set_state()`. The hot-path `is_recording()` reads THIS
     /// instead of the std `state` mutex, so a UI poll can no longer deadlock
@@ -629,6 +636,7 @@ impl AudioRecordingManager {
             mute_state: Arc::new(Mutex::new(MuteState::default())),
             close_generation: Arc::new(AtomicU64::new(0)),
             cancel_generation: Arc::new(AtomicU64::new(0)),
+            restored: Arc::new(Mutex::new(None)),
             recording_active: Arc::new(AtomicBool::new(false)),
             capture_generation: Arc::new(AtomicU64::new(0)),
             cached_device: Arc::new(Mutex::new(None)),
@@ -1459,6 +1467,11 @@ impl AudioRecordingManager {
                     Some(samples)
                 }
             }
+            // A cancelled recording that is taken back (see `undo_cancel.rs`).
+            RecordingState::Idle => {
+                let restored = self.restored.lock().unwrap().take();
+                restored.filter(|_| !self.was_cancelled_since(cancel_generation))
+            }
             _ => None,
         }
     }
@@ -1471,39 +1484,52 @@ impl AudioRecordingManager {
         self.recording_active.load(Ordering::SeqCst)
     }
 
-    /// Cancel any ongoing recording without returning audio samples
-    pub fn cancel_recording(&self) {
+    /// Hands `samples` to the next [`Self::stop_recording`], as if they had
+    /// just been recorded. Only while nothing records.
+    pub fn restore(&self, samples: Vec<f32>) {
+        self.last_input_silent.store(false, Ordering::Release);
+        self.last_sound_lost.store(false, Ordering::Release);
+        *self.restored.lock().unwrap() = Some(samples);
+    }
+
+    /// Cancel any ongoing recording. Returns what was recorded, unless the
+    /// microphone heard nothing.
+    pub fn cancel_recording(&self) -> Option<CancelledRecording> {
         self.invalidate_recording_readiness();
         self.cancel_generation.fetch_add(1, Ordering::AcqRel);
         let mut state = self.state.lock().unwrap();
 
-        match *state {
-            RecordingState::Recording { .. } => {
-                self.set_state(&mut state, RecordingState::Idle);
-                drop(state);
-
-                if let Some(microphone) = self.recorder.lock().unwrap().as_ref() {
-                    let _ = self.collect_recording(microphone); // Discard the result
-                }
-                self.session.lock().unwrap().finish(Vec::new());
-                self.take_unfinished();
-
-                *self.is_recording.lock().unwrap() = false;
-
-                // In on-demand mode, close the mic (lazily if the setting is enabled)
-                if matches!(*self.mode.lock().unwrap(), MicrophoneMode::OnDemand) {
-                    if get_settings(&self.app_handle).lazy_stream_close {
-                        self.schedule_lazy_close();
-                    } else {
-                        self.stop_microphone_stream();
-                    }
-                }
-            }
-            RecordingState::Stopping => {
+        let RecordingState::Recording { binding_id } = &*state else {
+            if matches!(*state, RecordingState::Stopping) {
                 debug!("Cancellation requested while recording is stopping");
             }
-            RecordingState::Idle => {}
+            return None;
+        };
+        let binding_id = binding_id.clone();
+        self.set_state(&mut state, RecordingState::Idle);
+        drop(state);
+
+        let samples = match self.recorder.lock().unwrap().as_ref() {
+            Some(microphone) => self.collect_recording(microphone),
+            None => Vec::new(),
+        };
+        let samples = self.session.lock().unwrap().finish(samples);
+        self.take_unfinished();
+
+        *self.is_recording.lock().unwrap() = false;
+
+        // In on-demand mode, close the mic (lazily if the setting is enabled)
+        if matches!(*self.mode.lock().unwrap(), MicrophoneMode::OnDemand) {
+            if get_settings(&self.app_handle).lazy_stream_close {
+                self.schedule_lazy_close();
+            } else {
+                self.stop_microphone_stream();
+            }
         }
+        (!samples.is_empty() && !self.last_input_silent()).then_some(CancelledRecording {
+            binding_id,
+            samples,
+        })
     }
 }
 

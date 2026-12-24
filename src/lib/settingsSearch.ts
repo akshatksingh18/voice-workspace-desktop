@@ -49,6 +49,7 @@ const advanced = (name: string, more: Partial<SettingRow> = {}) =>
 /** Every setting the search finds, in the order of its page. */
 export const SETTING_ROWS: SettingRow[] = [
   shortcut("transcribe"),
+  shortcut("transcribe_2"),
   row("general", "settings.general.shortcutActivation.title", {
     words: "shortcut",
   }),
@@ -85,6 +86,11 @@ export const SETTING_ROWS: SettingRow[] = [
   advanced("overlay.position.title", {
     words: "bar",
     when: ({ settings }) => settings.overlay_style !== "none",
+  }),
+  advanced("overlay.resting.label", {
+    words: "bar",
+    when: ({ settings, os }) =>
+      os === "windows" && settings.overlay_style !== "none",
   }),
   advanced("modelUnload.title"),
   advanced("experimentalToggle.label"),

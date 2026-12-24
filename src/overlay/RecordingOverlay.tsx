@@ -12,6 +12,7 @@ import type {
 import i18n, { syncLanguageFromSettings } from "@/i18n";
 import type { ModelStateEvent } from "@/lib/types/events";
 import { getLanguageDirection } from "@/lib/utils/rtl";
+import { RestingBar } from "./RestingBar";
 import { SILENCE_WARN_MS, hasSound } from "./silence";
 import { wordDiff } from "./wordDiff";
 
@@ -38,6 +39,7 @@ const NOTICE_KEYS = {
   "nothing-to-mark": "overlay.nothingToMark",
   "meeting-quiet": "overlay.meetingQuiet",
   "last-changed": "overlay.lastChanged",
+  cancelled: "overlay.cancelled",
 } as const;
 type NoticeState = keyof typeof NOTICE_KEYS;
 const isNotice = (state: string): state is NoticeState => state in NOTICE_KEYS;
@@ -48,6 +50,7 @@ type OverlayState =
   | "transcribing"
   | "processing"
   | "voice-edit"
+  | "resting"
   | NoticeState;
 
 /** The voice edit's preview: what was said, and the text before and after. */
@@ -114,6 +117,8 @@ const RecordingOverlay: React.FC = () => {
   // True once live text overflows the cap. A top overlay fades its top edge only
   // while overflowing, so the resting first line stays crisp flush under the pill.
   const [overflowing, setOverflowing] = useState(false);
+  // The dictation shortcut, for the resting bar's hint.
+  const [dictateKeys, setDictateKeys] = useState("");
   const [editPreview, setEditPreview] = useState<EditPreview | null>(null);
 
   // The loudest level since the last tick, and when that tick was drawn.
@@ -157,6 +162,9 @@ const RecordingOverlay: React.FC = () => {
             setPosition(
               settings.data.overlay_position === "top" ? "top" : "bottom",
             );
+            setDictateKeys(
+              settings.data.bindings?.transcribe?.current_binding ?? "",
+            );
           }
         } catch {
           // Keep the previous/default placement if settings can't be read.
@@ -166,8 +174,9 @@ const RecordingOverlay: React.FC = () => {
           setPhase("listening");
           setWorkKind("transcribing");
           setLoadNoticeShown(false);
-          setSession((s) => s + 1); // remount the card fresh for this session
         }
+        // Remount the Live card, or the resting pill, fresh each time.
+        setSession((s) => s + 1);
         setIsVisible(true);
       });
 
@@ -245,6 +254,9 @@ const RecordingOverlay: React.FC = () => {
           }
         },
       );
+
+      // The resting bar shows only once this page can hear about it.
+      void commands.barReady();
 
       return () => {
         unlistenShow();
@@ -340,11 +352,23 @@ const RecordingOverlay: React.FC = () => {
     </button>
   );
 
-  // lamp | level trace | time + cancel — the same row in the small bar and the
-  // Live panel, so opening is a pure width change.
+  // The finish button is also the lamp: violet and pulsing once the microphone
+  // is heard. Pressing the shortcut again does the same.
+  const finishBtn = (
+    <button
+      className={`sfinish ${captureReady ? "ready" : "arming"}`}
+      aria-label={t("overlay.finish")}
+      onClick={() => commands.finishDictation()}
+    >
+      <i />
+    </button>
+  );
+
+  // cancel | level trace | time + finish — the same row in the small bar and
+  // the Live panel, so opening is a pure width change.
   const listeningRow = (
     <div className="sbase">
-      <span className={`sdot ${captureReady ? "ready" : "arming"}`} />
+      {cancelBtn}
       {silent ? (
         <span className="swork-label" role="alert">
           {t("overlay.noSound")}
@@ -353,18 +377,27 @@ const RecordingOverlay: React.FC = () => {
         levelTrace
       )}
       {!silent && <span className="stimer">{fmtTime(elapsed)}</span>}
-      {cancelBtn}
+      {finishBtn}
     </div>
   );
 
-  // spinner | label | cancel, on the listening row's edges.
+  // cancel | label | spinner, each where the listening row had its like.
   const workingRow = (label: string) => (
     <div className="sbase">
-      <span className="sspinner" />
-      <span className="swork-label">{label}</span>
       {cancelBtn}
+      <span className="swork-label">{label}</span>
+      <span className="sspinner" />
     </div>
   );
+
+  // ---- Between dictations: the small pill, its hint or its menu.
+  if (state === "resting") {
+    return (
+      <div dir={direction} className={`ov-stage on-band ${position}`}>
+        <RestingBar key={session} keys={dictateKeys} />
+      </div>
+    );
+  }
 
   // ---- Live overlay: a pill that sculpts open into a panel ----
   if (state === "streaming") {
@@ -501,6 +534,8 @@ const RecordingOverlay: React.FC = () => {
       state === "word-known" ||
       state === "moment-marked" ||
       state === "nothing-to-fix";
+    // A cancel can be taken back while its notice shows.
+    const cancelled = state === "cancelled";
     return (
       <div
         dir={direction}
@@ -508,18 +543,26 @@ const RecordingOverlay: React.FC = () => {
       >
         <div
           className="scard compact cnotice"
-          role={added ? "status" : "alert"}
+          role={added || cancelled ? "status" : "alert"}
         >
           <div className="sbase">
             <span
-              className={`snotice ${added ? "done" : ""}`}
+              className={`snotice ${added ? "done" : ""} ${cancelled ? "plain" : ""}`}
               aria-hidden="true"
             >
-              {added ? "✓" : "!"}
+              {added ? "✓" : cancelled ? "×" : "!"}
             </span>
             <span className="swork-label">
               {t(NOTICE_KEYS[state], { keys: PASTE_KEYS })}
             </span>
+            {cancelled && (
+              <button
+                className="sundo"
+                onClick={() => commands.undoCancelledDictation()}
+              >
+                {t("overlay.undo")}
+              </button>
+            )}
           </div>
         </div>
       </div>

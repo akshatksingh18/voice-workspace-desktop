@@ -1,7 +1,9 @@
+use crate::bar::{self, BarView};
 use crate::input;
 use crate::settings;
 use crate::settings::{OverlayPosition, OverlayStyle};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize};
 
@@ -64,15 +66,51 @@ pub const VOICE_EDIT_STATE: &str = "voice-edit";
 /// The voice edit's card: the instruction, the marked change and the keys.
 const OVERLAY_EDIT_HEIGHT: f64 = 176.0;
 
+/// The bar between dictations (see `bar.rs`). Its hint and menu are the same
+/// state in a larger window; their names start with this one.
+pub const RESTING_STATE: &str = "resting";
+
+/// The resting pill with some room around it, so it is easy to hit.
+const OVERLAY_REST_WIDTH: f64 = 72.0;
+const OVERLAY_REST_HEIGHT: f64 = 22.0;
+
+/// The resting bar's menu: four rows and its padding.
+const OVERLAY_MENU_WIDTH: f64 = 224.0;
+const OVERLAY_MENU_HEIGHT: f64 = 144.0;
+
 /// Overlay window size (logical) for a given UI state.
 fn overlay_dimensions(state: &str) -> (f64, f64) {
-    if state == VOICE_EDIT_STATE {
+    if state == RESTING_STATE {
+        (OVERLAY_REST_WIDTH, OVERLAY_REST_HEIGHT)
+    } else if state == BarView::Menu.state() {
+        (OVERLAY_MENU_WIDTH, OVERLAY_MENU_HEIGHT)
+    } else if state == VOICE_EDIT_STATE {
         (OVERLAY_STREAM_WIDTH, OVERLAY_EDIT_HEIGHT)
     } else if is_large(state) {
         (OVERLAY_STREAM_WIDTH, OVERLAY_STREAM_HEIGHT)
     } else {
         (OVERLAY_WIDTH, OVERLAY_HEIGHT)
     }
+}
+
+/// The state the window shows; empty while it is hidden.
+static OVERLAY_STATE: Mutex<String> = Mutex::new(String::new());
+
+fn shown_state() -> String {
+    OVERLAY_STATE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+}
+
+fn set_shown_state(state: &str) {
+    *OVERLAY_STATE.lock().unwrap_or_else(|e| e.into_inner()) = state.to_string();
+}
+
+/// Whether the bar shows a dictation, a notice or a preview.
+pub fn is_busy() -> bool {
+    let state = shown_state();
+    !state.is_empty() && !state.starts_with(RESTING_STATE)
 }
 
 static LAST_MIC_LEVEL_EMIT: AtomicU64 = AtomicU64::new(0);
@@ -86,8 +124,12 @@ const OVERLAY_TOP_OFFSET: f64 = 4.0;
 #[cfg(target_os = "macos")]
 const OVERLAY_BOTTOM_OFFSET: f64 = 15.0;
 
-#[cfg(any(target_os = "windows", target_os = "linux"))]
+#[cfg(target_os = "linux")]
 const OVERLAY_BOTTOM_OFFSET: f64 = 40.0;
+
+/// Above the taskbar, or the screen's edge where the taskbar hides itself.
+#[cfg(target_os = "windows")]
+const OVERLAY_BOTTOM_OFFSET: f64 = 10.0;
 
 /// Configures the edge and offset of a GTK layer surface. gtk-layer-shell
 /// commits anchor and margin changes itself, including while the surface is
@@ -250,7 +292,7 @@ fn is_mouse_within_monitor(
 /// This relies on tauri 2.11's work_area.position.y fix (#14655), the same
 /// bug that led PR #969 to abandon work_area for full monitor bounds. Top and
 /// the other platforms keep full monitor bounds plus the fixed offsets
-/// (work_area is unreliable on Wayland; Windows' offset clears the taskbar).
+/// (work_area is unreliable on Wayland).
 ///
 /// We must use LogicalPosition (not PhysicalPosition) because Tauri/tao
 /// converts PhysicalPosition using the scale factor of the monitor the window
@@ -299,11 +341,6 @@ fn current_overlay_logical_size(window: &tauri::webview::WebviewWindow) -> Optio
     Some((size.width as f64 / scale, size.height as f64 / scale))
 }
 
-#[cfg(target_os = "windows")]
-static WINDOWS_OVERLAY_IS_STREAMING: AtomicBool = AtomicBool::new(false);
-#[cfg(target_os = "windows")]
-static WINDOWS_OVERLAY_IS_EDIT: AtomicBool = AtomicBool::new(false);
-
 /// Windows accessibility text size (Settings > Accessibility > Text size), a
 /// separate axis from display scaling that WebView2 applies as a document zoom.
 #[cfg(target_os = "windows")]
@@ -317,11 +354,12 @@ fn windows_text_scale_factor() -> f64 {
 }
 
 /// Overlay rectangle in the destination monitor's physical pixels, so nothing
-/// is converted through the window's previous-monitor DPI.
+/// is converted through the window's previous-monitor DPI. `area` is the part
+/// of that monitor the taskbar leaves free.
 #[cfg(target_os = "windows")]
 fn windows_overlay_bounds(
-    monitor_position: PhysicalPosition<i32>,
-    monitor_size: PhysicalSize<u32>,
+    area_position: PhysicalPosition<i32>,
+    area_size: PhysicalSize<u32>,
     scale: f64,
     text_scale: f64,
     logical_width: f64,
@@ -333,13 +371,12 @@ fn windows_overlay_bounds(
     let content_scale = scale * text_scale;
     let width = (logical_width * content_scale).round().max(1.0) as i32;
     let height = (logical_height * content_scale).round().max(1.0) as i32;
-    let x = (monitor_position.x as f64 + (monitor_size.width as f64 - width as f64) / 2.0).round()
-        as i32;
+    let x = (area_position.x as f64 + (area_size.width as f64 - width as f64) / 2.0).round() as i32;
     let y = match overlay_position {
         OverlayPosition::Top => {
-            (monitor_position.y as f64 + OVERLAY_TOP_OFFSET * scale).round() as i32
+            (area_position.y as f64 + OVERLAY_TOP_OFFSET * scale).round() as i32
         }
-        OverlayPosition::Bottom => (monitor_position.y as f64 + monitor_size.height as f64
+        OverlayPosition::Bottom => (area_position.y as f64 + area_size.height as f64
             - height as f64
             - OVERLAY_BOTTOM_OFFSET * scale)
             .round() as i32,
@@ -357,14 +394,18 @@ fn place_windows_overlay(
     logical_width: f64,
     logical_height: f64,
 ) -> Result<(), String> {
-    use windows::Win32::UI::WindowsAndMessaging::{SetWindowPos, SWP_NOACTIVATE, SWP_NOZORDER};
+    use windows::Win32::Foundation::RECT;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetWindowRect, SetWindowPos, SWP_NOACTIVATE, SWP_NOZORDER,
+    };
 
     let monitor = get_monitor_with_cursor(app_handle)
         .ok_or_else(|| "failed to determine the monitor containing the cursor".to_string())?;
     let text_scale = windows_text_scale_factor();
+    let area = monitor.work_area();
     let (x, y, width, height) = windows_overlay_bounds(
-        *monitor.position(),
-        *monitor.size(),
+        area.position,
+        area.size,
         monitor.scale_factor(),
         text_scale,
         logical_width,
@@ -374,6 +415,14 @@ fn place_windows_overlay(
     let hwnd = overlay_window
         .hwnd()
         .map_err(|error| format!("failed to get overlay window handle: {error}"))?;
+
+    // The resting bar asks every second; it is nearly always in place already.
+    let mut at = RECT::default();
+    if unsafe { GetWindowRect(hwnd, &mut at) }.is_ok()
+        && (at.left, at.top, at.right, at.bottom) == (x, y, x + width, y + height)
+    {
+        return Ok(());
+    }
 
     unsafe {
         SetWindowPos(
@@ -529,6 +578,7 @@ fn show_overlay_state_on_main(app_handle: &AppHandle, state: &str) {
         // Invalidate any delayed hide still in flight from a previous session
         // (see `hide_recording_overlay`).
         OVERLAY_SHOW_GENERATION.fetch_add(1, Ordering::SeqCst);
+        set_shown_state(state);
 
         #[cfg(target_os = "linux")]
         let shown_with_layer_shell = if LAYER_SHELL_ACTIVE.load(Ordering::SeqCst) {
@@ -552,11 +602,6 @@ fn show_overlay_state_on_main(app_handle: &AppHandle, state: &str) {
             #[cfg(not(target_os = "windows"))]
             let _ =
                 overlay_window.set_size(tauri::Size::Logical(tauri::LogicalSize { width, height }));
-            #[cfg(target_os = "windows")]
-            {
-                WINDOWS_OVERLAY_IS_STREAMING.store(is_large(state), Ordering::Relaxed);
-                WINDOWS_OVERLAY_IS_EDIT.store(state == VOICE_EDIT_STATE, Ordering::Relaxed);
-            }
             let size_elapsed = size_started.elapsed();
 
             let pos_started = std::time::Instant::now();
@@ -699,6 +744,8 @@ pub enum OverlayNotice {
     MeetingQuiet,
     /// A new recording changed the dictation just pasted.
     LastChanged,
+    /// The recording was cancelled; for a moment it can be taken back.
+    Cancelled,
 }
 
 impl OverlayNotice {
@@ -726,6 +773,15 @@ impl OverlayNotice {
             Self::NothingToMark => "nothing-to-mark",
             Self::MeetingQuiet => "meeting-quiet",
             Self::LastChanged => "last-changed",
+            Self::Cancelled => "cancelled",
+        }
+    }
+
+    /// How long it stays up: longer when it has a button to reach.
+    pub fn duration(self) -> std::time::Duration {
+        match self {
+            Self::Cancelled => NOTICE_DURATION * 2,
+            _ => NOTICE_DURATION,
         }
     }
 }
@@ -742,7 +798,7 @@ pub fn show_notice_overlay(app_handle: &AppHandle, notice: OverlayNotice) {
         show_overlay_state_on_main(&handle, notice.state());
         let shown = OVERLAY_SHOW_GENERATION.load(Ordering::SeqCst);
         std::thread::spawn(move || {
-            std::thread::sleep(NOTICE_DURATION);
+            std::thread::sleep(notice.duration());
             if OVERLAY_SHOW_GENERATION.load(Ordering::SeqCst) == shown {
                 hide_recording_overlay(&handle);
             }
@@ -790,14 +846,7 @@ fn update_overlay_position_on_main(app_handle: &AppHandle) {
 
         #[cfg(target_os = "windows")]
         {
-            let state = if WINDOWS_OVERLAY_IS_EDIT.load(Ordering::Relaxed) {
-                VOICE_EDIT_STATE
-            } else if WINDOWS_OVERLAY_IS_STREAMING.load(Ordering::Relaxed) {
-                "streaming"
-            } else {
-                "recording"
-            };
-            let (width, height) = overlay_dimensions(state);
+            let (width, height) = overlay_dimensions(&shown_state());
             if let Err(error) = place_windows_overlay(app_handle, &overlay_window, width, height) {
                 log::error!("Failed to update recording overlay position: {error}");
             }
@@ -837,16 +886,84 @@ pub fn hide_recording_overlay(app_handle: &AppHandle) {
         let _ = overlay_window.emit("hide-overlay", ());
         // Hide the window after a short delay to allow animation to complete,
         // unless a newer session has shown the overlay again by then.
-        let window_clone = overlay_window.clone();
+        let handle = app_handle.clone();
         std::thread::spawn(move || {
             std::thread::sleep(std::time::Duration::from_millis(300));
-            if OVERLAY_SHOW_GENERATION.load(Ordering::SeqCst) != scheduled_at {
+            let stale = move || OVERLAY_SHOW_GENERATION.load(Ordering::SeqCst) != scheduled_at;
+            if stale() {
                 log::debug!("Skipping stale overlay hide: a newer session is showing the overlay");
                 return;
             }
-            let _ = window_clone.hide();
+            let rest = bar::wanted(&handle);
+            let app = handle.clone();
+            let _ = handle.run_on_main_thread(move || {
+                if stale() {
+                    return;
+                }
+                if rest {
+                    show_overlay_state_on_main(&app, RESTING_STATE);
+                } else {
+                    put_away(&app);
+                }
+            });
         });
     }
+}
+
+fn put_away(app_handle: &AppHandle) {
+    set_shown_state("");
+    if let Some(window) = app_handle.get_webview_window("recording_overlay") {
+        let _ = window.hide();
+    }
+}
+
+/// Shows or hides the bar between dictations, and keeps it on the screen the
+/// mouse is on. Leaves a dictation or a notice alone.
+pub fn settle(app_handle: &AppHandle, wanted: bool) {
+    let app = app_handle.clone();
+    let _ = app_handle.run_on_main_thread(move || {
+        if is_busy() {
+            return;
+        }
+        let state = shown_state();
+        if !wanted {
+            if !state.is_empty() {
+                put_away(&app);
+            }
+        } else if state.is_empty() {
+            show_overlay_state_on_main(&app, RESTING_STATE);
+        } else if state == RESTING_STATE {
+            update_overlay_position_on_main(&app);
+        } else if !mouse_over_overlay(&app) {
+            bar::close_view(&app);
+        }
+    });
+}
+
+/// Whether the mouse is over the bar's window.
+fn mouse_over_overlay(app_handle: &AppHandle) -> bool {
+    let Some(window) = app_handle.get_webview_window("recording_overlay") else {
+        return false;
+    };
+    let (Some(mouse), Ok(position), Ok(size)) = (
+        input::get_cursor_position(app_handle),
+        window.outer_position(),
+        window.outer_size(),
+    ) else {
+        return false;
+    };
+    is_mouse_within_monitor(mouse, &position, &size)
+}
+
+/// Fits the resting bar's window to `view`; false when a dictation took the
+/// bar over.
+pub fn resize_resting(app_handle: &AppHandle, view: BarView) -> bool {
+    if !shown_state().starts_with(RESTING_STATE) {
+        return false;
+    }
+    set_shown_state(view.state());
+    update_overlay_position(app_handle);
+    true
 }
 
 // Cached "overlay is enabled" flag, kept in sync with overlay_style. Avoids
@@ -925,6 +1042,23 @@ mod tests {
     }
 
     #[test]
+    fn the_resting_bar_takes_little_room_until_the_mouse_is_there() {
+        let area = |state: &str| {
+            let (width, height) = overlay_dimensions(state);
+            width * height
+        };
+        assert!(area(BarView::Small.state()) < area("recording") / 5.0);
+        assert_eq!(
+            overlay_dimensions(BarView::Hint.state()),
+            overlay_dimensions("recording")
+        );
+        assert!(area(BarView::Menu.state()) > area("recording"));
+        for view in [BarView::Small, BarView::Hint, BarView::Menu] {
+            assert!(view.state().starts_with(RESTING_STATE));
+        }
+    }
+
+    #[test]
     fn monitor_hit_test_uses_half_open_physical_bounds() {
         let position = PhysicalPosition::new(-2560, -200);
         let size = PhysicalSize::new(2560, 1440);
@@ -978,7 +1112,7 @@ mod tests {
                 OVERLAY_HEIGHT,
                 OverlayPosition::Bottom,
             ),
-            (3648, 2025, 384, 75)
+            (3648, 2070, 384, 75)
         );
         assert_eq!(
             windows_overlay_bounds(
@@ -1007,7 +1141,7 @@ mod tests {
                 OVERLAY_STREAM_HEIGHT,
                 OverlayPosition::Bottom,
             ),
-            (-1530, 1040, 500, 150)
+            (-1530, 1078, 500, 150)
         );
     }
 
@@ -1027,9 +1161,9 @@ mod tests {
             OverlayPosition::Bottom,
         );
         // 400x120 logical at 1.25 DPI x 1.1 text, still centered horizontally.
-        assert_eq!((x, y, width, height), (-1555, 1025, 550, 165));
-        // Bottom edge unchanged from the 1.0 case above (1040 + 150).
-        assert_eq!(y + height, 1190);
+        assert_eq!((x, y, width, height), (-1555, 1063, 550, 165));
+        // Bottom edge unchanged from the 1.0 case above (1078 + 150).
+        assert_eq!(y + height, 1228);
 
         let (_, top_y, _, _) = windows_overlay_bounds(
             monitor_position,

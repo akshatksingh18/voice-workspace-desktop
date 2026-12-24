@@ -131,6 +131,9 @@ fn reconcile_cancel_shortcut(app: &AppHandle) {
 
 /// Register a shortcut using the appropriate implementation
 pub fn register_shortcut(app: &AppHandle, binding: ShortcutBinding) -> Result<(), String> {
+    if !binding.is_set() {
+        return Ok(());
+    }
     let settings = get_settings(app);
     match settings.keyboard_implementation {
         KeyboardImplementation::Tauri => tauri_impl::register_shortcut(app, binding),
@@ -140,6 +143,9 @@ pub fn register_shortcut(app: &AppHandle, binding: ShortcutBinding) -> Result<()
 
 /// Unregister a shortcut using the appropriate implementation
 pub fn unregister_shortcut(app: &AppHandle, binding: ShortcutBinding) -> Result<(), String> {
+    if !binding.is_set() {
+        return Ok(());
+    }
     let settings = get_settings(app);
     match settings.keyboard_implementation {
         KeyboardImplementation::Tauri => tauri_impl::unregister_shortcut(app, binding),
@@ -158,6 +164,14 @@ pub struct BindingResponse {
     error: Option<String>,
 }
 
+/// Whether a shortcut works without keys: one that has none by default.
+fn may_be_empty(id: &str) -> bool {
+    settings::get_default_settings()
+        .bindings
+        .get(id)
+        .is_some_and(|binding| binding.default_binding.is_empty())
+}
+
 #[tauri::command]
 #[specta::specta]
 pub fn change_binding(
@@ -165,8 +179,9 @@ pub fn change_binding(
     id: String,
     binding: String,
 ) -> Result<BindingResponse, String> {
-    // Reject empty bindings — every shortcut should have a value
-    if binding.trim().is_empty() {
+    // Only a shortcut that starts without keys may lose them again.
+    let clears = binding.trim().is_empty();
+    if clears && !may_be_empty(&id) {
         return Err("Binding cannot be empty".to_string());
     }
 
@@ -222,8 +237,12 @@ pub fn change_binding(
     }
 
     // Validate the new shortcut for the current keyboard implementation
-    if let Err(e) = validate_shortcut_for_implementation(&binding, settings.keyboard_implementation)
-    {
+    let valid = if clears {
+        Ok(())
+    } else {
+        validate_shortcut_for_implementation(&binding, settings.keyboard_implementation)
+    };
+    if let Err(e) = valid {
         warn!("change_binding validation error: {}", e);
         restore_registration(&app, &binding_to_modify);
         return Err(e);
@@ -506,6 +525,9 @@ fn register_all_shortcuts_for_implementation(
             .get(id)
             .cloned()
             .unwrap_or_else(|| default_binding.clone());
+        if !binding.is_set() {
+            continue;
+        }
 
         // Validate the shortcut for the target implementation
         if let Err(e) =
@@ -1231,6 +1253,19 @@ pub fn change_silence_stop_setting(app: AppHandle, seconds: u32) -> Result<(), S
     let mut settings = settings::get_settings(&app);
     settings.silence_stop_seconds = seconds.min(MAX_SILENCE_STOP_SECONDS);
     settings::write_settings(&app, settings);
+    Ok(())
+}
+
+/// Keeps the small bar on the screen between dictations, or not.
+#[tauri::command]
+#[specta::specta]
+pub fn change_resting_bar_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.resting_bar = enabled;
+    settings::write_settings(&app, settings);
+    // Turning it on also ends "Hide for 1 hour".
+    crate::bar::unhide();
+    crate::overlay::settle(&app, crate::bar::wanted(&app));
     Ok(())
 }
 

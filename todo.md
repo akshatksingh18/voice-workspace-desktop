@@ -8,7 +8,7 @@ Open items only, highest priority first; finished items are in Git history. Proj
 
 Both laptops:
 
-- [ ] Accept one build: v0.24.0 (v0.12.4's dictation and Notes plus the Meetings page with live
+- [ ] Accept one build: v0.25.0 (v0.12.4's dictation and Notes plus the Meetings page with live
       transcripts and speakers, the Dictionary page, Snippets, per-app Styles, pastes that fit the text at the cursor, the Light cleanup
       preset, and Local Cleanup and voice edit in Experimental; features.md). It is installed on
       the ARM64 laptop; install it on the x64 one too (lab setup.md records what each runs) and
@@ -20,6 +20,8 @@ Both laptops:
       the Dictionary page a couple of minutes later.
 - [ ] Live-check _Spell names as in the box I'm typing in_ (reply to a
       message with an unusual name in the box and say it) and _Fix Highlighted Text_ (features.md).
+- [ ] Live-check the bar between dictations (features.md): click it and speak, press Finish, cancel
+      with Escape and press Undo, open its menu, and watch a full-screen video.
 - [ ] Run the hands-on sitting in the lab's testing-guide.md; it covers the next four items and the
       plugged-in timing.
 - [ ] Broaden technical/punctuation fixtures (T01–T07 written, not yet spoken) and measure live

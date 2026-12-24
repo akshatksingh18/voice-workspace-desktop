@@ -77,6 +77,9 @@ impl From<LogLevel> for tauri_plugin_log::LogLevel {
     }
 }
 
+/// Works as `transcribe`, with its own keys.
+pub const SECOND_TRANSCRIBE_BINDING: &str = "transcribe_2";
+
 #[derive(Serialize, Deserialize, Debug, Clone, Type)]
 pub struct ShortcutBinding {
     pub id: String,
@@ -84,6 +87,13 @@ pub struct ShortcutBinding {
     pub description: String,
     pub default_binding: String,
     pub current_binding: String,
+}
+
+impl ShortcutBinding {
+    /// Whether it has keys at all; one that is optional may have none.
+    pub fn is_set(&self) -> bool {
+        !self.current_binding.trim().is_empty()
+    }
 }
 
 /// A spoken phrase the recognizer gets wrong, and the text to write instead.
@@ -639,6 +649,10 @@ pub struct AppSettings {
     /// many seconds without speech; 0 leaves it running.
     #[serde(default)]
     pub silence_stop_seconds: u32,
+    /// The small dictation bar stays on the screen between dictations.
+    /// Windows only.
+    #[serde(default = "default_resting_bar")]
+    pub resting_bar: bool,
     #[serde(default = "default_post_process_enabled")]
     pub post_process_enabled: bool,
     #[serde(default = "default_post_process_provider_id")]
@@ -792,6 +806,10 @@ fn default_autostart_enabled() -> bool {
 
 fn default_selected_language() -> String {
     "auto".to_string()
+}
+
+fn default_resting_bar() -> bool {
+    cfg!(target_os = "windows")
 }
 
 fn default_overlay_position() -> OverlayPosition {
@@ -1177,6 +1195,17 @@ pub fn get_default_settings() -> AppSettings {
             current_binding: default_post_process_shortcut.to_string(),
         },
     );
+    // A second key for the same thing; not set until the user picks one.
+    bindings.insert(
+        SECOND_TRANSCRIBE_BINDING.to_string(),
+        ShortcutBinding {
+            id: SECOND_TRANSCRIBE_BINDING.to_string(),
+            name: "Second Dictation Shortcut".to_string(),
+            description: "Does the same as the dictation shortcut.".to_string(),
+            default_binding: String::new(),
+            current_binding: String::new(),
+        },
+    );
     bindings.insert(
         "paste_last".to_string(),
         ShortcutBinding {
@@ -1322,6 +1351,7 @@ pub fn get_default_settings() -> AppSettings {
         spoken_send_enabled: false,
         paste_to_start_enabled: false,
         silence_stop_seconds: 0,
+        resting_bar: default_resting_bar(),
         post_process_enabled: default_post_process_enabled(),
         post_process_provider_id: default_post_process_provider_id(),
         post_process_providers: default_post_process_providers(),

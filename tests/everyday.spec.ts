@@ -82,6 +82,7 @@ const installBackend = (options: { spoken: string[] }) => {
     spoken_corrections_enabled: true,
     bindings: {
       transcribe: binding("transcribe", "ctrl+space"),
+      transcribe_2: binding("transcribe_2", ""),
       cancel: binding("cancel", "escape"),
       paste_last: binding("paste_last", "alt+shift+z"),
       quick_note: binding("quick_note", "alt+shift+n"),
@@ -129,6 +130,13 @@ const installBackend = (options: { spoken: string[] }) => {
   // Files the picker returns, with their lengths.
   backend.fileSeconds = {};
   backend.transcribed = [];
+  // What the bar asked for, and the views its window was made to fit.
+  backend.barAsked = [] as string[];
+  backend.barViews = [] as string[];
+  const barDid = (what: string) => {
+    backend.barAsked.push(what);
+    return null;
+  };
   backend.questions = [];
   w.backend = backend;
   // The backend's History filter: Saved, then search over title, text and app.
@@ -261,6 +269,20 @@ const installBackend = (options: { spoken: string[] }) => {
       settings.lower_while_recording = enabled;
       return null;
     },
+    change_resting_bar_setting: ({ enabled }) => {
+      settings.resting_bar = enabled;
+      return null;
+    },
+    set_bar_view: ({ view }) => {
+      backend.barViews.push(view);
+      return true;
+    },
+    bar_ready: () => barDid("ready"),
+    bar_dictate: () => barDid("dictate"),
+    bar_action: ({ action }) => barDid(action),
+    finish_dictation: () => barDid("finish"),
+    cancel_operation: () => barDid("cancel"),
+    undo_cancelled_dictation: () => barDid("undo"),
     change_silence_stop_setting: ({ seconds }) => {
       settings.silence_stop_seconds = seconds;
       return null;
@@ -1371,6 +1393,100 @@ test.describe("Everyday screens", () => {
     // The next recording starts from nothing.
     await emit("show-overlay", "recording");
     await expect(page.getByText("0:00", { exact: true })).toBeVisible();
+  });
+
+  // The bar's own page, in its own small window.
+  const openBar = async (page: Page, width: number, height: number) => {
+    await page.setViewportSize({ width, height });
+    await page.addInitScript(installBackend, { spoken: ["en"] });
+    await page.goto("/src/overlay/index.html");
+    const asked = () =>
+      page.evaluate(() => (window as any).backend.barAsked as string[]);
+    await expect.poll(asked).toContain("ready");
+    return {
+      asked,
+      show: (state: string) =>
+        page.evaluate(
+          (value) => (window as any).backend.emit("show-overlay", value),
+          state,
+        ),
+    };
+  };
+
+  test("the resting bar dictates on a click and opens its menu", async ({
+    page,
+  }) => {
+    const bar = await openBar(page, 256, 144);
+    await bar.show("resting");
+    const pill = page.getByRole("button", { name: "Click to dictate" });
+    await expect(pill).toBeVisible();
+    await shot(page, "bar resting");
+    // Under the mouse it says what a click does, with the shortcut.
+    await pill.hover();
+    await expect(page.getByText("Ctrl + Space")).toBeVisible();
+    await shot(page, "bar hint");
+    await page.getByText("Click to dictate").click();
+    await expect.poll(bar.asked).toContain("dictate");
+
+    await page.getByText("Click to dictate").click({ button: "right" });
+    await expect(page.getByRole("menuitem")).toHaveCount(4);
+    await shot(page, "bar menu");
+    await page.getByRole("menuitem", { name: "Hide for 1 hour" }).click();
+    await expect.poll(bar.asked).toContain("hide_for_hour");
+    await expect(page.getByRole("menuitem")).toHaveCount(0);
+    expect(await page.evaluate(() => (window as any).backend.barViews)).toEqual(
+      ["hint", "menu", "small"],
+    );
+  });
+
+  test("the resting bar closes when the mouse has left", async ({ page }) => {
+    const bar = await openBar(page, 256, 144);
+    await bar.show("resting");
+    await page
+      .getByRole("button", { name: "Click to dictate" })
+      .click({ button: "right" });
+    await expect(page.getByRole("menu")).toBeVisible();
+    await page.evaluate(() =>
+      (window as any).backend.emit("bar-close", undefined),
+    );
+    await expect(page.getByRole("menu")).toHaveCount(0);
+  });
+
+  test("a dictation is finished, or cancelled and taken back, on the bar", async ({
+    page,
+  }) => {
+    const bar = await openBar(page, 256, 50);
+    await bar.show("recording");
+    await page.getByRole("button", { name: "Finish" }).click();
+    await expect.poll(bar.asked).toContain("finish");
+    await page.getByLabel("cancel").click();
+    await expect.poll(bar.asked).toContain("cancel");
+    await bar.show("cancelled");
+    await expect(page.getByRole("status")).toContainText("Cancelled");
+    await shot(page, "bar cancelled");
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect.poll(bar.asked).toContain("undo");
+  });
+
+  test("the bar can go away between dictations", async ({ page }) => {
+    await openApp(page);
+    await goTo(page, "Advanced");
+    const kept = page.getByRole("checkbox", { name: "Keep the bar on screen" });
+    await expect(kept).toBeChecked();
+    await kept.click({ force: true });
+    await expect
+      .poll(() =>
+        page.evaluate(() => (window as any).backend.settings.resting_bar),
+      )
+      .toBe(false);
+  });
+
+  test("a second dictation shortcut starts without keys", async ({ page }) => {
+    await openApp(page);
+    await goTo(page, "General");
+    await expect(page.getByText("Second Transcribe Shortcut")).toBeVisible();
+    await expect(page.getByText("Not set", { exact: true })).toBeVisible();
+    await shot(page, "second shortcut");
   });
 
   test("closing the window stops a playing recording", async ({ page }) => {

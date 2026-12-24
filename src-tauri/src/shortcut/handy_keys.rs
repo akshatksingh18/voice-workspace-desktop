@@ -44,8 +44,12 @@ use super::handler::handle_shortcut_event;
 
 /// Transcribe bindings whose modifiers can be held while recording, with the ID
 /// of the extra cancel shortcut registered for each.
-const HELD_CANCEL_IDS: [(&str, &str); 5] = [
+const HELD_CANCEL_IDS: [(&str, &str); 6] = [
     ("transcribe", "cancel_held_transcribe"),
+    (
+        settings::SECOND_TRANSCRIBE_BINDING,
+        "cancel_held_transcribe_2",
+    ),
     (
         "transcribe_with_post_process",
         "cancel_held_transcribe_with_post_process",
@@ -478,6 +482,9 @@ pub fn init_shortcuts(app: &AppHandle) -> Result<(), String> {
             .get(&id)
             .cloned()
             .unwrap_or(default_binding);
+        if !binding.is_set() {
+            continue;
+        }
 
         if let Err(e) = state.register(&binding) {
             error!(

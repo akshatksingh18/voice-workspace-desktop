@@ -264,6 +264,17 @@ async changeSilenceStopSetting(seconds: number) : Promise<Result<null, string>> 
 }
 },
 /**
+ * Keeps the small bar on the screen between dictations, or not.
+ */
+async changeRestingBarSetting(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_resting_bar_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Turns pasting into the window the dictation started in on or off.
  */
 async changePasteToStartSetting(enabled: boolean) : Promise<Result<null, string>> {
@@ -824,6 +835,41 @@ async showMainWindowCommand() : Promise<Result<null, string>> {
 },
 async cancelOperation() : Promise<void> {
     await TAURI_INVOKE("cancel_operation");
+},
+/**
+ * The bar's page is listening, so the pill may show.
+ */
+async barReady() : Promise<void> {
+    await TAURI_INVOKE("bar_ready");
+},
+/**
+ * Makes the resting bar's window fit what it is about to show. False when a
+ * dictation took the bar over in the meantime.
+ */
+async setBarView(view: BarView) : Promise<boolean> {
+    return await TAURI_INVOKE("set_bar_view", { view });
+},
+/**
+ * A click on the resting bar: dictates until the finish button, or the
+ * dictation shortcut, is pressed.
+ */
+async barDictate() : Promise<void> {
+    await TAURI_INVOKE("bar_dictate");
+},
+/**
+ * The bar's finish button: ends the recording and types it.
+ */
+async finishDictation() : Promise<void> {
+    await TAURI_INVOKE("finish_dictation");
+},
+async barAction(action: BarAction) : Promise<void> {
+    await TAURI_INVOKE("bar_action", { action });
+},
+/**
+ * The notice's Undo button: the cancelled recording is transcribed and typed.
+ */
+async undoCancelledDictation() : Promise<void> {
+    await TAURI_INVOKE("undo_cancelled_dictation");
 },
 async isPortable() : Promise<boolean> {
     return await TAURI_INVOKE("is_portable");
@@ -2072,7 +2118,12 @@ paste_to_start_enabled?: boolean;
  * Opt-in: a recording that goes on without its key held ends after this
  * many seconds without speech; 0 leaves it running.
  */
-silence_stop_seconds?: number; post_process_enabled?: boolean; post_process_provider_id?: string; post_process_providers?: PostProcessProvider[]; post_process_api_keys?: SecretMap; post_process_models?: Partial<{ [key in string]: string }>; post_process_prompts?: LLMPrompt[]; post_process_selected_prompt_id?: string | null; mute_while_recording?: boolean; /**
+silence_stop_seconds?: number; 
+/**
+ * The small dictation bar stays on the screen between dictations.
+ * Windows only.
+ */
+resting_bar?: boolean; post_process_enabled?: boolean; post_process_provider_id?: string; post_process_providers?: PostProcessProvider[]; post_process_api_keys?: SecretMap; post_process_models?: Partial<{ [key in string]: string }>; post_process_prompts?: LLMPrompt[]; post_process_selected_prompt_id?: string | null; mute_while_recording?: boolean; /**
  * With `mute_while_recording`, other sound is turned down instead of
  * muted (`lower_audio.rs`).
  */
@@ -2113,6 +2164,19 @@ overlay_style?: OverlayStyle }
 export type AudioDevice = { index: string; name: string; is_default: boolean }
 export type AutoSubmitKey = "enter" | "ctrl_enter" | "cmd_enter"
 export type AvailableAccelerators = { transcribe: string[]; gpu_devices: GpuDeviceOption[] }
+export type BarAction = "paste_last" | "quick_note" | "hide_for_hour" | "open_app"
+/**
+ * What the bar shows between dictations.
+ */
+export type BarView = 
+/**
+ * Only the pill.
+ */
+"small" | 
+/**
+ * What a click does, while the mouse is over it.
+ */
+"hint" | "menu"
 export type BindingResponse = { success: boolean; binding: ShortcutBinding | null; error: string | null }
 /**
  * Script applied to Mandarin and Cantonese output. Traditional carries its region

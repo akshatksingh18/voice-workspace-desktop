@@ -220,6 +220,7 @@ const settingUpdaters: {
     commands.changeSpokenSendSetting(value as boolean),
   paste_to_start_enabled: (value) =>
     commands.changePasteToStartSetting(value as boolean),
+  resting_bar: (value) => commands.changeRestingBarSetting(value as boolean),
   silence_stop_seconds: (value) =>
     commands.changeSilenceStopSetting(value as number),
   history_limit: (value) => commands.updateHistoryLimit(value as number),

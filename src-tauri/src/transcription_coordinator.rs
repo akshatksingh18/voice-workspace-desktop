@@ -2,7 +2,8 @@ use crate::actions::{
     parse_note_source, ACTION_MAP, NOTE_BINDING, QUICK_NOTE_BINDING, VOICE_EDIT_BINDING,
     WORD_FOR_WORD_BINDING,
 };
-use crate::managers::audio::AudioRecordingManager;
+use crate::managers::audio::{AudioRecordingManager, CancelledRecording};
+use crate::managers::transcription::TranscriptionManager;
 use crate::settings::ShortcutActivation;
 use log::{debug, error, info, warn};
 use serde::{Deserialize, Serialize};
@@ -242,7 +243,13 @@ const LOCK_POLL: Duration = Duration::from_secs(1);
 /// Commands processed sequentially by the coordinator thread.
 enum Command {
     Input(InputEvent),
-    Cancel { recording_was_active: bool },
+    Cancel {
+        recording_was_active: bool,
+    },
+    /// The bar's finish button.
+    Finish,
+    /// A cancelled recording is taken back.
+    Redo(CancelledRecording),
     ProcessingFinished,
 }
 
@@ -341,6 +348,13 @@ impl CoordinatorState {
         let binding_id = binding_id.clone();
         self.pending_release = None;
         Some(self.begin_processing(binding_id, reason.to_string()))
+    }
+
+    /// Transcribes a cancelled recording after all, unless something else has
+    /// begun since.
+    fn redo(&mut self, binding_id: &str) -> Option<Effect> {
+        (self.stage == Stage::Idle)
+            .then(|| self.begin_processing(binding_id.to_string(), "undo".to_string()))
     }
 
     /// A recording is running and outlives its key (a tap, or toggle mode).
@@ -778,6 +792,20 @@ impl TranscriptionCoordinator {
                                 emit_recording_phase(&app, RecordingPhase::Cancelled);
                             }
                         }
+                        Command::Finish => {
+                            if let Some(effect) = state.end_recording("finish-button") {
+                                run_effect(&app, &mut state, effect);
+                            }
+                        }
+                        Command::Redo(recording) => {
+                            if let Some(effect) = state.redo(&recording.binding_id) {
+                                app.state::<Arc<TranscriptionManager>>()
+                                    .initiate_model_load();
+                                app.state::<Arc<AudioRecordingManager>>()
+                                    .restore(recording.samples);
+                                run_effect(&app, &mut state, effect);
+                            }
+                        }
                         Command::ProcessingFinished => {
                             if let Some(effect) = state.on_processing_finished() {
                                 run_effect(&app, &mut state, effect);
@@ -868,6 +896,19 @@ impl TranscriptionCoordinator {
         }
     }
 
+    /// Ends the recording as its shortcut would, however it was started.
+    pub fn finish(&self) {
+        if self.tx.send(Command::Finish).is_err() {
+            warn!("Transcription coordinator channel closed");
+        }
+    }
+
+    pub fn redo(&self, recording: CancelledRecording) {
+        if self.tx.send(Command::Redo(recording)).is_err() {
+            warn!("Transcription coordinator channel closed");
+        }
+    }
+
     pub fn notify_processing_finished(&self) {
         if self.tx.send(Command::ProcessingFinished).is_err() {
             warn!("Transcription coordinator channel closed");
@@ -908,7 +949,7 @@ fn run_effect(app: &AppHandle, state: &mut CoordinatorState, effect: Effect) {
             stop(app, &binding_id, &hotkey_string);
             emit_recording_phase(app, RecordingPhase::Stopped);
         }
-        Effect::Discard => crate::utils::cancel_current_operation(app),
+        Effect::Discard => crate::utils::discard_recording(app),
     }
 }
 
@@ -1497,6 +1538,23 @@ mod tests {
             assert!(state.on_input(input(mode, false), t0 + ms(9000)).is_none());
             assert!(state.end_recording("screen-locked").is_none());
         }
+    }
+
+    /// Undo runs the usual transcription, but never over another recording.
+    #[test]
+    fn a_cancelled_dictation_comes_back_only_while_nothing_runs() {
+        let mut state = CoordinatorState::new();
+        assert!(matches!(
+            state.redo("transcribe"),
+            Some(Effect::Stop { binding_id, .. }) if binding_id == "transcribe"
+        ));
+        assert_eq!(state.stage, Stage::Processing);
+        assert!(state.redo("transcribe").is_none());
+
+        let mut state = CoordinatorState::new();
+        let press = input(ShortcutActivation::Toggle, true);
+        assert!(state.on_input(press, Instant::now()).is_some());
+        assert!(state.redo("transcribe").is_none());
     }
 
     /// Hold-or-toggle: a tap keeps recording (locked on); the next press stops.
