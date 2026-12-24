@@ -79,7 +79,8 @@ v0.26.0 (`bf3e7d3b`) and installed there. Iteration 121 was released in v0.27.0
 installed there. Iteration 123 was released in v0.29.0 (`ca1be74e`) and installed there.
 Iteration 124 was released in v0.30.0 (`c4efdb9e`) and installed there. Iteration 125 was
 released in v0.31.0 (`d781ad70`) and installed there. Iteration 126, a restarted thought said in
-other words, comes from a live dictation where the abandoned start stayed; it goes into v0.32.0.
+other words, comes from a live dictation where the abandoned start stayed; it was released in
+v0.32.0 (`5d69f1d1`) and installed there.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
 **Candidates for the next batch** (market-research.md, December looks): a headset's
