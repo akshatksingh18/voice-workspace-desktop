@@ -867,6 +867,10 @@ sentence lacked its final period, which the final-period rule above addresses.
   - Checked in v0.26.0 in the same way: the pill's places, a drag that follows the mouse, the
     microphone list, and the card with a spoken clip (it takes the keyboard, Enter keeps the changed
     text). Not checked: a real drag, and pasting from the card into another program.
+  - Checked in v0.27.0 in the same way: the helper is raised while a dictation records, and a change
+    typed on the card is in History after a new dictation took the bar. Not checked in the real app:
+    the time saved in a dictation on a busy computer (the timings are of the helpers alone), and the
+    return to normal priority for a meeting.
   - Checked in the real app on the ARM64 laptop with page clicks (not a mouse): where the pill sits, its
     menu, dictating and finishing, one undone cancel and the empty shortcut.
 
