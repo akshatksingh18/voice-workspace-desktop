@@ -43,6 +43,8 @@ const CARRIED: &[&str] = &[
     "paste_to_start_enabled",
     "silence_stop_seconds",
     "resting_bar",
+    "bar_along",
+    "review_before_paste",
     "mute_while_recording",
     "lower_while_recording",
     "append_trailing_space",

@@ -399,6 +399,10 @@
 
 /* Between dictations: a small pill. The button around it fills the window, so
    it is easy to hit; the window is no larger than that. */
+.rgrip {
+  width: 100%;
+  height: 100%;
+}
 .rpill {
   width: 100%;
   height: 100%;
@@ -448,8 +452,19 @@
   text-align: start;
   display: flex;
   align-items: center;
-  gap: 10px;
+  /* Keys too long for the row wrap to a second one, which does not show. */
+  flex-wrap: wrap;
+  align-content: flex-start;
+  overflow: hidden;
+  gap: 0 10px;
   cursor: pointer;
+}
+.rtalk .swork-label,
+.rtalk kbd {
+  line-height: var(--ov-base-h);
+}
+.rtalk .swork-label {
+  flex: 1 0 auto;
 }
 .rhint .sx svg {
   width: 13px;
@@ -484,6 +499,31 @@
   text-align: start;
   color: var(--color-text);
   cursor: pointer;
+}
+.rmenu button:has(.rname) {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.rname {
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rnow {
+  text-align: end;
+  color: var(--s-muted);
+}
+.rtick {
+  flex: none;
+  width: 14px;
+}
+.rlist {
+  max-height: 100%;
+  overflow-y: auto;
 }
 .rmenu button:hover,
 .rmenu button:focus-visible {
@@ -537,6 +577,26 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.etext {
+  height: 108px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  color: inherit;
+  caret-color: var(--s-accent);
+}
+.ehint {
+  margin-inline-end: auto;
+  align-self: center;
+  font-size: 12px;
+  color: var(--s-muted);
 }
 .ekeys {
   display: flex;

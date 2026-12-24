@@ -11,6 +11,7 @@ import { TypingToolSetting } from "../TypingTool";
 import { ClipboardHandlingSetting } from "../ClipboardHandling";
 import { AutoSubmit } from "../AutoSubmit";
 import { PasteToStart } from "../PasteToStart";
+import { ReviewBeforePaste } from "../ReviewBeforePaste";
 import { SpokenSend } from "../SpokenSend";
 import { PostProcessingToggle } from "../PostProcessingToggle";
 import { LocalCleanup } from "../LocalCleanup";
@@ -61,6 +62,7 @@ export const AdvancedSettings: React.FC = () => {
         <AutoSubmit descriptionMode="tooltip" grouped={true} />
         <SpokenSend grouped={true} />
         <PasteToStart grouped={true} />
+        <ReviewBeforePaste grouped={true} />
       </SettingsGroup>
 
       <SettingsGroup title={t("settings.advanced.groups.transcription")}>

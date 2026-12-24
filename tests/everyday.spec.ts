@@ -273,6 +273,16 @@ const installBackend = (options: { spoken: string[] }) => {
       settings.resting_bar = enabled;
       return null;
     },
+    change_bar_along_setting: ({ along }) => {
+      settings.bar_along = along;
+      return null;
+    },
+    change_review_before_paste_setting: ({ enabled }) => {
+      settings.review_before_paste = enabled;
+      return null;
+    },
+    drag_bar: ({ done }) => barDid(done ? "dropped" : "dragged"),
+    answer_review: ({ text }) => barDid(`answer: ${text}`),
     set_bar_view: ({ view }) => {
       backend.barViews.push(view);
       return true;
@@ -1340,12 +1350,14 @@ test.describe("Everyday screens", () => {
 
   test("history is grouped by day", async ({ page }) => {
     await openApp(page);
-    await page.evaluate(() => {
+    // In place before the page asks for them, so not a matter of who is first.
+    await page.addInitScript(() => {
       const { history } = (window as any).backend;
       const now = Math.floor(Date.now() / 1000);
       history.forEach((e: any) => (e.timestamp = now));
       history[history.length - 1].timestamp = now - 86_400;
     });
+    await page.reload();
     await goTo(page, "Dictation");
     await expect(page.getByRole("heading", { level: 3 })).toHaveText([
       "Today",
@@ -1416,7 +1428,7 @@ test.describe("Everyday screens", () => {
   test("the resting bar dictates on a click and opens its menu", async ({
     page,
   }) => {
-    const bar = await openBar(page, 256, 144);
+    const bar = await openBar(page, 256, 176);
     await bar.show("resting");
     const pill = page.getByRole("button", { name: "Click to dictate" });
     await expect(pill).toBeVisible();
@@ -1429,7 +1441,7 @@ test.describe("Everyday screens", () => {
     await expect.poll(bar.asked).toContain("dictate");
 
     await page.getByText("Click to dictate").click({ button: "right" });
-    await expect(page.getByRole("menuitem")).toHaveCount(4);
+    await expect(page.getByRole("menuitem")).toHaveCount(5);
     await shot(page, "bar menu");
     await page.getByRole("menuitem", { name: "Hide for 1 hour" }).click();
     await expect.poll(bar.asked).toContain("hide_for_hour");
@@ -1437,6 +1449,120 @@ test.describe("Everyday screens", () => {
     expect(await page.evaluate(() => (window as any).backend.barViews)).toEqual(
       ["hint", "menu", "small"],
     );
+  });
+
+  test("the resting bar can be dragged, which is not a click", async ({
+    page,
+  }) => {
+    const bar = await openBar(page, 256, 144);
+    await bar.show("resting");
+    const pill = page.getByRole("button", { name: "Click to dictate" });
+    const box = (await pill.boundingBox())!;
+    const [x, y] = [box.x + box.width / 2, box.y + box.height - 8];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - 40, y - 30, { steps: 4 });
+    await expect.poll(bar.asked).toContain("dragged");
+    await page.mouse.up();
+    await expect.poll(bar.asked).toContain("dropped");
+    expect(await bar.asked()).not.toContain("dictate");
+    // A shaky click is still a click.
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 2, y);
+    await page.mouse.up();
+    await expect.poll(bar.asked).toContain("dictate");
+  });
+
+  test("the microphone is chosen from the bar's menu", async ({ page }) => {
+    const bar = await openBar(page, 320, 208);
+    await bar.show("resting");
+    await page
+      .getByRole("button", { name: "Click to dictate" })
+      .click({ button: "right" });
+    await expect(page.getByRole("menuitem").last()).toHaveText(
+      "MicrophoneDefault",
+    );
+    await page.getByRole("menuitem", { name: "Microphone" }).click();
+    await expect(
+      page.getByRole("menuitemradio", { name: "Default" }),
+    ).toBeChecked();
+    await shot(page, "bar microphones");
+    await page.getByRole("menuitemradio", { name: "Headset" }).click();
+    await expect(page.getByRole("menuitemradio")).toHaveCount(0);
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => (window as any).backend.settings.selected_microphone,
+        ),
+      )
+      .toBe("Headset");
+  });
+
+  test("keys too long for the bar's hint are left out", async ({ page }) => {
+    const bar = await openBar(page, 256, 50);
+    await page.evaluate(() => {
+      (window as any).backend.settings.bindings.transcribe.current_binding =
+        "ctrl+alt+shift+scrolllock";
+    });
+    await bar.show("resting");
+    const pill = page.getByRole("button", { name: "Click to dictate" });
+    await pill.hover();
+    const keys = page.locator(".rtalk kbd");
+    await expect(keys).toHaveCount(1);
+    const label = (await page.locator(".rtalk span").boundingBox())!;
+    const row = (await page.locator(".rhint").boundingBox())!;
+    expect((await keys.boundingBox())!.y).toBeGreaterThan(
+      row.y + row.height - 4,
+    );
+    expect(label.y).toBeLessThan(row.y + 4);
+    await shot(page, "bar long keys");
+  });
+
+  test("a dictation is checked and changed before it is pasted", async ({
+    page,
+  }) => {
+    const bar = await openBar(page, 400, 190);
+    const show = async (text: string) => {
+      await page.evaluate(
+        (value) => (window as any).backend.emit("review-text", value),
+        text,
+      );
+      await bar.show("review");
+    };
+    await show("See you at quarter to two.");
+    const text = page.getByRole("textbox", { name: "Your dictation" });
+    await expect(text).toBeFocused();
+    await expect(text).toHaveValue("See you at quarter to two.");
+    await shot(page, "bar review");
+    await page.keyboard.press("Shift+Enter");
+    await page.keyboard.type("Bring the slides.");
+    await page.keyboard.press("Enter");
+    await expect
+      .poll(bar.asked)
+      .toContain("answer: See you at quarter to two.\nBring the slides.");
+    // The next one starts from its own text; Escape leaves it.
+    await show("Never mind.");
+    await expect(text).toHaveValue("Never mind.");
+    await page.keyboard.press("Escape");
+    await expect.poll(bar.asked).toContain("answer: null");
+  });
+
+  test("the bar's place and the check before pasting are settings", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await goTo(page, "Advanced");
+    const setting = (name: string) =>
+      page.evaluate((key) => (window as any).backend.settings[key], name);
+    await page.getByRole("button", { name: "Middle" }).click();
+    await page.getByRole("button", { name: "Right", exact: true }).click();
+    await expect.poll(() => setting("bar_along")).toBe(1);
+    await page
+      .getByRole("checkbox", { name: "Check Before Pasting" })
+      .click({ force: true });
+    await expect.poll(() => setting("review_before_paste")).toBe(true);
+    await shot(page, "bar place setting");
   });
 
   test("the resting bar closes when the mouse has left", async ({ page }) => {

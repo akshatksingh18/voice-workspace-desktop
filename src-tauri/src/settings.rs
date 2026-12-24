@@ -653,6 +653,14 @@ pub struct AppSettings {
     /// Windows only.
     #[serde(default = "default_resting_bar")]
     pub resting_bar: bool,
+    /// How far along its edge the bar sits: 0 is the left end, 1 the right.
+    /// Windows only.
+    #[serde(default = "default_bar_along")]
+    pub bar_along: f32,
+    /// A finished dictation waits on a card, to read and change, before it is
+    /// pasted. Windows only.
+    #[serde(default)]
+    pub review_before_paste: bool,
     #[serde(default = "default_post_process_enabled")]
     pub post_process_enabled: bool,
     #[serde(default = "default_post_process_provider_id")]
@@ -810,6 +818,10 @@ fn default_selected_language() -> String {
 
 fn default_resting_bar() -> bool {
     cfg!(target_os = "windows")
+}
+
+fn default_bar_along() -> f32 {
+    0.5
 }
 
 fn default_overlay_position() -> OverlayPosition {
@@ -1352,6 +1364,8 @@ pub fn get_default_settings() -> AppSettings {
         paste_to_start_enabled: false,
         silence_stop_seconds: 0,
         resting_bar: default_resting_bar(),
+        bar_along: default_bar_along(),
+        review_before_paste: false,
         post_process_enabled: default_post_process_enabled(),
         post_process_provider_id: default_post_process_provider_id(),
         post_process_providers: default_post_process_providers(),

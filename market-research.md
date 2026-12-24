@@ -98,6 +98,12 @@ and run the fixture benchmark before each release.
   buttons, an undo on the cancel notice, a right-click menu (hide for an hour, paste the last
   dictation), and up to four shortcuts per action. Taken in Iteration 119: all of these with this
   app's own design, and a second shortcut rather than four.
+- Twelfth look (December 23, moving the bar): Wispr made its bar movable after feedback from over
+  700 people; other complaints are a dark shape always on screen, memory use and reliability on
+  Windows. Users of OpenWhispr ask to change the text before it is pasted, VoiceInk's to see which
+  microphone is in use, and Handy's report a first window cut off at 150% scaling. All taken in
+  Iteration 120. Left for later: a daily timeline of meetings, a headset's Play/Pause key, a volume
+  slider for other sound.
 
 ## Wispr Flow against this app
 
@@ -401,6 +407,10 @@ From their changelogs; vendor claims, not tried here.
 
 ## Sources
 
+Twelfth look: wisprflow.ai/whats-new, releasebot.io/updates/wispr-flow, digitaltrends.com (Wispr Flow
+asked its haters), ca.trustpilot.com/review/wisprflow.ai, willowvoice.com/changelog,
+superwhisper.com/changelog, github.com issues of cjpais/Handy, OpenWhispr/openwhispr and
+Beingpax/VoiceInk.
 Eleventh look: claude.com/changelog/dictate-with-quick-write, willowvoice.com/changelog,
 superwhisper.com/changelog, raycast.com/changelog/windows, wisprflow.ai/whats-new, docs.wisprflow.ai
 (moving the bar, hands-free, shortcuts, bar not appearing).

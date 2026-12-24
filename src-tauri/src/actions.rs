@@ -730,7 +730,7 @@ impl ShortcutAction for TranscribeAction {
             set_start_window(
                 settings
                     .paste_to_start_enabled
-                    .then(TargetWindow::front)
+                    .then(|| crate::review::target().or_else(TargetWindow::front))
                     .flatten(),
             );
         }
@@ -1187,10 +1187,11 @@ impl ShortcutAction for TranscribeAction {
                             // History; a longer one stays, to try again from there.
                             let nothing_said =
                                 transcription.is_empty() && sample_count < SHORT_RECORDING;
+                            let mut entry_id = None;
                             if nothing_said {
                                 let _ = std::fs::remove_file(hm.recordings_dir().join(&file_name));
                             } else if wav_saved {
-                                if let Err(err) = hm.save_entry(
+                                match hm.save_entry(
                                     file_name,
                                     transcription,
                                     uncorrected,
@@ -1199,7 +1200,8 @@ impl ShortcutAction for TranscribeAction {
                                     processed.post_process_prompt.clone(),
                                     app_name.clone(),
                                 ) {
-                                    error!("Failed to save history entry: {}", err);
+                                    Ok(entry) => entry_id = Some(entry.id),
+                                    Err(err) => error!("Failed to save history entry: {}", err),
                                 }
                             }
 
@@ -1230,6 +1232,7 @@ impl ShortcutAction for TranscribeAction {
                                 let paste_time = Instant::now();
                                 let final_text = processed.final_text;
                                 let rm_for_paste = Arc::clone(&rm);
+                                let hm_for_paste = Arc::clone(&hm);
                                 // Taken before the paste thread exists, and so
                                 // before the next session can start.
                                 let session = RECORDING_SESSION.load(Ordering::SeqCst);
@@ -1247,13 +1250,49 @@ impl ShortcutAction for TranscribeAction {
                                             return;
                                         }
 
+                                        let paste_settings = get_settings(&ah_clone);
+                                        let review = crate::review::wanted(&paste_settings);
+                                        // The card takes the keyboard, so the paste
+                                        // needs to know which window had it.
+                                        let target = if review {
+                                            start_window.or_else(TargetWindow::front)
+                                        } else {
+                                            start_window
+                                        };
+                                        let final_text = if review {
+                                            set_tray_state(&ah_clone, TrayIconState::Idle);
+                                            let checked = crate::review::ask(
+                                                &ah_clone,
+                                                &final_text,
+                                                target,
+                                            );
+                                            let Some(checked) = checked else {
+                                                debug!("The checked dictation is not pasted");
+                                                if crate::overlay::is_reviewing() {
+                                                    utils::hide_recording_overlay(&ah_clone);
+                                                }
+                                                emit_transcription_complete(
+                                                    &ah_clone,
+                                                    TranscriptionOutcome::Empty,
+                                                    sample_count,
+                                                    stop_time,
+                                                );
+                                                return;
+                                            };
+                                            if checked != final_text.trim() {
+                                                keep_checked_text(&hm_for_paste, entry_id, &checked);
+                                            }
+                                            checked
+                                        } else {
+                                            final_text
+                                        };
+
                                         // Kept to copy if the paste fails.
                                         let paste_text = final_text.clone();
                                         let in_place =
-                                            start_window.is_none_or(TargetWindow::bring_front);
+                                            target.is_none_or(TargetWindow::bring_front);
                                         // Only the paste fits the cursor; History and a
                                         // copy keep the text as its own sentence.
-                                        let paste_settings = get_settings(&ah_clone);
                                         // "Sorry, quarter to 3." changes the
                                         // dictation just pasted.
                                         let corrected = if in_place && !word_for_word {
@@ -1292,11 +1331,14 @@ impl ShortcutAction for TranscribeAction {
                                                         "Text pasted successfully in {:?}",
                                                         paste_time.elapsed()
                                                     );
-                                                    info!(
-                                                        "dictation_latency capture_ms={} asr_ms={} output_ms={} paste_ms={} stop_to_paste_ms={}",
-                                                        capture_ms, asr_ms, output_ms,
-                                                        paste_time.elapsed().as_millis(), stop_time.elapsed().as_millis()
-                                                    );
+                                                    // Reading the card is not latency.
+                                                    if !review {
+                                                        info!(
+                                                            "dictation_latency capture_ms={} asr_ms={} output_ms={} paste_ms={} stop_to_paste_ms={}",
+                                                            capture_ms, asr_ms, output_ms,
+                                                            paste_time.elapsed().as_millis(), stop_time.elapsed().as_millis()
+                                                        );
+                                                    }
                                                     crate::correct_last::remember(
                                                         &paste_settings,
                                                         &pasted,
@@ -1408,6 +1450,14 @@ impl ShortcutAction for TranscribeAction {
             "TranscribeAction::stop completed in {:?}",
             stop_time.elapsed()
         );
+    }
+}
+
+/// History keeps the text as it was changed on the card, and what was heard
+/// beside it.
+fn keep_checked_text(hm: &HistoryManager, entry_id: Option<i64>, text: &str) {
+    if let Some(Err(e)) = entry_id.map(|id| hm.edit_entry_text(id, text)) {
+        error!("Failed to keep the changed text in History: {}", e);
     }
 }
 

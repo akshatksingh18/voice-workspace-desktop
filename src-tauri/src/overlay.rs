@@ -74,9 +74,17 @@ pub const RESTING_STATE: &str = "resting";
 const OVERLAY_REST_WIDTH: f64 = 72.0;
 const OVERLAY_REST_HEIGHT: f64 = 22.0;
 
-/// The resting bar's menu: four rows and its padding.
-const OVERLAY_MENU_WIDTH: f64 = 224.0;
-const OVERLAY_MENU_HEIGHT: f64 = 144.0;
+/// The resting bar's menu: five rows and its padding.
+const OVERLAY_MENU_WIDTH: f64 = 256.0;
+const OVERLAY_MENU_HEIGHT: f64 = 176.0;
+
+/// Its list of microphones: six rows; more of them scroll.
+const OVERLAY_MICROPHONES_WIDTH: f64 = 320.0;
+const OVERLAY_MICROPHONES_HEIGHT: f64 = 208.0;
+
+/// The card a dictation waits on before it is pasted (see `review.rs`).
+pub const REVIEW_STATE: &str = "review";
+const OVERLAY_REVIEW_HEIGHT: f64 = 190.0;
 
 /// Overlay window size (logical) for a given UI state.
 fn overlay_dimensions(state: &str) -> (f64, f64) {
@@ -84,6 +92,10 @@ fn overlay_dimensions(state: &str) -> (f64, f64) {
         (OVERLAY_REST_WIDTH, OVERLAY_REST_HEIGHT)
     } else if state == BarView::Menu.state() {
         (OVERLAY_MENU_WIDTH, OVERLAY_MENU_HEIGHT)
+    } else if state == BarView::Microphones.state() {
+        (OVERLAY_MICROPHONES_WIDTH, OVERLAY_MICROPHONES_HEIGHT)
+    } else if state == REVIEW_STATE {
+        (OVERLAY_STREAM_WIDTH, OVERLAY_REVIEW_HEIGHT)
     } else if state == VOICE_EDIT_STATE {
         (OVERLAY_STREAM_WIDTH, OVERLAY_EDIT_HEIGHT)
     } else if is_large(state) {
@@ -353,6 +365,107 @@ fn windows_text_scale_factor() -> f64 {
         .unwrap_or(1.0)
 }
 
+/// Where the bar sits: at which edge, and how far along it (0 is the left end,
+/// 1 the right one).
+pub type BarPlace = (OverlayPosition, f32);
+
+/// The place under the mouse while the bar is being dragged.
+#[cfg(target_os = "windows")]
+static DRAGGED_TO: Mutex<Option<BarPlace>> = Mutex::new(None);
+
+#[cfg(target_os = "windows")]
+fn dragged_to() -> std::sync::MutexGuard<'static, Option<BarPlace>> {
+    DRAGGED_TO.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+#[cfg(target_os = "windows")]
+fn bar_place(app_handle: &AppHandle) -> BarPlace {
+    dragged_to().unwrap_or_else(|| {
+        let settings = settings::get_settings(app_handle);
+        (settings.overlay_position, settings.bar_along)
+    })
+}
+
+/// The middle holds the bar a little, so it is easy to put back.
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+const MIDDLE_HOLDS: f32 = 0.03;
+
+/// The place nearest to the mouse, on the part of the screen that is free.
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+fn place_at(
+    mouse: (i32, i32),
+    area_position: PhysicalPosition<i32>,
+    area_size: PhysicalSize<u32>,
+) -> BarPlace {
+    let part = |at: i32, start: i32, length: u32| {
+        ((at - start) as f32 / length.max(1) as f32).clamp(0.0, 1.0)
+    };
+    let along = part(mouse.0, area_position.x, area_size.width);
+    let edge = if part(mouse.1, area_position.y, area_size.height) < 0.5 {
+        OverlayPosition::Top
+    } else {
+        OverlayPosition::Bottom
+    };
+    if (along - 0.5).abs() < MIDDLE_HOLDS {
+        (edge, 0.5)
+    } else {
+        (edge, along)
+    }
+}
+
+/// Moves the resting bar to the mouse, along the nearest edge; `done` keeps it
+/// there.
+#[cfg(target_os = "windows")]
+pub fn drag_bar(app_handle: &AppHandle, done: bool) {
+    let app = app_handle.clone();
+    let _ = app_handle.run_on_main_thread(move || {
+        if !is_busy() {
+            if let (Some(mouse), Some(monitor)) = (
+                input::get_cursor_position(&app),
+                get_monitor_with_cursor(&app),
+            ) {
+                let area = monitor.work_area();
+                *dragged_to() = Some(place_at(mouse, area.position, area.size));
+                update_overlay_position_on_main(&app);
+            }
+        }
+        if done {
+            drop_bar(&app);
+        }
+    });
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn drag_bar(_app_handle: &AppHandle, _done: bool) {}
+
+/// Ends a drag: the bar stays where it is, also after a restart.
+#[cfg(target_os = "windows")]
+fn drop_bar(app_handle: &AppHandle) {
+    let Some((edge, along)) = dragged_to().take() else {
+        return;
+    };
+    let mut settings = settings::get_settings(app_handle);
+    settings.overlay_position = edge;
+    settings.bar_along = along;
+    settings::write_settings(app_handle, settings);
+    let _ = app_handle.emit(
+        "settings-changed",
+        serde_json::json!({ "setting": "bar_along", "value": along }),
+    );
+    if !is_busy() {
+        show_overlay_state_on_main(app_handle, RESTING_STATE);
+    }
+}
+
+/// Whether a mouse button is down (either: they may be swapped).
+#[cfg(target_os = "windows")]
+fn mouse_held() -> bool {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
+    [VK_LBUTTON, VK_RBUTTON]
+        .iter()
+        .any(|key| unsafe { GetAsyncKeyState(i32::from(key.0)) } < 0)
+}
+
 /// Overlay rectangle in the destination monitor's physical pixels, so nothing
 /// is converted through the window's previous-monitor DPI. `area` is the part
 /// of that monitor the taskbar leaves free.
@@ -364,14 +477,17 @@ fn windows_overlay_bounds(
     text_scale: f64,
     logical_width: f64,
     logical_height: f64,
-    overlay_position: OverlayPosition,
+    (overlay_position, along): BarPlace,
 ) -> (i32, i32, i32, i32) {
     // Grow the window with the text scale; offsets stay DPI-only since the
     // card sits flush against the window's screen-edge side.
     let content_scale = scale * text_scale;
     let width = (logical_width * content_scale).round().max(1.0) as i32;
     let height = (logical_height * content_scale).round().max(1.0) as i32;
-    let x = (area_position.x as f64 + (area_size.width as f64 - width as f64) / 2.0).round() as i32;
+    // The middle sits `along` the edge, but the whole window stays on screen.
+    let room = (area_size.width as f64 - width as f64).max(0.0);
+    let left = area_size.width as f64 * f64::from(along) - width as f64 / 2.0;
+    let x = (area_position.x as f64 + left.clamp(0.0, room)).round() as i32;
     let y = match overlay_position {
         OverlayPosition::Top => {
             (area_position.y as f64 + OVERLAY_TOP_OFFSET * scale).round() as i32
@@ -410,7 +526,7 @@ fn place_windows_overlay(
         text_scale,
         logical_width,
         logical_height,
-        settings::get_settings(app_handle).overlay_position,
+        bar_place(app_handle),
     );
     let hwnd = overlay_window
         .hwnd()
@@ -824,6 +940,48 @@ pub fn show_voice_edit_overlay<P: serde::Serialize + Clone + Send + 'static>(
     true
 }
 
+/// Shows the card with a finished dictation and gives it the keyboard. Call
+/// from a worker thread.
+pub fn show_review_overlay(app_handle: &AppHandle, text: &str) {
+    let (shown, wait) = std::sync::mpsc::channel();
+    let handle = app_handle.clone();
+    let text = text.to_string();
+    let _ = app_handle.run_on_main_thread(move || {
+        let _ = handle.emit_to("recording_overlay", "review-text", text);
+        show_overlay_state_on_main(&handle, REVIEW_STATE);
+        set_typing(&handle, true);
+        let _ = shown.send(());
+    });
+    let _ = wait.recv_timeout(std::time::Duration::from_secs(2));
+    #[cfg(target_os = "windows")]
+    if let Some(window) = app_handle.get_webview_window("recording_overlay") {
+        if let Ok(handle) = window.hwnd() {
+            crate::target_window::TargetWindow::of(handle).bring_front();
+        }
+        let webview: &tauri::Webview = window.as_ref();
+        let _ = webview.set_focus();
+    }
+}
+
+/// Whether the card is still up; a new dictation or another notice takes its place.
+pub fn is_reviewing() -> bool {
+    shown_state() == REVIEW_STATE
+}
+
+/// The bar never takes the keyboard again.
+pub fn stop_typing(app_handle: &AppHandle) {
+    let handle = app_handle.clone();
+    let _ = app_handle.run_on_main_thread(move || set_typing(&handle, false));
+}
+
+fn set_typing(app_handle: &AppHandle, typing: bool) {
+    if let Some(window) = app_handle.get_webview_window("recording_overlay") {
+        if let Err(error) = window.set_focusable(typing) {
+            log::error!("Failed to change whether the bar takes the keyboard: {error}");
+        }
+    }
+}
+
 /// Updates the overlay window position based on current settings
 pub fn update_overlay_position(app_handle: &AppHandle) {
     // Positioning queries monitors/cursor (GDK/Xlib on Linux) and moves the
@@ -923,6 +1081,14 @@ pub fn settle(app_handle: &AppHandle, wanted: bool) {
     let app = app_handle.clone();
     let _ = app_handle.run_on_main_thread(move || {
         if is_busy() {
+            return;
+        }
+        #[cfg(target_os = "windows")]
+        if dragged_to().is_some() {
+            // The page did not see the button come up.
+            if !mouse_held() {
+                drop_bar(&app);
+            }
             return;
         }
         let state = shown_state();
@@ -1053,9 +1219,47 @@ mod tests {
             overlay_dimensions("recording")
         );
         assert!(area(BarView::Menu.state()) > area("recording"));
-        for view in [BarView::Small, BarView::Hint, BarView::Menu] {
+        for view in [
+            BarView::Small,
+            BarView::Hint,
+            BarView::Menu,
+            BarView::Microphones,
+        ] {
             assert!(view.state().starts_with(RESTING_STATE));
         }
+    }
+
+    #[test]
+    fn a_dragged_bar_goes_to_the_nearest_edge() {
+        let at = PhysicalPosition::new(-1920, 100);
+        let size = PhysicalSize::new(1920, 1000);
+        let place = |x: i32, y: i32| place_at((x, y), at, size);
+        assert_eq!(place(-1920, 1090), (OverlayPosition::Bottom, 0.0));
+        assert_eq!(place(-480, 120), (OverlayPosition::Top, 0.75));
+        // Near enough to the middle is the middle.
+        assert_eq!(place(-930, 900), (OverlayPosition::Bottom, 0.5));
+        // The mouse may leave the free part, over the taskbar for one.
+        assert_eq!(place(40, 1180), (OverlayPosition::Bottom, 1.0));
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn a_bar_at_the_end_of_the_edge_stays_on_screen() {
+        let bounds = |along: f32| {
+            windows_overlay_bounds(
+                PhysicalPosition::new(1920, 0),
+                PhysicalSize::new(1920, 1040),
+                1.0,
+                1.0,
+                400.0,
+                120.0,
+                (OverlayPosition::Bottom, along),
+            )
+            .0
+        };
+        assert_eq!(bounds(0.0), 1920);
+        assert_eq!(bounds(0.25), 2200);
+        assert_eq!(bounds(1.0), 3440);
     }
 
     #[test]
@@ -1110,7 +1314,7 @@ mod tests {
                 1.0,
                 OVERLAY_WIDTH,
                 OVERLAY_HEIGHT,
-                OverlayPosition::Bottom,
+                (OverlayPosition::Bottom, 0.5),
             ),
             (3648, 2070, 384, 75)
         );
@@ -1122,7 +1326,7 @@ mod tests {
                 1.0,
                 OVERLAY_WIDTH,
                 OVERLAY_HEIGHT,
-                OverlayPosition::Top,
+                (OverlayPosition::Top, 0.5),
             ),
             (3648, 6, 384, 75)
         );
@@ -1139,7 +1343,7 @@ mod tests {
                 1.0,
                 OVERLAY_STREAM_WIDTH,
                 OVERLAY_STREAM_HEIGHT,
-                OverlayPosition::Bottom,
+                (OverlayPosition::Bottom, 0.5),
             ),
             (-1530, 1078, 500, 150)
         );
@@ -1158,7 +1362,7 @@ mod tests {
             1.1,
             OVERLAY_STREAM_WIDTH,
             OVERLAY_STREAM_HEIGHT,
-            OverlayPosition::Bottom,
+            (OverlayPosition::Bottom, 0.5),
         );
         // 400x120 logical at 1.25 DPI x 1.1 text, still centered horizontally.
         assert_eq!((x, y, width, height), (-1555, 1063, 550, 165));
@@ -1172,7 +1376,7 @@ mod tests {
             1.1,
             OVERLAY_STREAM_WIDTH,
             OVERLAY_STREAM_HEIGHT,
-            OverlayPosition::Top,
+            (OverlayPosition::Top, 0.5),
         );
         // Top offset rides the DPI scale alone, so the top edge doesn't move.
         assert_eq!(top_y, -195);

@@ -44,6 +44,23 @@ export const ShowOverlay: React.FC<ShowOverlayProps> = React.memo(
       },
     ];
 
+    // Dragged elsewhere, the bar is at none of these.
+    const along = getSetting("bar_along") ?? 0.5;
+    const placeOptions = [
+      { value: "0", label: t("settings.advanced.overlay.place.options.left") },
+      {
+        value: "0.5",
+        label: t("settings.advanced.overlay.place.options.middle"),
+      },
+      { value: "1", label: t("settings.advanced.overlay.place.options.right") },
+    ];
+    if (!placeOptions.some(({ value }) => value === String(along))) {
+      placeOptions.push({
+        value: String(along),
+        label: t("settings.advanced.overlay.place.options.dragged"),
+      });
+    }
+
     const selectedStyle = (getSetting("overlay_style") ||
       "live") as OverlayStyle;
     // Only "top" and "bottom" are selectable; anything else (empty, or a legacy
@@ -83,6 +100,22 @@ export const ShowOverlay: React.FC<ShowOverlayProps> = React.memo(
                 updateSetting("overlay_position", value as OverlayPosition)
               }
               disabled={isUpdating("overlay_position")}
+            />
+          </SettingContainer>
+        )}
+
+        {selectedStyle !== "none" && osType === "windows" && (
+          <SettingContainer
+            title={t("settings.advanced.overlay.place.title")}
+            description={t("settings.advanced.overlay.place.description")}
+            descriptionMode={descriptionMode}
+            grouped={grouped}
+          >
+            <Dropdown
+              options={placeOptions}
+              selectedValue={String(along)}
+              onSelect={(value) => updateSetting("bar_along", Number(value))}
+              disabled={isUpdating("bar_along")}
             />
           </SettingContainer>
         )}

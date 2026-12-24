@@ -2,12 +2,14 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { useTranslation } from "react-i18next";
 import { commands } from "@/bindings";
-import type { BarAction, BarView } from "@/bindings";
+import type { AudioDevice, BarAction, BarView } from "@/bindings";
 import { useOsType } from "@/hooks/useOsType";
 import { formatKeyCombination } from "@/lib/utils/keyboard";
 
 /** The mouse passes the screen's edge on its way elsewhere all day long. */
 const HOVER_MS = 120;
+/** A click may shake a little; more than this is a drag. */
+const DRAG_PX = 5;
 
 const MENU: { action: BarAction; label: string }[] = [
   { action: "paste_last", label: "overlay.bar.pasteLast" },
@@ -16,18 +18,32 @@ const MENU: { action: BarAction; label: string }[] = [
   { action: "hide_for_hour", label: "overlay.bar.hideForHour" },
 ];
 
+/** The system's default has a name in the list and none in the settings. */
+const micId = (name: string) =>
+  name.toLowerCase() === "default" ? "default" : name;
+
 /**
  * The bar between dictations: a small pill. Under the mouse it says what a
- * click does; a right-click, or the dots, opens the menu. Its window grows
- * before it does and shrinks after it, so nothing is ever cut off.
+ * click does; a right-click, or the dots, opens the menu. Dragged, it slides
+ * along the screen's edge. Its window grows before it does and shrinks after
+ * it, so nothing is ever cut off.
  */
-export const RestingBar: React.FC<{ keys: string }> = ({ keys }) => {
+export const RestingBar: React.FC<{ keys: string; microphone: string }> = ({
+  keys,
+  microphone,
+}) => {
   const { t } = useTranslation();
   const osType = useOsType();
   const [view, setView] = useState<BarView>("small");
+  const [devices, setDevices] = useState<AudioDevice[]>([]);
+  const [chosen, setChosen] = useState(micId(microphone));
   const hover = useRef<ReturnType<typeof setTimeout>>(undefined);
   // The last view asked for; an answer to an older request is dropped.
   const asked = useRef<BarView>("small");
+  // Where the button went down, and whether the mouse has moved since.
+  const pressed = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  // One move at a time; the newest place is all that counts.
+  const moving = useRef(false);
 
   const show = useCallback(async (next: BarView) => {
     clearTimeout(hover.current);
@@ -43,7 +59,9 @@ export const RestingBar: React.FC<{ keys: string }> = ({ keys }) => {
   }, []);
 
   useEffect(() => {
-    const close = () => void show("small");
+    const close = () => {
+      if (!pressed.current?.moved) void show("small");
+    };
     const root = document.documentElement;
     root.addEventListener("mouseleave", close);
     const unlisten = listen("bar-close", close);
@@ -62,6 +80,75 @@ export const RestingBar: React.FC<{ keys: string }> = ({ keys }) => {
     void show("small");
     void commands.barAction(action);
   };
+  const openMicrophones = async () => {
+    const found = await commands.getAvailableMicrophones();
+    if (found.status !== "ok") return;
+    setDevices(found.data);
+    void show("microphones");
+  };
+  const chooseMicrophone = (name: string) => {
+    const id = micId(name);
+    setChosen(id);
+    void show("small");
+    void commands.setSelectedMicrophone(id);
+  };
+
+  const press = (event: React.PointerEvent) => {
+    if (event.button !== 0) return;
+    clearTimeout(hover.current);
+    pressed.current = { x: event.screenX, y: event.screenY, moved: false };
+  };
+  const move = (event: React.PointerEvent<HTMLElement>) => {
+    const from = pressed.current;
+    if (!from) return;
+    if (!from.moved) {
+      const far = Math.hypot(event.screenX - from.x, event.screenY - from.y);
+      if (far < DRAG_PX) return;
+      from.moved = true;
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
+    if (moving.current) return;
+    moving.current = true;
+    void commands.dragBar(false).finally(() => {
+      moving.current = false;
+    });
+  };
+  const release = () => {
+    if (pressed.current?.moved) void commands.dragBar(true);
+    pressed.current = null;
+  };
+  // Only the pill and its hint move; a menu is for clicking.
+  const drag = {
+    onPointerDown: press,
+    onPointerMove: move,
+    onPointerUp: release,
+    onPointerCancel: release,
+  };
+
+  if (view === "microphones") {
+    return (
+      <div className="rmenu rlist" role="menu">
+        {devices.map((device) => {
+          const id = micId(device.name);
+          return (
+            <button
+              key={device.index}
+              role="menuitemradio"
+              aria-checked={id === chosen}
+              onClick={() => chooseMicrophone(device.name)}
+            >
+              <span className="rname">
+                {id === "default" ? t("overlay.bar.defaultMic") : device.name}
+              </span>
+              <span className="rtick" aria-hidden="true">
+                {id === chosen ? "✓" : ""}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
 
   if (view === "menu") {
     return (
@@ -75,13 +162,19 @@ export const RestingBar: React.FC<{ keys: string }> = ({ keys }) => {
             {t(label)}
           </button>
         ))}
+        <button role="menuitem" onClick={() => void openMicrophones()}>
+          <span>{t("overlay.bar.microphone")}</span>
+          <span className="rname rnow">
+            {chosen === "default" ? t("overlay.bar.defaultMic") : chosen}
+          </span>
+        </button>
       </div>
     );
   }
 
   if (view === "hint") {
     return (
-      <div className="scard compact rhint" onContextMenu={openMenu}>
+      <div className="scard compact rhint" onContextMenu={openMenu} {...drag}>
         <button className="rtalk" onClick={() => void commands.barDictate()}>
           <span className="swork-label">{t("overlay.bar.click")}</span>
           {keys && <kbd>{formatKeyCombination(keys, osType)}</kbd>}
@@ -102,17 +195,21 @@ export const RestingBar: React.FC<{ keys: string }> = ({ keys }) => {
   }
 
   return (
-    <button
-      className="rpill"
-      aria-label={t("overlay.bar.click")}
-      onMouseMove={() => {
-        clearTimeout(hover.current);
-        hover.current = setTimeout(() => void show("hint"), HOVER_MS);
-      }}
-      onClick={() => void commands.barDictate()}
-      onContextMenu={openMenu}
-    >
-      <i />
-    </button>
+    // A drag captures the mouse here, so the pill inside is not clicked.
+    <div className="rgrip" {...drag}>
+      <button
+        className="rpill"
+        aria-label={t("overlay.bar.click")}
+        onMouseMove={() => {
+          clearTimeout(hover.current);
+          if (pressed.current) return;
+          hover.current = setTimeout(() => void show("hint"), HOVER_MS);
+        }}
+        onClick={() => void commands.barDictate()}
+        onContextMenu={openMenu}
+      >
+        <i />
+      </button>
+    </div>
   );
 };

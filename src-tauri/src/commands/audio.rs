@@ -6,7 +6,7 @@ use log::warn;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::sync::Arc;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 #[cfg(target_os = "windows")]
 use winreg::{
@@ -243,6 +243,11 @@ pub async fn set_selected_microphone(app: AppHandle, device_name: String) -> Res
         Some(device_name)
     };
     write_settings(&app, settings);
+    // The bar's menu changes it too; the window shows what is chosen.
+    let _ = app.emit(
+        "settings-changed",
+        serde_json::json!({ "setting": "selected_microphone" }),
+    );
 
     // Update the audio manager to use the new device. update_selected_device
     // can restart the cpal stream (blocking CoreAudio) — run it on a blocking

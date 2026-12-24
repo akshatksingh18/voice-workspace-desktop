@@ -87,6 +87,13 @@ mod windows_impl {
     }
 
     impl TargetWindow {
+        pub fn of(window: HWND) -> Self {
+            Self {
+                window: window.0 as isize,
+                process: process_of(window),
+            }
+        }
+
         pub fn front() -> Option<Self> {
             let window = unsafe { GetForegroundWindow() };
             let process = process_of(window);

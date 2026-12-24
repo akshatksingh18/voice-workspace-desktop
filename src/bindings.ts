@@ -275,6 +275,28 @@ async changeRestingBarSetting(enabled: boolean) : Promise<Result<null, string>> 
 }
 },
 /**
+ * Puts the bar at a place along its edge: 0 is the left end, 1 the right.
+ */
+async changeBarAlongSetting(along: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_bar_along_setting", { along }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Shows a finished dictation on a card before it is pasted, or not.
+ */
+async changeReviewBeforePasteSetting(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_review_before_paste_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Turns pasting into the window the dictation started in on or off.
  */
 async changePasteToStartSetting(enabled: boolean) : Promise<Result<null, string>> {
@@ -850,6 +872,13 @@ async setBarView(view: BarView) : Promise<boolean> {
     return await TAURI_INVOKE("set_bar_view", { view });
 },
 /**
+ * The resting bar follows the mouse along the screen's edge while it is
+ * dragged; `done` when the button came up.
+ */
+async dragBar(done: boolean) : Promise<void> {
+    await TAURI_INVOKE("drag_bar", { done });
+},
+/**
  * A click on the resting bar: dictates until the finish button, or the
  * dictation shortcut, is pressed.
  */
@@ -864,6 +893,12 @@ async finishDictation() : Promise<void> {
 },
 async barAction(action: BarAction) : Promise<void> {
     await TAURI_INVOKE("bar_action", { action });
+},
+/**
+ * The card's answer: the text as it stands there, or nothing.
+ */
+async answerReview(text: string | null) : Promise<void> {
+    await TAURI_INVOKE("answer_review", { text });
 },
 /**
  * The notice's Undo button: the cancelled recording is transcribed and typed.
@@ -2123,7 +2158,17 @@ silence_stop_seconds?: number;
  * The small dictation bar stays on the screen between dictations.
  * Windows only.
  */
-resting_bar?: boolean; post_process_enabled?: boolean; post_process_provider_id?: string; post_process_providers?: PostProcessProvider[]; post_process_api_keys?: SecretMap; post_process_models?: Partial<{ [key in string]: string }>; post_process_prompts?: LLMPrompt[]; post_process_selected_prompt_id?: string | null; mute_while_recording?: boolean; /**
+resting_bar?: boolean; 
+/**
+ * How far along its edge the bar sits: 0 is the left end, 1 the right.
+ * Windows only.
+ */
+bar_along?: number; 
+/**
+ * A finished dictation waits on a card, to read and change, before it is
+ * pasted. Windows only.
+ */
+review_before_paste?: boolean; post_process_enabled?: boolean; post_process_provider_id?: string; post_process_providers?: PostProcessProvider[]; post_process_api_keys?: SecretMap; post_process_models?: Partial<{ [key in string]: string }>; post_process_prompts?: LLMPrompt[]; post_process_selected_prompt_id?: string | null; mute_while_recording?: boolean; /**
  * With `mute_while_recording`, other sound is turned down instead of
  * muted (`lower_audio.rs`).
  */
@@ -2176,7 +2221,11 @@ export type BarView =
 /**
  * What a click does, while the mouse is over it.
  */
-"hint" | "menu"
+"hint" | "menu" | 
+/**
+ * The menu's list of microphones.
+ */
+"microphones"
 export type BindingResponse = { success: boolean; binding: ShortcutBinding | null; error: string | null }
 /**
  * Script applied to Mandarin and Cantonese output. Traditional carries its region

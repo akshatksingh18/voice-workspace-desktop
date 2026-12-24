@@ -72,11 +72,12 @@ and 110 were released in v0.20.0 (`2866f2cc`) and installed there; v0.19.0 was b
 published. Iterations 111 and 112 were released in v0.21.0 (`c79e01d3`) and installed there.
 Iterations 113 to 115 were released in v0.22.0 (`f2db71c0`) and installed there. Iteration 116
 was released in v0.23.0 (`7a4746d5`) and installed there. Iterations 117 and 118
-were released in v0.24.0 (`f33354c8`) and installed there. Iteration 119 is in v0.25.0.
+were released in v0.24.0 (`f33354c8`) and installed there. Iteration 119
+was released in v0.25.0 (`551a3de9`) and installed there. Iteration 120 is in v0.26.0.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
-**Candidates for the next batch** (market-research.md, December looks): correcting a dictation on
-the overlay before it is pasted, and a headset's Play/Pause key as the shortcut (Windows sends no
+**Candidates for the next batch** (market-research.md, December looks): a daily
+timeline of meetings, and a headset's Play/Pause key as the shortcut (Windows sends no
 release for it, so it needs a headset to test). Later: a model for each shortcut. Opus files
 in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need Akshat's OK.
 
@@ -552,6 +553,10 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
      between dictations with a click to dictate and a menu (paste last, quick note, open the app,
      hide for an hour), leaves full-screen apps alone, has a finish button, offers Undo after a
      cancel, and dictation can have a second shortcut (features.md).
+120. **Iteration 120** (twelfth market look): the bar can be dragged along the screen's edge or
+     placed in Advanced, its menu chooses the microphone, and _Check Before Pasting_ shows a
+     dictation on a card first (features.md). A long shortcut no longer squeezes the bar's hint,
+     and the main window opens no larger than a small enlarged screen.
 
 ## Backlog
 

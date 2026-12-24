@@ -31,6 +31,8 @@ pub enum BarView {
     /// What a click does, while the mouse is over it.
     Hint,
     Menu,
+    /// The menu's list of microphones.
+    Microphones,
 }
 
 impl BarView {
@@ -40,6 +42,7 @@ impl BarView {
             Self::Small => overlay::RESTING_STATE,
             Self::Hint => "resting-hint",
             Self::Menu => "resting-menu",
+            Self::Microphones => "resting-microphones",
         }
     }
 }
@@ -181,6 +184,14 @@ pub fn bar_ready(app: AppHandle) {
 #[specta::specta]
 pub fn set_bar_view(app: AppHandle, view: BarView) -> bool {
     overlay::resize_resting(&app, view)
+}
+
+/// The resting bar follows the mouse along the screen's edge while it is
+/// dragged; `done` when the button came up.
+#[tauri::command]
+#[specta::specta]
+pub fn drag_bar(app: AppHandle, done: bool) {
+    overlay::drag_bar(&app, done);
 }
 
 /// A click on the resting bar: dictates until the finish button, or the

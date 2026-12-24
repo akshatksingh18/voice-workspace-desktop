@@ -13,6 +13,7 @@ import i18n, { syncLanguageFromSettings } from "@/i18n";
 import type { ModelStateEvent } from "@/lib/types/events";
 import { getLanguageDirection } from "@/lib/utils/rtl";
 import { RestingBar } from "./RestingBar";
+import { ReviewCard } from "./ReviewCard";
 import { SILENCE_WARN_MS, hasSound } from "./silence";
 import { wordDiff } from "./wordDiff";
 
@@ -51,6 +52,7 @@ type OverlayState =
   | "processing"
   | "voice-edit"
   | "resting"
+  | "review"
   | NoticeState;
 
 /** The voice edit's preview: what was said, and the text before and after. */
@@ -119,6 +121,9 @@ const RecordingOverlay: React.FC = () => {
   const [overflowing, setOverflowing] = useState(false);
   // The dictation shortcut, for the resting bar's hint.
   const [dictateKeys, setDictateKeys] = useState("");
+  // The chosen microphone, for the resting bar's menu.
+  const [microphone, setMicrophone] = useState("default");
+  const [reviewText, setReviewText] = useState("");
   const [editPreview, setEditPreview] = useState<EditPreview | null>(null);
 
   // The loudest level since the last tick, and when that tick was drawn.
@@ -165,6 +170,7 @@ const RecordingOverlay: React.FC = () => {
             setDictateKeys(
               settings.data.bindings?.transcribe?.current_binding ?? "",
             );
+            setMicrophone(settings.data.selected_microphone ?? "default");
           }
         } catch {
           // Keep the previous/default placement if settings can't be read.
@@ -191,6 +197,11 @@ const RecordingOverlay: React.FC = () => {
       const unlistenEdit = await listen<EditPreview>(
         "voice-edit-preview",
         (event) => setEditPreview(event.payload),
+      );
+
+      // Sent just before the overlay shows the "review" state.
+      const unlistenReview = await listen<string>("review-text", (event) =>
+        setReviewText(event.payload),
       );
 
       const unlistenReady = await listen("recording-ready", () => {
@@ -262,6 +273,7 @@ const RecordingOverlay: React.FC = () => {
         unlistenShow();
         unlistenHide();
         unlistenEdit();
+        unlistenReview();
         unlistenReady();
         unlistenLevel();
         unlistenStream();
@@ -394,7 +406,16 @@ const RecordingOverlay: React.FC = () => {
   if (state === "resting") {
     return (
       <div dir={direction} className={`ov-stage on-band ${position}`}>
-        <RestingBar key={session} keys={dictateKeys} />
+        <RestingBar key={session} keys={dictateKeys} microphone={microphone} />
+      </div>
+    );
+  }
+
+  // ---- A finished dictation, to check before it is pasted.
+  if (state === "review") {
+    return (
+      <div dir={direction} className={`ov-stage on-band ${position}`}>
+        <ReviewCard key={session} text={reviewText} />
       </div>
     );
   }

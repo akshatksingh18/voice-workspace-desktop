@@ -127,6 +127,7 @@ Voice Workspace is a cross-platform desktop speech-to-text application built wit
 - `overlay.rs` - Recording overlay window (platform-specific)
 - `bar.rs` - The bar between dictations (Windows): when it shows, its sizes, clicks and menu; the
   page is `src/overlay/RestingBar.tsx`
+- `review.rs` - _Check Before Pasting_: waits for the answer from the card (`src/overlay/ReviewCard.tsx`)
 - `undo_cancel.rs` - Keeps a cancelled recording in memory while its notice offers Undo
 - `signal_handle.rs` - `send_transcription_input()` reusable function
 - `utils.rs` - Platform detection helpers

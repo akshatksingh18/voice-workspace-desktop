@@ -21,7 +21,8 @@ Both laptops:
 - [ ] Live-check _Spell names as in the box I'm typing in_ (reply to a
       message with an unusual name in the box and say it) and _Fix Highlighted Text_ (features.md).
 - [ ] Live-check the bar between dictations (features.md): click it and speak, press Finish, cancel
-      with Escape and press Undo, open its menu, and watch a full-screen video.
+      with Escape and press Undo, open its menu, drag it, change the microphone there, and watch a
+      full-screen video. Then switch on _Check Before Pasting_, change a word and press Enter.
 - [ ] Run the hands-on sitting in the lab's testing-guide.md; it covers the next four items and the
       plugged-in timing.
 - [ ] Broaden technical/punctuation fixtures (T01–T07 written, not yet spoken) and measure live

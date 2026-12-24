@@ -221,6 +221,9 @@ const settingUpdaters: {
   paste_to_start_enabled: (value) =>
     commands.changePasteToStartSetting(value as boolean),
   resting_bar: (value) => commands.changeRestingBarSetting(value as boolean),
+  bar_along: (value) => commands.changeBarAlongSetting(value as number),
+  review_before_paste: (value) =>
+    commands.changeReviewBeforePasteSetting(value as boolean),
   silence_stop_seconds: (value) =>
     commands.changeSilenceStopSetting(value as number),
   history_limit: (value) => commands.updateHistoryLimit(value as number),

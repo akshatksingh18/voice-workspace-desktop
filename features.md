@@ -845,6 +845,15 @@ sentence lacked its final period, which the final-period rule above addresses.
     recording waits in memory only and is dropped after that. Not offered for a recording under a second, one without speech, a voice edit or with the bar set to None.
   - _Second Transcribe Shortcut_ (General): other keys or a mouse button for the same dictation,
     empty until set.
+  - _Moving it_ (since v0.26.0; `overlay::drag_bar`): drag the pill along the top or bottom edge; it
+    stays where it is let go, on every screen, and the middle holds it a little. _Place Along the
+    Edge_ (Advanced) does the same without a mouse. The recording bar and cards open there too.
+  - _Microphone_ in its menu (since v0.26.0): names the one in use and lists the others.
+  - _Check Before Pasting_ (Advanced, off by default, since v0.26.0; `review.rs`,
+    `overlay/ReviewCard.tsx`): a finished dictation waits on a card where it can be changed. Enter
+    pastes it into the window that was in front, Shift+Enter starts a new line, Escape (or ten
+    minutes, or a new dictation) leaves it in History only. A changed text replaces the one in
+    History. Only this card takes the keyboard.
   - Checked in the real app on the ARM64 laptop with page clicks (not a mouse): where the pill sits, its
     menu, dictating and finishing, one undone cancel and the empty shortcut.
 

@@ -832,9 +832,19 @@
             "top": "Top"
           }
         },
+        "place": {
+          "title": "Place Along the Edge",
+          "description": "Where on that edge the bar sits. You can also drag the bar itself; it stays where you let go, on every screen.",
+          "options": {
+            "left": "Left",
+            "middle": "Middle",
+            "right": "Right",
+            "dragged": "Where you dragged it"
+          }
+        },
         "resting": {
           "label": "Keep the bar on screen",
-          "description": "A small pill stays at the edge of the screen between dictations. Click it to dictate, right-click it for its menu. It leaves full-screen apps alone."
+          "description": "A small pill stays at the edge of the screen between dictations. Click it to dictate, drag it along the edge, right-click it for its menu. It leaves full-screen apps alone."
         }
       },
       "pasteMethod": {
@@ -883,6 +893,10 @@
       "pasteToStart": {
         "label": "Paste Where I Started",
         "description": "Pastes into the window you started dictating in, even if you have switched to another one since, and brings that window to the front. If it was closed, the text goes to the clipboard."
+      },
+      "reviewBeforePaste": {
+        "label": "Check Before Pasting",
+        "description": "Shows each dictation on a small card first, where you can change it. Enter pastes it, Escape leaves it in History only."
       },
       "translateToEnglish": {
         "label": "Translate to English",
@@ -1430,7 +1444,15 @@
       "pasteLast": "Paste last dictation",
       "quickNote": "Dictate a quick note",
       "openApp": "Open Voice Workspace",
-      "hideForHour": "Hide for 1 hour"
+      "hideForHour": "Hide for 1 hour",
+      "microphone": "Microphone",
+      "defaultMic": "Default"
+    },
+    "review": {
+      "title": "Check before pasting",
+      "text": "Your dictation",
+      "newLine": "Shift+Enter: new line",
+      "leave": "Don't paste"
     },
     "voiceEdit": {
       "said": "You said:",

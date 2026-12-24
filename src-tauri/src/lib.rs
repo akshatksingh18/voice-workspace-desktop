@@ -36,6 +36,7 @@ mod overlay;
 mod paste_tx;
 mod pinned_download;
 pub mod portable;
+mod review;
 mod screen_lock;
 mod secure_input;
 mod settings;
@@ -795,6 +796,8 @@ pub fn run(cli_args: CliArgs) {
             shortcut::change_paste_to_start_setting,
             shortcut::change_silence_stop_setting,
             shortcut::change_resting_bar_setting,
+            shortcut::change_bar_along_setting,
+            shortcut::change_review_before_paste_setting,
             shortcut::change_correct_last_setting,
             shortcut::change_daily_word_goal_setting,
             shortcut::change_post_process_enabled_setting,
@@ -862,9 +865,11 @@ pub fn run(cli_args: CliArgs) {
             commands::cancel_operation,
             bar::bar_ready,
             bar::set_bar_view,
+            bar::drag_bar,
             bar::bar_dictate,
             bar::finish_dictation,
             bar::bar_action,
+            review::answer_review,
             undo_cancel::undo_cancelled_dictation,
             commands::is_portable,
             commands::get_app_dir_path,
@@ -1186,6 +1191,9 @@ pub fn run(cli_args: CliArgs) {
                 allow(unused_variables)
             )]
             let main_window = win_builder.build()?;
+
+            #[cfg(target_os = "windows")]
+            utils::fit_main_window(&main_window);
 
             // macOS draws the title bar inside the inner size; grow the window to fit it.
             #[cfg(target_os = "macos")]

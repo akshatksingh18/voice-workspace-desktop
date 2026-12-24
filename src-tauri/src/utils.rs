@@ -26,6 +26,44 @@ pub fn redact_text(text: &str) -> &str {
 pub const MAIN_WINDOW_SIZE: (f64, f64) = (1040.0, 720.0);
 /// Its smallest: the sidebar still shows its names, and onboarding is not cut.
 pub const MAIN_WINDOW_MIN_SIZE: (f64, f64) = (760.0, 600.0);
+/// The window's own frame and title bar, and a little air around them.
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+const MAIN_WINDOW_FRAME: (f64, f64) = (32.0, 56.0);
+
+/// The size the main window opens with where `room` (in logical pixels) is
+/// free: a small screen at 150% is lower than the usual size.
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+fn main_window_size_in(room: (f64, f64)) -> (f64, f64) {
+    (
+        MAIN_WINDOW_SIZE.0.min(room.0 - MAIN_WINDOW_FRAME.0),
+        MAIN_WINDOW_SIZE.1.min(room.1 - MAIN_WINDOW_FRAME.1),
+    )
+}
+
+/// Makes the new main window fit the screen it opens on.
+#[cfg(target_os = "windows")]
+pub fn fit_main_window(window: &tauri::WebviewWindow) {
+    let monitor = window
+        .current_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| window.primary_monitor().ok().flatten());
+    let Some(monitor) = monitor else { return };
+    let scale = monitor.scale_factor();
+    let area = monitor.work_area().size;
+    let (width, height) =
+        main_window_size_in((area.width as f64 / scale, area.height as f64 / scale));
+    if (width, height) == MAIN_WINDOW_SIZE {
+        return;
+    }
+    let (min_width, min_height) = MAIN_WINDOW_MIN_SIZE;
+    let _ = window.set_min_size(Some(tauri::LogicalSize::new(
+        min_width.min(width),
+        min_height.min(height),
+    )));
+    let _ = window.set_size(tauri::LogicalSize::new(width, height));
+    let _ = window.center();
+}
 
 /// Title bar height in logical pixels (macOS draws it inside the inner size).
 /// Call on the main thread.
@@ -204,6 +242,15 @@ pub fn env_flag_enabled(name: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_main_window_fits_a_small_enlarged_screen() {
+        // 1920 x 1080 at 100%, and at 150% with the taskbar showing.
+        assert_eq!(main_window_size_in((1920.0, 1032.0)), MAIN_WINDOW_SIZE);
+        let (width, height) = main_window_size_in((1280.0, 672.0));
+        assert_eq!(width, MAIN_WINDOW_SIZE.0);
+        assert!(height < 672.0 && height > MAIN_WINDOW_MIN_SIZE.1);
+    }
 
     #[test]
     fn arm64_native_machine_is_the_only_match() {

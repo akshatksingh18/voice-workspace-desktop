@@ -1269,6 +1269,30 @@ pub fn change_resting_bar_setting(app: AppHandle, enabled: bool) -> Result<(), S
     Ok(())
 }
 
+/// Puts the bar at a place along its edge: 0 is the left end, 1 the right.
+#[tauri::command]
+#[specta::specta]
+pub fn change_bar_along_setting(app: AppHandle, along: f32) -> Result<(), String> {
+    if !along.is_finite() {
+        return Err("Not a place on the screen".to_string());
+    }
+    let mut settings = settings::get_settings(&app);
+    settings.bar_along = along.clamp(0.0, 1.0);
+    settings::write_settings(&app, settings);
+    crate::utils::update_overlay_position(&app);
+    Ok(())
+}
+
+/// Shows a finished dictation on a card before it is pasted, or not.
+#[tauri::command]
+#[specta::specta]
+pub fn change_review_before_paste_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.review_before_paste = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
 #[tauri::command]
 #[specta::specta]
 pub fn change_auto_submit_key_setting(app: AppHandle, key: String) -> Result<(), String> {

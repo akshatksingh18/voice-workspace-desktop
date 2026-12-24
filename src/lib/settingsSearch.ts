@@ -87,6 +87,11 @@ export const SETTING_ROWS: SettingRow[] = [
     words: "bar",
     when: ({ settings }) => settings.overlay_style !== "none",
   }),
+  advanced("overlay.place.title", {
+    words: "bar move left right middle",
+    when: ({ settings, os }) =>
+      os === "windows" && settings.overlay_style !== "none",
+  }),
   advanced("overlay.resting.label", {
     words: "bar",
     when: ({ settings, os }) =>
@@ -100,6 +105,11 @@ export const SETTING_ROWS: SettingRow[] = [
   advanced("autoSubmit.title"),
   advanced("spokenSend.label"),
   advanced("pasteToStart.label", { when: ({ os }) => os === "windows" }),
+  advanced("reviewBeforePaste.label", {
+    words: "edit review preview",
+    when: ({ settings, os }) =>
+      os === "windows" && settings.overlay_style !== "none",
+  }),
   advanced("voiceActivityDetection.title"),
   advanced("longFormChunking.title"),
   advanced("cleanupPreset.title"),
