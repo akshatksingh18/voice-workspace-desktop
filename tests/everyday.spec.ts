@@ -100,6 +100,7 @@ const installBackend = (options: { spoken: string[] }) => {
     micTest: { peak_db: -12.4, average_db: -30, silent: false },
     searches: [] as (string | null)[],
     exports: [] as { search: string | null; savedOnly: boolean }[],
+    meetingUse: { meetings: 2, ms: 4_530_000 },
     usage: {
       dictations: 3,
       words: 120,
@@ -209,6 +210,53 @@ const installBackend = (options: { spoken: string[] }) => {
       ).length;
     },
     get_usage_totals: () => backend.totals,
+    get_meeting_use: () => backend.meetingUse,
+    list_meetings: ({ search }) => ({
+      has_more: false,
+      meetings: [
+        {
+          id: 1,
+          title: "Kubernetes planning",
+          started_at: at * 1000,
+          ended_at: at * 1000 + 60_000,
+          block_count: 1,
+          tags: [],
+          folder: null,
+        },
+      ].filter((m) => m.title.toLowerCase().includes(search ?? "")),
+    }),
+    list_notes: ({ filter }) => ({
+      has_more: false,
+      notes: [
+        {
+          id: 1,
+          title: "Shopping",
+          body: "Beans and rice",
+          preview: "Beans and rice",
+          tags: [],
+          pinned: false,
+          created_at: at * 1000,
+          updated_at: at * 1000,
+          revision: 1,
+          deleted_at: null,
+          meeting_id: null,
+        },
+      ].filter((n) =>
+        (n.title + n.body).toLowerCase().includes(filter.search ?? ""),
+      ),
+    }),
+    get_note: () => ({
+      id: 1,
+      title: "Shopping",
+      body: "Beans and rice",
+      tags: [],
+      pinned: false,
+      created_at: at * 1000,
+      updated_at: at * 1000,
+      revision: 1,
+      deleted_at: null,
+      meeting_id: null,
+    }),
     change_learn_fixes_setting: ({ enabled }) => {
       settings.learn_fixes_enabled = enabled;
       return null;
@@ -623,7 +671,60 @@ test.describe("Everyday screens", () => {
         .getByRole("list", { name: "Where the words went" })
         .getByRole("listitem"),
     ).toHaveText(["Slack70 words", "WINWORD1 word"]);
+    await expect(figure(/^Meetings$/)).toHaveText("2");
+    await expect(figure("Minutes in meetings")).toHaveText("76");
     await shot(page, "insights");
+  });
+
+  test("one search finds dictations, meetings, notes and settings", async ({
+    page,
+  }) => {
+    await openApp(page);
+    const field = page.getByRole("combobox", { name: "Search everything" });
+    const options = page.getByRole("option");
+    const tab = (name: string) =>
+      page.getByRole("button", { name, exact: true });
+    // The newest of each before anything is typed.
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(field).toBeFocused();
+    await expect(options).toHaveCount(5);
+    await shot(page, "search everything");
+
+    // A dictation: Dictation lists what was searched for, and lights it up.
+    await field.fill("kubernetes");
+    await expect(options).toHaveText([
+      /^Kubernetes planning/,
+      /^Deploy the Kubernetes cluster tonight\./,
+    ]);
+    await field.press("ArrowDown");
+    await expect(options.nth(1)).toHaveAttribute("aria-selected", "true");
+    await shot(page, "search everything found");
+    await field.press("Enter");
+    await expect(field).toHaveCount(0);
+    await expect(page.locator('[data-entry="3"]')).toHaveClass(/found-setting/);
+    await expect(page.locator("[data-entry]")).toHaveCount(1);
+
+    // A note, from another page.
+    await page.keyboard.press("Control+k");
+    await field.fill("rice");
+    await expect(options).toHaveCount(1);
+    await options.click();
+    await expect(tab("Notes")).toHaveAttribute("aria-current", "page");
+    await expect(page.getByText("Beans and rice")).toBeVisible();
+
+    // A setting.
+    await page.keyboard.press("Control+k");
+    await field.fill("daily goal");
+    await expect(options).toHaveCount(1);
+    await field.press("Enter");
+    await expect(page.locator('[data-setting="Daily goal"]')).toHaveClass(
+      /found-setting/,
+    );
+    await page.keyboard.press("Control+k");
+    await field.fill("zzzz");
+    await expect(page.getByText("Nothing found.")).toBeVisible();
+    await field.press("Escape");
+    await expect(field).toHaveCount(0);
   });
 
   test("a daily goal shows how far today has come", async ({ page }) => {

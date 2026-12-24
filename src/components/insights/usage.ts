@@ -17,3 +17,7 @@ export const lastDays = (count: number, locale: string) => {
     return short.format(day);
   });
 };
+
+/** When the last seven days began, today being the last of them. */
+export const weekStart = (now: Date) =>
+  new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6).getTime();

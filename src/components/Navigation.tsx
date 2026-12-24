@@ -6,6 +6,7 @@ import {
   Mic,
   NotebookPen,
   Scissors,
+  Search,
   Settings2,
   Type,
   Users,
@@ -147,9 +148,10 @@ const NAME = "max-[759px]:sr-only";
 
 /** The app's name, its pages, and Settings with what App puts under it. */
 export const Sidebar: React.FC<
-  NavigationProps & { children?: React.ReactNode }
-> = ({ activeSection, onSectionChange, children }) => {
+  NavigationProps & { onSearch: () => void; children?: React.ReactNode }
+> = ({ activeSection, onSectionChange, onSearch, children }) => {
   const { t } = useTranslation();
+  const mac = useOsType() === "macos";
   const { settings } = useSettings();
   const inSettings = isSettingsSection(activeSection);
   const waiting = waitingWords(
@@ -163,6 +165,21 @@ export const Sidebar: React.FC<
         className="shrink-0 px-2 max-[759px]:justify-center max-[759px]:px-0"
         nameClassName="max-[759px]:sr-only"
       />
+      <button
+        type="button"
+        title={t("search.title")}
+        onClick={onSearch}
+        className={`${ITEM} border border-line-strong ${ITEM_OFF}`}
+      >
+        <Search className="size-4 shrink-0" aria-hidden="true" />
+        <span className={NAME}>{t("search.button")}</span>
+        <kbd
+          aria-hidden="true"
+          className="ms-auto font-sans text-[12px] text-ink-3 max-[759px]:hidden"
+        >
+          {t(mac ? "search.keysMac" : "search.keys")}
+        </kbd>
+      </button>
       <nav
         aria-label={t("sections.label")}
         className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto pt-2 [scrollbar-width:none]"

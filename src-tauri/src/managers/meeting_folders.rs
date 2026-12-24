@@ -40,11 +40,12 @@ pub struct MeetingFolder {
     pub ms: i64,
 }
 
-/// Every folder, and how many meetings are in none.
+/// Every folder, and how many meetings are in none or in the trash.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
 pub struct MeetingFolders {
     pub folders: Vec<MeetingFolder>,
     pub loose: i64,
+    pub trashed: i64,
 }
 
 /// A title given to earlier meetings, and the folder the latest filed one of
@@ -63,10 +64,13 @@ impl NotesStore {
                 folders: all_folders(conn)?,
                 loose: conn.query_row(
                     "SELECT COUNT(*) FROM meetings
-                     WHERE id NOT IN (SELECT meeting_id FROM meeting_folders)",
+                     WHERE id NOT IN (SELECT meeting_id FROM meeting_folders)
+                         AND id NOT IN (SELECT meeting_id FROM meeting_trash)",
                     [],
                     |row| row.get(0),
                 )?,
+                trashed: conn
+                    .query_row("SELECT COUNT(*) FROM meeting_trash", [], |row| row.get(0))?,
             })
         })
     }
@@ -78,6 +82,7 @@ impl NotesStore {
             let mut statement = conn.prepare(
                 "SELECT m.title, m.started_at, mf.folder_id FROM meetings m
                  LEFT JOIN meeting_folders mf ON mf.meeting_id = m.id
+                 WHERE m.id NOT IN (SELECT meeting_id FROM meeting_trash)
                  ORDER BY m.started_at DESC, m.id DESC",
             )?;
             let rows = statement
@@ -214,6 +219,7 @@ fn all_folders(conn: &Connection) -> Result<Vec<MeetingFolder>> {
             "SELECT f.id, f.name, COUNT(m.id), COALESCE(SUM(MAX(0, m.ended_at - m.started_at)), 0)
              FROM folders f LEFT JOIN meeting_folders mf ON mf.folder_id = f.id
              LEFT JOIN meetings m ON m.id = mf.meeting_id
+                 AND m.id NOT IN (SELECT meeting_id FROM meeting_trash)
              GROUP BY f.id",
         )?
         .query_map([], |row| {
@@ -267,7 +273,7 @@ mod tests {
 
     fn titles(store: &NotesStore, search: Option<&str>, folder: Option<i64>) -> Vec<String> {
         store
-            .list_meetings(search, None, folder, 0, 10)
+            .list_meetings(search, None, folder, None, 0, 10)
             .unwrap()
             .meetings
             .into_iter()
@@ -347,7 +353,7 @@ mod tests {
         assert_eq!(store.meeting_transcript(plan).unwrap().folder, Some(work));
         assert_eq!(store.meeting_transcript(chat).unwrap().folder, None);
         let all = store
-            .list_meetings(None, None, None, 0, 10)
+            .list_meetings(None, None, None, None, 0, 10)
             .unwrap()
             .meetings;
         let folder = |id| all.iter().find(|m| m.id == id).unwrap().folder;
@@ -429,13 +435,21 @@ mod tests {
             names
         };
         let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            assert_eq!(store.export_all_meetings(&dir, Some(first)).unwrap(), 1);
+            assert_eq!(
+                store.export_all_meetings(&dir, Some(first), None).unwrap(),
+                1
+            );
             assert_eq!(files(&dir), ["A B"]);
-            assert_eq!(store.export_all_meetings(&dir, None).unwrap(), 3);
+            assert_eq!(store.export_all_meetings(&dir, None, None).unwrap(), 3);
             let found = files(&dir);
             assert_eq!(found.len(), 3);
             assert!(found.iter().any(|name| name.ends_with(" Chat.md")));
-            assert_eq!(store.export_all_meetings(&dir, Some(NO_FOLDER)).unwrap(), 1);
+            assert_eq!(
+                store
+                    .export_all_meetings(&dir, Some(NO_FOLDER), None)
+                    .unwrap(),
+                1
+            );
             assert!(files(&dir.join("A B"))[0].ends_with(" Plan.md"));
             assert!(files(&dir.join("A B (2)"))[0].ends_with(" Plan.md"));
         }));

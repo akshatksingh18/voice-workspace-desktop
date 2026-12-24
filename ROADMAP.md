@@ -571,6 +571,10 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
      one's folder, with earlier titles offered while typing; the meetings in no folder as a list of
      their own; several meetings moved or deleted at once; each folder's total time; and the main
      window opens larger when Windows' text size is raised (features.md). In v0.29.0.
+124. **Iteration 124** (fifteenth market look; "find it and get it back"): one search over
+     dictations, meetings, notes and settings (Ctrl+K); a trash for meetings; Undo after deleting or
+     moving them; picked meetings copied and exported; the meetings list from a chosen day back; and
+     meetings in Insights (features.md).
 
 ## Backlog
 

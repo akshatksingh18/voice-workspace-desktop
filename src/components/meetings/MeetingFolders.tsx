@@ -48,9 +48,12 @@ export const FolderTiles: React.FC<{
   folders: MeetingFolder[];
   /** How many meetings are in no folder. */
   loose: number;
+  /** How many meetings are in the trash. */
+  trashed: number;
   onOpen: (id: number) => void;
+  onTrash: () => void;
   onChanged: () => void;
-}> = ({ folders, loose, onOpen, onChanged }) => {
+}> = ({ folders, loose, trashed, onOpen, onTrash, onChanged }) => {
   const { t } = useTranslation();
   const [adding, setAdding] = useState(false);
 
@@ -81,6 +84,14 @@ export const FolderTiles: React.FC<{
           count={loose}
           icon={<FolderMinus className="h-4 w-4" />}
           onOpen={() => onOpen(NO_FOLDER)}
+        />
+      )}
+      {trashed > 0 && (
+        <Tile
+          name={t("meetings.trash.title")}
+          count={trashed}
+          icon={<Trash2 className="h-4 w-4" />}
+          onOpen={onTrash}
         />
       )}
       {adding ? (

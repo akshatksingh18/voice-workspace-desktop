@@ -12,7 +12,6 @@ import {
 import { formatDateTime } from "@/utils/dateFormat";
 import { Alert } from "../ui/Alert";
 import { Button } from "../ui/Button";
-import { Dialog } from "../ui/Dialog";
 import { IconButton } from "../notes/IconButton";
 import { errorText, ok } from "../notes/noteBackend";
 import type { NoteDraft } from "../notes/noteDraft";
@@ -28,6 +27,7 @@ import { changeMark, CopyBar, TitleField } from "./meetingParts";
 import { MeetingNotes } from "./MeetingNotes";
 import { FindBar } from "./FindBar";
 import { FolderMenu } from "./FolderMenu";
+import { trashMeetings, useMeetingUndo } from "./meetingUndo";
 import { TranscriptView, type BlockActions } from "./TranscriptView";
 
 export const PastMeeting: React.FC<{
@@ -42,7 +42,7 @@ export const PastMeeting: React.FC<{
   const [saved, setSaved] = useState<MeetingTranscript | null>(null);
   const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
-  const [asking, setAsking] = useState(false);
+  const undone = useMeetingUndo((state) => state.undone);
   const [onlyMarked, setOnlyMarked] = useState(false);
   const [find, setFind] = useState(search);
   const [match, setMatch] = useState<number | null>(null);
@@ -67,15 +67,23 @@ export const PastMeeting: React.FC<{
     load();
   }, [load]);
 
+  // Only its folder can change under it: by Undo in the message about a move.
+  useEffect(() => {
+    if (undone === 0) return;
+    let open = true;
+    commands.getMeeting(id).then((found) => {
+      if (!open || found.status !== "ok") return;
+      const { folder } = found.data;
+      setSaved((shown) => shown && { ...shown, folder });
+      reloadFolders();
+    });
+    return () => {
+      open = false;
+    };
+  }, [undone, id, reloadFolders]);
+
   const remove = async () => {
-    setAsking(false);
-    try {
-      ok(await commands.deleteMeeting(id));
-      toast.success(t("meetings.deleted"));
-      onClose();
-    } catch (error) {
-      toast.error(t("meetings.failed", { error: errorText(error) }));
-    }
+    if (await trashMeetings([id])) onClose();
   };
 
   const change = (block: Block, fields: Partial<Block>) =>
@@ -216,10 +224,7 @@ export const PastMeeting: React.FC<{
             >
               {t("meetings.exportSubtitles")}
             </Button>
-            <IconButton
-              label={t("meetings.delete")}
-              onClick={() => setAsking(true)}
-            >
+            <IconButton label={t("meetings.delete")} onClick={remove}>
               <Trash2 className="h-4 w-4" aria-hidden="true" />
             </IconButton>
           </div>
@@ -333,24 +338,6 @@ export const PastMeeting: React.FC<{
           <MeetingNotes meeting={meeting} draftRef={notes} />
         </>
       )}
-      <Dialog
-        open={asking}
-        title={t("meetings.deleteTitle")}
-        closeLabel={t("meetings.cancel")}
-        onOpenChange={setAsking}
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setAsking(false)}>
-              {t("meetings.cancel")}
-            </Button>
-            <Button variant="danger" onClick={remove}>
-              {t("meetings.delete")}
-            </Button>
-          </>
-        }
-      >
-        <p className="text-sm text-ink-2">{t("meetings.deleteBody")}</p>
-      </Dialog>
     </div>
   );
 };

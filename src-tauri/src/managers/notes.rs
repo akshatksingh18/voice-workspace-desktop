@@ -195,6 +195,7 @@ impl NotesStore {
         conn.execute_batch(super::meetings::TAGS_TABLE)?;
         conn.execute_batch(super::meetings::MARKS_TABLE)?;
         conn.execute_batch(super::meeting_folders::FOLDERS_TABLES)?;
+        conn.execute_batch(super::meeting_trash::TRASH_TABLE)?;
         Ok(conn)
     }
 
@@ -501,8 +502,8 @@ impl NotesStore {
 
     /// Applies the "keep for" settings at `now`: finished meetings that ended
     /// more than `meetings` days ago are deleted, notes unchanged for `notes`
-    /// days go to the trash (pinned ones stay), and notes in the trash for
-    /// `trash` days are deleted for good. `None` keeps them forever.
+    /// days go to the trash (pinned ones stay), and notes and meetings in the
+    /// trash for `trash` days are deleted for good. `None` keeps them forever.
     pub fn apply_retention(
         &self,
         now: i64,
@@ -519,6 +520,11 @@ impl NotesStore {
                     "DELETE FROM notes WHERE deleted_at IS NOT NULL AND deleted_at < ?1",
                     [before(days)],
                 )?;
+                removed.meetings = tx.execute(
+                    "DELETE FROM meetings WHERE id IN
+                         (SELECT meeting_id FROM meeting_trash WHERE deleted_at < ?1)",
+                    [before(days)],
+                )?;
             }
             if let Some(days) = notes {
                 removed.notes_trashed = tx.execute(
@@ -529,7 +535,7 @@ impl NotesStore {
                 )?;
             }
             if let Some(days) = meetings {
-                removed.meetings = tx.execute(
+                removed.meetings += tx.execute(
                     "DELETE FROM meetings WHERE ended_at IS NOT NULL AND ended_at < ?1",
                     [before(days)],
                 )?;

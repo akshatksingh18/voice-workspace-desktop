@@ -3,21 +3,36 @@ import React, { useEffect, useState } from "react";
 import { commands, type MeetingStatus } from "@/bindings";
 import { useFolders } from "./FolderMenu";
 import { LiveMeeting } from "./LiveMeeting";
+import { targetTaken, useOpenTarget } from "@/stores/openTargetStore";
 import { MeetingHome } from "./MeetingHome";
+import { MeetingTrash } from "./MeetingTrash";
 import { PastMeeting } from "./PastMeeting";
 
 type View =
   | { name: "home" }
+  | { name: "trash" }
   | { name: "live"; status: MeetingStatus }
   | { name: "past"; id: number; search?: string };
 
 export const MeetingsPage: React.FC = () => {
   const [view, setView] = useState<View>({ name: "home" });
   const [folder, setFolder] = useState<number | null>(null);
-  const { folders, loose, reload } = useFolders();
+  const { folders, loose, trashed, reload } = useFolders();
+  const target = useOpenTarget((state) => state.target);
+  const atHome = view.name === "home";
 
-  // A meeting started before this page opened is still running.
+  // One opened from the search over everything, in place of what was open.
   useEffect(() => {
+    if (target?.page !== "meetings") return;
+    const { id, search } = target;
+    targetTaken();
+    setView(id === null ? { name: "home" } : { name: "past", id, search });
+  }, [target]);
+
+  // A meeting started before this page opened, or before another was looked up,
+  // is still running.
+  useEffect(() => {
+    if (!atHome) return;
     let open = true;
     commands.currentMeeting().then((result) => {
       if (open && result.status === "ok" && result.data) {
@@ -30,7 +45,7 @@ export const MeetingsPage: React.FC = () => {
     return () => {
       open = false;
     };
-  }, []);
+  }, [atHome]);
 
   return (
     <div className="w-full max-w-4xl mx-auto flex-1 min-h-0 flex flex-col">
@@ -40,10 +55,15 @@ export const MeetingsPage: React.FC = () => {
           onFolder={setFolder}
           folders={folders}
           loose={loose}
+          trashed={trashed}
           reloadFolders={reload}
           onStarted={(status) => setView({ name: "live", status })}
           onOpen={(id, search) => setView({ name: "past", id, search })}
+          onTrash={() => setView({ name: "trash" })}
         />
+      )}
+      {view.name === "trash" && (
+        <MeetingTrash onClose={() => setView({ name: "home" })} />
       )}
       {view.name === "live" && (
         <LiveMeeting
@@ -54,6 +74,7 @@ export const MeetingsPage: React.FC = () => {
       )}
       {view.name === "past" && (
         <PastMeeting
+          key={view.id}
           id={view.id}
           search={view.search}
           folders={folders}

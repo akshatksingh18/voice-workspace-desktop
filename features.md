@@ -391,7 +391,8 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     (pauses count as time; shown once they add up to 30 seconds), and the minutes saved against
     typing at 40 wpm versus that speed (150 until it is known). _Most dictated into_ names the
     three programs that got the most words that week, from History's program names (matched
-    regardless of case; entries without one are left out).
+    regardless of case; entries without one are left out). _Meetings, last 7 days_ (since v0.30.0)
+    adds how many meetings there were and their minutes, when there were any.
   - _Saved_ filter in History, combined with search (`saved = 1` in the query).
   - _Export_ in History writes the entries the page shows (its search and Saved filter) to a
     Markdown file the user picks: a heading per entry with its local date and time, the source
@@ -698,6 +699,12 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     description or a few other words for it (`src/lib/settingsSearch.ts`), and says which page it is
     on. Enter or a click opens that page, scrolls to the setting and lights it up. Settings that are
     hidden now are left out. A page test checks that every listed setting is where the search says.
+  - _Search everything_ (since v0.30.0; _Search_ above the tabs, or Ctrl+K; `SearchEverything.tsx`):
+    one box over dictations, meetings, notes and settings. Empty, it lists the three newest of each;
+    then up to five matches of each kind, chosen with the arrow keys and Enter or a click. A
+    dictation opens in History, searched for the same words and lit up; a meeting opens at the words
+    looked for, and the running one where it is recorded; a note in its editor; a setting where it
+    is.
   - _Keys in the window:_ Ctrl+1 to Ctrl+7 open the pages in order and Ctrl+, opens Settings
     (Cmd on a Mac).
   - _Text Size_ (About; Ctrl+plus, Ctrl+minus and Ctrl+0): 90 to 140 percent for the main window,
@@ -738,7 +745,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
 In v0.11.0 and later, live-tested: personal notes (N1) and their page.
 
 - **Keeping and deleting (since v0.13.2; CI-tested, not live-tested):** Advanced → Notes and meetings sets
-  _Keep meetings_, _Keep notes_ (older notes go to Trash) and _Empty Notes Trash_ to Keep
+  _Keep meetings_, _Keep notes_ (older notes go to Trash) and _Empty Trash_ (notes, and since v0.30.0 meetings) to Keep
   forever (the default), 1 year, 90, 30 or 7 days. Choosing a shorter period asks first; it is
   applied then and at each start. `notes.db` and `history.db` use SQLite `secure_delete`,
   and the notes and meetings search index drops deleted words too (since v0.13.3; the first open also
@@ -912,7 +919,7 @@ summaries, by design.
   caret until it is final; a missing stretch of audio shows as a warning row. Click a block to
   select it, then **Copy block**, otherwise **Copy all** (`Name [m:ss]: text`, blank line between
   blocks). Click a speaker's name to rename that speaker in this meeting only. Stop opens the
-  finished meeting, which can be renamed, copied, exported or deleted (asks first). Export (since
+  finished meeting, which can be renamed, copied, exported or moved to the trash. Export (since
   v0.16.0; `meeting/export.rs`) saves it as Markdown or as subtitles (`.srt`) where the user
   picks. Leaving the page does
   not stop a meeting; coming back shows it running.
@@ -938,11 +945,20 @@ summaries, by design.
   folder wins, and a recording opened as a meeting is named after its file, so it only follows an
   open folder. An open folder's heading shows its meetings' total time.
 - **Several at once** (since v0.29.0; `MeetingPicks.tsx`): _Select_ above the list turns the rows
-  into check boxes; the picked meetings are moved together (all or none) or deleted after asking.
+  into check boxes; the picked meetings are moved together (all or none), copied as one text, exported or moved to the trash (copying
+  and exporting since v0.30.0).
   _Select all_ picks the meetings listed so far. One that a search or tag has since hidden is left
   alone. Checked, with the item above: unit and page tests, and in a bench copy with two opened
   recordings (moved together, their title then offering the folder and refused, the total, and
   deleted together). Not checked: a live meeting started with a known title.
+- **Trash and Undo** (since v0.30.0; `meeting_trash.rs`, `MeetingTrash.tsx`, `meetingUndo.ts`): a
+  deleted meeting goes to the trash at once, with an Undo in the message. It is then left out of the
+  list, search, folders, tags, titles, exports and Insights. The Trash tile beside the folders,
+  shown while something is in it, opens it: Restore puts a meeting back in its folder, and deleting for
+  good asks first. The one being recorded cannot be deleted. Moving meetings to a folder has an Undo
+  too, which puts each back where it was. An app older than v0.30.0 lists trashed meetings again.
+- **Going to a day** (since v0.30.0): the calendar beside the meetings search lists the meetings up
+  to the chosen day, inside an open folder too.
 - **Capture and transcription** (`src-tauri/src/meeting/`): system audio by WASAPI loopback on
   the default output and the microphone chosen in Settings (matched by name; its backups, then
   the default microphone, when it is not connected) as the meeting's own stream, each cut into utterances by Silero VAD, with a provisional version

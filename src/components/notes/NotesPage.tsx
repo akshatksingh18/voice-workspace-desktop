@@ -1,8 +1,9 @@
 /** Notes: the list, or the one note that is open. */
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { commands, type Note, type NoteFilter } from "@/bindings";
+import { targetTaken, useOpenTarget } from "@/stores/openTargetStore";
 import { errorText, ok, openDraft, unsavedDraft } from "./noteBackend";
 import type { NoteDraft } from "./noteDraft";
 import { NoteEditor } from "./NoteEditor";
@@ -26,6 +27,8 @@ export const NotesPage: React.FC = () => {
   const showList = useCallback(() => setView({ name: "list" }), []);
 
   const openNote = async (id: number) => {
+    // Already open, maybe with words that are not saved yet.
+    if (view.name === "note" && view.draft.note?.id === id) return;
     try {
       const note = ok(await commands.getNote(id));
       setView(
@@ -37,6 +40,14 @@ export const NotesPage: React.FC = () => {
       toast.error(t("notes.failed", { error: errorText(error) }));
     }
   };
+
+  // One opened from the search over everything.
+  const target = useOpenTarget((state) => state.target);
+  useEffect(() => {
+    if (target?.page !== "notes") return;
+    targetTaken();
+    void openNote(target.id);
+  });
 
   return (
     <div className="max-w-4xl w-full mx-auto flex-1 min-h-0 flex flex-col">

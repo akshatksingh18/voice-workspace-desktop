@@ -1779,9 +1779,9 @@ async currentMeeting() : Promise<Result<MeetingStatus | null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
-async listMeetings(search: string | null, tag: string | null, folder: number | null, offset: number, limit: number) : Promise<Result<MeetingPage, string>> {
+async listMeetings(search: string | null, tag: string | null, folder: number | null, before: number | null, offset: number, limit: number) : Promise<Result<MeetingPage, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("list_meetings", { search, tag, folder, offset, limit }) };
+    return { status: "ok", data: await TAURI_INVOKE("list_meetings", { search, tag, folder, before, offset, limit }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1825,9 +1825,9 @@ async exportMeeting(id: number, subtitles: boolean) : Promise<Result<boolean, st
  * Workspace meetings" folder there. Returns how many were written, or nothing
  * when the user cancels.
  */
-async exportAllMeetings(folder: number | null) : Promise<Result<number | null, string>> {
+async exportAllMeetings(folder: number | null, ids: number[] | null) : Promise<Result<number | null, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("export_all_meetings", { folder }) };
+    return { status: "ok", data: await TAURI_INVOKE("export_all_meetings", { folder, ids }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -2023,9 +2023,68 @@ async listSpeakerNames() : Promise<Result<string[], string>> {
     else return { status: "error", error: e  as any };
 }
 },
-async deleteMeeting(id: number) : Promise<Result<null, string>> {
+/**
+ * Several meetings as one Markdown text, in the order given, for Copy.
+ */
+async getMeetingsText(ids: number[]) : Promise<Result<string, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("delete_meeting", { id }) };
+    return { status: "ok", data: await TAURI_INVOKE("get_meetings_text", { ids }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * How many finished meetings started at `since` (ms) or later, and for how
+ * long they ran together.
+ */
+async getMeetingUse(since: number) : Promise<Result<MeetingUse, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_meeting_use", { since }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Moves finished meetings to the trash.
+ */
+async trashMeetings(ids: number[]) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("trash_meetings", { ids }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The meetings in the trash, the last deleted first.
+ */
+async listTrashedMeetings() : Promise<Result<TrashedMeeting[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_trashed_meetings") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Takes meetings back out of the trash.
+ */
+async restoreMeetings(ids: number[]) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("restore_meetings", { ids }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Deletes meetings in the trash for good.
+ */
+async deleteTrashedMeetings(ids: number[]) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_trashed_meetings", { ids }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -2469,9 +2528,9 @@ meetings: number;
  */
 ms: number }
 /**
- * Every folder, and how many meetings are in none.
+ * Every folder, and how many meetings are in none or in the trash.
  */
-export type MeetingFolders = { folders: MeetingFolder[]; loose: number }
+export type MeetingFolders = { folders: MeetingFolder[]; loose: number; trashed: number }
 export type MeetingPage = { meetings: MeetingSummary[]; has_more: boolean }
 /**
  * The meeting in progress, for a window opened mid-meeting.
@@ -2508,6 +2567,10 @@ folder: number | null;
  * The blocks marked as important.
  */
 marks: number[] }
+/**
+ * How much meetings were used over some time.
+ */
+export type MeetingUse = { meetings: number; ms: number }
 export type MeetingUpdate = { meeting_id: number; update: MeetingUpdateKind }
 /**
  * What changed in the running meeting.
@@ -2822,6 +2885,7 @@ export type TranscriptionOutcome =
  * Transcribing, pasting or adding to the note failed.
  */
 "failed"
+export type TrashedMeeting = { id: number; title: string; started_at: number; ended_at: number | null; deleted_at: number }
 export type TypingTool = "auto" | "wtype" | "kwtype" | "dotool" | "ydotool" | "xdotool"
 /**
  * Dictation counts for the Status panel.

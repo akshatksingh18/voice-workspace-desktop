@@ -36,6 +36,8 @@ import {
   type ActiveJobStatus,
 } from "@/stores/transcriptionJobsStore";
 import { formatDateTime, formatDay, formatTime } from "@/utils/dateFormat";
+import { lightUp } from "@/lib/utils/lightUp";
+import { targetTaken, useOpenTarget } from "@/stores/openTargetStore";
 import { AudioPlayer, AudioPlayerGroup } from "../../ui/AudioPlayer";
 import { Button } from "../../ui/Button";
 import { Dialog } from "../../ui/Dialog";
@@ -156,6 +158,19 @@ export const HistorySettings: React.FC = () => {
     return () => clearTimeout(timer);
   }, [query]);
 
+  // One opened from the search over everything: the list is searched for the
+  // same words, and it is lit up once it is there.
+  const target = useOpenTarget((state) => state.target);
+  const wantedRef = useRef<{ id: number; search: string } | null>(null);
+  useEffect(() => {
+    if (target?.page !== "dictation") return;
+    targetTaken();
+    wantedRef.current = target;
+    setQuery(target.search);
+    setSearch(target.search);
+    setSavedOnly(false);
+  }, [target]);
+
   // Ctrl+F (Cmd+F on macOS) jumps to the search box.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -227,6 +242,18 @@ export const HistorySettings: React.FC = () => {
     savedOnlyRef.current = savedOnly;
     loadPage();
   }, [loadPage, search, savedOnly]);
+
+  // After the load above, so a list about to be replaced is not looked in.
+  useEffect(() => {
+    const wanted = wantedRef.current;
+    if (!wanted || wanted.search !== search || loadingRef.current) return;
+    const row = document.querySelector<HTMLElement>(
+      `[data-entry="${wanted.id}"]`,
+    );
+    if (!row) return;
+    wantedRef.current = null;
+    lightUp(row);
+  }, [target, search, entries, loading]);
 
   // Infinite scroll via IntersectionObserver
   useEffect(() => {
@@ -824,7 +851,10 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
   }
 
   return (
-    <div className="group/entry relative grid grid-cols-[4.75rem_minmax(0,1fr)] gap-x-3 px-4 pb-3.5 pt-2.5">
+    <div
+      data-entry={entry.id}
+      className="group/entry relative grid grid-cols-[4.75rem_minmax(0,1fr)] gap-x-3 px-4 pb-3.5 pt-2.5"
+    >
       <p
         className="pt-1 text-[13px] leading-6 text-ink-2"
         title={formattedDate}

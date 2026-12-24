@@ -98,6 +98,9 @@ jobs:
       - name: Test the meeting transcript
         run: bun src/components/meetings/meetingTranscript.test.ts
 
+      - name: Test the search's excerpts
+        run: bun src/lib/excerpt.test.ts
+
       - name: Run ESLint
         run: bun run lint
 

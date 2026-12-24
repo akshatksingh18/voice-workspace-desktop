@@ -120,6 +120,15 @@ and run the fixture benchmark before each release.
   [Handy's reports](https://github.com/cjpais/Handy/issues) were checked against this app: sound
   going on after the window closes and the freeze at sign-in are already fixed here, and the first
   window cut off by Windows' larger text is fixed in Iteration 123.
+- Fifteenth look (December 24): [Wispr Flow](https://wisprflow.ai/whats-new) put dictation and
+  meeting figures on one Insights page (taken in Iteration 124), and added a Linux app and Google
+  Meet notes from Chrome and Dia; [Releasebot](https://releasebot.io/updates/wispr-flow) lists
+  meeting summaries in another language. [Granola](https://granola.ai/version-history) added a daily
+  brief drawn from meetings, which needs a language model over every transcript: not taken.
+  [Willow Voice](https://willowvoice.com/changelog) raised Windows dictation to 20 minutes, and
+  [Superwhisper](https://superwhisper.com/changelog) 3.5.0 imports words and history from rivals.
+  With nothing else worth taking, the round closed gaps in this app: one search over everything, and
+  meetings that could not be brought back once deleted.
 
 ## Wispr Flow against this app
 

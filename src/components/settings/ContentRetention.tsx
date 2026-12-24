@@ -25,7 +25,7 @@ interface ContentRetentionProps {
 }
 
 /**
- * How long meetings, notes or the notes trash are kept. Keeping less asks
+ * How long meetings, notes or what is in the trash are kept. Keeping less asks
  * first, because what is older is deleted at once and on every start.
  */
 export const ContentRetention: React.FC<ContentRetentionProps> = React.memo(

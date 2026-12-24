@@ -2,18 +2,20 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Folder, FolderInput, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
 import { commands, type MeetingFolder, type MeetingFolders } from "@/bindings";
-import { errorText, ok } from "../notes/noteBackend";
+import { ok } from "../notes/noteBackend";
+import { failed, moveMeetings } from "./meetingUndo";
 
 /** Stands for "in no folder" where a list takes a folder, as in the backend. */
 export const NO_FOLDER = 0;
 
-/** The folders, how many meetings are in none, and a way to read them again. */
+/** The folders, how many meetings are in none and in the trash, and a way to
+ * read them again. */
 export const useFolders = () => {
-  const [{ folders, loose }, setFound] = useState<MeetingFolders>({
+  const [{ folders, loose, trashed }, setFound] = useState<MeetingFolders>({
     folders: [],
     loose: 0,
+    trashed: 0,
   });
   const request = useRef(0);
 
@@ -34,7 +36,7 @@ export const useFolders = () => {
     [],
   );
 
-  return { folders, loose, reload };
+  return { folders, loose, trashed, reload };
 };
 
 export const FolderNameField: React.FC<{
@@ -107,21 +109,19 @@ export const FolderMenu: React.FC<{
     return () => document.removeEventListener("mousedown", outside);
   }, [open]);
 
-  const move = async (find: () => Promise<number | null>) => {
+  const move = async (
+    find: () => Promise<{ id: number; name: string } | null>,
+  ) => {
     close();
     button.current?.focus();
     try {
       const wanted = await find();
-      if (wanted === folder) return;
-      ok(
-        await commands.fileMeetings(
-          meetings.map((meeting) => meeting.id),
-          wanted,
-        ),
-      );
-      onMoved(wanted);
+      const id = wanted?.id ?? null;
+      if (id === folder) return;
+      await moveMeetings(meetings, wanted);
+      onMoved(id);
     } catch (error) {
-      toast.error(t("meetings.failed", { error: errorText(error) }));
+      failed(error);
     }
   };
 
@@ -170,7 +170,7 @@ export const FolderMenu: React.FC<{
                 key={other.id}
                 type="button"
                 aria-pressed={other.id === folder}
-                onClick={() => move(async () => other.id)}
+                onClick={() => move(async () => other)}
                 className={item}
               >
                 <Folder
@@ -188,9 +188,7 @@ export const FolderMenu: React.FC<{
             <FolderNameField
               label={t("meetings.folders.name")}
               onSave={(name) =>
-                move(
-                  async () => ok(await commands.createMeetingFolder(name)).id,
-                )
+                move(async () => ok(await commands.createMeetingFolder(name)))
               }
               onCancel={() => setAdding(false)}
               className="w-full"

@@ -991,7 +991,12 @@ pub fn run(cli_args: CliArgs) {
             commands::meetings::move_meeting_block,
             commands::meetings::delete_meeting_block,
             commands::meetings::list_speaker_names,
-            commands::meetings::delete_meeting,
+            commands::meetings::get_meetings_text,
+            commands::meetings::get_meeting_use,
+            commands::meetings::trash_meetings,
+            commands::meetings::list_trashed_meetings,
+            commands::meetings::restore_meetings,
+            commands::meetings::delete_trashed_meetings,
             helpers::clamshell::is_laptop,
         ])
         .events(collect_events![

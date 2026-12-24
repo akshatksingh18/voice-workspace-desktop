@@ -2,6 +2,7 @@ pub mod audio;
 pub mod gguf_meta;
 pub mod history;
 pub mod meeting_folders;
+pub mod meeting_trash;
 pub mod meetings;
 pub mod model;
 pub mod model_capabilities;

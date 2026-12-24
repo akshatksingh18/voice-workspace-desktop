@@ -29,6 +29,7 @@ import {
   type OnboardingStep as OnboardingPreviewStep,
 } from "./components/onboarding/onboardingStore";
 import { DebugSettings, ModelsSettings } from "./components/settings";
+import { SearchEverything } from "./components/SearchEverything";
 import { FileDropOverlay } from "./components/FileDropOverlay";
 import {
   SECTIONS_CONFIG,
@@ -43,7 +44,9 @@ import { useSettings } from "./hooks/useSettings";
 import { useSettingsStore } from "./stores/settingsStore";
 import { commands } from "@/bindings";
 import type { FoundSetting } from "@/lib/settingsSearch";
+import { lightUp } from "@/lib/utils/lightUp";
 import { useTextSize } from "@/lib/utils/textSize";
+import { useOpenTarget } from "@/stores/openTargetStore";
 import { deleteRetiredModel } from "@/lib/models/retired";
 import { getLanguageDirection, initializeRTL } from "@/lib/utils/rtl";
 
@@ -91,16 +94,8 @@ const showSetting = (title: string) => {
     const row = document.querySelector<HTMLElement>(
       `[data-setting="${CSS.escape(title)}"]`,
     );
-    if (row) {
-      row.scrollIntoView({ block: "center" });
-      row.tabIndex = -1;
-      row.focus({ preventScroll: true });
-      row.classList.remove("found-setting");
-      void row.offsetWidth; // Starts the light again for a second search.
-      row.classList.add("found-setting");
-    } else if (performance.now() - from < 1000) {
-      requestAnimationFrame(look);
-    }
+    if (row) lightUp(row);
+    else if (performance.now() - from < 1000) requestAnimationFrame(look);
   };
   requestAnimationFrame(look);
 };
@@ -122,6 +117,8 @@ function App() {
   const [migrationModelId, setMigrationModelId] = useState<string | null>(null);
   const [currentSection, setCurrentSection] = useState<Section>("dictation");
   const showHistory = useCallback(() => setCurrentSection("dictation"), []);
+  const [searching, setSearching] = useState(false);
+  const target = useOpenTarget((state) => state.target);
   const { settings, updateSetting } = useSettings();
   const direction = getLanguageDirection(i18n.language);
   const refreshAudioDevices = useSettingsStore(
@@ -186,8 +183,13 @@ function App() {
     };
   }, [settings?.debug_mode, updateSetting]);
 
-  // Ctrl+1 to 7 open the tabs, Ctrl+comma Settings, Ctrl+F there its search;
-  // Ctrl with plus, minus and zero change the text size (Cmd on a Mac).
+  // Something found by the search over everything: its page opens it.
+  useEffect(() => {
+    if (target) setCurrentSection(target.page);
+  }, [target]);
+
+  // Ctrl+1 to 7 open the tabs, Ctrl+comma Settings, Ctrl+F there its search,
+  // Ctrl+K the search over everything; Ctrl with plus, minus and zero change the text size (Cmd on a Mac).
   useEffect(() => {
     const openPage = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
@@ -199,7 +201,10 @@ function App() {
       else if (event.key === "0") step(0);
       else if (inApp && tab) setCurrentSection(tab);
       else if (inApp && event.key === ",") setCurrentSection("general");
-      else if (
+      else if (inApp && event.key.toLowerCase() === "k") {
+        // Not over a question that is waiting for an answer.
+        if (!document.querySelector('[role="dialog"]')) setSearching(true);
+      } else if (
         inApp &&
         event.key.toLowerCase() === "f" &&
         isSettingsSection(currentSection)
@@ -507,6 +512,7 @@ function App() {
         <Sidebar
           activeSection={currentSection}
           onSectionChange={setCurrentSection}
+          onSearch={() => setSearching(true)}
         >
           <SidebarStatus onShowHistory={showHistory} />
         </Sidebar>
@@ -544,6 +550,11 @@ function App() {
           </div>
         </div>
         <FileDropOverlay onDropped={showHistory} />
+        <SearchEverything
+          open={searching}
+          onOpenChange={setSearching}
+          onSetting={openSetting}
+        />
       </div>
     );
   }

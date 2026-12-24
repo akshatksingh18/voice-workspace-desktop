@@ -114,6 +114,7 @@ const installBackend = () => {
     if (!found) throw "No such meeting";
     return found;
   };
+  const kept = () => meetings.filter((m) => !m.deleted_at);
   const settings = {
     onboarding_completed: true,
     selected_model: "",
@@ -235,9 +236,10 @@ const installBackend = () => {
       backend.running = null;
       return { ...meeting };
     },
-    list_meetings: ({ search, tag, folder }) => ({
+    list_meetings: ({ search, tag, folder, before }) => ({
       has_more: false,
-      meetings: meetings
+      meetings: kept()
+        .filter((m) => before === null || m.meeting.started_at < before)
         .filter((m) => !tag || m.tags.includes(tag))
         .filter((m) => folder === null || (m.folder ?? 0) === folder)
         .filter(
@@ -257,14 +259,13 @@ const installBackend = () => {
           folder: m.folder,
         })),
     }),
-    list_meeting_tags: () =>
-      [...new Set(meetings.flatMap((m) => m.tags))].sort(),
+    list_meeting_tags: () => [...new Set(kept().flatMap((m) => m.tags))].sort(),
     tag_meeting: ({ id, tags }) => [...(find(id).tags = tags)],
     list_meeting_folders: () => ({
       folders: [...backend.folders]
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((f) => {
-          const inside = meetings.filter((m) => m.folder === f.id);
+          const inside = kept().filter((m) => m.folder === f.id);
           return {
             ...f,
             meetings: inside.length,
@@ -274,7 +275,8 @@ const installBackend = () => {
             ),
           };
         }),
-      loose: meetings.filter((m) => m.folder === null).length,
+      loose: kept().filter((m) => m.folder === null).length,
+      trashed: meetings.length - kept().length,
     }),
     create_meeting_folder: ({ name }) => {
       const known = backend.folders.find(
@@ -297,7 +299,7 @@ const installBackend = () => {
     },
     list_meeting_titles: () => {
       const titles = new Map<string, any>();
-      for (const m of [...meetings].sort(
+      for (const m of kept().sort(
         (a, b) => b.meeting.started_at - a.meeting.started_at,
       )) {
         const key = m.meeting.title.toLowerCase();
@@ -371,9 +373,14 @@ const installBackend = () => {
       return null;
     },
     list_speaker_names: () => ["Ana", "Sam"],
-    export_all_meetings: ({ folder }) =>
-      meetings.filter((m) => folder === null || (m.folder ?? 0) === folder)
-        .length,
+    export_all_meetings: ({ folder, ids }) =>
+      kept().filter(
+        (m) =>
+          (folder === null || (m.folder ?? 0) === folder) &&
+          (!ids || ids.includes(m.meeting.id)),
+      ).length,
+    get_meetings_text: ({ ids }) =>
+      ids.map((id: number) => `# ${find(id).meeting.title}`).join("\n\n"),
     get_meeting_note: ({ meetingId }) => {
       const note = backend.notes.find((n) => n.meeting_id === meetingId);
       return note ? { ...note } : null;
@@ -398,8 +405,26 @@ const installBackend = () => {
       Object.assign(note, { title, body, tags, revision: note.revision + 1 });
       return { outcome: "saved", note: { ...note } };
     },
-    delete_meeting: ({ id }) => {
-      meetings.splice(meetings.indexOf(find(id)), 1);
+    trash_meetings: ({ ids }) => {
+      for (const id of ids) find(id).deleted_at = at;
+      return null;
+    },
+    restore_meetings: ({ ids }) => {
+      for (const id of ids) delete find(id).deleted_at;
+      return null;
+    },
+    list_trashed_meetings: () =>
+      meetings
+        .filter((m) => m.deleted_at)
+        .map((m) => ({
+          id: m.meeting.id,
+          title: m.meeting.title,
+          started_at: m.meeting.started_at,
+          ended_at: m.meeting.ended_at,
+          deleted_at: m.deleted_at,
+        })),
+    delete_trashed_meetings: ({ ids }) => {
+      for (const id of ids) meetings.splice(meetings.indexOf(find(id)), 1);
       return null;
     },
     "plugin:event|listen": ({ event, handler }) => {
@@ -1175,13 +1200,163 @@ test.describe("Meetings page", () => {
     await page.getByPlaceholder("Search meetings").fill("interview");
     await expect(bar.getByText("1 selected")).toBeVisible();
     await bar.getByRole("button", { name: "Delete" }).click();
-    const dialog = page.getByRole("dialog");
-    await expect(dialog).toContainText("Delete 1 meeting?");
-    await dialog.getByRole("button", { name: "Delete", exact: true }).click();
-    await expect(page.getByText("1 meeting deleted.")).toBeVisible();
+    await expect(page.getByText("Meeting moved to the trash.")).toBeVisible();
     expect(
-      (await backend(page)).meetings.map((m: any) => m.meeting.title),
-    ).toEqual(["Design review", "Weekly sync"]);
+      (await backend(page)).meetings
+        .filter((m: any) => m.deleted_at)
+        .map((m: any) => m.meeting.title),
+    ).toEqual(["Interview"]);
+  });
+
+  test("a deleted meeting waits in the trash", async ({ page }) => {
+    const row = (name: RegExp) => page.getByRole("button", { name });
+    const remove = async () => {
+      await row(/Design review/).click();
+      await page.getByRole("button", { name: "Delete meeting" }).click();
+      await expect(row(/^Trash 1 meeting$/)).toBeVisible();
+      await expect(row(/Design review/)).toHaveCount(0);
+    };
+    // Taken back at once.
+    await remove();
+    await shot(page, "a meeting moved to the trash");
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(row(/Design review/)).toBeVisible();
+    await expect(row(/^Trash/)).toHaveCount(0);
+
+    // Or later, from the trash.
+    await remove();
+    await row(/^Trash 1 meeting$/).click();
+    const trash = page.getByRole("list", { name: "Trash" });
+    await expect(trash.getByText("Design review")).toBeVisible();
+    await shot(page, "the meetings trash");
+    await trash.getByRole("button", { name: "Restore" }).click();
+    await expect(page.getByText("The trash is empty.")).toBeVisible();
+    await page.getByRole("button", { name: "All meetings" }).click();
+    await expect(row(/Design review/)).toBeVisible();
+
+    // For good only after a yes.
+    await remove();
+    await row(/^Trash 1 meeting$/).click();
+    await page.getByRole("button", { name: "Empty trash" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("Delete 1 meeting for good?");
+    await dialog.getByRole("button", { name: "Cancel" }).last().click();
+    expect((await backend(page)).meetings).toHaveLength(2);
+    await trash.getByRole("button", { name: "Delete for good" }).click();
+    await dialog.getByRole("button", { name: "Delete for good" }).click();
+    await expect(page.getByText("The trash is empty.")).toBeVisible();
+    expect((await backend(page)).meetings).toHaveLength(1);
+  });
+
+  test("moving meetings can be undone", async ({ page }) => {
+    await page.evaluate(() => {
+      const { folders, meetings } = (window as any).backend;
+      folders.push({ id: 901, name: "Clients" }, { id: 902, name: "Team" });
+      meetings[1].folder = 902;
+    });
+    await page.getByText("Notes", { exact: true }).first().click();
+    await page.getByText("Meetings", { exact: true }).first().click();
+    const folders = async () =>
+      (await backend(page)).meetings.map((m: any) => m.folder);
+    const bar = page.getByRole("group", { name: "Selected meetings" });
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    await bar.getByRole("button", { name: "Select all" }).click();
+    await bar.getByRole("button", { name: "Move to a folder" }).click();
+    await bar.getByRole("button", { name: "Clients" }).click();
+    await expect(
+      page.getByText("2 meetings moved into “Clients”."),
+    ).toBeVisible();
+    expect(await folders()).toEqual([901, 901]);
+    // Each goes back to where it was.
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect.poll(folders).toEqual([null, 902]);
+    await expect(
+      page.getByRole("button", { name: /^Team 1 meeting$/ }),
+    ).toBeVisible();
+
+    // Also while the meeting is open.
+    await page.getByRole("button", { name: /Design review/ }).click();
+    const move = page.getByRole("button", { name: "Move to a folder" });
+    await move.click();
+    await page.getByRole("button", { name: "Team", exact: true }).click();
+    await expect(move).toHaveText("Team");
+    await page.getByRole("button", { name: "Undo" }).first().click();
+    await expect(move).not.toHaveText("Team");
+    expect(await folders()).toEqual([null, 902]);
+  });
+
+  test("copies and exports the meetings picked", async ({ page }) => {
+    const bar = page.getByRole("group", { name: "Selected meetings" });
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    await page.getByRole("checkbox", { name: /Weekly sync/ }).click();
+    await bar.getByRole("button", { name: "Export" }).click();
+    await expect(page.getByText("Exported 1 meeting to the")).toBeVisible();
+    await bar.getByRole("button", { name: "Select all" }).click();
+    await bar.getByRole("button", { name: "Copy" }).click();
+    await expect(page.getByText("2 meetings copied.")).toBeVisible();
+    expect((await backend(page)).copied).toBe(
+      "# Design review\n\n# Weekly sync",
+    );
+    // Still picked, for the next thing.
+    await expect(bar.getByText("2 selected")).toBeVisible();
+    await shot(page, "picked meetings copied");
+  });
+
+  test("the list can start at an earlier day", async ({ page }) => {
+    const row = (name: RegExp) => page.getByRole("button", { name });
+    // The button opens the field's own calendar.
+    const day = page.locator('input[type="date"]');
+    await day.evaluate((field: HTMLInputElement) => {
+      const show = field.showPicker.bind(field);
+      field.showPicker = () => {
+        show();
+        (window as any).backend.calls.push("calendar");
+      };
+    });
+    await page.getByRole("button", { name: "Go to a day" }).click();
+    expect((await backend(page)).calls).toContain("calendar");
+    await page.keyboard.press("Escape");
+    await day.fill("2026-01-04");
+    await expect(row(/Design review/)).toHaveCount(0);
+    await expect(row(/Weekly sync/)).toBeVisible();
+    await shot(page, "meetings up to a day");
+    await day.fill("2026-01-03");
+    await expect(page.getByText("No meeting matches.")).toBeVisible();
+    // The day itself counts.
+    await day.fill("2026-01-05");
+    await expect(row(/Design review/)).toBeVisible();
+    await row(/^Up to /).click();
+    await expect(row(/^Up to /)).toHaveCount(0);
+    await expect(day).toHaveValue("");
+  });
+
+  test("the search over everything opens a meeting", async ({ page }) => {
+    const field = page.getByRole("combobox", { name: "Search everything" });
+    const options = page.getByRole("option");
+    await page.getByRole("button", { name: /Weekly sync/ }).click();
+    // Over another open meeting, at the words looked for.
+    await page.keyboard.press("Control+k");
+    await field.fill("colours");
+    await expect(options).toHaveCount(1);
+    await field.press("Enter");
+    await expect(field).toHaveCount(0);
+    await expect(page.getByLabel("Meeting title")).toHaveValue("Design review");
+    await expect(page.locator("mark")).toHaveText(["colours"]);
+
+    // The running one opens where it is recorded.
+    await page.getByRole("button", { name: "All meetings" }).click();
+    await page.getByRole("button", { name: "Start meeting" }).click();
+    const stop = page.getByRole("button", { name: "Stop" });
+    await expect(stop).toBeVisible();
+    await page.keyboard.press("Control+k");
+    await field.fill("weekly");
+    await expect(options).toHaveCount(1);
+    await options.click();
+    await expect(page.getByLabel("Meeting title")).toHaveValue("Weekly sync");
+    await page.keyboard.press("Control+k");
+    await expect(options.first()).toContainText("Meeting 5 Jan");
+    await options.first().click();
+    await expect(stop).toBeVisible();
   });
 
   test("finds words in a transcript", async ({ page }) => {
@@ -1286,11 +1461,7 @@ test.describe("Meetings page", () => {
       .toBe("Header review");
 
     await page.getByRole("button", { name: "Delete meeting" }).click();
-    await page
-      .getByRole("dialog")
-      .getByRole("button", { name: "Delete meeting" })
-      .click();
-    await expect(page.getByText("Meeting deleted.")).toBeVisible();
+    await expect(page.getByText("Meeting moved to the trash.")).toBeVisible();
     await expect(
       page.getByRole("button", { name: /Header review/ }),
     ).toHaveCount(0);

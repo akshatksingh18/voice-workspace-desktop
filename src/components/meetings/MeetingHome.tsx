@@ -1,6 +1,7 @@
 /** Start a meeting, or open a past one. */
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
+  CalendarDays,
   Download,
   FileAudio,
   Folder,
@@ -21,6 +22,7 @@ import {
 import { pickMediaFile } from "../settings/history/transcribeFiles";
 import { Alert } from "../ui/Alert";
 import { Button } from "../ui/Button";
+import { formatDay } from "@/utils/dateFormat";
 import { errorText, ok } from "../notes/noteBackend";
 import { Chip } from "../notes/TagField";
 import { IconButton } from "../notes/IconButton";
@@ -28,6 +30,8 @@ import { NO_FOLDER } from "./FolderMenu";
 import { FolderHeading, FolderTiles, LooseHeading } from "./MeetingFolders";
 import { MeetingPicks } from "./MeetingPicks";
 import { MeetingTimeline } from "./MeetingTimeline";
+import { dayAfter } from "./meetingTranscript";
+import { useMeetingUndo } from "./meetingUndo";
 import { SpeakerModel } from "./SpeakerModel";
 
 const PAGE_SIZE = 30;
@@ -231,23 +235,33 @@ export const MeetingHome: React.FC<{
   folders: MeetingFolder[];
   /** How many meetings are in no folder. */
   loose: number;
+  /** How many are in the trash. */
+  trashed: number;
   reloadFolders: () => void;
   onStarted: (status: MeetingStatus) => void;
   onOpen: (id: number, search?: string) => void;
+  onTrash: () => void;
 }> = ({
   folder,
   onFolder,
   folders,
   loose,
+  trashed,
   reloadFolders,
   onStarted,
   onOpen,
+  onTrash,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const undone = useMeetingUndo((state) => state.undone);
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState<string | null>(null);
   const [tags, setTags] = useState<string[]>([]);
   const [tag, setTag] = useState<string | null>(null);
+  // The day the list starts at, going back, and the start of the one after.
+  const [day, setDay] = useState("");
+  const before = dayAfter(day);
+  const dayField = useRef<HTMLInputElement>(null);
   const [meetings, setMeetings] = useState<MeetingSummary[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
@@ -260,7 +274,14 @@ export const MeetingHome: React.FC<{
       const current = ++request.current;
       try {
         const page = ok(
-          await commands.listMeetings(query, tag, folder, offset, PAGE_SIZE),
+          await commands.listMeetings(
+            query,
+            tag,
+            folder,
+            before,
+            offset,
+            PAGE_SIZE,
+          ),
         );
         if (current !== request.current) return;
         setMeetings((shown) => {
@@ -276,14 +297,14 @@ export const MeetingHome: React.FC<{
         setState("failed");
       }
     },
-    [query, tag, folder],
+    [query, tag, folder, before],
   );
 
   // This page opens afresh after a meeting, which may have been moved, deleted
   // or tagged. Without its tags the list still works.
   useEffect(() => {
     reloadFolders();
-  }, [reloadFolders]);
+  }, [reloadFolders, undone]);
 
   useEffect(() => {
     let open = true;
@@ -293,14 +314,14 @@ export const MeetingHome: React.FC<{
     return () => {
       open = false;
     };
-  }, []);
+  }, [undone]);
 
   useEffect(() => {
     load(0);
     return () => {
       request.current++;
     };
-  }, [load]);
+  }, [load, undone]);
 
   useEffect(() => {
     const wanted = search.trim() || null;
@@ -346,7 +367,7 @@ export const MeetingHome: React.FC<{
 
   const exportAll = async () => {
     try {
-      const count = ok(await commands.exportAllMeetings(folder));
+      const count = ok(await commands.exportAllMeetings(folder, null));
       if (count !== null) toast.success(t("meetings.exportedAll", { count }));
     } catch (error) {
       toast.error(t("meetings.exportAllFailed", { error: errorText(error) }));
@@ -372,7 +393,7 @@ export const MeetingHome: React.FC<{
               {t("meetings.past")}
             </h3>
           )}
-          {(meetings.length > 0 || query || tag) && (
+          {(meetings.length > 0 || query || tag || before) && (
             <div className="flex shrink-0 items-center gap-2">
               {!picked && meetings.length > 0 && (
                 <Button
@@ -411,22 +432,63 @@ export const MeetingHome: React.FC<{
             </div>
           )}
         </div>
-        <input
-          type="search"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder={t("meetings.search")}
-          aria-label={t("meetings.search")}
-          className="w-full rounded-lg border border-line-strong bg-background px-3 py-1.5 text-sm focus:border-logo-primary focus:outline-none"
-        />
+        <div className="flex items-center gap-1.5">
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder={t("meetings.search")}
+            aria-label={t("meetings.search")}
+            className="min-w-0 flex-1 rounded-lg border border-line-strong bg-background px-3 py-1.5 text-sm focus:border-logo-primary focus:outline-none"
+          />
+          <div className="relative">
+            <IconButton
+              label={t("meetings.day.choose")}
+              onClick={() => dayField.current?.showPicker()}
+            >
+              <CalendarDays className="h-[18px] w-[18px]" aria-hidden="true" />
+            </IconButton>
+            {/* Only its calendar is used, opened by the button over it. */}
+            <input
+              ref={dayField}
+              type="date"
+              tabIndex={-1}
+              aria-hidden="true"
+              value={day}
+              max="9999-12-31"
+              onChange={(event) => setDay(event.target.value)}
+              className="pointer-events-none absolute inset-0 -z-10 h-full w-full opacity-0"
+            />
+          </div>
+        </div>
+        {before !== null && (
+          <div>
+            <button
+              type="button"
+              title={t("meetings.day.clear")}
+              onClick={() => setDay("")}
+              className="flex cursor-pointer items-center gap-1.5 rounded-md border border-line-strong bg-wash px-2 py-0.5 text-[13px] text-ink-2 transition-colors hover:text-text focus:outline-none focus-visible:ring-1 focus-visible:ring-logo-primary"
+            >
+              <span>
+                {t("meetings.day.upTo", {
+                  day: formatDay(before - 1, i18n.language),
+                })}
+              </span>
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        )}
         {folder === null &&
           !query &&
           !picked &&
-          (folders.length > 0 || meetings.length > 0) && (
+          before === null &&
+          (folders.length > 0 || meetings.length > 0 || trashed > 0) && (
             <FolderTiles
               folders={folders}
               loose={loose}
+              trashed={trashed}
               onOpen={goTo}
+              onTrash={onTrash}
               onChanged={reloadFolders}
             />
           )}
@@ -472,7 +534,7 @@ export const MeetingHome: React.FC<{
             <>
               {meetings.length === 0 ? (
                 <p className="sheet p-6 text-center text-sm text-ink-2">
-                  {query || tag
+                  {query || tag || before
                     ? t("meetings.noMatch")
                     : folder === NO_FOLDER
                       ? t("meetings.folders.noneEmpty")

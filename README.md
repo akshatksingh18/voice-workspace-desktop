@@ -41,6 +41,8 @@ longer tracks Handy's code or downloads anything from Handy's servers.
   you ask, tells the voices in "Others" apart as Speaker 1, Speaker 2 and so on.
   Finished meetings are listed by day and can be searched, corrected, sorted into folders (one
   at a time, several together, or by a title used before) and exported as Markdown or subtitles.
+  A deleted one can be taken back from the trash.
+- **One search** (Ctrl+K) over dictations, meetings, notes and settings.
 
 The interface is English only. There is no self-updater: About → Check for updates
 only opens the release page, and new versions are

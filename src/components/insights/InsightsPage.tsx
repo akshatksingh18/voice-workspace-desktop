@@ -3,13 +3,20 @@ import { useTranslation } from "react-i18next";
 import {
   commands,
   events,
+  type MeetingUse,
   type UsageStats,
   type UsageTotals,
 } from "@/bindings";
 import { SettingsGroup } from "../ui/SettingsGroup";
 import { Tooltip } from "../ui/Tooltip";
 import { DailyGoal } from "./DailyGoal";
-import { SPEAKING_WPM, TYPING_WPM, lastDays, minutesSaved } from "./usage";
+import {
+  SPEAKING_WPM,
+  TYPING_WPM,
+  lastDays,
+  minutesSaved,
+  weekStart,
+} from "./usage";
 
 /** One figure and what it counts. */
 const Figure: React.FC<{ value: number; label: string }> = ({
@@ -142,17 +149,20 @@ export const InsightsPage: React.FC = () => {
   const { t } = useTranslation();
   const [usage, setUsage] = useState<UsageStats | null>(null);
   const [totals, setTotals] = useState<UsageTotals | null>(null);
+  const [met, setMet] = useState<MeetingUse | null>(null);
 
   const load = useCallback(async () => {
     // getTimezoneOffset is minutes behind UTC; the backend wants east positive.
     const utcOffset = -new Date().getTimezoneOffset();
     try {
-      const [week, all] = await Promise.all([
+      const [week, all, meetings] = await Promise.all([
         commands.getUsageStats(utcOffset),
         commands.getUsageTotals(utcOffset),
+        commands.getMeetingUse(weekStart(new Date())),
       ]);
       if (week.status === "ok") setUsage(week.data);
       if (all.status === "ok") setTotals(all.data);
+      if (meetings.status === "ok") setMet(meetings.data);
     } catch (error) {
       console.error("Failed to load usage:", error);
     }
@@ -207,6 +217,17 @@ export const InsightsPage: React.FC = () => {
         )}
       </SettingsGroup>
       <DailyGoal today={usage.daily_words[usage.daily_words.length - 1] ?? 0} />
+      {met && met.meetings > 0 && (
+        <SettingsGroup title={t("insights.meetings.heading")}>
+          <dl className="flex divide-x divide-line rtl:divide-x-reverse">
+            <Figure value={met.meetings} label={t("insights.meetings.count")} />
+            <Figure
+              value={Math.round(met.ms / 60_000)}
+              label={t("insights.meetings.minutes")}
+            />
+          </dl>
+        </SettingsGroup>
+      )}
       {usage.top_apps.length > 0 && (
         <SettingsGroup title={t("insights.apps")}>
           <TopApps apps={usage.top_apps} />

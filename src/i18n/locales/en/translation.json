@@ -123,11 +123,15 @@
       "export": "Export folder",
       "exportHint": "Save every finished meeting in this folder as a Markdown file",
       "exportNone": "Export these",
-      "exportNoneHint": "Save every finished meeting that is in no folder as a Markdown file"
+      "exportNoneHint": "Save every finished meeting that is in no folder as a Markdown file",
+      "movedInto_one": "Moved into “{{name}}”.",
+      "movedInto_other": "{{count}} meetings moved into “{{name}}”.",
+      "movedOut_one": "Taken out of its folder.",
+      "movedOut_other": "{{count}} meetings taken out of their folders."
     },
     "select": {
       "start": "Select",
-      "startHint": "Pick several meetings to move or delete",
+      "startHint": "Pick several meetings to move, copy, export or delete",
       "count_zero": "None selected",
       "count_one": "{{count}} selected",
       "count_other": "{{count}} selected",
@@ -136,11 +140,11 @@
       "move": "Move",
       "delete": "Delete",
       "done": "Done",
-      "deleteTitle_one": "Delete {{count}} meeting?",
-      "deleteTitle_other": "Delete {{count}} meetings?",
-      "deleteBody": "Their transcripts and speaker names are deleted. This cannot be undone. Your own notes stay on the Notes page.",
-      "deleted_one": "{{count}} meeting deleted.",
-      "deleted_other": "{{count}} meetings deleted."
+      "copy": "Copy",
+      "copied_one": "{{count}} meeting copied.",
+      "copied_other": "{{count}} meetings copied.",
+      "export": "Export",
+      "exportHint": "Save each one as a Markdown file in a folder you choose"
     },
     "exportAllFailed": "Meetings not exported: {{error}}",
     "copyBlock": "Copy block",
@@ -152,12 +156,29 @@
     "gap": "{{source}}: {{seconds}} s missing ({{reason}})",
     "back": "All meetings",
     "delete": "Delete meeting",
-    "deleteTitle": "Delete this meeting?",
-    "deleteBody": "Its transcript and speaker names are deleted. This cannot be undone. Your own notes stay on the Notes page.",
-    "deleted": "Meeting deleted.",
     "cancel": "Cancel",
     "failed": "Something went wrong: {{error}}",
-    "newMeeting": "New meeting"
+    "newMeeting": "New meeting",
+    "undo": "Undo",
+    "day": {
+      "choose": "Go to a day",
+      "upTo": "Up to {{day}}",
+      "clear": "Show every day"
+    },
+    "trash": {
+      "title": "Trash",
+      "moved_one": "Meeting moved to the trash.",
+      "moved_other": "{{count}} meetings moved to the trash.",
+      "when": "Deleted: {{day}}",
+      "restore": "Restore",
+      "restored": "Meeting restored.",
+      "empty": "Empty trash",
+      "nothing": "The trash is empty.",
+      "deleteForever": "Delete for good",
+      "deleteTitle_one": "Delete {{count}} meeting for good?",
+      "deleteTitle_other": "Delete {{count}} meetings for good?",
+      "deleteBody": "The transcript and speaker names are deleted. This cannot be undone. Your own notes stay on the Notes page."
+    }
   },
   "notes": {
     "new": "New note",
@@ -592,10 +613,10 @@
         "confirmBody": "Notes not changed for this long move to the trash now and each time the app starts. Pinned notes stay. You can restore them from the trash."
       },
       "trash": {
-        "title": "Empty Notes Trash",
-        "description": "Notes in the trash this long are deleted for good, now and each time the app starts. Deleted text is overwritten on disk.",
-        "confirmTitle": "Delete notes in the trash after {{period}}?",
-        "confirmBody": "Notes that have been in the trash this long are deleted now and each time the app starts. This can't be undone."
+        "title": "Empty Trash",
+        "description": "Notes and meetings in the trash this long are deleted for good, now and each time the app starts. Deleted text is overwritten on disk.",
+        "confirmTitle": "Empty the trash after {{period}}?",
+        "confirmBody": "Notes and meetings that have been in the trash this long are deleted now and each time the app starts. This can't be undone."
       }
     },
     "voiceWorkspace": {
@@ -1738,6 +1759,25 @@
       "heading": "All time",
       "note": "Counts the dictations History still keeps.",
       "streak": "Days in a row"
+    },
+    "meetings": {
+      "heading": "Meetings, last 7 days",
+      "count": "Meetings",
+      "minutes": "Minutes in meetings"
     }
+  },
+  "search": {
+    "title": "Search everything",
+    "button": "Search",
+    "keys": "Ctrl K",
+    "keysMac": "⌘ K",
+    "label": "Search everything",
+    "placeholder": "Dictations, meetings, notes and settings",
+    "results": "Results",
+    "count_one": "{{count}} result",
+    "count_other": "{{count}} results",
+    "none": "Nothing found.",
+    "nothingYet": "Your dictations, meetings and notes will show up here.",
+    "close": "Close"
   }
 }

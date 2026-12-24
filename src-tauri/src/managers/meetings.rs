@@ -151,6 +151,13 @@ pub struct MeetingSummary {
     pub folder: Option<i64>,
 }
 
+/// How much meetings were used over some time.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+pub struct MeetingUse {
+    pub meetings: u32,
+    pub ms: i64,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
 pub struct MeetingPage {
     pub meetings: Vec<MeetingSummary>,
@@ -473,7 +480,13 @@ impl NotesStore {
 
     /// Every tag on any meeting, in alphabetical order.
     pub fn meeting_tags(&self) -> Result<Vec<String>> {
-        self.with(|conn| every_tag(conn, "SELECT tags FROM meeting_tags"))
+        self.with(|conn| {
+            every_tag(
+                conn,
+                "SELECT tags FROM meeting_tags
+                 WHERE meeting_id NOT IN (SELECT meeting_id FROM meeting_trash)",
+            )
+        })
     }
 
     /// Names given to speakers in any meeting, the latest meeting's first.
@@ -481,7 +494,9 @@ impl NotesStore {
         self.with(|conn| {
             let names = conn
                 .prepare(
-                    "SELECT name FROM meeting_speakers GROUP BY name
+                    "SELECT name FROM meeting_speakers
+                     WHERE meeting_id NOT IN (SELECT meeting_id FROM meeting_trash)
+                     GROUP BY name
                      ORDER BY MAX(meeting_id) DESC, name LIMIT ?1",
                 )?
                 .query_map([KNOWN_NAMES], |row| row.get(0))?
@@ -511,22 +526,31 @@ impl NotesStore {
         ))
     }
 
-    /// Writes every finished meeting, or only those in the folder `only`, into
-    /// `target` as Markdown, one file each, named after its day and title. A
+    /// Writes every finished meeting, or only those in the folder `only` or with
+    /// an id in `picked`, into `target` as Markdown, one file each, named after its day and title. A
     /// meeting in a folder goes into a folder of that name. A file with the
     /// same name is replaced; nothing else there is touched. Returns how many
     /// were written.
-    pub fn export_all_meetings(&self, target: &Path, only: Option<i64>) -> Result<usize> {
+    pub fn export_all_meetings(
+        &self,
+        target: &Path,
+        only: Option<i64>,
+        picked: Option<&[i64]>,
+    ) -> Result<usize> {
         let (ids, names) = self.with(|conn| {
-            let ids = conn
+            let mut ids = conn
                 .prepare(
                     "SELECT m.id FROM meetings m
                      LEFT JOIN meeting_folders mf ON mf.meeting_id = m.id
                      WHERE m.ended_at IS NOT NULL AND (?1 IS NULL OR COALESCE(mf.folder_id, 0) = ?1)
+                         AND m.id NOT IN (SELECT meeting_id FROM meeting_trash)
                      ORDER BY m.started_at, m.id",
                 )?
                 .query_map([only], |row| row.get::<_, i64>(0))?
                 .collect::<rusqlite::Result<Vec<_>>>()?;
+            if let Some(picked) = picked {
+                ids.retain(|id| picked.contains(id));
+            }
             Ok((ids, folder_names_on_disk(conn)?))
         })?;
         std::fs::create_dir_all(target).context("Could not create the export folder")?;
@@ -546,6 +570,38 @@ impl NotesStore {
             )?;
         }
         Ok(ids.len())
+    }
+
+    /// Several meetings as one Markdown text, in the order given.
+    pub fn meetings_markdown(&self, ids: &[i64]) -> Result<String> {
+        let texts = ids
+            .iter()
+            .map(|id| self.meeting_markdown(&self.meeting_transcript(*id)?))
+            .collect::<Result<Vec<_>>>()?;
+        Ok(texts
+            .iter()
+            .map(|text| text.trim())
+            .collect::<Vec<_>>()
+            .join("\n\n"))
+    }
+
+    /// How many finished meetings started at `since` or later, and for how long
+    /// they ran together.
+    pub fn meeting_use(&self, since: i64) -> Result<MeetingUse> {
+        self.with(|conn| {
+            Ok(conn.query_row(
+                "SELECT COUNT(*), COALESCE(SUM(MAX(0, ended_at - started_at)), 0) FROM meetings
+                 WHERE ended_at IS NOT NULL AND started_at >= ?1
+                     AND id NOT IN (SELECT meeting_id FROM meeting_trash)",
+                [since],
+                |row| {
+                    Ok(MeetingUse {
+                        meetings: row.get(0)?,
+                        ms: row.get(1)?,
+                    })
+                },
+            )?)
+        })
     }
 
     pub fn meeting_transcript(&self, id: i64) -> Result<MeetingTranscript> {
@@ -587,14 +643,16 @@ impl NotesStore {
         })
     }
 
-    /// Meetings newest first, only those with `tag` and in `folder` (`NO_FOLDER`
-    /// for those in none) if they are given; a search matches the title, any block's words or a tag. When none of them has
+    /// Meetings newest first, only those with `tag`, in `folder` (`NO_FOLDER` for
+    /// those in none) and started before `before`, if they are given; a search
+    /// matches the title, any block's words or a tag. When none of them has
     /// every word, the meetings with the most of them come first.
     pub fn list_meetings(
         &self,
         search: Option<&str>,
         tag: Option<&str>,
         folder: Option<i64>,
+        before: Option<i64>,
         offset: u32,
         limit: u32,
     ) -> Result<MeetingPage> {
@@ -610,17 +668,22 @@ impl NotesStore {
             let fetch = i64::from(limit) + 1;
             if let Some(query) = &query {
                 let every: bool = conn.query_row(
-                    "SELECT EXISTS(SELECT 1 FROM meetings_fts WHERE meetings_fts MATCH ?1)
-                         OR EXISTS(SELECT 1 FROM meeting_blocks_fts
-                                   WHERE meeting_blocks_fts MATCH ?1)
+                    "WITH gone AS (SELECT meeting_id FROM meeting_trash)
+                     SELECT EXISTS(SELECT 1 FROM meetings_fts WHERE meetings_fts MATCH ?1
+                                   AND rowid NOT IN gone)
+                         OR EXISTS(SELECT 1 FROM meeting_blocks b
+                                   WHERE b.meeting_id NOT IN gone AND b.rowid IN
+                                       (SELECT rowid FROM meeting_blocks_fts
+                                        WHERE meeting_blocks_fts MATCH ?1))
                          OR EXISTS(SELECT 1 FROM meeting_tags WHERE ?2 <> ''
+                                   AND meeting_id NOT IN gone
                                    AND instr(char(10) || lower(tags), char(10) || lower(?2)) > 0)",
                     [query.as_str(), tag_start],
                     |row| row.get(0),
                 )?;
                 let words = telling_words(search.unwrap_or(""));
                 if !every && !words.is_empty() {
-                    return closest_meetings(conn, &words, tag, folder, offset, limit);
+                    return closest_meetings(conn, &words, tag, folder, before, offset, limit);
                 }
             }
             let mut statement = conn.prepare(
@@ -629,7 +692,9 @@ impl NotesStore {
                     t.tags, mf.folder_id
                  FROM meetings m LEFT JOIN meeting_tags t ON t.meeting_id = m.id
                  LEFT JOIN meeting_folders mf ON mf.meeting_id = m.id
-                 WHERE (?6 IS NULL OR COALESCE(mf.folder_id, 0) = ?6)
+                 WHERE m.id NOT IN (SELECT meeting_id FROM meeting_trash)
+                 AND (?7 IS NULL OR m.started_at < ?7)
+                 AND (?6 IS NULL OR COALESCE(mf.folder_id, 0) = ?6)
                  AND (?4 = ''
                     OR instr(char(10) || t.tags || char(10), char(10) || ?4 || char(10)) > 0)
                  AND (?1 IS NULL
@@ -643,23 +708,21 @@ impl NotesStore {
             )?;
             let mut meetings = statement
                 .query_map(
-                    params![query, fetch, i64::from(offset), tag, tag_start, folder],
+                    params![
+                        query,
+                        fetch,
+                        i64::from(offset),
+                        tag,
+                        tag_start,
+                        folder,
+                        before
+                    ],
                     meeting_summary,
                 )?
                 .collect::<rusqlite::Result<Vec<_>>>()?;
             let has_more = meetings.len() > limit as usize;
             meetings.truncate(limit as usize);
             Ok(MeetingPage { meetings, has_more })
-        })
-    }
-
-    /// Deletes a meeting, its blocks and its speaker names.
-    pub fn delete_meeting(&self, id: i64) -> Result<()> {
-        self.with(|conn| {
-            if conn.execute("DELETE FROM meetings WHERE id = ?1", [id])? == 0 {
-                return Err(not_found(id));
-            }
-            Ok(())
         })
     }
 }
@@ -678,12 +741,14 @@ fn meeting_summary(row: &rusqlite::Row) -> rusqlite::Result<MeetingSummary> {
 
 /// The meetings that have any of `words` (one FTS5 query each) in the title or
 /// anywhere in the transcript, those with the most of them first; only those
-/// with `tag` unless it is empty, and in `folder` if one is given.
+/// with `tag` unless it is empty, and in `folder` and started before `before`
+/// if they are given.
 fn closest_meetings(
     conn: &Connection,
     words: &[String],
     tag: &str,
     folder: Option<i64>,
+    before: Option<i64>,
     offset: u32,
     limit: u32,
 ) -> Result<MeetingPage> {
@@ -701,6 +766,9 @@ fn closest_meetings(
     let in_folder = folder
         .map(|id| format!("AND COALESCE(mf.folder_id, 0) = {id}"))
         .unwrap_or_default();
+    let in_time = before
+        .map(|time| format!("AND m.started_at < {time}"))
+        .unwrap_or_default();
     let mut statement = conn.prepare(&format!(
         "SELECT m.id, m.title, m.started_at, m.ended_at,
             (SELECT COUNT(*) FROM meeting_blocks b WHERE b.meeting_id = m.id) AS blocks,
@@ -711,7 +779,8 @@ fn closest_meetings(
          LEFT JOIN meeting_folders mf ON mf.meeting_id = m.id
          WHERE (?{tag_at} = ''
             OR instr(char(10) || t.tags || char(10), char(10) || ?{tag_at} || char(10)) > 0)
-         {in_folder}
+         {in_folder} {in_time}
+         AND m.id NOT IN (SELECT meeting_id FROM meeting_trash)
          ORDER BY f.words DESC, m.started_at DESC, m.id DESC
          LIMIT {} OFFSET {offset}",
         found.join(" UNION "),
@@ -938,7 +1007,7 @@ mod tests {
             ]
         );
         let found = store
-            .list_meetings(Some("shall we"), None, None, 0, 10)
+            .list_meetings(Some("shall we"), None, None, None, 0, 10)
             .unwrap();
         assert_eq!(found.meetings.len(), 1);
 
@@ -978,7 +1047,7 @@ mod tests {
 
         let titles = |search: Option<&str>, tag: Option<&str>| {
             store
-                .list_meetings(search, tag, None, 0, 10)
+                .list_meetings(search, tag, None, None, 0, 10)
                 .unwrap()
                 .meetings
                 .into_iter()
@@ -1036,6 +1105,63 @@ mod tests {
     }
 
     #[test]
+    fn meetings_are_listed_from_a_day_back_and_counted_since_one() {
+        let store = store();
+        let day = 24 * 60 * 60 * 1000;
+        let ids: Vec<i64> = [("First", 1), ("Second", 2), ("Third", 3)]
+            .iter()
+            .map(|(title, at)| {
+                let id = store.start_meeting(title, &[Source::Mic], "").unwrap().id;
+                store
+                    .save_block(id, &block(1, Source::Mic, "you", "Budget talk", 0))
+                    .unwrap();
+                store
+                    .with(|conn| {
+                        Ok(conn.execute(
+                            "UPDATE meetings SET started_at = ?2, ended_at = ?2 + 60000
+                             WHERE id = ?1",
+                            params![id, at * day],
+                        )?)
+                    })
+                    .unwrap();
+                id
+            })
+            .collect();
+        let listed = |search: Option<&str>, before: i64| -> Vec<i64> {
+            store
+                .list_meetings(search, None, None, Some(before), 0, 10)
+                .unwrap()
+                .meetings
+                .iter()
+                .map(|m| m.id)
+                .collect()
+        };
+        assert_eq!(listed(None, 3 * day), [ids[1], ids[0]]);
+        assert_eq!(listed(Some("budget"), 2 * day), [ids[0]]);
+        // The closest meetings follow the day too.
+        assert_eq!(listed(Some("budget zebra"), 2 * day), [ids[0]]);
+        assert!(listed(None, day).is_empty());
+
+        let used = store.meeting_use(2 * day).unwrap();
+        assert_eq!((used.meetings, used.ms), (2, 120_000));
+        assert_eq!(store.meeting_use(4 * day).unwrap().meetings, 0);
+
+        let text = store.meetings_markdown(&[ids[1], ids[0]]).unwrap();
+        let at = |title: &str| text.find(title).unwrap();
+        assert!(at("Second") < at("First"));
+        assert!(!text.contains("Third"));
+        let target = std::env::temp_dir().join(format!("vw-picked-{}", std::process::id()));
+        let picked = [ids[0], ids[2]];
+        assert_eq!(
+            store
+                .export_all_meetings(&target, None, Some(&picked))
+                .unwrap(),
+            2
+        );
+        std::fs::remove_dir_all(&target).unwrap();
+    }
+
+    #[test]
     fn naming_a_speaker_applies_to_the_whole_meeting_only() {
         let store = store();
         let first = store.start_meeting("Standup", &[Source::Mic], "").unwrap();
@@ -1071,7 +1197,7 @@ mod tests {
             .unwrap();
         let ids = |text: &str| -> Vec<i64> {
             store
-                .list_meetings(Some(text), None, None, 0, 50)
+                .list_meetings(Some(text), None, None, None, 0, 50)
                 .unwrap()
                 .meetings
                 .into_iter()
@@ -1084,7 +1210,7 @@ mod tests {
         // No meeting has these in one block; the one with more of them leads.
         assert_eq!(ids("budget launch friday"), vec![launch.id, budget.id]);
         assert_eq!(ids("when is the launch party"), vec![launch.id]);
-        let all = store.list_meetings(None, None, None, 0, 1).unwrap();
+        let all = store.list_meetings(None, None, None, None, 0, 1).unwrap();
         assert_eq!(all.meetings[0].id, launch.id, "newest first");
         assert!(all.has_more);
     }
@@ -1146,7 +1272,7 @@ mod tests {
         store.start_meeting("Running", &[Source::Mic], "").unwrap();
         // Again replaces the copies instead of adding more.
         for _ in 0..2 {
-            assert_eq!(store.export_all_meetings(&dir, None).unwrap(), 2);
+            assert_eq!(store.export_all_meetings(&dir, None, None).unwrap(), 2);
         }
         let mut files: Vec<_> = std::fs::read_dir(&dir)
             .unwrap()
@@ -1182,7 +1308,7 @@ mod tests {
         assert_eq!(transcript.blocks[1].text, "Fine.");
         let found = |word| {
             store
-                .list_meetings(Some(word), None, None, 0, 10)
+                .list_meetings(Some(word), None, None, None, 0, 10)
                 .unwrap()
                 .meetings
                 .len()
@@ -1270,7 +1396,7 @@ mod tests {
         store.delete_meeting(meeting.id).unwrap();
         assert!(store.meeting_transcript(meeting.id).is_err());
         assert!(store
-            .list_meetings(Some("hello"), None, None, 0, 10)
+            .list_meetings(Some("hello"), None, None, None, 0, 10)
             .unwrap()
             .meetings
             .is_empty());

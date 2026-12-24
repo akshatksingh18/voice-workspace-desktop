@@ -1,5 +1,8 @@
 use crate::managers::meeting_folders::{MeetingFolder, MeetingFolders, MeetingTitle};
-use crate::managers::meetings::{meeting_file_name, Meeting, MeetingPage, MeetingTranscript};
+use crate::managers::meeting_trash::TrashedMeeting;
+use crate::managers::meetings::{
+    meeting_file_name, Meeting, MeetingPage, MeetingTranscript, MeetingUse,
+};
 use crate::managers::notes::NotesStore;
 use crate::managers::transcription_jobs::read_media_file;
 use crate::meeting::blocks::{transcript_text, Block};
@@ -94,11 +97,19 @@ pub async fn list_meetings(
     search: Option<String>,
     tag: Option<String>,
     folder: Option<i64>,
+    before: Option<i64>,
     offset: u32,
     limit: u32,
 ) -> Result<MeetingPage, String> {
     notes
-        .list_meetings(search.as_deref(), tag.as_deref(), folder, offset, limit)
+        .list_meetings(
+            search.as_deref(),
+            tag.as_deref(),
+            folder,
+            before,
+            offset,
+            limit,
+        )
         .map_err(message)
 }
 
@@ -169,13 +180,14 @@ pub async fn export_all_meetings(
     app: AppHandle,
     notes: Notes<'_>,
     folder: Option<i64>,
+    ids: Option<Vec<i64>>,
 ) -> Result<Option<u32>, String> {
     let Some(target) = app.dialog().file().blocking_pick_folder() else {
         return Ok(None);
     };
     let target = target.into_path().map_err(|e| e.to_string())?;
     let count = notes
-        .export_all_meetings(&target.join(EXPORT_FOLDER), folder)
+        .export_all_meetings(&target.join(EXPORT_FOLDER), folder, ids.as_deref())
         .map_err(message)?;
     Ok(Some(u32::try_from(count).unwrap_or(u32::MAX)))
 }
@@ -383,15 +395,52 @@ pub async fn list_speaker_names(notes: Notes<'_>) -> Result<Vec<String>, String>
     notes.speaker_names().map_err(message)
 }
 
+/// Several meetings as one Markdown text, in the order given, for Copy.
 #[tauri::command]
 #[specta::specta]
-pub async fn delete_meeting(
+pub async fn get_meetings_text(notes: Notes<'_>, ids: Vec<i64>) -> Result<String, String> {
+    notes.meetings_markdown(&ids).map_err(message)
+}
+
+/// How many finished meetings started at `since` (ms) or later, and for how
+/// long they ran together.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_meeting_use(notes: Notes<'_>, since: i64) -> Result<MeetingUse, String> {
+    notes.meeting_use(since).map_err(message)
+}
+
+/// Moves finished meetings to the trash.
+#[tauri::command]
+#[specta::specta]
+pub async fn trash_meetings(
     notes: Notes<'_>,
     meetings: Meetings<'_>,
-    id: i64,
+    ids: Vec<i64>,
 ) -> Result<(), String> {
-    if meetings.is_recording(id) {
+    if ids.iter().any(|id| meetings.is_recording(*id)) {
         return Err("Stop the meeting before deleting it".to_string());
     }
-    notes.delete_meeting(id).map_err(message)
+    notes.trash_meetings(&ids).map_err(message)
+}
+
+/// The meetings in the trash, the last deleted first.
+#[tauri::command]
+#[specta::specta]
+pub async fn list_trashed_meetings(notes: Notes<'_>) -> Result<Vec<TrashedMeeting>, String> {
+    notes.trashed_meetings().map_err(message)
+}
+
+/// Takes meetings back out of the trash.
+#[tauri::command]
+#[specta::specta]
+pub async fn restore_meetings(notes: Notes<'_>, ids: Vec<i64>) -> Result<(), String> {
+    notes.restore_meetings(&ids).map_err(message)
+}
+
+/// Deletes meetings in the trash for good.
+#[tauri::command]
+#[specta::specta]
+pub async fn delete_trashed_meetings(notes: Notes<'_>, ids: Vec<i64>) -> Result<(), String> {
+    notes.delete_trashed_meetings(&ids).map_err(message)
 }

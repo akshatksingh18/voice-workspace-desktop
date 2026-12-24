@@ -152,3 +152,12 @@ export const transcriptText = (
     .filter((block) => block.text)
     .map((block) => blockText(block, names))
     .join("\n\n");
+
+/** The first moment after `day`, a date field's "2027-01-05", in this place's
+ * time; null while there is none. */
+export const dayAfter = (day: string) => {
+  const [year, month, date] = day.split("-").map(Number);
+  // A year still being typed is not one to list from.
+  if (!date || year < 1000) return null;
+  return new Date(year, month - 1, date + 1).getTime();
+};
