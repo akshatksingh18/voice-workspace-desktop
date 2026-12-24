@@ -104,6 +104,9 @@ and run the fixture benchmark before each release.
   microphone is in use, and Handy's report a first window cut off at 150% scaling. All taken in
   Iteration 120. Left for later: a daily timeline of meetings, a headset's Play/Pause key, a volume
   slider for other sound.
+- Thirteenth look (December 23, https://wisprflow.ai/whats-new and
+  https://releasebot.io/updates/wispr-flow): nothing worth a batch. Kept as candidates: putting
+  meetings in folders by asking, dictating on while switching apps, and Logitech keypad control.
 
 ## Wispr Flow against this app
 

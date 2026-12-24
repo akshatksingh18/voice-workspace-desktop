@@ -34,7 +34,10 @@ export const ReviewCard: React.FC<{ text: string }> = ({ text }) => {
         className="etext"
         aria-label={t("overlay.review.text")}
         value={draft}
-        onChange={(event) => setDraft(event.target.value)}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          void commands.keepReviewDraft(event.target.value);
+        }}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return;
           if (event.key === "Enter" && !event.shiftKey) {

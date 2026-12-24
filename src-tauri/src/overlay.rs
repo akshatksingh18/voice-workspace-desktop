@@ -922,6 +922,21 @@ pub fn show_notice_overlay(app_handle: &AppHandle, notice: OverlayNotice) {
     });
 }
 
+/// Whether `state` is a card that waits for Enter or Escape.
+fn waits_for_answer(state: &str) -> bool {
+    matches!(state, REVIEW_STATE | VOICE_EDIT_STATE)
+}
+
+/// A notice about something beside the dictation (a word added, a meeting still
+/// running): a dictation, or a card waiting for an answer, keeps the overlay.
+pub fn show_side_notice(app_handle: &AppHandle, notice: OverlayNotice) {
+    if waits_for_answer(&shown_state()) || crate::tray::dictation_in_progress(app_handle) {
+        log::debug!("Not shown over the dictation: {}", notice.state());
+        return;
+    }
+    show_notice_overlay(app_handle, notice);
+}
+
 /// Shows the voice edit's preview card: `payload` (the text before and after)
 /// first, then the panel. With the overlay turned off nothing shows, and the
 /// caller keeps the original.
@@ -1205,6 +1220,20 @@ mod tests {
             overlay_dimensions("transcribing"),
             (OVERLAY_WIDTH, OVERLAY_HEIGHT)
         );
+    }
+
+    #[test]
+    fn only_a_card_waits_for_an_answer() {
+        assert!(waits_for_answer(REVIEW_STATE));
+        assert!(waits_for_answer(VOICE_EDIT_STATE));
+        for state in [
+            "",
+            "recording",
+            RESTING_STATE,
+            OverlayNotice::Cancelled.state(),
+        ] {
+            assert!(!waits_for_answer(state), "{state}");
+        }
     }
 
     #[test]

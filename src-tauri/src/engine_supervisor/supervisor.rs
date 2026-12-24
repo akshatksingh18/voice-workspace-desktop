@@ -235,6 +235,8 @@ struct Shared {
     /// Bumped by every [`EngineSupervisor::unload`] as it is called, so the
     /// model reads as unloaded at once, even while the unload waits its turn.
     unloads_requested: AtomicU64,
+    /// Someone is waiting for the text: see [`EngineSupervisor::set_urgent`].
+    urgent: AtomicBool,
     next_id: AtomicU64,
 }
 
@@ -481,6 +483,17 @@ impl EngineSupervisor {
                 call.what, call.control.pid
             );
             call.control.kill();
+        }
+    }
+
+    /// While a dictation runs, its worker goes ahead of the other programs: on
+    /// a busy computer the text would otherwise take two or three times as
+    /// long. Meetings and imported files stay at the normal priority, so they
+    /// slow nothing down. Reaches the work in progress too. Windows only.
+    pub fn set_urgent(&self, urgent: bool) {
+        self.shared.urgent.store(urgent, Ordering::SeqCst);
+        if let Some(call) = lock(&self.shared.in_flight).as_ref() {
+            call.control.set_urgent(urgent);
         }
     }
 
@@ -851,6 +864,9 @@ impl Owner {
             if self.shared.cancelled_since(epoch) {
                 return Err(Failure::Cancelled);
             }
+            worker
+                .control
+                .set_urgent(self.shared.urgent.load(Ordering::SeqCst));
             let sent = worker.control.send(frame);
             *in_flight = Some(InFlight {
                 what: request_name(request),
@@ -1084,9 +1100,35 @@ struct Control {
     pid: u32,
     child: Mutex<Child>,
     stdin: Mutex<Option<mpsc::Sender<Vec<u8>>>>,
+    /// The priority the worker has now.
+    urgent: AtomicBool,
 }
 
 impl Control {
+    fn set_urgent(&self, urgent: bool) {
+        if self.urgent.swap(urgent, Ordering::SeqCst) == urgent {
+            return;
+        }
+        #[cfg(windows)]
+        {
+            use std::os::windows::io::AsRawHandle;
+            use windows::Win32::Foundation::HANDLE;
+            use windows::Win32::System::Threading::{
+                SetPriorityClass, ABOVE_NORMAL_PRIORITY_CLASS, NORMAL_PRIORITY_CLASS,
+            };
+            let class = if urgent {
+                ABOVE_NORMAL_PRIORITY_CLASS
+            } else {
+                NORMAL_PRIORITY_CLASS
+            };
+            let child = lock(&self.child);
+            // The handle stays valid as long as `child` is held.
+            if let Err(e) = unsafe { SetPriorityClass(HANDLE(child.as_raw_handle()), class) } {
+                debug!("Could not change the worker's priority: {}", e);
+            }
+        }
+    }
+
     fn send(&self, frame: Vec<u8>) -> bool {
         lock(&self.stdin)
             .as_ref()
@@ -1168,6 +1210,7 @@ impl Worker {
                 pid,
                 child: Mutex::new(child),
                 stdin: Mutex::new(Some(stdin_tx)),
+                urgent: AtomicBool::new(false),
             }),
             responses,
             stderr_done,

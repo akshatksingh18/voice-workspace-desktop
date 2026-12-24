@@ -82,7 +82,8 @@ export const RestingBar: React.FC<{ keys: string; microphone: string }> = ({
   };
   const openMicrophones = async () => {
     const found = await commands.getAvailableMicrophones();
-    if (found.status !== "ok") return;
+    // The mouse may have left while Windows made the list.
+    if (found.status !== "ok" || asked.current !== "menu") return;
     setDevices(found.data);
     void show("microphones");
   };

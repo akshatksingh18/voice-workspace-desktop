@@ -3,7 +3,7 @@
 //! clipboard is put back.
 
 use crate::commands::dictionary::clean_word;
-use crate::overlay::{show_notice_overlay, OverlayNotice};
+use crate::overlay::{show_side_notice, OverlayNotice};
 use crate::settings::{get_settings, write_settings, AppSettings};
 use tauri::{AppHandle, Emitter};
 
@@ -60,7 +60,7 @@ pub fn add_selected_word(app: &AppHandle) {
             OverlayNotice::NothingSelected
         }
     };
-    show_notice_overlay(app, notice);
+    show_side_notice(app, notice);
 }
 
 #[cfg(test)]

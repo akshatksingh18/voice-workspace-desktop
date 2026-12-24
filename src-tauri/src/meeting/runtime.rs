@@ -37,7 +37,7 @@ use crate::managers::meetings::{Gap, Meeting};
 use crate::managers::model::ModelManager;
 use crate::managers::notes::NotesStore;
 use crate::managers::transcription::TranscriptionManager;
-use crate::overlay::{show_notice_overlay, OverlayNotice};
+use crate::overlay::{show_side_notice, OverlayNotice};
 use crate::settings::{get_settings, VadBackend};
 
 /// How often a waiting job checks whether dictation has finished.
@@ -854,7 +854,7 @@ impl Work {
             return;
         }
         if quiet.due(Instant::now(), self.paused.load(Ordering::Acquire)) {
-            show_notice_overlay(&self.app, OverlayNotice::MeetingQuiet);
+            show_side_notice(&self.app, OverlayNotice::MeetingQuiet);
         }
     }
 

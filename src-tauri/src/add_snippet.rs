@@ -3,7 +3,7 @@
 //! copied as the voice edit copies its selection, and the clipboard is put
 //! back. Nothing is saved until the user saves the snippet.
 
-use crate::overlay::{show_notice_overlay, OverlayNotice};
+use crate::overlay::{show_side_notice, OverlayNotice};
 use std::sync::{Mutex, PoisonError};
 use tauri::{AppHandle, Emitter};
 
@@ -41,7 +41,7 @@ pub fn open_selection_as_snippet(app: &AppHandle) {
             crate::show_main_window(app);
             let _ = app.emit(EVENT, ());
         }
-        Err(notice) => show_notice_overlay(app, notice),
+        Err(notice) => show_side_notice(app, notice),
     }
 }
 

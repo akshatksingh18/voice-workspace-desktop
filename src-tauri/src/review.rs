@@ -18,6 +18,8 @@ const LOOK_EVERY: Duration = Duration::from_millis(100);
 
 struct Waiting {
     answer: Sender<Option<String>>,
+    /// The text as changed on the card so far.
+    draft: Option<String>,
     /// Where the text goes.
     target: Option<TargetWindow>,
 }
@@ -26,6 +28,16 @@ static WAITING: Mutex<Option<Waiting>> = Mutex::new(None);
 
 fn waiting() -> std::sync::MutexGuard<'static, Option<Waiting>> {
     WAITING.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// How the card ended.
+#[derive(Debug, PartialEq)]
+pub enum Answer {
+    Paste(String),
+    Leave,
+    /// Nobody answered: something else took the bar, or the time was up. Holds
+    /// what was changed on the card by then.
+    Unanswered(Option<String>),
 }
 
 pub fn wanted(settings: &AppSettings) -> bool {
@@ -40,20 +52,23 @@ pub fn target() -> Option<TargetWindow> {
     waiting().as_ref().and_then(|waiting| waiting.target)
 }
 
-/// Shows `text` and waits for the answer: the text to paste, or `None` to
-/// leave it. Something else on the bar (a new dictation, another notice) leaves
-/// it too. Call from a worker thread.
-pub fn ask(app: &AppHandle, text: &str, target: Option<TargetWindow>) -> Option<String> {
+/// Shows `text` and waits for the answer. Something else on the bar (a new
+/// dictation, say) ends the wait. Call from a worker thread.
+pub fn ask(app: &AppHandle, text: &str, target: Option<TargetWindow>) -> Answer {
     let (answer, answers) = channel();
-    *waiting() = Some(Waiting { answer, target });
+    *waiting() = Some(Waiting {
+        answer,
+        draft: None,
+        target,
+    });
     overlay::show_review_overlay(app, text);
 
     let end = Instant::now() + LIMIT;
     let answer = loop {
         match answers.recv_timeout(LOOK_EVERY) {
-            Ok(answer) => break answer.and_then(|text| usable(&text)),
+            Ok(answer) => break given(answer),
             Err(RecvTimeoutError::Timeout) if overlay::is_reviewing() && Instant::now() < end => {}
-            Err(_) => break None,
+            Err(_) => break unanswered(waiting().as_mut().and_then(|w| w.draft.take())),
         }
     };
     *waiting() = None;
@@ -62,6 +77,16 @@ pub fn ask(app: &AppHandle, text: &str, target: Option<TargetWindow>) -> Option<
         target.bring_front();
     }
     answer
+}
+
+fn given(answer: Option<String>) -> Answer {
+    answer
+        .and_then(|text| usable(&text))
+        .map_or(Answer::Leave, Answer::Paste)
+}
+
+fn unanswered(draft: Option<String>) -> Answer {
+    Answer::Unanswered(draft.and_then(|text| usable(&text)))
 }
 
 /// Nothing left on the card means there is nothing to paste.
@@ -79,9 +104,34 @@ pub fn answer_review(text: Option<String>) {
     }
 }
 
+/// What stands on the card after a change, in case nobody answers it.
+#[tauri::command]
+#[specta::specta]
+pub fn keep_review_draft(text: String) {
+    if let Some(waiting) = waiting().as_mut() {
+        waiting.draft = Some(text);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_change_is_kept_when_nobody_answers() {
+        let changed = Some("The bus leaves at 8. ".to_string());
+        assert_eq!(
+            unanswered(changed),
+            Answer::Unanswered(Some("The bus leaves at 8.".to_string()))
+        );
+        assert_eq!(unanswered(None), Answer::Unanswered(None));
+        assert_eq!(given(None), Answer::Leave);
+        assert_eq!(given(Some(" ".to_string())), Answer::Leave);
+        assert_eq!(
+            given(Some("Hi.".to_string())),
+            Answer::Paste("Hi.".to_string())
+        );
+    }
 
     #[test]
     fn an_emptied_card_pastes_nothing() {

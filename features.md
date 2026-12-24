@@ -853,7 +853,17 @@ sentence lacked its final period, which the final-period rule above addresses.
     `overlay/ReviewCard.tsx`): a finished dictation waits on a card where it can be changed. Enter
     pastes it into the window that was in front, Shift+Enter starts a new line, Escape (or ten
     minutes, or a new dictation) leaves it in History only. A changed text replaces the one in
-    History. Only this card takes the keyboard.
+    History, also when nobody answered the card (since v0.27.0); Escape drops the change. Only
+    this card takes the keyboard.
+  - _Notices keep out of the way_ (since v0.27.0; `overlay::show_side_notice`): a notice about
+    something else (a quiet meeting microphone, a marked moment, an added word or snippet) is not
+    shown over a dictation in progress or over a card that waits for an answer.
+  - _Speed on a busy computer_ (since v0.27.0; `EngineSupervisor::set_urgent`): on Windows the
+    speech helper runs at above-normal priority while a dictation records and transcribes. Any other
+    work it starts (meetings, imported files) puts it back to normal, so other programs aren't
+    slowed. The
+    cleanup model's server always runs above normal: it works only while someone waits. Timings:
+    the lab's performance.md.
   - Checked in v0.26.0 in the same way: the pill's places, a drag that follows the mouse, the
     microphone list, and the card with a spoken clip (it takes the keyboard, Enter keeps the changed
     text). Not checked: a real drag, and pasting from the card into another program.

@@ -225,6 +225,9 @@ pub fn get_icon_path(theme: AppTheme, state: TrayIconState, warning: bool) -> &'
 
 /// Sets the recording state shown by the tray (icon + Cancel/model menu).
 pub fn set_tray_state(app: &AppHandle, state: TrayIconState) {
+    if let Some(tm) = app.try_state::<Arc<TranscriptionManager>>() {
+        tm.set_urgent(state.is_busy());
+    }
     sync_tray_with(app, |inner| inner.icon_state = state);
 }
 

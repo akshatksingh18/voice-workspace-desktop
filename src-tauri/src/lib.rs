@@ -870,6 +870,7 @@ pub fn run(cli_args: CliArgs) {
             bar::finish_dictation,
             bar::bar_action,
             review::answer_review,
+            review::keep_review_draft,
             undo_cancel::undo_cancelled_dictation,
             commands::is_portable,
             commands::get_app_dir_path,

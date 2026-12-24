@@ -133,6 +133,8 @@ const RecordingOverlay: React.FC = () => {
   const heardRef = useRef(false);
   const silenceTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [silent, setSilent] = useState(false);
+  // Counts what the bar was told to show; only the newest counts.
+  const turnRef = useRef(0);
   // Live-text scroll-back: the text region "sticks" to the newest line while the
   // user is at the bottom; if they scroll up to read history, auto-follow pauses
   // until they scroll back down.
@@ -144,6 +146,7 @@ const RecordingOverlay: React.FC = () => {
     const setupEventListeners = async () => {
       const unlistenShow = await listen("show-overlay", async (event) => {
         const overlayState = event.payload as OverlayState;
+        const turn = ++turnRef.current;
         // Reset synchronously before settings I/O. A fast microphone can emit
         // recording-ready while the awaits below are in flight; resetting after
         // them would overwrite that event and leave the overlay stuck arming.
@@ -175,6 +178,8 @@ const RecordingOverlay: React.FC = () => {
         } catch {
           // Keep the previous/default placement if settings can't be read.
         }
+        // Something newer was shown, or the bar put away, in the meantime.
+        if (turnRef.current !== turn) return;
         setState(overlayState);
         if (overlayState === "streaming") {
           setPhase("listening");
@@ -187,6 +192,7 @@ const RecordingOverlay: React.FC = () => {
       });
 
       const unlistenHide = await listen("hide-overlay", () => {
+        turnRef.current += 1;
         clearTimeout(silenceTimerRef.current);
         setSilent(false);
         setIsVisible(false);

@@ -901,6 +901,12 @@ async answerReview(text: string | null) : Promise<void> {
     await TAURI_INVOKE("answer_review", { text });
 },
 /**
+ * What stands on the card after a change, in case nobody answers it.
+ */
+async keepReviewDraft(text: string) : Promise<void> {
+    await TAURI_INVOKE("keep_review_draft", { text });
+},
+/**
  * The notice's Undo button: the cancelled recording is transcribed and typed.
  */
 async undoCancelledDictation() : Promise<void> {

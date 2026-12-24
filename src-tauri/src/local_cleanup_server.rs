@@ -187,7 +187,10 @@ impl Server {
         {
             use std::os::windows::process::CommandExt;
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-            command.creation_flags(CREATE_NO_WINDOW);
+            // Only ever works while someone waits for a dictation or an edit,
+            // so it goes ahead of the other programs then.
+            const ABOVE_NORMAL_PRIORITY_CLASS: u32 = 0x0000_8000;
+            command.creation_flags(CREATE_NO_WINDOW | ABOVE_NORMAL_PRIORITY_CLASS);
         }
         let mut child = command
             .spawn()

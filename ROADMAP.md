@@ -74,7 +74,7 @@ Iterations 113 to 115 were released in v0.22.0 (`f2db71c0`) and installed there.
 was released in v0.23.0 (`7a4746d5`) and installed there. Iterations 117 and 118
 were released in v0.24.0 (`f33354c8`) and installed there. Iteration 119
 was released in v0.25.0 (`551a3de9`) and installed there. Iteration 120 was released in
-v0.26.0 (`bf3e7d3b`) and installed there.
+v0.26.0 (`bf3e7d3b`) and installed there. Iteration 121 is for v0.27.0.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
 **Candidates for the next batch** (market-research.md, December looks): a daily
@@ -558,6 +558,11 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
      placed in Advanced, its menu chooses the microphone, and _Check Before Pasting_ shows a
      dictation on a card first (features.md). A long shortcut no longer squeezes the bar's hint,
      and the main window opens no larger than a small enlarged screen.
+121. **Iteration 121** (thirteenth market look found nothing to add; a polish round): dictation
+     stays quick while other programs keep the processor busy, side notices no longer cover a
+     dictation or a waiting card, a change typed on the check card is kept when nobody answers it,
+     and a slow microphone list or an older overlay message no longer reopens what was closed
+     (features.md).
 
 ## Backlog
 

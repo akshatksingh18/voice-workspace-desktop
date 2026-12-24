@@ -1261,12 +1261,24 @@ impl ShortcutAction for TranscribeAction {
                                         };
                                         let final_text = if review {
                                             set_tray_state(&ah_clone, TrayIconState::Idle);
-                                            let checked = crate::review::ask(
+                                            use crate::review::Answer;
+                                            let answer = crate::review::ask(
                                                 &ah_clone,
                                                 &final_text,
                                                 target,
                                             );
-                                            let Some(checked) = checked else {
+                                            if let Answer::Paste(text)
+                                            | Answer::Unanswered(Some(text)) = &answer
+                                            {
+                                                if text != final_text.trim() {
+                                                    keep_checked_text(
+                                                        &hm_for_paste,
+                                                        entry_id,
+                                                        text,
+                                                    );
+                                                }
+                                            }
+                                            let Answer::Paste(checked) = answer else {
                                                 debug!("The checked dictation is not pasted");
                                                 if crate::overlay::is_reviewing() {
                                                     utils::hide_recording_overlay(&ah_clone);
@@ -1279,9 +1291,6 @@ impl ShortcutAction for TranscribeAction {
                                                 );
                                                 return;
                                             };
-                                            if checked != final_text.trim() {
-                                                keep_checked_text(&hm_for_paste, entry_id, &checked);
-                                            }
                                             checked
                                         } else {
                                             final_text
@@ -1754,14 +1763,11 @@ impl ShortcutAction for MarkMomentAction {
                 if let Err(e) = &marked {
                     error!("Failed to mark the moment: {e}");
                 }
-                // A dictation keeps the overlay.
-                if !crate::tray::dictation_in_progress(&app) {
-                    let notice = match marked {
-                        Ok(Marked::Yes) => OverlayNotice::MomentMarked,
-                        _ => OverlayNotice::NothingToMark,
-                    };
-                    utils::show_notice_overlay(&app, notice);
-                }
+                let notice = match marked {
+                    Ok(Marked::Yes) => OverlayNotice::MomentMarked,
+                    _ => OverlayNotice::NothingToMark,
+                };
+                crate::overlay::show_side_notice(&app, notice);
             })
         {
             error!("Failed to start the mark-moment thread: {:?}", e);

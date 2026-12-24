@@ -283,6 +283,7 @@ const installBackend = (options: { spoken: string[] }) => {
     },
     drag_bar: ({ done }) => barDid(done ? "dropped" : "dragged"),
     answer_review: ({ text }) => barDid(`answer: ${text}`),
+    keep_review_draft: ({ text }) => barDid(`draft: ${text}`),
     set_bar_view: ({ view }) => {
       backend.barViews.push(view);
       return true;
@@ -1499,6 +1500,40 @@ test.describe("Everyday screens", () => {
       .toBe("Headset");
   });
 
+  test("a list of microphones that comes late stays closed", async ({
+    page,
+  }) => {
+    const bar = await openBar(page, 320, 208);
+    await bar.show("resting");
+    await page.evaluate(`(() => {
+      const tauri = window.__TAURI_INTERNALS__;
+      const invoke = tauri.invoke;
+      tauri.invoke = async (name, ...rest) => {
+        if (name === "get_available_microphones") {
+          window.asksForMicrophones = true;
+          await new Promise((go) => (window.listMicrophones = go));
+        }
+        return invoke(name, ...rest);
+      };
+    })()`);
+    await page
+      .getByRole("button", { name: "Click to dictate" })
+      .click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Microphone" }).click();
+    await page.waitForFunction(() => (window as any).asksForMicrophones);
+    // The mouse leaves before Windows has made the list.
+    await page.evaluate(() =>
+      (window as any).backend.emit("bar-close", undefined),
+    );
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await page.evaluate(() => (window as any).listMicrophones());
+    await page.waitForTimeout(300);
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    expect(await page.evaluate(() => (window as any).backend.barViews)).toEqual(
+      ["menu", "small"],
+    );
+  });
+
   test("keys too long for the bar's hint are left out", async ({ page }) => {
     const bar = await openBar(page, 256, 50);
     await page.evaluate(() => {
@@ -1537,6 +1572,10 @@ test.describe("Everyday screens", () => {
     await shot(page, "bar review");
     await page.keyboard.press("Shift+Enter");
     await page.keyboard.type("Bring the slides.");
+    // Kept as it is typed, in case a new dictation takes the bar.
+    await expect
+      .poll(bar.asked)
+      .toContain("draft: See you at quarter to two.\nBring the slides.");
     await page.keyboard.press("Enter");
     await expect
       .poll(bar.asked)

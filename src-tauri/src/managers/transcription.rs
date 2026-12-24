@@ -737,6 +737,11 @@ impl TranscriptionManager {
         Ok(())
     }
 
+    /// Set while a dictation runs, so its text is not late on a busy computer.
+    pub fn set_urgent(&self, urgent: bool) {
+        self.engine.set_urgent(urgent);
+    }
+
     /// Called when a dictation starts. After [`REWARM_AFTER_IDLE_MS`] without
     /// one, warms the loaded model in the background while the user speaks.
     /// The warm-up queues ahead of the recording's own runs on the engine,
