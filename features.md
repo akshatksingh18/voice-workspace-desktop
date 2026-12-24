@@ -403,6 +403,12 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     transcriptions of them are stopped first, and the rows go in one transaction. If the count
     changed while the dialog was open (a dictation arrived), nothing is deleted and a notice says
     to try again.
+  - _Undo_ (since v0.31.0; `historyDelete.ts`, `removeFromList.ts`): the message after deleting one
+    dictation has an Undo for 8 seconds. Until then the entry is only hidden; then its text and
+    recording are deleted for good, and quitting the app within those seconds keeps it. _Delete
+    shown_ and _Export_ first finish a deletion that is waiting. Removing a Custom Word, Word
+    Replacement, Snippet, Saved Edit or a program's style has an Undo too, which puts it back in its
+    place unless the same one was added again.
   - _App name_ in History (Windows and macOS): each dictation records the program in front when it stopped
     ("Slack", "WINWORD"; the executable name only, never the window title), shows it beside the
     time, and History search and Export include it ("· in Slack"). Files and Quick Notes have
@@ -755,7 +761,9 @@ In v0.11.0 and later, live-tested: personal notes (N1) and their page.
 - **Page** (`src/components/notes/`), the tab after Meetings: a list with search, tags and
   Trash, pinned notes first, and one note at a time with Dictate, its dictations as transcribed, export, title, tags and
   Trash. A new note is stored once it has text. Restore and Delete forever (asks first) are in
-  Trash.
+  Trash. Since v0.31.0 moving a note there has an Undo, which brings its pin back too; the trash
+  list has Restore on each note and _Empty trash_, which asks with the count and deletes nothing if
+  that changed meanwhile.
 - **Store** (`src-tauri/src/managers/notes.rs`): its own `notes.db` in the app data folder, opened
   on first use. Titles, bodies, tags, word-prefix search (FTS5), trash, delete from trash only, and
   Markdown export. A database from a newer version is refused, not changed.

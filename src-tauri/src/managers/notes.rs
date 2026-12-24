@@ -76,6 +76,8 @@ const PINS_TABLE: &str = "CREATE TABLE IF NOT EXISTS note_pins (
 );";
 const PINNED: &str = "EXISTS (SELECT 1 FROM note_pins p WHERE p.note_id = n.id) AS pinned";
 
+const TRASHED_NOTES: &str = "SELECT COUNT(*) FROM notes WHERE deleted_at IS NOT NULL";
+
 const PREVIEW_CHARS: usize = 160;
 const MAX_LIST: u32 = 200;
 const MAX_FILE_STEM_CHARS: usize = 80;
@@ -407,16 +409,18 @@ impl NotesStore {
         })
     }
 
-    /// Moves the note to the trash, from which `restore` brings it back.
-    pub fn trash(&self, id: i64) -> Result<()> {
+    /// Moves the note to the trash, from which `restore` brings it back, and
+    /// says whether it was pinned: in the trash it no longer is.
+    pub fn trash(&self, id: i64) -> Result<bool> {
         self.set_deleted(id, Some(now_ms()))
     }
 
     pub fn restore(&self, id: i64) -> Result<()> {
-        self.set_deleted(id, None)
+        self.set_deleted(id, None).map(|_| ())
     }
 
-    fn set_deleted(&self, id: i64, deleted_at: Option<i64>) -> Result<()> {
+    /// Whether a pin was taken off.
+    fn set_deleted(&self, id: i64, deleted_at: Option<i64>) -> Result<bool> {
         self.with(|conn| {
             let tx = conn.transaction()?;
             let changed = tx.execute(
@@ -426,11 +430,10 @@ impl NotesStore {
             if changed == 0 {
                 return Err(not_found(id));
             }
-            if deleted_at.is_some() {
-                tx.execute("DELETE FROM note_pins WHERE note_id = ?1", [id])?;
-            }
+            let unpinned = deleted_at.is_some()
+                && tx.execute("DELETE FROM note_pins WHERE note_id = ?1", [id])? > 0;
             tx.commit()?;
-            Ok(())
+            Ok(unpinned)
         })
     }
 
@@ -497,6 +500,24 @@ impl NotesStore {
                 bail!("Note {id} is not in the trash");
             }
             Ok(())
+        })
+    }
+
+    pub fn count_trash(&self) -> Result<u32> {
+        self.with(|conn| Ok(conn.query_row(TRASHED_NOTES, [], |row| row.get(0))?))
+    }
+
+    /// Deletes every note in the trash for good, with its dictations, unless
+    /// there are not `expected` of them; whether it did.
+    pub fn empty_trash(&self, expected: u32) -> Result<bool> {
+        self.with(|conn| {
+            let tx = conn.transaction()?;
+            if tx.query_row(TRASHED_NOTES, [], |row| row.get::<_, u32>(0))? != expected {
+                return Ok(false);
+            }
+            tx.execute("DELETE FROM notes WHERE deleted_at IS NOT NULL", [])?;
+            tx.commit()?;
+            Ok(true)
         })
     }
 
@@ -1349,6 +1370,26 @@ mod tests {
         assert!(store.trash(id).is_err());
         // A new note never takes over the deleted one's id.
         assert!(store.create("", "", &[]).unwrap().id > id);
+    }
+
+    #[test]
+    fn emptying_the_trash_needs_the_number_asked_about() {
+        let store = store();
+        let kept = store.create("", "Kept", &[]).unwrap().id;
+        let first = store.create("", "First", &[]).unwrap().id;
+        let second = store.create("", "Second", &[]).unwrap().id;
+        store.append_dictation(first, "raw", "Text.").unwrap();
+        store.pin(first, true).unwrap();
+        assert!(store.trash(first).unwrap());
+        assert!(!store.trash(second).unwrap());
+        assert_eq!(store.count_trash().unwrap(), 2);
+        assert!(!store.empty_trash(1).unwrap());
+        assert_eq!(store.count_trash().unwrap(), 2);
+        assert!(store.empty_trash(2).unwrap());
+        assert_eq!(store.count_trash().unwrap(), 0);
+        assert!(store.get(first).is_err());
+        assert!(store.dictations(first).unwrap().is_empty());
+        assert_eq!(store.get(kept).unwrap().body, "Kept");
     }
 
     #[test]

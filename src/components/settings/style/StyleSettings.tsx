@@ -13,6 +13,7 @@ import type {
   DictationStyle,
   StyleKind,
 } from "@/bindings";
+import { removeFromList } from "@/stores/removeFromList";
 
 export const APP_KINDS = ["personal", "work", "email", "other"] as const;
 export const STYLES: DictationStyle[] = [
@@ -239,9 +240,11 @@ export const StyleSettings: React.FC = () => {
                 </span>
                 <Button
                   onClick={() =>
-                    updateSetting(
+                    void removeFromList(
                       "app_style_apps",
-                      ownApps.filter((other) => other.name !== app.name),
+                      ownApps.indexOf(app),
+                      app.name,
+                      (other) => other.name,
                     )
                   }
                   disabled={isUpdating("app_style_apps")}

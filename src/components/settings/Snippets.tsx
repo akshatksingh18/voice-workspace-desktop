@@ -8,6 +8,7 @@ import { Textarea } from "../ui/Textarea";
 import { Button } from "../ui/Button";
 import { SettingContainer } from "../ui/SettingContainer";
 import { commands, type Snippet } from "@/bindings";
+import { removeFromList } from "@/stores/removeFromList";
 
 interface SnippetsProps {
   descriptionMode?: "inline" | "tooltip";
@@ -118,9 +119,8 @@ export const Snippets: React.FC<SnippetsProps> = React.memo(
 
     const handleRemove = (index: number) => {
       if (editing !== null) reset();
-      updateSetting(
-        "snippets",
-        snippets.filter((_, i) => i !== index),
+      void removeFromList("snippets", index, snippets[index].cue, (snippet) =>
+        cueKey(snippet.cue),
       );
     };
 

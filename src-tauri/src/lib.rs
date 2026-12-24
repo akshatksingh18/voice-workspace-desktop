@@ -953,6 +953,8 @@ pub fn run(cli_args: CliArgs) {
             commands::notes::get_meeting_note,
             commands::notes::create_meeting_note,
             commands::notes::delete_note_forever,
+            commands::notes::count_trashed_notes,
+            commands::notes::empty_notes_trash,
             commands::notes::export_note,
             commands::settings_file::export_settings,
             commands::settings_file::import_settings,

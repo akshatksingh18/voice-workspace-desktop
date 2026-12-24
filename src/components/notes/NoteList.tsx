@@ -1,6 +1,6 @@
 /** The notes, pinned ones and then the newest change first: search, tags and the trash. */
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Download, Pin, Plus } from "lucide-react";
+import { Download, Pin, Plus, Undo2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import {
@@ -10,8 +10,10 @@ import {
   type NoteSummary,
 } from "@/bindings";
 import { formatDateTime } from "@/utils/dateFormat";
+import { useUndone } from "@/lib/utils/undoToast";
 import { Alert } from "../ui/Alert";
 import { Button } from "../ui/Button";
+import { Dialog } from "../ui/Dialog";
 import { IconButton } from "./IconButton";
 import { errorText, ok } from "./noteBackend";
 import { Chip } from "./TagField";
@@ -24,7 +26,9 @@ const NoteRow: React.FC<{
   onOpen: () => void;
   /** Not for a note in the trash. */
   onPin?: () => void;
-}> = ({ note, onOpen, onPin }) => {
+  /** Only for a note in the trash. */
+  onRestore?: () => void;
+}> = ({ note, onOpen, onPin, onRestore }) => {
   const { t, i18n } = useTranslation();
   const date = formatDateTime(
     String(Math.floor(note.updated_at / 1000)),
@@ -65,6 +69,16 @@ const NoteRow: React.FC<{
           </span>
         )}
       </button>
+      {onRestore && (
+        <div className="shrink-0 pe-2 pt-1.5">
+          <IconButton
+            label={t("notes.restoreNote", { title: heading })}
+            onClick={onRestore}
+          >
+            <Undo2 className="h-4 w-4" aria-hidden="true" />
+          </IconButton>
+        </div>
+      )}
       {onPin && (
         <div className="shrink-0 pe-2 pt-1.5">
           <IconButton
@@ -98,7 +112,10 @@ export const NoteList: React.FC<NoteListProps> = ({
 }) => {
   const { t } = useTranslation();
   const [search, setSearch] = useState(filter.search ?? "");
+  const undone = useUndone((state) => state.undone);
   const [notes, setNotes] = useState<NoteSummary[]>([]);
+  /** How many notes emptying the trash deletes, while it asks. */
+  const [asking, setAsking] = useState<number | null>(null);
   const [tags, setTags] = useState<string[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
@@ -138,7 +155,7 @@ export const NoteList: React.FC<NoteListProps> = ({
     return () => {
       request.current++;
     };
-  }, [load]);
+  }, [load, undone]);
 
   // A dictation can land in a note while the list is open.
   useEffect(() => {
@@ -185,6 +202,37 @@ export const NoteList: React.FC<NoteListProps> = ({
     } catch (error) {
       toast.error(t("notes.failed", { error: errorText(error) }));
     }
+  };
+
+  const restore = async (note: NoteSummary) => {
+    try {
+      ok(await commands.restoreNote(note.id));
+      toast.success(t("notes.restored"));
+    } catch (error) {
+      toast.error(t("notes.failed", { error: errorText(error) }));
+    }
+    await load(0);
+  };
+
+  const askEmptyTrash = async () => {
+    try {
+      setAsking(ok(await commands.countTrashedNotes()));
+    } catch (error) {
+      toast.error(t("notes.failed", { error: errorText(error) }));
+    }
+  };
+
+  const emptyTrash = async () => {
+    const expected = asking ?? 0;
+    setAsking(null);
+    try {
+      if (!ok(await commands.emptyNotesTrash(expected))) {
+        toast.error(t("notes.trashChanged"));
+      }
+    } catch (error) {
+      toast.error(t("notes.failed", { error: errorText(error) }));
+    }
+    await load(0);
   };
 
   const exportAll = async () => {
@@ -254,6 +302,16 @@ export const NoteList: React.FC<NoteListProps> = ({
         >
           {t("notes.trash")}
         </Chip>
+        {filter.trash && !filter.search && notes.length > 0 && (
+          <Button
+            variant="danger-ghost"
+            size="sm"
+            className="ms-auto"
+            onClick={askEmptyTrash}
+          >
+            {t("notes.emptyTrash")}
+          </Button>
+        )}
       </div>
       {state === "failed" ? (
         <>
@@ -277,6 +335,7 @@ export const NoteList: React.FC<NoteListProps> = ({
                     note={note}
                     onOpen={() => onOpen(note.id)}
                     onPin={filter.trash ? undefined : () => pin(note)}
+                    onRestore={filter.trash ? () => restore(note) : undefined}
                   />
                 ))}
               </div>
@@ -285,6 +344,26 @@ export const NoteList: React.FC<NoteListProps> = ({
           </div>
         )
       )}
+      <Dialog
+        open={asking !== null}
+        title={t("notes.emptyTitle", { count: asking ?? 0 })}
+        closeLabel={t("notes.cancel")}
+        onOpenChange={(open) => {
+          if (!open) setAsking(null);
+        }}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setAsking(null)}>
+              {t("notes.cancel")}
+            </Button>
+            <Button variant="danger" onClick={emptyTrash}>
+              {t("notes.deleteForever")}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-ink-2">{t("notes.emptyBody")}</p>
+      </Dialog>
     </div>
   );
 };

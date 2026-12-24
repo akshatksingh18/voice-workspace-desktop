@@ -77,6 +77,7 @@ was released in v0.25.0 (`551a3de9`) and installed there. Iteration 120 was rele
 v0.26.0 (`bf3e7d3b`) and installed there. Iteration 121 was released in v0.27.0
 (`b6ead574`) and installed there. Iteration 122 was released in v0.28.0 (`26e962ae`) and
 installed there. Iteration 123 was released in v0.29.0 (`ca1be74e`) and installed there.
+Iteration 124 was released in v0.30.0 (`c4efdb9e`) and installed there.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
 **Candidates for the next batch** (market-research.md, December looks): a headset's
@@ -574,7 +575,11 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
 124. **Iteration 124** (fifteenth market look; "find it and get it back"): one search over
      dictations, meetings, notes and settings (Ctrl+K); a trash for meetings; Undo after deleting or
      moving them; picked meetings copied and exported; the meetings list from a chosen day back; and
-     meetings in Insights (features.md).
+     meetings in Insights (features.md). In v0.30.0.
+125. **Iteration 125** (polish; "Undo everywhere"): Undo after deleting a dictation, moving a note
+     to the trash (its pin comes back too) and removing a word, replacement, snippet, saved edit or
+     a program's style; the notes trash gives a note back from the list and can be emptied at once
+     (features.md).
 
 ## Backlog
 

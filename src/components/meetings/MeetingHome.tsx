@@ -31,7 +31,7 @@ import { FolderHeading, FolderTiles, LooseHeading } from "./MeetingFolders";
 import { MeetingPicks } from "./MeetingPicks";
 import { MeetingTimeline } from "./MeetingTimeline";
 import { dayAfter } from "./meetingTranscript";
-import { useMeetingUndo } from "./meetingUndo";
+import { useUndone } from "@/lib/utils/undoToast";
 import { SpeakerModel } from "./SpeakerModel";
 
 const PAGE_SIZE = 30;
@@ -253,7 +253,7 @@ export const MeetingHome: React.FC<{
   onTrash,
 }) => {
   const { t, i18n } = useTranslation();
-  const undone = useMeetingUndo((state) => state.undone);
+  const undone = useUndone((state) => state.undone);
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState<string | null>(null);
   const [tags, setTags] = useState<string[]>([]);

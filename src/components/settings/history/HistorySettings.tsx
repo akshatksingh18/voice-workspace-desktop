@@ -52,6 +52,7 @@ import {
   parseCustomWords,
 } from "../dictionary/customWords";
 import { pickAndTranscribeFiles } from "./transcribeFiles";
+import { deleteEntry, deleteWaiting, useDeletedEntries } from "./historyDelete";
 import { suggestCustomWords, suggestReplacements } from "./learnFromEdit";
 import type { WordReplacement } from "@/bindings";
 
@@ -139,6 +140,7 @@ export const HistorySettings: React.FC = () => {
   const romanHinglish = getSetting("roman_hinglish_enabled") ?? false;
   const osType = useOsType();
   const jobs = useTranscriptionJobsStore((state) => state.jobs);
+  const deleted = useDeletedEntries((state) => state.ids);
   const [entries, setEntries] = useState<HistoryEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [hasMore, setHasMore] = useState(true);
@@ -296,7 +298,7 @@ export const HistorySettings: React.FC = () => {
           prev.map((e) => (e.id === payload.entry.id ? payload.entry : e)),
         );
       }
-      // "deleted" and "toggled" are handled by optimistic updates only,
+      // "toggled" is an optimistic update, and a deleted entry is hidden already,
       // so we intentionally ignore them here to avoid double-mutation.
     });
 
@@ -348,21 +350,6 @@ export const HistorySettings: React.FC = () => {
     [osType],
   );
 
-  const deleteAudioEntry = async (id: number) => {
-    // Optimistically remove
-    setEntries((prev) => prev.filter((e) => e.id !== id));
-    try {
-      const result = await commands.deleteHistoryEntry(id);
-      if (result.status !== "ok") {
-        // Reload on failure
-        loadPage();
-      }
-    } catch (error) {
-      console.error("Failed to delete entry:", error);
-      loadPage();
-    }
-  };
-
   const transcribeFile = async () => {
     try {
       await pickAndTranscribeFiles();
@@ -387,6 +374,7 @@ export const HistorySettings: React.FC = () => {
   const [deleteCount, setDeleteCount] = useState<number | null>(null);
   const askDeleteShown = async () => {
     try {
+      await deleteWaiting();
       const result = await commands.countHistoryEntries(
         search.trim() || null,
         savedOnly,
@@ -425,6 +413,7 @@ export const HistorySettings: React.FC = () => {
   // Writes what the page shows now (search and Saved filter) to a file.
   const exportHistory = async () => {
     try {
+      await deleteWaiting();
       const result = await commands.exportHistory(
         search.trim() || null,
         savedOnly,
@@ -444,6 +433,8 @@ export const HistorySettings: React.FC = () => {
 
   let content: React.ReactNode;
 
+  const kept = entries.filter((entry) => !deleted.has(entry.id));
+
   // Neighbours from the same day, under one heading.
   const byDay = (list: HistoryEntry[]) => {
     const days: { day: string; entries: HistoryEntry[] }[] = [];
@@ -461,7 +452,7 @@ export const HistorySettings: React.FC = () => {
         {t("settings.history.loading")}
       </div>
     );
-  } else if (entries.length === 0) {
+  } else if (kept.length === 0 && !hasMore) {
     content = (
       <div className="sheet px-4 py-10 text-center text-sm text-ink-2">
         {search
@@ -476,7 +467,7 @@ export const HistorySettings: React.FC = () => {
       <>
         <AudioPlayerGroup>
           <div className="space-y-5">
-            {byDay(entries).map(({ day, entries }) => (
+            {byDay(kept).map(({ day, entries }) => (
               <section key={day}>
                 <h3 className="sticky top-0 z-10 bg-background py-1.5 text-[13px] font-medium text-ink-2">
                   {day}
@@ -495,7 +486,7 @@ export const HistorySettings: React.FC = () => {
                           : copyToClipboard(text);
                       }}
                       getAudioUrl={getAudioUrl}
-                      deleteAudio={deleteAudioEntry}
+                      onDelete={() => deleteEntry(entry.id)}
                       retryTranscription={
                         commands.retryHistoryEntryTranscription
                       }
@@ -622,7 +613,7 @@ interface HistoryEntryProps {
   onToggleSaved: () => void;
   onCopyText: () => Promise<boolean>;
   getAudioUrl: (fileName: string) => Promise<string | null>;
-  deleteAudio: (id: number) => Promise<void>;
+  onDelete: () => void;
   retryTranscription: (id: number) => Promise<void>;
   cancelTranscription: (id: number) => Promise<void>;
 }
@@ -633,7 +624,7 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
   onToggleSaved,
   onCopyText,
   getAudioUrl,
-  deleteAudio,
+  onDelete,
   retryTranscription,
   cancelTranscription,
 }) => {
@@ -828,15 +819,6 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
     }
     setSuggestions((prev) => prev.filter((other) => other !== rule));
     toast.success(t("settings.history.learned", rule));
-  };
-
-  const handleDeleteEntry = async () => {
-    try {
-      await deleteAudio(entry.id);
-    } catch (error) {
-      console.error("Failed to delete entry:", error);
-      toast.error(t("settings.history.deleteError"));
-    }
   };
 
   const formattedDate = formatDateTime(String(entry.timestamp), i18n.language);
@@ -1165,10 +1147,7 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
                 <RotateCcw width={16} height={16} />
               </IconButton>
             )}
-            <IconButton
-              onClick={handleDeleteEntry}
-              title={t("settings.history.delete")}
-            >
+            <IconButton onClick={onDelete} title={t("settings.history.delete")}>
               <Trash2 width={16} height={16} />
             </IconButton>
           </div>

@@ -97,6 +97,8 @@ const installBackend = (options: { spoken: string[] }) => {
   const backend = {
     settings,
     model,
+    history,
+    failDelete: false,
     micTest: { peak_db: -12.4, average_db: -30, silent: false },
     searches: [] as (string | null)[],
     exports: [] as { search: string | null; savedOnly: boolean }[],
@@ -190,6 +192,14 @@ const installBackend = (options: { spoken: string[] }) => {
     get_usage_stats: () => backend.usage,
     count_history_entries: ({ search, savedOnly }) =>
       history.filter((e) => shown(e, search, savedOnly)).length,
+    delete_history_entry: ({ id }) => {
+      if (backend.failDelete) throw "locked";
+      history.splice(
+        history.findIndex((e) => e.id === id),
+        1,
+      );
+      return null;
+    },
     delete_history_entries: ({ search, savedOnly, expected }) => {
       const before = history.length;
       const matching = history.filter((e) =>
@@ -1102,6 +1112,15 @@ test.describe("Everyday screens", () => {
         () => (window as any).backend.settings.word_replacements,
       ),
     ).toEqual([]);
+    await expect(page.getByText("Removed “Cuba Ernets”.")).toBeVisible();
+    await shot(page, "a removed rule");
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(page.getByText("Cuba Ernets → K8s")).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => (window as any).backend.settings.word_replacements,
+      ),
+    ).toEqual([{ from: "Cuba Ernets", to: "K8s" }]);
   });
 
   test("several rules can be pasted at once", async ({ page }) => {
@@ -1383,8 +1402,10 @@ test.describe("Everyday screens", () => {
     await page
       .getByRole("button", { name: "Remove saved edit Polish" })
       .click();
-    await expect(page.getByText("“Polish”")).toHaveCount(0);
+    await expect(page.getByText("“Polish”", { exact: true })).toHaveCount(0);
     expect(await saved()).toEqual([]);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect.poll(saved).toHaveLength(1);
   });
 
   test("the voice edit model waits for Local Cleanup Files, then downloads on a click", async ({
@@ -2071,6 +2092,45 @@ test.describe("Everyday screens", () => {
         () => (window as any).backend.settings.app_style_apps,
       ),
     ).toContainEqual({ name: "slack", kind: "personal" });
+  });
+
+  test("a deleted entry comes back with Undo, or goes for good", async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await openApp(page);
+    await goTo(page, "Dictation");
+    const entries = page.locator("[data-entry]");
+    const stored = () =>
+      page.evaluate(() => (window as any).backend.history.length);
+    await expect(entries.first()).toBeVisible();
+    const before = await entries.count();
+    const remove = () =>
+      entries.first().getByRole("button", { name: "Delete entry" }).click();
+
+    await remove();
+    await expect(entries).toHaveCount(before - 1);
+    expect(await stored()).toBe(before);
+    await shot(page, "a deleted entry");
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(entries).toHaveCount(before);
+    await page.clock.runFor(20_000);
+    expect(await stored()).toBe(before);
+
+    await remove();
+    await page.clock.runFor(9_000);
+    await expect.poll(stored).toBe(before - 1);
+    await expect(entries).toHaveCount(before - 1);
+
+    // One that could not be deleted is shown again.
+    await page.evaluate(() => ((window as any).backend.failDelete = true));
+    await remove();
+    await expect(entries).toHaveCount(before - 2);
+    await page.clock.runFor(9_000);
+    await expect(
+      page.getByText("Failed to delete entry. Please try again."),
+    ).toBeVisible();
+    await expect(entries).toHaveCount(before - 1);
   });
 
   test("Delete shown deletes only what the search lists, after asking", async ({

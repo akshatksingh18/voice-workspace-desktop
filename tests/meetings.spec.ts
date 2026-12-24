@@ -131,6 +131,7 @@ const installBackend = () => {
   };
 
   const handlers: Record<string, (args: any) => unknown> = {
+    get_history_entries: () => ({ entries: [], has_more: false }),
     // The speaker model: a download that reports 70 MB, then waits for the
     // test to finish it.
     speaker_model_status: () => ({ ...backend.speakerModel }),

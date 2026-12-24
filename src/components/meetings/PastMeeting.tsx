@@ -27,7 +27,8 @@ import { changeMark, CopyBar, TitleField } from "./meetingParts";
 import { MeetingNotes } from "./MeetingNotes";
 import { FindBar } from "./FindBar";
 import { FolderMenu } from "./FolderMenu";
-import { trashMeetings, useMeetingUndo } from "./meetingUndo";
+import { useUndone } from "@/lib/utils/undoToast";
+import { trashMeetings } from "./meetingUndo";
 import { TranscriptView, type BlockActions } from "./TranscriptView";
 
 /** What a search was for, looked for in the transcript too. A new one for each
@@ -45,7 +46,7 @@ export const PastMeeting: React.FC<{
   const [saved, setSaved] = useState<MeetingTranscript | null>(null);
   const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
-  const undone = useMeetingUndo((state) => state.undone);
+  const undone = useUndone((state) => state.undone);
   const [onlyMarked, setOnlyMarked] = useState(false);
   const [find, setFind] = useState("");
   const [match, setMatch] = useState<number | null>(null);

@@ -1,34 +1,15 @@
 /** Deleting and moving meetings, each with an Undo in its message. */
 import { toast } from "sonner";
-import { create } from "zustand";
 import i18n from "@/i18n";
 import { commands } from "@/bindings";
+import { undoToast } from "@/lib/utils/undoToast";
 import { errorText, ok } from "../notes/noteBackend";
-
-/** Goes up when an Undo changed meetings, so what is shown is read again. */
-export const useMeetingUndo = create<{ undone: number }>(() => ({ undone: 0 }));
-
-const UNDO_MS = 8000;
 
 export const failed = (error: unknown) =>
   toast.error(i18n.t("meetings.failed", { error: errorText(error) }));
 
-const withUndo = (message: string, undo: () => Promise<void>) => {
-  toast.success(message, {
-    duration: UNDO_MS,
-    action: {
-      label: i18n.t("meetings.undo"),
-      onClick: async () => {
-        try {
-          await undo();
-        } catch (error) {
-          failed(error);
-        }
-        useMeetingUndo.setState(({ undone }) => ({ undone: undone + 1 }));
-      },
-    },
-  });
-};
+const withUndo = (message: string, undo: () => Promise<void>) =>
+  undoToast(message, undo, failed);
 
 /** Moves meetings to the trash; false when that failed. */
 export const trashMeetings = async (ids: number[]) => {

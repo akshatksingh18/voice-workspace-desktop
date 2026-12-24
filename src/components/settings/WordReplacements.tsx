@@ -7,6 +7,7 @@ import { Textarea } from "../ui/Textarea";
 import { parseBulkRules } from "./dictionary/bulkRules";
 import { Button } from "../ui/Button";
 import { SettingContainer } from "../ui/SettingContainer";
+import { removeFromList } from "@/stores/removeFromList";
 import type { WordReplacement } from "@/bindings";
 
 interface WordReplacementsProps {
@@ -92,9 +93,11 @@ export const WordReplacements: React.FC<WordReplacementsProps> = React.memo(
 
     const handleRemove = (index: number) => {
       if (editing !== null) resetForm();
-      updateSetting(
+      void removeFromList(
         "word_replacements",
-        rules.filter((_, i) => i !== index),
+        index,
+        rules[index].from,
+        (rule) => rule.from.toLowerCase(),
       );
     };
 

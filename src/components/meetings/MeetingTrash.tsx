@@ -11,13 +11,14 @@ import { Dialog } from "../ui/Dialog";
 import { IconButton } from "../notes/IconButton";
 import { ok } from "../notes/noteBackend";
 import { duration } from "./meetingTranscript";
-import { failed, useMeetingUndo } from "./meetingUndo";
+import { useUndone } from "@/lib/utils/undoToast";
+import { failed } from "./meetingUndo";
 
 export const MeetingTrash: React.FC<{ onClose: () => void }> = ({
   onClose,
 }) => {
   const { t, i18n } = useTranslation();
-  const undone = useMeetingUndo((state) => state.undone);
+  const undone = useUndone((state) => state.undone);
   const [meetings, setMeetings] = useState<TrashedMeeting[] | null>(null);
   const [broken, setBroken] = useState(false);
   /** The meetings waiting for a yes before they are deleted for good. */

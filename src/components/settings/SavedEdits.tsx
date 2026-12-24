@@ -6,6 +6,7 @@ import { Input } from "../ui/Input";
 import { Button } from "../ui/Button";
 import { SettingContainer } from "../ui/SettingContainer";
 import type { SavedEdit } from "@/bindings";
+import { removeFromList } from "@/stores/removeFromList";
 import { cueKey } from "./Snippets";
 
 const MAX_NAME = 40;
@@ -143,9 +144,11 @@ export const SavedEdits: React.FC<{ grouped?: boolean }> = ({
                 <Button
                   onClick={() => {
                     if (editing !== null) reset();
-                    updateSetting(
+                    void removeFromList(
                       "saved_edits",
-                      saved.filter((_, i) => i !== index),
+                      index,
+                      edit.name,
+                      (other) => cueKey(other.name),
                     );
                   }}
                   disabled={busy}

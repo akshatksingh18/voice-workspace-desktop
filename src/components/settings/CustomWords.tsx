@@ -5,6 +5,7 @@ import { useSettings } from "../../hooks/useSettings";
 import { Input } from "../ui/Input";
 import { Button } from "../ui/Button";
 import { SettingContainer } from "../ui/SettingContainer";
+import { removeFromList } from "@/stores/removeFromList";
 import { parseCustomWords } from "./dictionary/customWords";
 
 interface CustomWordsProps {
@@ -57,9 +58,11 @@ export const CustomWords: React.FC<CustomWordsProps> = React.memo(
       : customWords;
 
     const handleRemoveWord = (wordToRemove: string) => {
-      updateSetting(
+      void removeFromList(
         "custom_words",
-        customWords.filter((word) => word !== wordToRemove),
+        customWords.indexOf(wordToRemove),
+        wordToRemove,
+        (word) => word.toLowerCase(),
       );
     };
 

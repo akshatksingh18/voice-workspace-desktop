@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { commands } from "@/bindings";
+import { useDeletedEntries } from "./settings/history/historyDelete";
 import { useOsType } from "../hooks/useOsType";
 import { useSettings } from "../hooks/useSettings";
 import { excerpt } from "../lib/excerpt";
@@ -88,19 +89,23 @@ const read = async (search: string, locale: string, untitled: string) => {
       })),
     ),
     kind(async () =>
-      ok(
-        await commands.getHistoryEntries(null, limit, search || null, false),
-      ).entries.map((entry) => ({
-        key: `dictation-${entry.id}`,
-        title: excerpt(
-          entry.post_processed_text || entry.transcription_text || entry.title,
-          search,
-        ),
-        detail: [when(entry.timestamp * 1000), entry.app_name]
-          .filter(Boolean)
-          .join(" · "),
-        open: go({ page: "dictation", id: entry.id, search }),
-      })),
+      ok(await commands.getHistoryEntries(null, limit, search || null, false))
+        .entries.filter(
+          (entry) => !useDeletedEntries.getState().ids.has(entry.id),
+        )
+        .map((entry) => ({
+          key: `dictation-${entry.id}`,
+          title: excerpt(
+            entry.post_processed_text ||
+              entry.transcription_text ||
+              entry.title,
+            search,
+          ),
+          detail: [when(entry.timestamp * 1000), entry.app_name]
+            .filter(Boolean)
+            .join(" · "),
+          open: go({ page: "dictation", id: entry.id, search }),
+        })),
     ),
   ]);
   return { meetings, notes, dictation };

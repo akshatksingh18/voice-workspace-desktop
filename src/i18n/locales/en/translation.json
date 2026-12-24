@@ -159,7 +159,6 @@
     "cancel": "Cancel",
     "failed": "Something went wrong: {{error}}",
     "newMeeting": "New meeting",
-    "undo": "Undo",
     "day": {
       "choose": "Go to a day",
       "upTo": "Up to {{day}}",
@@ -223,6 +222,12 @@
     "dismiss": "Dismiss",
     "conflict": "A dictation was added while you typed. Nothing was overwritten.",
     "keepBoth": "Keep both",
+    "restoreNote": "Restore {{title}}",
+    "emptyTrash": "Empty trash",
+    "emptyTitle_one": "Delete {{count}} note forever?",
+    "emptyTitle_other": "Delete {{count}} notes forever?",
+    "emptyBody": "Everything in the trash is deleted, with what was dictated into it. This cannot be undone.",
+    "trashChanged": "The trash changed meanwhile, so nothing was deleted.",
     "inTrash": "In Trash",
     "restore": "Restore",
     "restored": "Note restored.",
@@ -1188,6 +1193,7 @@
       "save": "Save transcription",
       "unsave": "Remove from saved",
       "delete": "Delete entry",
+      "deleted": "Entry deleted.",
       "deleteError": "Failed to delete entry. Please try again.",
       "retranscribe": "Re-transcribe",
       "cancelTranscription": "Cancel transcription",
@@ -1444,7 +1450,10 @@
     "open": "Open",
     "copy": "Copy",
     "clear": "Clear",
-    "noOptionsFound": "No options found"
+    "noOptionsFound": "No options found",
+    "undo": "Undo",
+    "removed": "Removed “{{name}}”.",
+    "notSaved": "That could not be saved. Nothing was changed."
   },
   "errors": {
     "loadDirectory": "Error loading directory: {{error}}",

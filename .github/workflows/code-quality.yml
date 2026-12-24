@@ -101,6 +101,9 @@ jobs:
       - name: Test the search's excerpts
         run: bun src/lib/excerpt.test.ts
 
+      - name: Test putting back a removed entry
+        run: bun src/lib/utils/putBack.test.ts
+
       - name: Run ESLint
         run: bun run lint
 

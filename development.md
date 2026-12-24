@@ -157,6 +157,7 @@ Voice Workspace is a cross-platform desktop speech-to-text application built wit
 - `overlay/` - Recording overlay window entry point
 - `lib/types.ts` - Shared TypeScript type definitions
 - `lib/settingsSearch.ts` - The settings the search box knows; a new setting needs a row here
+- `lib/utils/undoToast.ts` - The message with an Undo; `stores/removeFromList.ts` uses it for lists kept in the settings
 - `lib/utils/textSize.ts` - The window's text size, kept in this computer's web storage
 
 ### Key Architecture Patterns

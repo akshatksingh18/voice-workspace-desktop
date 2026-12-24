@@ -18,6 +18,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { commands, events, type NoteDictation } from "@/bindings";
+import { undoToast } from "@/lib/utils/undoToast";
 import { useNoteDictationStore } from "@/stores/noteDictationStore";
 import { formatDateTime } from "@/utils/dateFormat";
 import { Button } from "../ui/Button";
@@ -209,8 +210,15 @@ export const NoteEditor: React.FC<{
     const id = await draft.store();
     if (id === null) return;
     try {
-      ok(await commands.trashNote(id));
-      toast.success(t("notes.movedToTrash"));
+      const pinned = ok(await commands.trashNote(id));
+      undoToast(
+        t("notes.movedToTrash"),
+        async () => {
+          ok(await commands.restoreNote(id));
+          if (pinned) ok(await commands.pinNote(id, true));
+        },
+        fail,
+      );
       onClose();
     } catch (error) {
       fail(error);

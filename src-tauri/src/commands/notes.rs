@@ -151,10 +151,10 @@ pub async fn get_note_dictations(notes: Notes<'_>, id: i64) -> Result<Vec<NoteDi
     notes.dictations(id).map_err(message)
 }
 
-/// Moves the note to the trash.
+/// Moves the note to the trash; true when it was pinned, for an Undo.
 #[tauri::command]
 #[specta::specta]
-pub async fn trash_note(notes: Notes<'_>, id: i64) -> Result<(), String> {
+pub async fn trash_note(notes: Notes<'_>, id: i64) -> Result<bool, String> {
     notes.trash(id).map_err(message)
 }
 
@@ -198,6 +198,20 @@ pub async fn create_meeting_note(
 #[specta::specta]
 pub async fn delete_note_forever(notes: Notes<'_>, id: i64) -> Result<(), String> {
     notes.delete_forever(id).map_err(message)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn count_trashed_notes(notes: Notes<'_>) -> Result<u32, String> {
+    notes.count_trash().map_err(message)
+}
+
+/// Deletes every note in the trash for good. False, with nothing deleted, when
+/// there are not the `expected` number the user said yes to.
+#[tauri::command]
+#[specta::specta]
+pub async fn empty_notes_trash(notes: Notes<'_>, expected: u32) -> Result<bool, String> {
+    notes.empty_trash(expected).map_err(message)
 }
 
 /// Asks where to save the note and writes it there as Markdown. Returns whether

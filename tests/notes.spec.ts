@@ -88,6 +88,7 @@ const installBackend = () => {
   };
 
   const handlers: Record<string, (args: any) => unknown> = {
+    get_history_entries: () => ({ entries: [], has_more: false }),
     get_app_settings: () => settings,
     get_default_settings: () => settings,
     is_recording: () => false,
@@ -131,8 +132,9 @@ const installBackend = () => {
     },
     get_note_dictations: ({ id }) => [...(dictations[id] ?? [])],
     trash_note: ({ id }) => {
-      find(id).deleted_at = at;
-      return null;
+      const { pinned } = find(id);
+      Object.assign(find(id), { deleted_at: at, pinned: false });
+      return pinned;
     },
     pin_note: ({ id, pinned }) => {
       find(id).pinned = pinned;
@@ -145,6 +147,14 @@ const installBackend = () => {
     delete_note_forever: ({ id }) => {
       notes.splice(notes.indexOf(find(id)), 1);
       return null;
+    },
+    count_trashed_notes: () =>
+      notes.filter((n) => n.deleted_at !== null).length,
+    empty_notes_trash: ({ expected }) => {
+      const kept = notes.filter((n) => n.deleted_at === null);
+      if (notes.length - kept.length !== expected) return false;
+      notes.splice(0, notes.length, ...kept);
+      return true;
     },
     export_note: () => true,
     export_all_notes: () => {
@@ -226,7 +236,7 @@ const shot = async (page: Page, name: string) => {
 };
 
 const row = (page: Page, text: string) =>
-  page.getByRole("button", { name: text });
+  page.getByRole("button").filter({ hasText: text });
 const body = (page: Page) => page.getByPlaceholder("Type, or press Dictate");
 const stored = (page: Page, id: number) =>
   page.evaluate(
@@ -374,6 +384,43 @@ test.describe("Notes page", () => {
     await dialog.getByRole("button", { name: "Delete forever" }).click();
     await expect(page.getByText("Trash is empty.")).toBeVisible();
     expect(await stored(page, 1)).toBeUndefined();
+  });
+
+  test("a note moved to the trash comes back with Undo", async ({ page }) => {
+    await page.evaluate(() => ((window as any).backend.notes[0].pinned = true));
+    await row(page, "Garden").click();
+    await page.getByRole("button", { name: "Move to Trash" }).click();
+    await expect(row(page, "Garden")).toHaveCount(0);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(row(page, "Garden")).toBeVisible();
+    // With its pin.
+    await expect(page.getByRole("button", { name: "Unpin" })).toBeVisible();
+  });
+
+  test("the trash gives one note back and is emptied at once", async ({
+    page,
+  }) => {
+    for (const name of ["Garden", "Trip list"]) {
+      await row(page, name).click();
+      await page.getByRole("button", { name: "Move to Trash" }).click();
+      await expect(row(page, name)).toHaveCount(0);
+    }
+    await page.getByRole("button", { name: "Trash", exact: true }).click();
+    await page.getByRole("button", { name: "Restore Garden" }).click();
+    await expect(page.getByText("Garden")).toHaveCount(0);
+    expect((await stored(page, 1)).deleted_at).toBeNull();
+    await shot(page, "the notes trash");
+    await page.getByRole("button", { name: "Empty trash" }).click();
+    const dialog = page.getByRole("dialog", {
+      name: "Delete 1 note forever?",
+    });
+    await shot(page, "emptying the notes trash");
+    await dialog.getByRole("button", { name: "Delete forever" }).click();
+    await expect(page.getByText("Trash is empty.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Empty trash" })).toHaveCount(
+      0,
+    );
+    expect(await stored(page, 1)).toBeTruthy();
   });
 
   test("export all says how many notes it saved", async ({ page }) => {

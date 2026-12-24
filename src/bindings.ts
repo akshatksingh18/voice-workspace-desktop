@@ -1610,9 +1610,9 @@ async getNoteDictations(id: number) : Promise<Result<NoteDictation[], string>> {
 }
 },
 /**
- * Moves the note to the trash.
+ * Moves the note to the trash; true when it was pinned, for an Undo.
  */
-async trashNote(id: number) : Promise<Result<null, string>> {
+async trashNote(id: number) : Promise<Result<boolean, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("trash_note", { id }) };
 } catch (e) {
@@ -1664,6 +1664,26 @@ async createMeetingNote(meetingId: number, title: string, body: string, tags: st
 async deleteNoteForever(id: number) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("delete_note_forever", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async countTrashedNotes() : Promise<Result<number, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("count_trashed_notes") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Deletes every note in the trash for good. False, with nothing deleted, when
+ * there are not the `expected` number the user said yes to.
+ */
+async emptyNotesTrash(expected: number) : Promise<Result<boolean, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("empty_notes_trash", { expected }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
