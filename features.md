@@ -927,7 +927,10 @@ summaries, by design.
   stay) or exported, and a meeting or recording started there goes into it. _Export all_ puts each
   folder's meetings in a folder of its name; copies an earlier export left outside it stay. The
   folders are tables of their own (`folders`, `meeting_folders`), so an older app still opens
-  `notes.db`.
+  `notes.db`. Checked: unit and page tests, and in a bench copy with two opened recordings (a folder
+  made on the page, a meeting moved from its row, the open folder, search in it, names already in
+  use, and deleting a folder keeps its meeting). Not checked: exporting from the real folder picker,
+  and a live meeting started in an open folder.
 - **Capture and transcription** (`src-tauri/src/meeting/`): system audio by WASAPI loopback on
   the default output and the microphone chosen in Settings (matched by name; its backups, then
   the default microphone, when it is not connected) as the meeting's own stream, each cut into utterances by Silero VAD, with a provisional version
