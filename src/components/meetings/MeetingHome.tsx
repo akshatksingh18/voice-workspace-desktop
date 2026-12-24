@@ -1,16 +1,21 @@
 /** Start a meeting, or open a past one. */
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Download, FileAudio, Mic, MonitorSpeaker } from "lucide-react";
+import { Download, FileAudio, Folder, Mic, MonitorSpeaker } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { commands, type MeetingStatus, type MeetingSummary } from "@/bindings";
-import { formatDateTime } from "@/utils/dateFormat";
+import {
+  commands,
+  type MeetingFolder,
+  type MeetingStatus,
+  type MeetingSummary,
+} from "@/bindings";
 import { pickMediaFile } from "../settings/history/transcribeFiles";
 import { Alert } from "../ui/Alert";
 import { Button } from "../ui/Button";
 import { errorText, ok } from "../notes/noteBackend";
 import { Chip } from "../notes/TagField";
-import { duration } from "./meetingTranscript";
+import { FolderHeading, FolderTiles } from "./MeetingFolders";
+import { MeetingTimeline } from "./MeetingTimeline";
 import { SpeakerModel } from "./SpeakerModel";
 
 const PAGE_SIZE = 30;
@@ -44,9 +49,11 @@ const SourceChoice: React.FC<{
   </label>
 );
 
-const StartCard: React.FC<{ onStarted: (status: MeetingStatus) => void }> = ({
-  onStarted,
-}) => {
+const StartCard: React.FC<{
+  /** The open folder, which the meeting goes into. */
+  folder?: MeetingFolder;
+  onStarted: (status: MeetingStatus) => void;
+}> = ({ folder, onStarted }) => {
   const { t } = useTranslation();
   const [title, setTitle] = useState("");
   const [microphone, setMicrophone] = useState(true);
@@ -55,12 +62,22 @@ const StartCard: React.FC<{ onStarted: (status: MeetingStatus) => void }> = ({
   const [reading, setReading] = useState(false);
   const busy = starting || reading;
 
+  // The meeting runs either way; only its folder can fail here.
+  const file = async (id: number) => {
+    if (!folder) return;
+    const filed = await commands.fileMeeting(id, folder.id);
+    if (filed.status === "error") {
+      toast.error(t("meetings.failed", { error: filed.error }));
+    }
+  };
+
   const start = async () => {
     setStarting(true);
     try {
       const meeting = ok(
         await commands.startMeeting(title.trim(), microphone, systemAudio),
       );
+      await file(meeting.id);
       onStarted({ meeting, paused: false, file_ms: null, done_ms: 0 });
     } catch (error) {
       setStarting(false);
@@ -72,7 +89,11 @@ const StartCard: React.FC<{ onStarted: (status: MeetingStatus) => void }> = ({
     setReading(true);
     try {
       const path = await pickMediaFile();
-      if (path) onStarted(ok(await commands.startMeetingFromFile(path)));
+      if (path) {
+        const status = ok(await commands.startMeetingFromFile(path));
+        await file(status.meeting.id);
+        onStarted(status);
+      }
     } catch (error) {
       toast.error(t("meetings.recordingFailed", { error: errorText(error) }));
     }
@@ -113,6 +134,14 @@ const StartCard: React.FC<{ onStarted: (status: MeetingStatus) => void }> = ({
         />
       </div>
       {systemAudio && <SpeakerModel />}
+      {folder && (
+        <p className="flex min-w-0 items-center gap-1.5 text-[13px] text-ink-2">
+          <Folder className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="truncate">
+            {t("meetings.folders.goesIn", { name: folder.name })}
+          </span>
+        </p>
+      )}
       <Button
         variant="primary"
         size="lg"
@@ -141,50 +170,15 @@ const StartCard: React.FC<{ onStarted: (status: MeetingStatus) => void }> = ({
   );
 };
 
-const MeetingRow: React.FC<{ meeting: MeetingSummary; onOpen: () => void }> = ({
-  meeting,
-  onOpen,
-}) => {
-  const { t, i18n } = useTranslation();
-  const date = formatDateTime(
-    String(Math.floor(meeting.started_at / 1000)),
-    i18n.language,
-  );
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="block w-full cursor-pointer px-4 py-2.5 text-start transition-colors hover:bg-wash focus:outline-none focus-visible:bg-wash"
-    >
-      <span className="flex items-baseline justify-between gap-3">
-        <span className="truncate text-sm font-semibold">{meeting.title}</span>
-        <span className="shrink-0 font-display text-[13px] text-ink-2">
-          {date}
-        </span>
-      </span>
-      <span className="mt-0.5 block text-[13px] text-ink-2">
-        {meeting.ended_at === null
-          ? t("meetings.unfinished")
-          : duration(meeting.ended_at - meeting.started_at)}
-        {" · "}
-        {t("meetings.blocks", { count: meeting.block_count })}
-        {meeting.tags.map((tag) => (
-          <span
-            key={tag}
-            className="ms-1.5 rounded-md border border-line-strong px-1.5"
-          >
-            {tag}
-          </span>
-        ))}
-      </span>
-    </button>
-  );
-};
-
 export const MeetingHome: React.FC<{
+  /** The open folder, kept while a meeting from it is read. */
+  folder: number | null;
+  onFolder: (folder: number | null) => void;
+  folders: MeetingFolder[];
+  reloadFolders: () => void;
   onStarted: (status: MeetingStatus) => void;
   onOpen: (id: number, search?: string) => void;
-}> = ({ onStarted, onOpen }) => {
+}> = ({ folder, onFolder, folders, reloadFolders, onStarted, onOpen }) => {
   const { t } = useTranslation();
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState<string | null>(null);
@@ -194,13 +188,14 @@ export const MeetingHome: React.FC<{
   const [hasMore, setHasMore] = useState(false);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const request = useRef(0);
+  const openFolder = folders.find((other) => other.id === folder);
 
   const load = useCallback(
     async (offset: number) => {
       const current = ++request.current;
       try {
         const page = ok(
-          await commands.listMeetings(query, tag, offset, PAGE_SIZE),
+          await commands.listMeetings(query, tag, folder, offset, PAGE_SIZE),
         );
         if (current !== request.current) return;
         setMeetings((shown) => {
@@ -216,11 +211,15 @@ export const MeetingHome: React.FC<{
         setState("failed");
       }
     },
-    [query, tag],
+    [query, tag, folder],
   );
 
-  // This page opens afresh after a meeting, where tags change. Without them
-  // the list still works.
+  // This page opens afresh after a meeting, which may have been moved, deleted
+  // or tagged. Without its tags the list still works.
+  useEffect(() => {
+    reloadFolders();
+  }, [reloadFolders]);
+
   useEffect(() => {
     let open = true;
     commands.listMeetingTags().then((found) => {
@@ -245,9 +244,20 @@ export const MeetingHome: React.FC<{
     return () => clearTimeout(timer);
   }, [search, query]);
 
+  const moved = (id: number, wanted: number | null) => {
+    setMeetings((shown) =>
+      shown
+        .map((meeting) =>
+          meeting.id === id ? { ...meeting, folder: wanted } : meeting,
+        )
+        .filter((meeting) => folder === null || meeting.folder === folder),
+    );
+    reloadFolders();
+  };
+
   const exportAll = async () => {
     try {
-      const count = ok(await commands.exportAllMeetings());
+      const count = ok(await commands.exportAllMeetings(folder));
       if (count !== null) toast.success(t("meetings.exportedAll", { count }));
     } catch (error) {
       toast.error(t("meetings.exportAllFailed", { error: errorText(error) }));
@@ -256,22 +266,39 @@ export const MeetingHome: React.FC<{
 
   return (
     <div className="flex flex-col gap-6 min-[940px]:flex-row-reverse min-[940px]:items-start">
-      <StartCard onStarted={onStarted} />
+      <StartCard folder={openFolder} onStarted={onStarted} />
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         <div className="flex min-h-8 items-center justify-between gap-3">
-          <h3 className="font-display text-[18px] font-semibold leading-snug">
-            {t("meetings.past")}
-          </h3>
+          {openFolder ? (
+            <FolderHeading
+              key={openFolder.id}
+              folder={openFolder}
+              onClose={() => onFolder(null)}
+              onChanged={reloadFolders}
+            />
+          ) : (
+            <h3 className="font-display text-[18px] font-semibold leading-snug">
+              {t("meetings.past")}
+            </h3>
+          )}
           {(meetings.length > 0 || query || tag) && (
             <Button
               onClick={exportAll}
               variant="secondary"
               size="sm"
-              title={t("meetings.exportAllHint")}
-              className="flex items-center gap-2"
+              title={
+                openFolder
+                  ? t("meetings.folders.exportHint")
+                  : t("meetings.exportAllHint")
+              }
+              className="flex shrink-0 items-center gap-2"
             >
               <Download className="h-4 w-4" aria-hidden="true" />
-              <span>{t("meetings.exportAll")}</span>
+              <span>
+                {openFolder
+                  ? t("meetings.folders.export")
+                  : t("meetings.exportAll")}
+              </span>
             </Button>
           )}
         </div>
@@ -283,6 +310,15 @@ export const MeetingHome: React.FC<{
           aria-label={t("meetings.search")}
           className="w-full rounded-lg border border-line-strong bg-background px-3 py-1.5 text-sm focus:border-logo-primary focus:outline-none"
         />
+        {folder === null &&
+          !query &&
+          (folders.length > 0 || meetings.length > 0) && (
+            <FolderTiles
+              folders={folders}
+              onOpen={onFolder}
+              onChanged={reloadFolders}
+            />
+          )}
         {tags.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {tags.map((name) => (
@@ -307,24 +343,27 @@ export const MeetingHome: React.FC<{
           </>
         ) : (
           state === "ready" && (
-            <div className="sheet min-h-0 overflow-y-auto">
+            <>
               {meetings.length === 0 ? (
-                <p className="p-6 text-center text-sm text-ink-2">
-                  {query || tag ? t("meetings.noMatch") : t("meetings.empty")}
+                <p className="sheet p-6 text-center text-sm text-ink-2">
+                  {query || tag
+                    ? t("meetings.noMatch")
+                    : folder !== null
+                      ? t("meetings.folders.empty")
+                      : t("meetings.empty")}
                 </p>
               ) : (
-                <div className="divide-y divide-line">
-                  {meetings.map((meeting) => (
-                    <MeetingRow
-                      key={meeting.id}
-                      meeting={meeting}
-                      onOpen={() => onOpen(meeting.id, query ?? undefined)}
-                    />
-                  ))}
-                </div>
+                <MeetingTimeline
+                  meetings={meetings}
+                  hasMore={hasMore}
+                  folders={folders}
+                  inFolder={folder}
+                  onOpen={(id) => onOpen(id, query ?? undefined)}
+                  onMoved={moved}
+                />
               )}
               {hasMore && (
-                <div className="border-t border-line p-2 text-center">
+                <div className="text-center">
                   <Button
                     variant="ghost"
                     size="sm"
@@ -334,7 +373,7 @@ export const MeetingHome: React.FC<{
                   </Button>
                 </div>
               )}
-            </div>
+            </>
           )
         )}
       </div>

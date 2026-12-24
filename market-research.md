@@ -102,11 +102,11 @@ and run the fixture benchmark before each release.
   700 people; other complaints are a dark shape always on screen, memory use and reliability on
   Windows. Users of OpenWhispr ask to change the text before it is pasted, VoiceInk's to see which
   microphone is in use, and Handy's report a first window cut off at 150% scaling. All taken in
-  Iteration 120. Left for later: a daily timeline of meetings, a headset's Play/Pause key, a volume
-  slider for other sound.
+  Iteration 120. Left for later: a headset's Play/Pause key and a volume slider for other sound (a
+  daily timeline of meetings was built in Iteration 122).
 - Thirteenth look (December 23, https://wisprflow.ai/whats-new and
-  https://releasebot.io/updates/wispr-flow): nothing worth a batch. Kept as candidates: putting
-  meetings in folders by asking, dictating on while switching apps, and Logitech keypad control.
+  https://releasebot.io/updates/wispr-flow): nothing worth a batch. Meeting folders were
+  built in Iteration 122, moved by a click. Kept as candidates: moving them by asking, dictating on while switching apps, and Logitech keypad control.
 
 ## Wispr Flow against this app
 
@@ -125,7 +125,7 @@ features, not quality.
 | Shortcuts          | Four per action, mouse buttons, double-tap hands-free                                                                            | Two for dictation (since v0.25.0), one for the rest; hold, tap or double-tap; middle and side mouse buttons (not tried)           |
 | Coding             | File tagging and variable names from the editor                                                                                  | Spoken cases, flags, operators and file names; nothing read from the editor                                                       |
 | Chat apps          | Drops the final period by itself                                                                                                 | Built as a Style, but every kind starts as Formal                                                                                 |
-| Meetings           | Detects calls, calendar, full second pass after the call, summaries, questions, folders                                          | Started by hand; live transcript only (no summaries by Akshat's choice); no second pass                                           |
+| Meetings           | Detects calls, calendar, full second pass after the call, summaries, questions, folders                                          | Started by hand; live transcript only (no summaries by Akshat's choice); no second pass; folders and a daily timeline (v0.28.0)   |
 | Platforms          | Mac, Windows, Linux, iPhone, iPad, Android, with sync                                                                            | Windows tested; Mac and Linux only built                                                                                          |
 | Languages          | 100+                                                                                                                             | English                                                                                                                           |
 | Privacy and cost   | Cloud only; free tier with a weekly cap, Pro $15 a month                                                                         | Everything on the device, works offline, free, no cap                                                                             |

@@ -1,3 +1,4 @@
+use crate::managers::meeting_folders::MeetingFolder;
 use crate::managers::meetings::{meeting_file_name, Meeting, MeetingPage, MeetingTranscript};
 use crate::managers::notes::NotesStore;
 use crate::managers::transcription_jobs::read_media_file;
@@ -92,11 +93,12 @@ pub async fn list_meetings(
     notes: Notes<'_>,
     search: Option<String>,
     tag: Option<String>,
+    folder: Option<i64>,
     offset: u32,
     limit: u32,
 ) -> Result<MeetingPage, String> {
     notes
-        .list_meetings(search.as_deref(), tag.as_deref(), offset, limit)
+        .list_meetings(search.as_deref(), tag.as_deref(), folder, offset, limit)
         .map_err(message)
 }
 
@@ -157,18 +159,23 @@ pub async fn export_meeting(
     Ok(true)
 }
 
-/// Asks for a folder and writes every finished meeting, as Markdown, into its
-/// "Voice Workspace meetings" folder. Returns how many were written, or
-/// nothing when the user cancels.
+/// Asks where to and writes every finished meeting, or only those in the
+/// meeting folder `folder`, as Markdown into a "Voice Workspace meetings"
+/// folder there. Returns how many were written, or nothing when the user
+/// cancels.
 #[tauri::command]
 #[specta::specta]
-pub async fn export_all_meetings(app: AppHandle, notes: Notes<'_>) -> Result<Option<u32>, String> {
-    let Some(folder) = app.dialog().file().blocking_pick_folder() else {
+pub async fn export_all_meetings(
+    app: AppHandle,
+    notes: Notes<'_>,
+    folder: Option<i64>,
+) -> Result<Option<u32>, String> {
+    let Some(target) = app.dialog().file().blocking_pick_folder() else {
         return Ok(None);
     };
-    let folder = folder.into_path().map_err(|e| e.to_string())?;
+    let target = target.into_path().map_err(|e| e.to_string())?;
     let count = notes
-        .export_all_meetings(&folder.join(EXPORT_FOLDER))
+        .export_all_meetings(&target.join(EXPORT_FOLDER), folder)
         .map_err(message)?;
     Ok(Some(u32::try_from(count).unwrap_or(u32::MAX)))
 }
@@ -313,6 +320,48 @@ pub async fn tag_meeting(
 #[specta::specta]
 pub async fn list_meeting_tags(notes: Notes<'_>) -> Result<Vec<String>, String> {
     notes.meeting_tags().map_err(message)
+}
+
+/// Every meeting folder, in alphabetical order.
+#[tauri::command]
+#[specta::specta]
+pub async fn list_meeting_folders(notes: Notes<'_>) -> Result<Vec<MeetingFolder>, String> {
+    notes.meeting_folders().map_err(message)
+}
+
+/// Makes a meeting folder; a name already in use gives that folder instead.
+#[tauri::command]
+#[specta::specta]
+pub async fn create_meeting_folder(
+    notes: Notes<'_>,
+    name: String,
+) -> Result<MeetingFolder, String> {
+    notes.create_meeting_folder(&name).map_err(message)
+}
+
+/// Renames a meeting folder; returns its name as saved.
+#[tauri::command]
+#[specta::specta]
+pub async fn rename_meeting_folder(
+    notes: Notes<'_>,
+    id: i64,
+    name: String,
+) -> Result<String, String> {
+    notes.rename_meeting_folder(id, &name).map_err(message)
+}
+
+/// Deletes a meeting folder; its meetings stay.
+#[tauri::command]
+#[specta::specta]
+pub async fn delete_meeting_folder(notes: Notes<'_>, id: i64) -> Result<(), String> {
+    notes.delete_meeting_folder(id).map_err(message)
+}
+
+/// Moves a meeting into a folder, or out of any.
+#[tauri::command]
+#[specta::specta]
+pub async fn file_meeting(notes: Notes<'_>, id: i64, folder: Option<i64>) -> Result<(), String> {
+    notes.file_meeting(id, folder).map_err(message)
 }
 
 /// Names given to speakers in any meeting, the latest first.

@@ -61,6 +61,7 @@ Voice Workspace is a cross-platform desktop speech-to-text application built wit
   - `transcription.rs` - Speech-to-text pipeline; `transcription/` holds the live decoders (stream, long-form chunks, early phrases) and `policy.rs`, which picks between them
   - `history.rs` - Transcription history storage
   - `notes.rs` - Notes storage (`notes.db`, search, dictations, Markdown export)
+  - `meeting_folders.rs` - Folders for meetings, in `notes.db`
   - `meetings.rs` - Saved meetings in `notes.db`: transcript blocks, speaker names, search, crash recovery
 - `meeting/` - Live meeting transcripts (the Meetings page is `src/components/meetings/`):
   `system_audio.rs` captures Windows system audio by WASAPI loopback and the meeting's own stream

@@ -194,6 +194,7 @@ impl NotesStore {
         conn.execute_batch(PINS_TABLE)?;
         conn.execute_batch(super::meetings::TAGS_TABLE)?;
         conn.execute_batch(super::meetings::MARKS_TABLE)?;
+        conn.execute_batch(super::meeting_folders::FOLDERS_TABLES)?;
         Ok(conn)
     }
 

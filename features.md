@@ -903,9 +903,9 @@ Released in v0.13.0 (echo handling below since v0.13.1), not tested on a real ca
 live meeting transcripts (M1), Windows only for now (elsewhere Start says they need Windows). No
 summaries, by design.
 
-- **Page** (`src/components/meetings/`), the tab after Dictation, one column like Notes: a
+- **Page** (`src/components/meetings/`), the tab after Dictation: a
   start card (optional title, **You** = the microphone and **Others** = what the
-  computer plays, each optional) above the past meetings with search. While recording: an editable
+  computer plays, each optional) beside the past meetings, or above them in a narrow window. While recording: an editable
   title, a Recording/Paused pill with the running time, a level meter per source, Pause/Resume and
   Stop. Blocks appear as people speak, `Name [m:ss]` then the text, provisional text grey with a
   caret until it is final; a missing stretch of audio shows as a warning row. Click a block to
@@ -915,6 +915,19 @@ summaries, by design.
   v0.16.0; `meeting/export.rs`) saves it as Markdown or as subtitles (`.srt`) where the user
   picks. Leaving the page does
   not stop a meeting; coming back shows it running.
+- **Daily timeline** (since v0.28.0; `MeetingTimeline.tsx`): past meetings are grouped by day
+  (Today, Yesterday, then the date), the latest first, each on a line beside its start time with
+  its length, folder and tags. A day with several meetings shows how many and their total time; the
+  last day shown leaves that out while older meetings are still to load. A search whose words are
+  not all in one meeting puts the closest first, so a day can then appear twice.
+- **Folders** (since v0.28.0; `meeting_folders.rs`, `MeetingFolders.tsx`, `FolderMenu.tsx`): tiles
+  above the timeline with each folder's count. A meeting is in one folder or none; the folder button
+  in its row or under its title moves it, takes it out, or makes a new folder for it. An open folder
+  lists only its meetings (search and tags work inside it), can be renamed, deleted (its meetings
+  stay) or exported, and a meeting or recording started there goes into it. _Export all_ puts each
+  folder's meetings in a folder of its name; copies an earlier export left outside it stay. The
+  folders are tables of their own (`folders`, `meeting_folders`), so an older app still opens
+  `notes.db`.
 - **Capture and transcription** (`src-tauri/src/meeting/`): system audio by WASAPI loopback on
   the default output and the microphone chosen in Settings (matched by name; its backups, then
   the default microphone, when it is not connected) as the meeting's own stream, each cut into utterances by Silero VAD, with a provisional version

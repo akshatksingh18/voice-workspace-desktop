@@ -3,7 +3,7 @@
  * sends, applied in any order and any number of times, and the text Copy
  * puts on the clipboard (the same `Name [m:ss]: text` as the backend's).
  */
-import type { Block, BlockChange } from "@/bindings";
+import type { Block, BlockChange, MeetingSummary } from "@/bindings";
 
 export interface Transcript {
   /** Shown blocks, in time order. */
@@ -98,6 +98,26 @@ export const timestamp = (ms: number) => {
 
 /** "m:ss" or "h:mm:ss", for the running clock. */
 export const duration = (ms: number) => timestamp(Math.max(0, ms)).slice(1, -1);
+
+/**
+ * Neighbours that started on the same local day, and how long they ran
+ * together. A search may give a day twice, as it puts the closest match first.
+ */
+export const meetingDays = (meetings: MeetingSummary[]) => {
+  const days: { date: string; ms: number; meetings: MeetingSummary[] }[] = [];
+  for (const meeting of meetings) {
+    const date = new Date(meeting.started_at).toDateString();
+    const ms = Math.max(0, (meeting.ended_at ?? 0) - meeting.started_at);
+    const last = days[days.length - 1];
+    if (last?.date === date) {
+      last.meetings.push(meeting);
+      last.ms += ms;
+    } else {
+      days.push({ date, ms, meetings: [meeting] });
+    }
+  }
+  return days;
+};
 
 export const blockText = (
   block: Block,

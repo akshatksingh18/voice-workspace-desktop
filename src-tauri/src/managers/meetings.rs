@@ -15,6 +15,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
+use super::meeting_folders::{folder_names_on_disk, folder_of};
 use super::notes::{
     every_tag, export_file_name, fts_query, join_tags, now_ms, split_tags, telling_words,
     unique_file_name, write_atomically, NotesStore,
@@ -132,6 +133,8 @@ pub struct MeetingTranscript {
     /// Only the speakers the user named; others use their default names.
     pub names: HashMap<String, String>,
     pub tags: Vec<String>,
+    /// The folder it is in.
+    pub folder: Option<i64>,
     /// The blocks marked as important.
     pub marks: Vec<u64>,
 }
@@ -144,6 +147,8 @@ pub struct MeetingSummary {
     pub ended_at: Option<i64>,
     pub block_count: i64,
     pub tags: Vec<String>,
+    /// The folder it is in.
+    pub folder: Option<i64>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
@@ -506,26 +511,37 @@ impl NotesStore {
         ))
     }
 
-    /// Writes every finished meeting into `folder` as Markdown, one file each,
-    /// named after its day and title. A file with the same name is replaced;
-    /// nothing else in the folder is touched. Returns how many were written.
-    pub fn export_all_meetings(&self, folder: &Path) -> Result<usize> {
-        let ids = self.with(|conn| {
+    /// Writes every finished meeting, or only those in the folder `only`, into
+    /// `target` as Markdown, one file each, named after its day and title. A
+    /// meeting in a folder goes into a folder of that name. A file with the
+    /// same name is replaced; nothing else there is touched. Returns how many
+    /// were written.
+    pub fn export_all_meetings(&self, target: &Path, only: Option<i64>) -> Result<usize> {
+        let (ids, names) = self.with(|conn| {
             let ids = conn
                 .prepare(
-                    "SELECT id FROM meetings WHERE ended_at IS NOT NULL ORDER BY started_at, id",
+                    "SELECT m.id FROM meetings m
+                     LEFT JOIN meeting_folders mf ON mf.meeting_id = m.id
+                     WHERE m.ended_at IS NOT NULL AND (?1 IS NULL OR mf.folder_id = ?1)
+                     ORDER BY m.started_at, m.id",
                 )?
-                .query_map([], |row| row.get::<_, i64>(0))?
+                .query_map([only], |row| row.get::<_, i64>(0))?
                 .collect::<rusqlite::Result<Vec<_>>>()?;
-            Ok(ids)
+            Ok((ids, folder_names_on_disk(conn)?))
         })?;
-        std::fs::create_dir_all(folder).context("Could not create the export folder")?;
-        let mut used = HashSet::new();
+        std::fs::create_dir_all(target).context("Could not create the export folder")?;
+        let mut used: HashMap<Option<i64>, HashSet<String>> = HashMap::new();
         for id in &ids {
             let transcript = self.meeting_transcript(*id)?;
             let meeting = &transcript.meeting;
+            let folder = match transcript.folder.and_then(|id| names.get(&id)) {
+                Some(name) => target.join(name),
+                None => target.to_path_buf(),
+            };
+            std::fs::create_dir_all(&folder).context("Could not create the export folder")?;
+            let used = used.entry(transcript.folder).or_default();
             write_atomically(
-                &folder.join(unique_file_name(&meeting_file_name(meeting), &mut used)),
+                &folder.join(unique_file_name(&meeting_file_name(meeting), used)),
                 &self.meeting_markdown(&transcript)?,
             )?;
         }
@@ -565,18 +581,20 @@ impl NotesStore {
                 blocks,
                 names,
                 tags: split_tags(&tags.unwrap_or_default()),
+                folder: folder_of(conn, id)?,
                 marks,
             })
         })
     }
 
-    /// Meetings newest first, only those with `tag` if one is given; a search
-    /// matches the title, any block's words or a tag. When none of them has
+    /// Meetings newest first, only those with `tag` and in `folder` if they are
+    /// given; a search matches the title, any block's words or a tag. When none of them has
     /// every word, the meetings with the most of them come first.
     pub fn list_meetings(
         &self,
         search: Option<&str>,
         tag: Option<&str>,
+        folder: Option<i64>,
         offset: u32,
         limit: u32,
     ) -> Result<MeetingPage> {
@@ -602,15 +620,17 @@ impl NotesStore {
                 )?;
                 let words = telling_words(search.unwrap_or(""));
                 if !every && !words.is_empty() {
-                    return closest_meetings(conn, &words, tag, offset, limit);
+                    return closest_meetings(conn, &words, tag, folder, offset, limit);
                 }
             }
             let mut statement = conn.prepare(
                 "SELECT m.id, m.title, m.started_at, m.ended_at,
                     (SELECT COUNT(*) FROM meeting_blocks b WHERE b.meeting_id = m.id) AS blocks,
-                    t.tags
+                    t.tags, mf.folder_id
                  FROM meetings m LEFT JOIN meeting_tags t ON t.meeting_id = m.id
-                 WHERE (?4 = ''
+                 LEFT JOIN meeting_folders mf ON mf.meeting_id = m.id
+                 WHERE (?6 IS NULL OR mf.folder_id = ?6)
+                 AND (?4 = ''
                     OR instr(char(10) || t.tags || char(10), char(10) || ?4 || char(10)) > 0)
                  AND (?1 IS NULL
                     OR m.id IN (SELECT rowid FROM meetings_fts WHERE meetings_fts MATCH ?1)
@@ -623,7 +643,7 @@ impl NotesStore {
             )?;
             let mut meetings = statement
                 .query_map(
-                    params![query, fetch, i64::from(offset), tag, tag_start],
+                    params![query, fetch, i64::from(offset), tag, tag_start, folder],
                     meeting_summary,
                 )?
                 .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -652,16 +672,18 @@ fn meeting_summary(row: &rusqlite::Row) -> rusqlite::Result<MeetingSummary> {
         ended_at: row.get(3)?,
         block_count: row.get(4)?,
         tags: split_tags(&row.get::<_, Option<String>>(5)?.unwrap_or_default()),
+        folder: row.get(6)?,
     })
 }
 
 /// The meetings that have any of `words` (one FTS5 query each) in the title or
 /// anywhere in the transcript, those with the most of them first; only those
-/// with `tag` unless it is empty.
+/// with `tag` unless it is empty, and in `folder` if one is given.
 fn closest_meetings(
     conn: &Connection,
     words: &[String],
     tag: &str,
+    folder: Option<i64>,
     offset: u32,
     limit: u32,
 ) -> Result<MeetingPage> {
@@ -676,15 +698,20 @@ fn closest_meetings(
             )
         })
         .collect();
+    let in_folder = folder
+        .map(|id| format!("AND mf.folder_id = {id}"))
+        .unwrap_or_default();
     let mut statement = conn.prepare(&format!(
         "SELECT m.id, m.title, m.started_at, m.ended_at,
             (SELECT COUNT(*) FROM meeting_blocks b WHERE b.meeting_id = m.id) AS blocks,
-            t.tags
+            t.tags, mf.folder_id
          FROM meetings m
          JOIN (SELECT id, COUNT(DISTINCT word) AS words FROM ({}) GROUP BY id) f ON f.id = m.id
          LEFT JOIN meeting_tags t ON t.meeting_id = m.id
-         WHERE ?{tag_at} = ''
-            OR instr(char(10) || t.tags || char(10), char(10) || ?{tag_at} || char(10)) > 0
+         LEFT JOIN meeting_folders mf ON mf.meeting_id = m.id
+         WHERE (?{tag_at} = ''
+            OR instr(char(10) || t.tags || char(10), char(10) || ?{tag_at} || char(10)) > 0)
+         {in_folder}
          ORDER BY f.words DESC, m.started_at DESC, m.id DESC
          LIMIT {} OFFSET {offset}",
         found.join(" UNION "),
@@ -710,7 +737,7 @@ fn set_mark(conn: &Connection, meeting_id: i64, block_id: i64, marked: bool) -> 
     Ok(())
 }
 
-fn get_meeting(conn: &Connection, id: i64) -> Result<Meeting> {
+pub(super) fn get_meeting(conn: &Connection, id: i64) -> Result<Meeting> {
     conn.query_row(
         "SELECT id, title, started_at, ended_at, sources, model, gaps FROM meetings WHERE id = ?1",
         [id],
@@ -784,7 +811,7 @@ fn join_sources(sources: &[Source]) -> String {
 }
 
 /// One line, trimmed, at most `max` characters.
-fn clean(text: &str, max: usize) -> String {
+pub(super) fn clean(text: &str, max: usize) -> String {
     text.split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")
@@ -910,7 +937,9 @@ mod tests {
                 row(2, "you", "Great.", 3000, 4000),
             ]
         );
-        let found = store.list_meetings(Some("shall we"), None, 0, 10).unwrap();
+        let found = store
+            .list_meetings(Some("shall we"), None, None, 0, 10)
+            .unwrap();
         assert_eq!(found.meetings.len(), 1);
 
         assert!(store.split_block(id, 1, "", "Shall we?").is_err());
@@ -949,7 +978,7 @@ mod tests {
 
         let titles = |search: Option<&str>, tag: Option<&str>| {
             store
-                .list_meetings(search, tag, 0, 10)
+                .list_meetings(search, tag, None, 0, 10)
                 .unwrap()
                 .meetings
                 .into_iter()
@@ -1042,7 +1071,7 @@ mod tests {
             .unwrap();
         let ids = |text: &str| -> Vec<i64> {
             store
-                .list_meetings(Some(text), None, 0, 50)
+                .list_meetings(Some(text), None, None, 0, 50)
                 .unwrap()
                 .meetings
                 .into_iter()
@@ -1055,7 +1084,7 @@ mod tests {
         // No meeting has these in one block; the one with more of them leads.
         assert_eq!(ids("budget launch friday"), vec![launch.id, budget.id]);
         assert_eq!(ids("when is the launch party"), vec![launch.id]);
-        let all = store.list_meetings(None, None, 0, 1).unwrap();
+        let all = store.list_meetings(None, None, None, 0, 1).unwrap();
         assert_eq!(all.meetings[0].id, launch.id, "newest first");
         assert!(all.has_more);
     }
@@ -1117,7 +1146,7 @@ mod tests {
         store.start_meeting("Running", &[Source::Mic], "").unwrap();
         // Again replaces the copies instead of adding more.
         for _ in 0..2 {
-            assert_eq!(store.export_all_meetings(&dir).unwrap(), 2);
+            assert_eq!(store.export_all_meetings(&dir, None).unwrap(), 2);
         }
         let mut files: Vec<_> = std::fs::read_dir(&dir)
             .unwrap()
@@ -1153,7 +1182,7 @@ mod tests {
         assert_eq!(transcript.blocks[1].text, "Fine.");
         let found = |word| {
             store
-                .list_meetings(Some(word), None, 0, 10)
+                .list_meetings(Some(word), None, None, 0, 10)
                 .unwrap()
                 .meetings
                 .len()
@@ -1241,7 +1270,7 @@ mod tests {
         store.delete_meeting(meeting.id).unwrap();
         assert!(store.meeting_transcript(meeting.id).is_err());
         assert!(store
-            .list_meetings(Some("hello"), None, 0, 10)
+            .list_meetings(Some("hello"), None, None, 0, 10)
             .unwrap()
             .meetings
             .is_empty());

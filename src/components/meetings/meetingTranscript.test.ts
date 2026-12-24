@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import type { Block } from "@/bindings";
+import type { Block, MeetingSummary } from "@/bindings";
 import {
   applyChange,
   defaultName,
   duration,
   emptyTranscript,
   fromBlocks,
+  meetingDays,
   talkTime,
   timestamp,
   transcriptText,
@@ -149,5 +150,28 @@ assert.equal(
   ),
   "You [0:00]: Hello.\n\nPriya [1:02]: Hi.",
 );
+
+// The timeline: one group per local day; a meeting that ended unexpectedly has
+// no length, and a day that comes back in a search stays apart.
+const meeting = (id: number, start: Date, minutes: number | null) =>
+  ({
+    id,
+    started_at: start.getTime(),
+    ended_at: minutes === null ? null : start.getTime() + minutes * 60_000,
+  }) as MeetingSummary;
+assert.deepEqual(
+  meetingDays([
+    meeting(5, new Date(2026, 0, 5, 23, 50), 30),
+    meeting(4, new Date(2026, 0, 5, 0, 5), 10),
+    meeting(3, new Date(2026, 0, 4, 23, 59), null),
+    meeting(2, new Date(2026, 0, 5, 9, 0), 5),
+  ]).map((day) => [day.meetings.map((m) => m.id), day.ms / 60_000]),
+  [
+    [[5, 4], 40],
+    [[3], 0],
+    [[2], 5],
+  ],
+);
+assert.deepEqual(meetingDays([]), []);
 
 console.log("meeting transcript tests passed");

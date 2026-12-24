@@ -107,6 +107,7 @@ finalize, so a crash keeps the transcript. FTS5 is in the bundled SQLite (unit-t
 | `meeting_blocks`   | meeting_id, block_id, source (mic/system), speaker_key, text, start/end on the session timebase, is_final                            |
 | `meeting_speakers` | meeting_id, speaker_key, name: one row per named speaker, so a rename relabels every block                                           |
 | `notes`            | id, title, body, tags, optional meeting_id, created/updated, revision, deleted (built, with `note_dictations` for what was dictated) |
+| `folders`          | id, name (built); `meeting_folders` holds the one folder a meeting is in                                                             |
 | search             | FTS5 over meeting titles, block text and notes                                                                                       |
 
 Stored voice embeddings are added only if cross-meeting recognition is approved. Human-edited

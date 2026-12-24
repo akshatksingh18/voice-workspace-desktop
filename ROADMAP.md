@@ -78,9 +78,8 @@ v0.26.0 (`bf3e7d3b`) and installed there. Iteration 121 was released in v0.27.0
 (`b6ead574`) and installed there.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
-**Candidates for the next batch** (market-research.md, December looks): a daily
-timeline of meetings, and a headset's Play/Pause key as the shortcut (Windows sends no
-release for it, so it needs a headset to test). Later: a model for each shortcut. Opus files
+**Candidates for the next batch** (market-research.md, December looks): a headset's
+Play/Pause key as the shortcut (Windows sends no release for it, so it needs a headset to test). Later: a model for each shortcut. Opus files
 in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need Akshat's OK.
 
 ## Completed iterations
@@ -564,6 +563,9 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
      dictation or a waiting card, a change typed on the check card is kept when nobody answers it,
      and a slow microphone list or an older overlay message no longer reopens what was closed
      (features.md). In v0.27.0.
+122. **Iteration 122** (Akshat asked for both): past meetings as a daily timeline, and folders for
+     them: made, renamed, deleted, exported, and filled from a meeting's row or page, or by starting
+     a meeting in one (features.md). The Meetings page has the same width as the others. In v0.28.0.
 
 ## Backlog
 

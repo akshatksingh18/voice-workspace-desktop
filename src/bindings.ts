@@ -1779,9 +1779,9 @@ async currentMeeting() : Promise<Result<MeetingStatus | null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
-async listMeetings(search: string | null, tag: string | null, offset: number, limit: number) : Promise<Result<MeetingPage, string>> {
+async listMeetings(search: string | null, tag: string | null, folder: number | null, offset: number, limit: number) : Promise<Result<MeetingPage, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("list_meetings", { search, tag, offset, limit }) };
+    return { status: "ok", data: await TAURI_INVOKE("list_meetings", { search, tag, folder, offset, limit }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1820,13 +1820,14 @@ async exportMeeting(id: number, subtitles: boolean) : Promise<Result<boolean, st
 }
 },
 /**
- * Asks for a folder and writes every finished meeting, as Markdown, into its
- * "Voice Workspace meetings" folder. Returns how many were written, or
- * nothing when the user cancels.
+ * Asks where to and writes every finished meeting, or only those in the
+ * meeting folder `folder`, as Markdown into a "Voice Workspace meetings"
+ * folder there. Returns how many were written, or nothing when the user
+ * cancels.
  */
-async exportAllMeetings() : Promise<Result<number | null, string>> {
+async exportAllMeetings(folder: number | null) : Promise<Result<number | null, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("export_all_meetings") };
+    return { status: "ok", data: await TAURI_INVOKE("export_all_meetings", { folder }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1916,6 +1917,61 @@ async tagMeeting(id: number, tags: string[]) : Promise<Result<string[], string>>
 async listMeetingTags() : Promise<Result<string[], string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("list_meeting_tags") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Every meeting folder, in alphabetical order.
+ */
+async listMeetingFolders() : Promise<Result<MeetingFolder[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_meeting_folders") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Makes a meeting folder; a name already in use gives that folder instead.
+ */
+async createMeetingFolder(name: string) : Promise<Result<MeetingFolder, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("create_meeting_folder", { name }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Renames a meeting folder; returns its name as saved.
+ */
+async renameMeetingFolder(id: number, name: string) : Promise<Result<string, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("rename_meeting_folder", { id, name }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Deletes a meeting folder; its meetings stay.
+ */
+async deleteMeetingFolder(id: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_meeting_folder", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Moves a meeting into a folder, or out of any.
+ */
+async fileMeeting(id: number, folder: number | null) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("file_meeting", { id, folder }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -2391,6 +2447,11 @@ export type Meeting = { id: number; title: string;
  * Milliseconds since the Unix epoch; block times count from here.
  */
 started_at: number; ended_at: number | null; sources: Source[]; model: string; gaps: Gap[] }
+export type MeetingFolder = { id: number; name: string; 
+/**
+ * How many meetings are in it.
+ */
+meetings: number }
 export type MeetingPage = { meetings: MeetingSummary[]; has_more: boolean }
 /**
  * The meeting in progress, for a window opened mid-meeting.
@@ -2401,7 +2462,11 @@ export type MeetingStatus = { meeting: Meeting; paused: boolean;
  * transcribed.
  */
 file_ms: number | null; done_ms: number }
-export type MeetingSummary = { id: number; title: string; started_at: number; ended_at: number | null; block_count: number; tags: string[] }
+export type MeetingSummary = { id: number; title: string; started_at: number; ended_at: number | null; block_count: number; tags: string[]; 
+/**
+ * The folder it is in.
+ */
+folder: number | null }
 /**
  * A meeting with its transcript, as the view and Copy read it.
  */
@@ -2410,6 +2475,10 @@ export type MeetingTranscript = { meeting: Meeting; blocks: Block[];
  * Only the speakers the user named; others use their default names.
  */
 names: Partial<{ [key in string]: string }>; tags: string[]; 
+/**
+ * The folder it is in.
+ */
+folder: number | null; 
 /**
  * The blocks marked as important.
  */

@@ -3,7 +3,12 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Download, Star, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { commands, type Block, type MeetingTranscript } from "@/bindings";
+import {
+  commands,
+  type Block,
+  type MeetingFolder,
+  type MeetingTranscript,
+} from "@/bindings";
 import { formatDateTime } from "@/utils/dateFormat";
 import { Alert } from "../ui/Alert";
 import { Button } from "../ui/Button";
@@ -22,14 +27,17 @@ import {
 import { changeMark, CopyBar, TitleField } from "./meetingParts";
 import { MeetingNotes } from "./MeetingNotes";
 import { FindBar } from "./FindBar";
+import { FolderMenu } from "./FolderMenu";
 import { TranscriptView, type BlockActions } from "./TranscriptView";
 
 export const PastMeeting: React.FC<{
   id: number;
   /** What the list was searched for, looked for in the transcript too. */
   search?: string;
+  folders: MeetingFolder[];
+  reloadFolders: () => void;
   onClose: () => void;
-}> = ({ id, search = "", onClose }) => {
+}> = ({ id, search = "", folders, reloadFolders, onClose }) => {
   const { t, i18n } = useTranslation();
   const [saved, setSaved] = useState<MeetingTranscript | null>(null);
   const [failed, setFailed] = useState(false);
@@ -244,7 +252,20 @@ export const PastMeeting: React.FC<{
             </span>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <TagField tags={saved.tags} onChange={setTags} />
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              <FolderMenu
+                named
+                meetingId={id}
+                folder={saved.folder}
+                folders={folders}
+                onMoved={(folder) => {
+                  setSaved((shown) => shown && { ...shown, folder });
+                  // One may have just been made.
+                  reloadFolders();
+                }}
+              />
+              <TagField tags={saved.tags} onChange={setTags} />
+            </div>
             {saved.marks.length > 0 && (
               <Button
                 variant={filtered ? "primary-soft" : "ghost"}
