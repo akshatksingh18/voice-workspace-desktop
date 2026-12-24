@@ -77,7 +77,8 @@ was released in v0.25.0 (`551a3de9`) and installed there. Iteration 120 was rele
 v0.26.0 (`bf3e7d3b`) and installed there. Iteration 121 was released in v0.27.0
 (`b6ead574`) and installed there. Iteration 122 was released in v0.28.0 (`26e962ae`) and
 installed there. Iteration 123 was released in v0.29.0 (`ca1be74e`) and installed there.
-Iteration 124 was released in v0.30.0 (`c4efdb9e`) and installed there.
+Iteration 124 was released in v0.30.0 (`c4efdb9e`) and installed there. Iteration 125 was
+released in v0.31.0 (`d781ad70`) and installed there.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
 **Candidates for the next batch** (market-research.md, December looks): a headset's
@@ -579,7 +580,7 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
 125. **Iteration 125** (polish; "Undo everywhere"): Undo after deleting a dictation, moving a note
      to the trash (its pin comes back too) and removing a word, replacement, snippet, saved edit or
      a program's style; the notes trash gives a note back from the list and can be emptied at once
-     (features.md).
+     (features.md). In v0.31.0.
 
 ## Backlog
 
@@ -659,6 +660,10 @@ languages, and meeting summaries or questions (N2, unless Akshat reopens them).
 
 ## Rejected ideas
 
+- Muting the microphone in Zoom or Meet only, while dictating (Willow has it): Windows ties an app's
+  microphone volume to the whole microphone
+  ([Microsoft](https://learn.microsoft.com/en-us/windows/win32/api/endpointvolume/nn-endpointvolume-iaudioendpointvolume)),
+  so the dictation would be silent too, and a crash could leave the microphone muted.
 - A hint whenever an administrator window is in front (shortcuts do not arrive there): it would
   show in windows nobody means to dictate into, and a paste into one is explained already.
 - Silent auto-learning from edits in other apps: learning without a click

@@ -129,6 +129,13 @@ and run the fixture benchmark before each release.
   [Superwhisper](https://superwhisper.com/changelog) 3.5.0 imports words and history from rivals.
   With nothing else worth taking, the round closed gaps in this app: one search over everything, and
   meetings that could not be brought back once deleted.
+- Sixteenth look (December 24): [Wispr Flow](https://wisprflow.ai/whats-new)'s dictating on while
+  switching apps is for the iPhone only, and its meeting search now matches any of the words (here
+  since Iteration 107). [Superwhisper](https://releasebot.io/updates/superwhisper) 3.9.1 repaired
+  transcripts of long files and 3.7.0 tells more than 8 speakers apart (the speaker model here stops
+  at four). [Willow Voice](https://willowvoice.com/changelog) brings meetings over from Granola,
+  Otter, Fireflies, Fathom and Wispr Flow, and mutes its user in Zoom or Meet while dictating, which
+  Windows does not allow for one app alone (ROADMAP.md, _Rejected ideas_). Nothing worth a batch.
 
 ## Wispr Flow against this app
 
