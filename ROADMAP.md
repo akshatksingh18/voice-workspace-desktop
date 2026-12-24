@@ -78,7 +78,8 @@ v0.26.0 (`bf3e7d3b`) and installed there. Iteration 121 was released in v0.27.0
 (`b6ead574`) and installed there. Iteration 122 was released in v0.28.0 (`26e962ae`) and
 installed there. Iteration 123 was released in v0.29.0 (`ca1be74e`) and installed there.
 Iteration 124 was released in v0.30.0 (`c4efdb9e`) and installed there. Iteration 125 was
-released in v0.31.0 (`d781ad70`) and installed there.
+released in v0.31.0 (`d781ad70`) and installed there. Iteration 126, a restarted thought said in
+other words, comes from a live dictation where the abandoned start stayed; it goes into v0.32.0.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
 **Candidates for the next batch** (market-research.md, December looks): a headset's
@@ -581,6 +582,9 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
      to the trash (its pin comes back too) and removing a word, replacement, snippet, saved edit or
      a program's style; the notes trash gives a note back from the list and can be emptied at once
      (features.md). In v0.31.0.
+126. **Iteration 126** (from a live dictation): a thought started again in other words keeps only the
+     restart ("I am" and "I'm" count as the same, and the start may end in more ways or be a
+     sentence of its own), and an opening said twice keeps one copy (features.md). In v0.32.0.
 
 ## Backlog
 
@@ -607,9 +611,9 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
      never in the release zip. Off by default and in the test profile.
    - Left: a live test with Akshat's speech (after G1), which decides whether it leaves
      Experimental.
-2. A false start split into its own sentence ("Let's meet at the. Let's meet in the lobby."):
-   within one sentence it is handled since `9c1e8da5`, and all 12 synthetic clips came out as
-   one sentence; build it only if History or live tests show the split form.
+2. A false start split into its own sentence: done in Iteration 126 for starts that end in "the",
+   "a", "my" or "something like". Other endings ("I am looking for. I'm looking for a plan.") are
+   real sentences too often; add one only when a live dictation shows it.
 3. A faster engine: Cohere Transcribe 2 Nano (450M, Apache-2.0, offline) runs in this app
    unchanged as a custom model and took about 45% less time than Parakeet on the laptop (median
    647 against 1147 ms on synthetic clips, 710 against 1280 ms on Akshat's saved dictations) with

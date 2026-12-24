@@ -342,6 +342,19 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     condition it changed none of them (two book sentences without it). When the recognizer
     capitalizes the restart ("Let's meet at the Let's Meet in the lobby"), the repeated words keep
     the abandoned start's lowercase spelling (`97deb434`; messy clip M05, both voices).
+  - _A thought started again in other words_ (Iteration 126): "So I am looking for something like
+    So I'm looking for a pattern where …" keeps only the restart. "I am" and "I'm" count as the
+    same words, and "So" may be said only once. When the restart says three or more of the
+    start's words again, the start may also end in a word like "like", "about" or "should"; with
+    four or more it may be twelve words long and, where the recognizer wrote a capital in
+    mid-sentence, end in any word ("Can you send me the report Can you send me the slides?"). A start
+    that got a period of its own goes too when it ends in "the", "a", "my" or "something like"
+    ("Let's meet at the. Let's meet in the lobby."). An opening said twice keeps one copy ("I
+    think I think we should go"), across a comma or period too when it says nothing yet ("I think.
+    I think we should go", "can you, can you"). Joined clauses ("I want to eat and I want to sleep", "What you
+    see is what you get") and "I know I know" stay. Over 119,156 sentences from 14 public-domain
+    books and the lab's 4,052 saved output sentences it adds no change; with every comma taken
+    out of the books it adds 20, nearly all of them repeated openings.
   - _Repeated phrases_ (`3893c9e5`): a two-to-four-word phrase said twice in a row that ends on a
     word that cannot end a thought keeps one copy ("we need to we need to finish" → "we need to
     finish", "one of the one of the"); a two-word phrase must start with a small word, and "the

@@ -38,6 +38,11 @@
 //!   that is followed by a comma ("The same Sydney, with the same luck."
 //!   stays). Words the restart repeats keep the fragment's lowercase spelling
 //!   when the recognizer capitalizes them ("the Let's Meet in").
+//!   "I am" and "I'm" count as the same words. When the restart says more of
+//!   the start again, the start may also end in a word like "like" or, where
+//!   the recognizer wrote a capital, in any word ("So I am looking for
+//!   something like So I'm looking for a pattern"), and it may be a sentence of
+//!   its own ("Let's meet at the. Let's meet in the lobby.").
 //! - A phrase said twice in a row mid-sentence keeps one copy: "we need to we
 //!   need to finish" → "we need to finish". Only three or four words ending
 //!   in a word that cannot end a thought ("to", "the", "of", …), or two such
@@ -216,6 +221,12 @@ pub fn apply_spoken_repairs(text: &str) -> String {
     let mut skip = false;
     for (index, sentence) in sentences.iter().enumerate() {
         if std::mem::take(&mut skip) {
+            continue;
+        }
+        if sentences
+            .get(index + 1)
+            .is_some_and(|next| is_false_start_of(sentence, next))
+        {
             continue;
         }
         let sentence = repair_inside(&repair_mid_sentence(&repair_inline(&drop_mid_sentence(
@@ -505,6 +516,30 @@ const SMALL_WORDS: &[&str] = &[
     "you're", "they're", "there's",
 ];
 
+/// Openings people say twice on purpose.
+const SAID_TWICE: &[&str] = &[
+    "i know", "let's go", "i do", "i am", "it is", "we are", "you are",
+];
+
+/// Openings that say nothing yet, so a comma or period after one is only the
+/// pause before it is said again ("I think, I think we should go").
+const CUT_SHORT: &[&str] = &[
+    "i think",
+    "i want",
+    "i need",
+    "we should",
+    "we need",
+    "can you",
+    "can we",
+    "could you",
+    "could we",
+    "do you",
+    "did you",
+    "would you",
+    "what if",
+    "how do",
+];
+
 /// "we need to we need to finish" → "we need to finish": an unfinished phrase
 /// said again right away keeps its first copy.
 fn drop_repeated_phrase(sentence: &str) -> String {
@@ -513,6 +548,25 @@ fn drop_repeated_phrase(sentence: &str) -> String {
         token
             .trim_matches(|c: char| !c.is_alphanumeric() && c != '\'')
             .to_lowercase()
+    };
+    let unfinished = |phrase: &[String]| {
+        DANGLING.contains(&phrase[phrase.len() - 1].as_str())
+            && (phrase.len() > 2 || SMALL_WORDS.contains(&phrase[0].as_str()))
+    };
+    // "I think I think we should go", "can we can we move it": the start of a
+    // thought said twice, with the rest of it to come. Only where a sentence
+    // starts: "if we fall we fall" is meant.
+    let stuttered = |phrase: &[String], rest: &[String]| {
+        OPENERS.contains(&phrase[0].as_str())
+            && rest.len() >= 2
+            && !SAID_TWICE.contains(&phrase.join(" ").as_str())
+    };
+    let starts_sentence = |before: &[String]| {
+        before.iter().all(|word| {
+            [LEAD_INS, HESITATIONS]
+                .iter()
+                .any(|list| list.contains(&word.as_str()))
+        })
     };
     let mut changed = false;
     'search: loop {
@@ -526,8 +580,9 @@ fn drop_repeated_phrase(sentence: &str) -> String {
                 if first != second
                     || first.iter().any(String::is_empty)
                     || first.iter().all(|word| word == &first[0])
-                    || !DANGLING.contains(&first[n - 1].as_str())
-                    || (n == 2 && !SMALL_WORDS.contains(&first[0].as_str()))
+                    || !(unfinished(first)
+                        || (starts_sentence(&lowered[..i])
+                            && stuttered(first, &lowered[i + 2 * n..])))
                 {
                     continue;
                 }
@@ -535,8 +590,15 @@ fn drop_repeated_phrase(sentence: &str) -> String {
                 let marked = tokens[i..i + 2 * n - 1]
                     .iter()
                     .any(|token| token.ends_with(|c: char| !c.is_alphanumeric() && c != '\''));
-                if marked {
+                let paused = starts_sentence(&lowered[..i])
+                    && CUT_SHORT.contains(&first.join(" ").as_str())
+                    && tokens[i + n - 1].ends_with(',')
+                    && tokens.len() > i + 2 * n + 1;
+                if marked && !paused {
                     continue;
+                }
+                if paused {
+                    tokens[i + n - 1] = tokens[i + n - 1].trim_end_matches(',');
                 }
                 for _ in 0..n {
                     tokens.remove(i + n);
@@ -557,59 +619,242 @@ fn drop_repeated_phrase(sentence: &str) -> String {
 /// The longest fragment a false start may leave before the restart.
 const MAX_FALSE_START_WORDS: usize = 8;
 
-/// "Let's meet at the, let's meet in the lobby." → "Let's meet in the lobby."
-/// Measured on 43,164 sentences of published prose and the lab's 2,365
-/// outputs: no change to any of them.
-fn drop_false_start(sentence: &str) -> String {
-    let bare = |token: &str| {
-        token
-            .trim_matches(|c: char| !c.is_alphanumeric() && c != '\'')
-            .to_lowercase()
+/// The longest one when the restart says four or more of its words again.
+const MAX_LONG_FALSE_START_WORDS: usize = 12;
+
+/// Words that also leave a fragment hanging, but only when the restart says
+/// three of its words again ("I am looking for something like I'm looking for").
+const HANGING: &[&str] = &[
+    "like", "about", "in", "on", "by", "some", "any", "every", "very", "really", "should", "would",
+    "could", "might", "must",
+];
+
+/// The ones a comma may follow: "something like, …" was left there, "… that he
+/// writes on; …" was not.
+const PAUSED_ON: &[&str] = &["like", "should", "would", "could", "might", "must"];
+
+/// Determiners: a sentence of its own never ends in one ("Let's meet at the.").
+const DETERMINERS: &[&str] = &["the", "a", "an", "my", "our", "your", "their"];
+
+/// Words that join two like clauses on purpose ("I want to eat and I want to
+/// sleep", "what you see is what you get"), so what follows is no restart.
+const JOINING: &[&str] = &[
+    "and", "or", "but", "nor", "so", "because", "as", "than", "if", "that", "what", "when",
+    "while", "until", "before", "after", "is", "are", "was", "were", "not", "then",
+];
+
+/// Lead-ins a restart may leave out or add ("So I am looking for a, I'm
+/// looking for the lobby").
+const LEAD_INS: &[&str] = &[
+    "so", "and", "but", "well", "okay", "ok", "now", "yeah", "yes",
+];
+
+/// What a restarted thought opens with. "The top of the hill to the top of the
+/// tree" is no restart.
+const OPENERS: &[&str] = &[
+    "i", "we", "you", "he", "she", "it", "they", "this", "that", "there", "let's", "can", "could",
+    "would", "should", "will", "do", "does", "did", "is", "are", "what", "how", "why", "where",
+    "when", "who", "please", "maybe", "if",
+];
+
+/// A word as it is compared: bare, lowercase, and a contraction in full ("I'm"
+/// and "I am" are the same start).
+fn said_words(token: &str) -> Vec<String> {
+    let word = token
+        .trim_matches(|c: char| !c.is_alphanumeric() && c != '\'' && c != '’')
+        .to_lowercase()
+        .replace('’', "'");
+    match word.as_str() {
+        "i'm" => return vec!["i".into(), "am".into()],
+        "can't" | "cannot" => return vec!["can".into(), "not".into()],
+        "won't" => return vec!["will".into(), "not".into()],
+        "let's" => return vec![word],
+        _ => {}
+    }
+    for (ending, full) in [
+        ("n't", "not"),
+        ("'re", "are"),
+        ("'ve", "have"),
+        ("'ll", "will"),
+    ] {
+        if let Some(stem) = word.strip_suffix(ending).filter(|stem| !stem.is_empty()) {
+            return vec![stem.to_string(), full.into()];
+        }
+    }
+    if let Some(stem) = word
+        .strip_suffix("'s")
+        .filter(|stem| OPENERS.contains(stem))
+    {
+        return vec![stem.to_string(), "is".into()];
+    }
+    vec![word]
+}
+
+/// How many words two starts share, and over how many tokens each says them
+/// (the shorter of the two counts).
+fn shared_start(one: &[Vec<String>], other: &[Vec<String>]) -> (usize, usize) {
+    let count = one
+        .iter()
+        .flatten()
+        .zip(other.iter().flatten())
+        .take_while(|(a, b)| a == b)
+        .count();
+    let tokens = |side: &[Vec<String>]| {
+        let mut left = count;
+        side.iter()
+            .take_while(|words| {
+                let whole = words.len() <= left;
+                left = left.saturating_sub(words.len());
+                whole
+            })
+            .count()
     };
+    (count, tokens(one).min(tokens(other)))
+}
+
+fn ends_with_mark(token: &str) -> bool {
+    token.ends_with(|c| matches!(c, ',' | ';' | ':'))
+}
+
+/// "Let's meet at the, let's meet in the lobby." → "Let's meet in the lobby."
+/// Measured on published prose and the lab's outputs (features.md).
+fn drop_false_start(sentence: &str) -> String {
     let tokens: Vec<&str> = sentence.split_whitespace().collect();
-    let lowered: Vec<String> = tokens.iter().map(|token| bare(token)).collect();
-    let is_hesitation = |index: usize| HESITATIONS.contains(&lowered[index].as_str());
+    let said: Vec<Vec<String>> = tokens.iter().map(|token| said_words(token)).collect();
+    let is = |index: usize, list: &[&str]| {
+        said.get(index)
+            .is_some_and(|words| words.len() == 1 && list.contains(&words[0].as_str()))
+    };
+    let is_hesitation = |index: usize| is(index, HESITATIONS);
     let Some(first) = (0..tokens.len()).find(|&index| !is_hesitation(index)) else {
         return sentence.to_string();
     };
     if first + 1 >= tokens.len() || is_hesitation(first + 1) {
         return sentence.to_string();
     }
-    let last_start = (first + MAX_FALSE_START_WORDS).min(tokens.len().saturating_sub(3));
+    // Where the thought itself starts, after "So" or "And".
+    let thought = |start: usize| start + usize::from(is(start, LEAD_INS));
+    let opens = |start: usize| {
+        said.get(start)
+            .is_some_and(|words| OPENERS.contains(&words[0].as_str()))
+    };
+    let last_start = (first + MAX_LONG_FALSE_START_WORDS).min(tokens.len().saturating_sub(3));
     for restart in first + 2..=last_start {
-        if lowered[restart] != lowered[first] || lowered[restart + 1] != lowered[first + 1] {
-            continue;
-        }
         let Some(before) = (first..restart).rev().find(|&index| !is_hesitation(index)) else {
             continue;
         };
-        let clean_fragment = tokens[first..before]
-            .iter()
-            .all(|token| !token.ends_with(|c| matches!(c, ',' | ';' | ':')));
-        if DANGLING.contains(&lowered[before].as_str()) && clean_fragment {
-            // The recognizer may capitalize the restart as if a new title
-            // began ("Let's meet at the Let's Meet in the lobby"): a word the
-            // restart repeats takes the fragment's lowercase spelling.
-            let kept: Vec<String> = tokens[restart..]
+        let short = restart - first <= MAX_FALSE_START_WORDS;
+        let clean = |from: usize| {
+            !tokens[from..before]
                 .iter()
-                .enumerate()
-                .map(|(offset, token)| {
-                    let said = first + offset;
-                    let repeated = offset > 0
-                        && said < restart
-                        && lowered[said] == lowered[restart + offset]
-                        && !tokens[said].chars().any(char::is_uppercase);
-                    if repeated {
-                        token.to_lowercase()
-                    } else {
-                        token.to_string()
-                    }
-                })
-                .collect();
-            return capitalize_first(&kept.join(" "));
+                .any(|token| ends_with_mark(token))
+        };
+
+        // A capital in mid-sentence is where the recognizer heard a break.
+        let breaks = tokens[restart].starts_with(char::is_uppercase)
+            && !tokens[restart].starts_with('I')
+            && !ends_with_mark(tokens[before]);
+
+        let (_, same) = shared_start(&said[first..restart], &said[restart..]);
+        // "The top of the hill to the top of the tree": two things on purpose,
+        // unless the recognizer heard a break.
+        let two_things =
+            !opens(first) && !is(before, DETERMINERS) && !ends_with_mark(tokens[before]) && !breaks;
+        let strict = short && same >= 2 && is(before, DANGLING) && clean(first) && !two_things;
+
+        // The same thought again with more of its words, so its first try may
+        // end in more ways, and "So" may be said only once.
+        let (from, again) = (thought(first), thought(restart));
+        let loose = from < restart && opens(from) && clean(from) && {
+            let (words, same) = shared_start(&said[from..restart], &said[again..]);
+            let hangs = is(before, DANGLING)
+                || (is(before, HANGING)
+                    && (!ends_with_mark(tokens[before]) || is(before, PAUSED_ON)));
+            same >= 2
+                && !is(before, JOINING)
+                && ((words >= 3 && short && hangs) || (words >= 4 && (hangs || breaks)))
+                && tokens[from + 1..(from + same).min(restart)]
+                    .iter()
+                    .all(|token| !token.starts_with(char::is_uppercase) || token.starts_with('I'))
+        };
+        if !strict && !loose {
+            continue;
         }
+        // The recognizer may capitalize the restart as if a new title
+        // began ("Let's meet at the Let's Meet in the lobby"): a word the
+        // restart repeats takes the fragment's lowercase spelling.
+        let lead_said_once = again == restart && from > first && !strict;
+        let source = if lead_said_once { from } else { first };
+        let kept = tokens[restart..].iter().enumerate().map(|(offset, token)| {
+            let earlier = source + offset;
+            let repeated = offset > 0
+                && earlier < restart
+                && said[earlier] == said[restart + offset]
+                && !tokens[earlier].chars().any(char::is_uppercase);
+            if repeated {
+                token.to_lowercase()
+            } else {
+                token.to_string()
+            }
+        });
+        let lead = lead_said_once.then(|| tokens[first].to_string());
+        let kept: Vec<String> = lead.into_iter().chain(kept).collect();
+        return capitalize_first(&kept.join(" "));
     }
     sentence.to_string()
+}
+
+/// "Let's meet at the. Let's meet in the lobby.": whether a whole sentence is
+/// only the abandoned start of the next one. The recognizer ends it with a
+/// period when the pause before the restart was long.
+fn is_false_start_of(sentence: &str, next: &str) -> bool {
+    let Some(fragment) = sentence.strip_suffix('.') else {
+        return false;
+    };
+    let tokens: Vec<&str> = fragment.split_whitespace().collect();
+    if let [one, two] = tokens[..] {
+        let mut next = next.split_whitespace();
+        return CUT_SHORT.contains(&format!("{one} {two}").to_lowercase().as_str())
+            && next
+                .next()
+                .is_some_and(|word| word.eq_ignore_ascii_case(one))
+            && next
+                .next()
+                .is_some_and(|word| word.eq_ignore_ascii_case(two))
+            && next.count() >= 2;
+    }
+    if tokens.len() < 3 || tokens.len() > MAX_LONG_FALSE_START_WORDS {
+        return false;
+    }
+    let Some(last) = tokens.last() else {
+        return false;
+    };
+    // "We gave it an A." is a sentence.
+    let hangs = DETERMINERS.contains(last);
+    let something_like = tokens.ends_with(&["something", "like"]);
+    if !hangs && !something_like {
+        return false;
+    }
+    let say = |tokens: &[&str]| -> Vec<Vec<String>> {
+        let said: Vec<_> = tokens
+            .iter()
+            .map(|token| said_words(token))
+            .filter(|words| !HESITATIONS.contains(&words[0].as_str()))
+            .collect();
+        let lead = said
+            .first()
+            .is_some_and(|words| words.len() == 1 && LEAD_INS.contains(&words[0].as_str()));
+        said[usize::from(lead)..].to_vec()
+    };
+    let (one, other) = (
+        say(&tokens),
+        say(&next.split_whitespace().collect::<Vec<_>>()),
+    );
+    let (words, same) = shared_start(&one, &other);
+    one.first()
+        .is_some_and(|words| OPENERS.contains(&words[0].as_str()))
+        && same >= 2
+        && words >= if hangs { 2 } else { 3 }
 }
 
 /// Hesitation sounds, left out when comparing: repairs run before filler
@@ -1058,6 +1303,116 @@ mod tests {
             ("We need 4 no sorry 5 chairs.", "We need 5 chairs."),
         ] {
             assert_eq!(apply_spoken_repairs(spoken), written, "{spoken}");
+        }
+    }
+
+    #[test]
+    fn a_thought_started_again_in_other_words_keeps_the_restart() {
+        for (said, meant) in [
+            // Reported from real use: a pause before the restart.
+            (
+                "So I am looking for something like So I'm looking for a pattern where it repeats.",
+                "So I'm looking for a pattern where it repeats.",
+            ),
+            (
+                "So I am looking for something like I'm looking for a pattern.",
+                "So I'm looking for a pattern.",
+            ),
+            (
+                "I'm looking for something like, so I am looking for a pattern.",
+                "So I am looking for a pattern.",
+            ),
+            (
+                "So I am looking for something like. So I'm looking for a pattern.",
+                "So I'm looking for a pattern.",
+            ),
+            (
+                "Thanks. We are going to the We're going to the beach on Sunday.",
+                "Thanks. We're going to the beach on Sunday.",
+            ),
+            (
+                "Can you send me the report Can you send me the slides?",
+                "Can you send me the slides?",
+            ),
+            (
+                "Let's meet at the. Let's meet in the lobby.",
+                "Let's meet in the lobby.",
+            ),
+            (
+                "And we need to look at some and we need to look at the numbers.",
+                "And we need to look at the numbers.",
+            ),
+        ] {
+            assert_eq!(apply_spoken_repairs(said), meant, "{said:?}");
+        }
+    }
+
+    #[test]
+    fn an_opening_said_twice_keeps_one_copy() {
+        for (said, meant) in [
+            (
+                "I think I think we should go now.",
+                "I think we should go now.",
+            ),
+            (
+                "I think, I think we should leave now.",
+                "I think we should leave now.",
+            ),
+            (
+                "Thanks. I think. I think we should leave now.",
+                "Thanks. I think we should leave now.",
+            ),
+            (
+                "I think we should, I think we could wait until Monday.",
+                "I think we could wait until Monday.",
+            ),
+            (
+                "Can we can we move it to Friday?",
+                "Can we move it to Friday?",
+            ),
+            (
+                "So what I want what I want is a list of names.",
+                "So what I want is a list of names.",
+            ),
+            (
+                "I think we should I think we could wait until Monday.",
+                "I think we could wait until Monday.",
+            ),
+        ] {
+            assert_eq!(apply_spoken_repairs(said), meant, "{said:?}");
+        }
+    }
+
+    #[test]
+    fn like_clauses_said_on_purpose_stay() {
+        for text in [
+            "I know I know it's late.",
+            "I want, I want!",
+            "Do you? Do you want to come?",
+            "I love you, I love you so much.",
+            "Let's go let's go we're late.",
+            "Like them, if we fall we fall in good cause.",
+            "What I have said I have said to everyone.",
+            "I love it, I love it, I love it!",
+            "He will have paper that he can write on; he will have his book of cheques.",
+            "I want to eat and I want to sleep.",
+            "What you see is what you get.",
+            "We do what we do because we do what we love.",
+            "It is what it is.",
+            "She is as tall as she is strong.",
+            "The top of the hill to the top of the tree is a long way.",
+            "I feel like I should go.",
+            "I like it. I like it a lot.",
+            "This is the one I was looking for. This is the one I want.",
+            "I am looking for a plan. I am looking for a plan that works.",
+            "We gave it an A. We gave it a gold star too.",
+            "Can you send me the report? Can you send me the slides?",
+            "You can go there, you can go anywhere.",
+            "I know it's in the car. I know it's in there.",
+            "If you want to go, if you want to stay, tell me.",
+            "He said he would come and he said he would help.",
+        ] {
+            assert_eq!(apply_spoken_repairs(text), text);
         }
     }
 
