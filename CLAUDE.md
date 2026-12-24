@@ -29,6 +29,8 @@ the hands-on sitting in the lab's `testing-guide.md`, then meeting notes ([todo.
   speech and punctuation models, with sources; refreshed in each iteration's audit.
 - `plans/meeting-notes.md` — accepted plan for notes and local bot-free meeting notes
   (clean-room rule, design, phases, acceptance list); read before notes or meeting work.
+- `plans/command-mode.md` — accepted plan, to be built only after G1: a separate shortcut for
+  spoken commands (apps, volume, media, timers, files); read before any command work.
 - `../voice-workspace/CLAUDE.md` — the lab: per-laptop setup, measurements, test procedures and
   fixtures, test scripts and pinned reference sources; read before testing or measuring.
 - `development.md` — architecture map, commands, code conventions and the library pins still
