@@ -142,8 +142,8 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
 
 Order and gates: [plans/command-mode.md](plans/command-mode.md).
 
-- [ ] Phase 1: mockups of the settings row, result notice, choice list and running timer; Akshat
-      picks.
+- [ ] Phase 2 (shortcut, volume, media) is built; open: Akshat's test by voice, in the next release.
+- [ ] Phase 3: open and switch apps, with the choice list. Then timers, then files.
 
 ## Deferred / requires another decision
 

@@ -53,7 +53,22 @@ type OverlayState =
   | "voice-edit"
   | "resting"
   | "review"
+  | "command"
   | NoticeState;
+
+/** How a spoken command went (`voice_command/run.rs`). */
+type CommandReport = {
+  kind: string;
+  percent?: number;
+  heard?: string;
+};
+/** What failed; the rest was done or, "not-understood", did nothing. */
+const COMMAND_FAILURES = [
+  "volume-failed",
+  "nothing-playing",
+  "cannot-skip",
+  "no-answer",
+];
 
 /** The voice edit's preview: what was said, and the text before and after. */
 type EditCheck =
@@ -125,6 +140,9 @@ const RecordingOverlay: React.FC = () => {
   const [microphone, setMicrophone] = useState("default");
   const [reviewText, setReviewText] = useState("");
   const [editPreview, setEditPreview] = useState<EditPreview | null>(null);
+  const [commandReport, setCommandReport] = useState<CommandReport | null>(
+    null,
+  );
 
   // The loudest level since the last tick, and when that tick was drawn.
   const tickRef = useRef({ level: 0, at: 0 });
@@ -210,6 +228,12 @@ const RecordingOverlay: React.FC = () => {
         setReviewText(event.payload),
       );
 
+      // Sent just before the overlay shows the "command" state.
+      const unlistenCommand = await listen<CommandReport>(
+        "command-report",
+        (event) => setCommandReport(event.payload),
+      );
+
       const unlistenReady = await listen("recording-ready", () => {
         setElapsed(0);
         setCaptureReady(true);
@@ -280,6 +304,7 @@ const RecordingOverlay: React.FC = () => {
         unlistenHide();
         unlistenEdit();
         unlistenReview();
+        unlistenCommand();
         unlistenReady();
         unlistenLevel();
         unlistenStream();
@@ -539,6 +564,36 @@ const RecordingOverlay: React.FC = () => {
                   : "overlay.voiceEdit.replace",
               )}
             </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ---- How a spoken command went; the line hides itself.
+  if (state === "command" && commandReport) {
+    const { kind, ...values } = commandReport;
+    const unclear = kind === "not-understood";
+    const failed = COMMAND_FAILURES.includes(kind);
+    return (
+      <div
+        dir={direction}
+        className={`ov-stage on-band ${position} ov-fade ${isVisible ? "show" : ""}`}
+      >
+        <div
+          className="scard compact cnotice ccommand"
+          role={failed || unclear ? "alert" : "status"}
+        >
+          <div className="sbase">
+            <span
+              className={`snotice ${unclear ? "plain" : failed ? "" : "done"}`}
+              aria-hidden="true"
+            >
+              {unclear ? "?" : failed ? "!" : "✓"}
+            </span>
+            <span className="swork-label">
+              {t(`overlay.command.${kind}`, values)}
+            </span>
           </div>
         </div>
       </div>

@@ -748,7 +748,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     dictation opens in History, searched for the same words and lit up; a meeting opens at the words
     looked for, and the running one where it is recorded; a note in its editor; a setting where it
     is.
-  - _Keys in the window:_ Ctrl+1 to Ctrl+7 open the pages in order and Ctrl+, opens Settings
+  - _Keys in the window:_ Ctrl+1 to Ctrl+8 open the pages in order and Ctrl+, opens Settings
     (Cmd on a Mac).
   - _Text Size_ (About; Ctrl+plus, Ctrl+minus and Ctrl+0): 90 to 140 percent for the main window,
     remembered on this computer only, so not in the settings file.
@@ -782,6 +782,27 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   `--list-devices --json` gives stable device selectors. `src-tauri/examples/asr_latency.rs` is a
   content-free native benchmark (batch or paced streaming, optional local gold/vocabulary scoring);
   it does not cover the GUI, microphone, VAD, history or paste.
+
+## Spoken commands
+
+Windows only, not released yet and not tried with a real voice. A separate shortcut does what you say
+instead of typing it. It has no keys until some are picked on the **Commands** page (design C,
+Akshat's pick), which suggests Alt+Shift+C; without them nothing is registered.
+
+- **What it understands** (`voice_command/parse.rs`; fixed rules, no language model): the volume
+  ("volume 30", "turn it down", "mute"), the current player ("pause", "play", "next song") and "what
+  can I say?", which opens the page. The page lists only what works now.
+- **Anything else does nothing**, and the bar shows what was heard for three seconds. A player that
+  cannot skip, a player that does not answer and nothing playing each have their own line. With the
+  overlay off there is no line, and the page says so.
+- **Kept apart from dictation:** a command is never pasted and never reaches History, Insights or
+  learning; no recording or crash copy of it is written; logs name its kind only. Escape while
+  holding the keys stops it.
+- **Evidence:** 46 phrases in two Windows voices, heard by Parakeet on the ARM64 laptop: 68 of 68
+  command clips right, 24 of 24 ordinary sentences left alone, none wrong. (The first run missed
+  "go back a song" in both voices; the rule was added after.) On the same laptop the volume moved
+  and came back, and a silent test player paused, played, and was reported as unable to skip,
+  each within 10 ms. The page and the bar's lines are Playwright-tested.
 
 ## Notes
 

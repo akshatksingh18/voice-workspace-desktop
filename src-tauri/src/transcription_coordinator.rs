@@ -710,6 +710,7 @@ pub fn is_transcribe_binding(id: &str) -> bool {
         || id == QUICK_NOTE_BINDING
         || id == VOICE_EDIT_BINDING
         || id == WORD_FOR_WORD_BINDING
+        || id == crate::voice_command::BINDING
 }
 
 impl TranscriptionCoordinator {

@@ -16,6 +16,9 @@ pub enum Outcome {
     Done,
     /// No app has anything to play.
     NothingPlaying,
+    /// The player has no next or previous track; it would accept the request
+    /// and do nothing.
+    CannotSkip,
     /// The player refused, or took too long.
     NoAnswer,
 }
@@ -64,6 +67,17 @@ mod system {
             .is_ok_and(|status| status == Status::Playing)
     }
 
+    fn can_skip(player: &Player, control: Control) -> bool {
+        player
+            .GetPlaybackInfo()
+            .and_then(|info| info.Controls())
+            .and_then(|offered| match control {
+                Control::Next => offered.IsNextEnabled(),
+                _ => offered.IsPreviousEnabled(),
+            })
+            .unwrap_or(true)
+    }
+
     pub fn control(control: Control) -> windows::core::Result<Outcome> {
         let manager = Players::RequestAsync()?.get()?;
         let sessions = manager.GetSessions()?;
@@ -85,6 +99,9 @@ mod system {
             // Asking again could start it over or be refused.
             Control::Play if playing[index] => true,
             Control::Pause if !playing[index] => return Ok(Outcome::NothingPlaying),
+            Control::Next | Control::Previous if !can_skip(player, control) => {
+                return Ok(Outcome::CannotSkip)
+            }
             Control::Play => player.TryPlayAsync()?.get()?,
             Control::Pause => player.TryPauseAsync()?.get()?,
             Control::Next => player.TrySkipNextAsync()?.get()?,

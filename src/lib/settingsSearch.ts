@@ -59,6 +59,10 @@ export const SETTING_ROWS: SettingRow[] = [
   shortcut("word_for_word"),
   shortcut("quick_note"),
   shortcut("mark_moment"),
+  shortcut("voice_command", {
+    section: "commands",
+    when: ({ settings }) => !!settings.bindings?.voice_command,
+  }),
   row("general", "settings.general.shortcutExcluded.label", {
     description: "settings.general.shortcutExcluded.hint",
     words: "shortcut",

@@ -92,6 +92,7 @@ const installBackend = (options: { spoken: string[] }) => {
       add_snippet: binding("add_snippet", "alt+shift+s"),
       fix_text: binding("fix_text", "alt+shift+g"),
       word_for_word: binding("word_for_word", "alt+shift+x"),
+      voice_command: binding("voice_command", ""),
     },
   };
   const backend = {
@@ -366,6 +367,11 @@ const installBackend = (options: { spoken: string[] }) => {
     },
     change_binding: ({ id, binding: keys }) => {
       settings.bindings[id].current_binding = keys;
+      return { success: true, binding: settings.bindings[id], error: null };
+    },
+    reset_binding: ({ id }) => {
+      settings.bindings[id].current_binding =
+        settings.bindings[id].default_binding;
       return { success: true, binding: settings.bindings[id], error: null };
     },
     export_settings: () => true,
@@ -875,9 +881,9 @@ test.describe("Everyday screens", () => {
         .getByRole("navigation", { name: "Pages" })
         .getByRole("button", { name, exact: true });
     await expect(tab("Insights")).toBeVisible();
-    await page.keyboard.press("Control+7");
+    await page.keyboard.press("Control+8");
     await expect(tab("Insights")).toHaveAttribute("aria-current", "page");
-    await page.keyboard.press("Control+4");
+    await page.keyboard.press("Control+5");
     await expect(tab("Dictionary")).toHaveAttribute("aria-current", "page");
 
     const zoom = () => page.evaluate(() => (window as any).backend.zoom);
@@ -1503,6 +1509,68 @@ test.describe("Everyday screens", () => {
       .toBe("hold_or_double_tap");
   });
 
+  test("spoken commands start with no keys, and get them on their page", async ({
+    page,
+  }) => {
+    await openApp(page);
+    // Asking "what can I say?" opens it.
+    await expect(page.getByRole("navigation", { name: "Pages" })).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(() => (window as any).backend.listens("show-commands")),
+      )
+      .toBe(true);
+    await page.evaluate(() => (window as any).backend.emit("show-commands"));
+    await expect(
+      page.getByRole("heading", { name: "Commands", exact: true }),
+    ).toBeVisible();
+    const button = (name: string) => page.getByRole("button", { name });
+    await expect(button("Turn off")).toHaveCount(0);
+    await shot(page, "commands without keys");
+
+    await button("Use Alt + Shift + C").click();
+    await expect(
+      page.getByRole("img", { name: /Alt.*Shift.*C/ }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("Hold, say one command, let go."),
+    ).toBeVisible();
+    await shot(page, "commands with keys");
+
+    // Escape leaves the keys as they were.
+    await button("Change keys").click();
+    await expect(page.getByText("Press the new keys")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(
+      page.getByRole("img", { name: /Alt.*Shift.*C/ }),
+    ).toBeVisible();
+
+    await button("Turn off").click();
+    await expect(button("Use Alt + Shift + C")).toBeVisible();
+    // Phrases that do nothing yet are not offered.
+    await expect(page.getByText("Volume 30")).toBeVisible();
+    await expect(page.getByText(/timer|Open /)).toHaveCount(0);
+  });
+
+  test("without the shortcut, as on a Mac, there is no Commands page", async ({
+    page,
+  }) => {
+    await page.addInitScript(installBackend, { spoken: ["en"] });
+    await page.addInitScript(() => {
+      delete (window as any).backend.settings.bindings.voice_command;
+    });
+    await page.goto("/");
+    const pages = page.getByRole("navigation", { name: "Pages" });
+    await expect(pages.getByRole("button", { name: "Notes" })).toBeVisible();
+    await expect(pages.getByRole("button", { name: "Commands" })).toHaveCount(
+      0,
+    );
+    await page.keyboard.press("Control+4");
+    await expect(
+      pages.getByRole("button", { name: "Dictionary" }),
+    ).toHaveAttribute("aria-current", "page");
+  });
+
   test("the small overlay shows how long it has recorded", async ({ page }) => {
     await page.clock.install();
     await page.setViewportSize({ width: 256, height: 46 });
@@ -1547,6 +1615,37 @@ test.describe("Everyday screens", () => {
         ),
     };
   };
+
+  test("the bar says how a spoken command went", async ({ page }) => {
+    const bar = await openBar(page, 340, 50);
+    const report = async (payload: unknown) => {
+      await page.evaluate(
+        (value) => (window as any).backend.emit("command-report", value),
+        payload,
+      );
+      await bar.show("command");
+    };
+    await report({ kind: "volume", percent: 30 });
+    await expect(page.getByRole("status")).toContainText("Volume 30%");
+    await shot(page, "command done");
+    await report({ kind: "nothing-playing" });
+    await expect(page.getByRole("alert")).toContainText("Nothing is playing");
+    await report({ kind: "not-understood", heard: "Open the window." });
+    await expect(page.getByRole("alert")).toContainText(
+      "Heard “Open the window.”",
+    );
+    await shot(page, "command not understood");
+    // A long sentence is cut off, not spilled over the edge.
+    await report({
+      kind: "not-understood",
+      heard: "I said something much longer than any command could ever be",
+    });
+    await expect(page.getByRole("alert")).toContainText("much longer");
+    const card = await page.getByRole("alert").boundingBox();
+    expect(card!.width).toBeLessThanOrEqual(340);
+    expect(card!.x).toBeGreaterThanOrEqual(0);
+    await shot(page, "command long");
+  });
 
   test("the resting bar dictates on a click and opens its menu", async ({
     page,

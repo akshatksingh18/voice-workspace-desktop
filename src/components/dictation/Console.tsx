@@ -25,6 +25,7 @@ const LISTED_SHORTCUTS = [
   "word_for_word",
   "mark_moment",
   "voice_edit",
+  "voice_command",
 ];
 
 type MicCheck =

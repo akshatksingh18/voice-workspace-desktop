@@ -2902,6 +2902,10 @@ export type TranscriptionOutcome =
  */
 "silent" |
 /**
+ * A spoken command was done, or was not understood and did nothing.
+ */
+"command" |
+/**
  * Transcribing, pasting or adding to the note failed.
  */
 "failed"

@@ -35,9 +35,9 @@ import {
   SECTIONS_CONFIG,
   SETTINGS_SEARCH_ID,
   SettingsList,
-  TABS,
   Sidebar,
   isSettingsSection,
+  tabs,
   type Section,
 } from "./components/Navigation";
 import { useSettings } from "./hooks/useSettings";
@@ -188,14 +188,16 @@ function App() {
     if (target) setCurrentSection(target.page);
   }, [target]);
 
-  // Ctrl+1 to 7 open the tabs, Ctrl+comma Settings, Ctrl+F there its search,
+  // Ctrl+1 to 8 open the tabs, Ctrl+comma Settings, Ctrl+F there its search,
   // Ctrl+K the search over everything; Ctrl with plus, minus and zero change the text size (Cmd on a Mac).
   useEffect(() => {
     const openPage = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
       const { step } = useTextSize.getState();
       const inApp = onboardingStep === "done" && !onboardingPreview;
-      const tab = event.shiftKey ? undefined : TABS[Number(event.key) - 1];
+      const tab = event.shiftKey
+        ? undefined
+        : tabs(settings)[Number(event.key) - 1];
       if (event.key === "+" || event.key === "=") step(1);
       else if (event.key === "-") step(-1);
       else if (event.key === "0") step(0);
@@ -215,7 +217,7 @@ function App() {
     };
     document.addEventListener("keydown", openPage);
     return () => document.removeEventListener("keydown", openPage);
-  }, [onboardingStep, onboardingPreview, currentSection]);
+  }, [onboardingStep, onboardingPreview, currentSection, settings]);
 
   const openSetting = (setting: FoundSetting) => {
     setCurrentSection(setting.section);
@@ -263,6 +265,16 @@ function App() {
   useEffect(() => {
     const unlisten = listen("snippet-draft", () =>
       setCurrentSection("snippets"),
+    );
+    return () => {
+      unlisten.then((fn) => fn());
+    };
+  }, []);
+
+  // "What can I say?" was asked by voice.
+  useEffect(() => {
+    const unlisten = listen("show-commands", () =>
+      setCurrentSection("commands"),
     );
     return () => {
       unlisten.then((fn) => fn());

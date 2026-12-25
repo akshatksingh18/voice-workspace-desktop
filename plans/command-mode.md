@@ -1,10 +1,8 @@
 # Plan: spoken commands (command mode)
 
-**Status:** Accepted plan, started: phase 1 (mockups) is under way at Akshat's request, before the
-formal end of G1 dictation acceptance ([todo.md](../todo.md)). Built meanwhile, because every design
-needs them: the `Purpose` change, `parse.rs`, `names.rs`, and the working parts of `volume.rs`,
-`media.rs` and `timers.rs`. Nothing in the app starts a command yet, and no volume or media call has
-been tried on a real player.
+**Status:** Akshat picked design C, the bar plus a Commands page. Phase 2 (shortcut, volume, media) is
+built ([features.md](../features.md#spoken-commands)) and waits for a test by voice; phase 3 is next.
+The parts `names.rs` and `timers.rs` exist but nothing uses them yet.
 
 A separate shortcut that does something instead of typing: hold it, say "open Excel" or "set a
 timer for ten minutes", let go. Windows only at first. As each phase lands, move what is built into
@@ -74,12 +72,11 @@ is still working and has a time limit. A quick tap of the key shows nothing, not
 **Settings page.** The shortcut row also goes into `src/lib/settingsSearch.ts`.
 
 **Overlay.** Results use `show_side_notice`'s rule (never over a dictation or a waiting card). With
-the overlay turned off, notices and cards do not show at all, so a result then needs a Windows
-notification, and an unclear name is refused instead of opening the choice list. Running timers do
+the overlay turned off, notices and cards do not show at all; the Commands page says so, and an
+unclear name is refused instead of opening the choice list. Running timers do
 not live in the overlay: the bar between dictations shows at most the next one, and the app's own
-window lists them. The Windows notification says only "Command done" or "Command not understood",
-because Windows may keep it in its notification centre. The app sends none today; check first in
-phase 2 whether a portable app can without a registered app identity.
+window lists them. Windows notifications are not used: the app sends none today, and Windows would
+keep them in its notification centre.
 
 **Volume.** The recording may have lowered or muted other sound. `stop` restores it before
 transcription, so a command always acts on the real volume; a test must hold that order.
@@ -87,7 +84,8 @@ transcription, so a command always acts on the real volume; a test must hold tha
 **Media.** Windows' media session manager
 ([docs](https://learn.microsoft.com/en-us/uwp/api/windows.media.control.globalsystemmediatransportcontrolssessionmanager),
 Windows 10 1809 or later). No session gives "Nothing is playing"; a refused request gives "The
-player did not respond". Titles are not read. A media key press is not used as a fallback, because
+player didn't respond", and a player without a next track is not asked for one, because it would
+accept and do nothing. Titles are not read. A media key press is not used as a fallback, because
 it can act on a different app.
 
 **Apps.** The list comes from Windows' Applications folder (`FOLDERID_AppsFolder`), which holds both
@@ -124,8 +122,8 @@ A dictation fault found in G1 acceptance ([todo.md](../todo.md)) still comes fir
 and can be the last. Tests run in CI.
 
 1. **Mockups.** The settings row, the result notice, the choice list and a running timer, each in
-   the current app's look. Three designs were sent to Akshat; one also has a Commands page and
-   a "what can I say?" command. _Gate:_ Akshat picks.
+   the current app's look. _Gate:_ Akshat picks (done: C, the bar plus a Commands page and a
+   "what can I say?" command).
 2. **Shortcut, volume and media.** The `Purpose` change, the parser, and the two groups that need no
    name matching. _Gate:_ the shared checks below, and no change in dictation tests or delay.
 3. **Apps.** Listing, matching, launching, switching and the choice list. _Gate:_ in the lab, no
@@ -144,7 +142,7 @@ eight named no installed app and one was a mishearing it missed ("clod" for Clau
 **Lab check (phases 2–5).** Synthetic clips, voiced like the lab's others: each command in several
 wordings, app names that sound alike, and ordinary sentences that must do nothing ("I'll open with
 the budget", "the volume was low"). Count right, refused and wrong separately. **Wrong must be
-zero;** at least 90% right is the proposed bar, to be reset after the first run. Also compare
+zero;** at least 90% right is the proposed bar. Phase 2's run: 68 of 68 right, none wrong. Also compare
 passing no app names, 25 and all of them to the recognizer, since a long list may pull ordinary
 words toward app names.
 

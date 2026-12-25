@@ -45,6 +45,8 @@ pub enum TranscriptionOutcome {
     Empty,
     /// The microphone sent only digital silence (e.g. muted).
     Silent,
+    /// A spoken command was done, or was not understood and did nothing.
+    Command,
     /// Transcribing, pasting or adding to the note failed.
     Failed,
 }
@@ -240,6 +242,8 @@ enum Purpose {
     Note,
     /// The speech is an instruction for the voice edit of the selected text.
     VoiceEdit,
+    /// The speech says what to do (`voice_command`); nothing of it is kept.
+    Command,
 }
 
 impl Purpose {
@@ -942,6 +946,7 @@ impl ShortcutAction for TranscribeAction {
         let to_note = self.purpose == Purpose::Note;
         let voice_edit = self.purpose == Purpose::VoiceEdit;
         let word_for_word = self.purpose == Purpose::WordForWord;
+        let command = self.purpose == Purpose::Command;
         let box_names = crate::box_names::take();
         let note_id = if to_note { take_note_target() } else { None };
         let start_window = if !to_app { None } else { take_start_window() };
@@ -1024,14 +1029,17 @@ impl ShortcutAction for TranscribeAction {
                     set_tray_state(&ah, TrayIconState::Idle);
                     emit_transcription_complete(&ah, empty_outcome(input_silent), 0, stop_time);
                 } else {
-                    // Save WAV concurrently with transcription
+                    // Save WAV concurrently with transcription (a command is
+                    // never kept)
                     let sample_count = samples.len();
                     let file_name = format!("handy-{}.wav", chrono::Utc::now().timestamp());
                     let wav_path = hm.recordings_dir().join(&file_name);
                     let wav_path_for_verify = wav_path.clone();
-                    let samples_for_wav = samples.clone();
-                    let wav_handle = tauri::async_runtime::spawn_blocking(move || {
-                        crate::audio_toolkit::save_wav_file(&wav_path, &samples_for_wav)
+                    let wav_handle = (!command).then(|| {
+                        let samples_for_wav = samples.clone();
+                        tauri::async_runtime::spawn_blocking(move || {
+                            crate::audio_toolkit::save_wav_file(&wav_path, &samples_for_wav)
+                        })
                     });
 
                     // Transcribe concurrently with WAV save: the live decode's
@@ -1039,13 +1047,19 @@ impl ShortcutAction for TranscribeAction {
                     // otherwise a batch run of the samples. A cancel is surfaced
                     // as an error, so it never starts a batch run.
                     let transcription_time = Instant::now();
+                    // Cleanup could reshape a command too.
                     let transcription_result =
-                        tm.transcribe_recording(samples, word_for_word, &box_names);
+                        tm.transcribe_recording(samples, word_for_word || command, &box_names);
                     let asr_ms = transcription_time.elapsed().as_millis();
 
                     // Await WAV save and verify
-                    let wav_saved = match wav_handle.await {
-                        Ok(Ok(())) => {
+                    let saved = match wav_handle {
+                        Some(handle) => Some(handle.await),
+                        None => None,
+                    };
+                    let wav_saved = match saved {
+                        None => false,
+                        Some(Ok(Ok(()))) => {
                             match crate::audio_toolkit::verify_wav_file(
                                 &wav_path_for_verify,
                                 sample_count,
@@ -1057,11 +1071,11 @@ impl ShortcutAction for TranscribeAction {
                                 }
                             }
                         }
-                        Ok(Err(e)) => {
+                        Some(Ok(Err(e))) => {
                             error!("Failed to save WAV file: {}", e);
                             false
                         }
-                        Err(e) => {
+                        Some(Err(e)) => {
                             error!("WAV save task panicked: {}", e);
                             false
                         }
@@ -1085,6 +1099,11 @@ impl ShortcutAction for TranscribeAction {
                                 utils::redact_text(&transcription)
                             );
 
+                            if command {
+                                let outcome = finish_command(&ah, transcription).await;
+                                emit_transcription_complete(&ah, outcome, sample_count, stop_time);
+                                return;
+                            }
                             if voice_edit {
                                 // An instruction, not a dictation: kept out of History.
                                 let _ = std::fs::remove_file(hm.recordings_dir().join(&file_name));
@@ -1516,6 +1535,46 @@ async fn press_send(app: &AppHandle, window: Option<TargetWindow>) -> Transcript
     }
 }
 
+/// Does the spoken command and shows how it went. Speech that says nothing just
+/// ends.
+async fn finish_command(ah: &AppHandle, heard: String) -> TranscriptionOutcome {
+    use crate::voice_command::run::{run, Report, ThisComputer};
+    if is_blank_transcription(&heard) {
+        utils::hide_recording_overlay(ah);
+        set_tray_state(ah, TrayIconState::Idle);
+        return TranscriptionOutcome::Empty;
+    }
+    let app = ah.clone();
+    let report = tauri::async_runtime::spawn_blocking(move || {
+        run(
+            &heard,
+            &ThisComputer {
+                open_commands_page: || {
+                    crate::show_main_window(&app);
+                    let _ = app.emit("show-commands", ());
+                },
+            },
+        )
+    })
+    .await;
+    set_tray_state(ah, TrayIconState::Idle);
+    match report {
+        Ok(Report::PageOpened) => {
+            utils::hide_recording_overlay(ah);
+            TranscriptionOutcome::Command
+        }
+        Ok(report) => {
+            utils::show_command_report(ah, report);
+            TranscriptionOutcome::Command
+        }
+        Err(error) => {
+            error!("The spoken command stopped: {error}");
+            utils::hide_recording_overlay(ah);
+            TranscriptionOutcome::Failed
+        }
+    }
+}
+
 /// Ends the voice edit: copies the selection the task started copying, asks
 /// the edit model and shows the preview, or says why not.
 async fn finish_voice_edit(
@@ -1926,6 +1985,13 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
         }) as Arc<dyn ShortcutAction>,
     );
     map.insert(
+        crate::voice_command::BINDING.to_string(),
+        Arc::new(TranscribeAction {
+            post_process: false,
+            purpose: Purpose::Command,
+        }) as Arc<dyn ShortcutAction>,
+    );
+    map.insert(
         WORD_FOR_WORD_BINDING.to_string(),
         Arc::new(TranscribeAction {
             post_process: false,
@@ -1990,6 +2056,7 @@ mod tests {
         assert!(Purpose::WordForWord.goes_to_app());
         assert!(!Purpose::Note.goes_to_app());
         assert!(!Purpose::VoiceEdit.goes_to_app());
+        assert!(!Purpose::Command.goes_to_app());
     }
 
     #[test]

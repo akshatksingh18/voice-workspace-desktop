@@ -7,6 +7,8 @@
 use std::time::Duration;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+// The names and times are for the phases still to come.
+#[allow(dead_code)]
 pub enum Command {
     /// 0 to 100.
     SetVolume(u8),
@@ -234,6 +236,9 @@ fn media(words: &[&str]) -> Option<Command> {
         ["skip", rest @ ..] if playing(rest) => Some(Command::NextTrack),
         ["next", rest @ ..] if one(rest) => Some(Command::NextTrack),
         ["previous", rest @ ..] if one(rest) => Some(Command::PreviousTrack),
+        ["go" | "skip", "back", "a" | "one", thing] if THING.contains(thing) => {
+            Some(Command::PreviousTrack)
+        }
         ["play" | "skip", "the", way @ ("next" | "previous"), rest @ ..]
         | ["go" | "skip", "to", "the", way @ ("next" | "previous"), rest @ ..]
             if one(rest) && !rest.is_empty() =>
@@ -553,6 +558,7 @@ mod tests {
             ("Skip this song", NextTrack),
             ("Go to the next track.", NextTrack),
             ("Previous track.", PreviousTrack),
+            ("Go back a song.", PreviousTrack),
         ]);
     }
 

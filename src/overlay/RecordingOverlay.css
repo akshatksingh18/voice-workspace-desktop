@@ -384,6 +384,14 @@
 .cnotice .sbase:has(.snotice) {
   padding-inline-start: 13px;
 }
+/* As wide as its words, up to the window's 340px. */
+.scard.compact.ccommand {
+  width: auto;
+  min-width: var(--ov-rest-w);
+}
+.ccommand .sbase {
+  padding-inline-end: 16px;
+}
 .sundo {
   flex: none;
   border: 0;

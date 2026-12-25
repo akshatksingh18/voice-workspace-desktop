@@ -707,6 +707,10 @@
           "voice_edit": {
             "name": "Voice Edit",
             "description": "Select text, press this and say what to change; with nothing selected, ask for new text. A card shows it before anything is written. Needs the Voice Edit Model (Advanced, Experimental)."
+          },
+          "voice_command": {
+            "name": "Voice Command",
+            "description": "Does what you say instead of typing it: changes the volume, pauses or skips the music."
           }
         },
         "errors": {
@@ -1511,6 +1515,20 @@
     "cancelled": "Cancelled",
     "undo": "Undo",
     "finish": "Finish",
+    "command": {
+      "volume": "Volume {{percent}}%",
+      "muted": "Muted",
+      "unmuted": "Sound on, {{percent}}%",
+      "volume-failed": "Couldn't change the volume",
+      "playing": "Playing",
+      "paused": "Paused",
+      "next": "Next track",
+      "previous": "Previous track",
+      "nothing-playing": "Nothing is playing",
+      "cannot-skip": "The player can't skip",
+      "no-answer": "The player didn't respond",
+      "not-understood": "Heard “{{heard}}”"
+    },
     "bar": {
       "click": "Click to dictate",
       "menu": "More",
@@ -1646,6 +1664,7 @@
     "label": "Pages",
     "settingsList": "Settings sections",
     "dictation": "Dictation",
+    "commands": "Commands",
     "meetings": "Meetings",
     "notes": "Notes",
     "dictionary": "Dictionary",
@@ -1659,6 +1678,33 @@
     "postProcessing": "Post Process",
     "debug": "Debug",
     "about": "About"
+  },
+  "commandsPage": {
+    "headline": "Say it, and it’s done.",
+    "hold": "Hold, say one command, let go.",
+    "press": "Press, say one command, press again.",
+    "noKeys": "Pick the keys that start a command. They only do what you say; your words are never typed or kept.",
+    "useKeys": "Use {{keys}}",
+    "otherKeys": "Pick other keys",
+    "changeKeys": "Change keys",
+    "removeKeys": "Turn off",
+    "notUnderstood": "When a command isn’t clear, nothing happens and the bar shows what was heard.",
+    "barOff": "When a command isn’t clear, nothing happens. The overlay is off, so the app can’t show you what it heard.",
+    "say": {
+      "title": "What you can say",
+      "volume": {
+        "say": "“Volume 30”, “turn it down”, “mute”",
+        "does": "Changes the speakers"
+      },
+      "media": {
+        "say": "“Pause”, “play”, “next song”",
+        "does": "Controls what is playing"
+      },
+      "help": {
+        "say": "“What can I say?”",
+        "does": "Opens this page"
+      }
+    }
   },
   "console": {
     "title": "Dictation status",

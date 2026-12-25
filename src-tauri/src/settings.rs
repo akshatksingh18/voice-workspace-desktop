@@ -1258,6 +1258,18 @@ pub fn get_default_settings() -> AppSettings {
             current_binding: "alt+shift+x".to_string(),
         },
     );
+    // Volume and players are Windows calls. No keys until the user picks some.
+    #[cfg(target_os = "windows")]
+    bindings.insert(
+        crate::voice_command::BINDING.to_string(),
+        ShortcutBinding {
+            id: crate::voice_command::BINDING.to_string(),
+            name: "Voice Command".to_string(),
+            description: "Does what you say instead of typing it.".to_string(),
+            default_binding: String::new(),
+            current_binding: String::new(),
+        },
+    );
     bindings.insert(
         crate::add_word::BINDING.to_string(),
         ShortcutBinding {

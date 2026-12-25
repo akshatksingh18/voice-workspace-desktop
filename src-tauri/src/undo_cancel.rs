@@ -23,7 +23,8 @@ struct Kept {
 static KEPT: Mutex<(u64, Option<Kept>)> = Mutex::new((0, None));
 
 /// A note dictation and a voice edit are tied to what was open or selected
-/// then, so only the plain dictations come back.
+/// then, and a command is quickly said again, so only the plain dictations
+/// come back.
 fn can_undo(binding_id: &str, samples: usize) -> bool {
     samples >= WORTH_KEEPING
         && (matches!(binding_id, "transcribe" | "transcribe_with_post_process")

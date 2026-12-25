@@ -1218,9 +1218,11 @@ impl AudioRecordingManager {
         // handler; the start then reports it. Reopen and try once more.
         let mut reopened = false;
         *self.last_speech.lock().unwrap() = None;
+        // A command is never kept, so a crash leaves nothing of it either.
         *self.unfinished.lock().unwrap() = self
             .app_handle
             .try_state::<Arc<HistoryManager>>()
+            .filter(|_| binding_id != crate::voice_command::BINDING)
             .map(|history| UnfinishedAudio::new(history.recordings_dir()));
         loop {
             // Opens the stream in on-demand mode. In always-on mode the stream

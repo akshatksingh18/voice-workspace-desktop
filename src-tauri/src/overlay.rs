@@ -60,6 +60,11 @@ fn is_large(state: &str) -> bool {
     state == "streaming" || state == VOICE_EDIT_STATE
 }
 
+/// The line that says how a spoken command went.
+const COMMAND_STATE: &str = "command";
+/// Wide, for the words heard when they were not understood.
+const OVERLAY_COMMAND_WIDTH: f64 = 340.0;
+
 /// The overlay state of the voice edit's preview card.
 pub const VOICE_EDIT_STATE: &str = "voice-edit";
 
@@ -98,6 +103,8 @@ fn overlay_dimensions(state: &str) -> (f64, f64) {
         (OVERLAY_STREAM_WIDTH, OVERLAY_REVIEW_HEIGHT)
     } else if state == VOICE_EDIT_STATE {
         (OVERLAY_STREAM_WIDTH, OVERLAY_EDIT_HEIGHT)
+    } else if state == COMMAND_STATE {
+        (OVERLAY_COMMAND_WIDTH, OVERLAY_HEIGHT)
     } else if is_large(state) {
         (OVERLAY_STREAM_WIDTH, OVERLAY_STREAM_HEIGHT)
     } else {
@@ -911,14 +918,33 @@ pub fn show_notice_overlay(app_handle: &AppHandle, notice: OverlayNotice) {
     }
     let handle = app_handle.clone();
     let _ = app_handle.run_on_main_thread(move || {
-        show_overlay_state_on_main(&handle, notice.state());
-        let shown = OVERLAY_SHOW_GENERATION.load(Ordering::SeqCst);
-        std::thread::spawn(move || {
-            std::thread::sleep(notice.duration());
-            if OVERLAY_SHOW_GENERATION.load(Ordering::SeqCst) == shown {
-                hide_recording_overlay(&handle);
-            }
-        });
+        show_for(&handle, notice.state(), notice.duration());
+    });
+}
+
+/// Shows `state`, and hides it after `duration` unless something newer shows.
+fn show_for(app_handle: &AppHandle, state: &str, duration: std::time::Duration) {
+    show_overlay_state_on_main(app_handle, state);
+    let shown = OVERLAY_SHOW_GENERATION.load(Ordering::SeqCst);
+    let handle = app_handle.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(duration);
+        if OVERLAY_SHOW_GENERATION.load(Ordering::SeqCst) == shown {
+            hide_recording_overlay(&handle);
+        }
+    });
+}
+
+/// Shows how a spoken command went, as a notice does.
+pub fn show_command_report(app_handle: &AppHandle, report: crate::voice_command::run::Report) {
+    if settings::get_settings(app_handle).overlay_style == OverlayStyle::None {
+        hide_recording_overlay(app_handle);
+        return;
+    }
+    let handle = app_handle.clone();
+    let _ = app_handle.run_on_main_thread(move || {
+        let _ = handle.emit_to("recording_overlay", "command-report", report);
+        show_for(&handle, COMMAND_STATE, NOTICE_DURATION);
     });
 }
 

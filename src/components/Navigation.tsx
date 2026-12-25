@@ -10,6 +10,7 @@ import {
   Settings2,
   Type,
   Users,
+  Zap,
   type LucideIcon,
 } from "lucide-react";
 import AppWordmark from "./icons/AppWordmark";
@@ -28,6 +29,7 @@ import {
   SnippetsSettings,
   StyleSettings,
 } from "./settings";
+import { CommandsPage } from "./commands/CommandsPage";
 import { DictationPage } from "./dictation/DictationPage";
 import { InsightsPage } from "./insights/InsightsPage";
 import { NotesPage } from "./notes/NotesPage";
@@ -49,6 +51,14 @@ export const SECTIONS_CONFIG = {
     place: "tab",
     icon: Mic,
     component: DictationPage,
+  },
+  commands: {
+    labelKey: "sections.commands",
+    place: "tab",
+    icon: Zap,
+    component: CommandsPage,
+    // Only where the app has the shortcut: Windows.
+    enabled: (settings) => !!settings?.bindings?.voice_command,
   },
   meetings: {
     labelKey: "sections.meetings",
@@ -129,7 +139,8 @@ const sectionsIn = (place: SectionConfig["place"], settings: unknown) =>
   );
 
 /** The tabs in order: Ctrl+1 opens the first. */
-export const TABS = sectionsIn("tab", null).map(([id]) => id);
+export const tabs = (settings: unknown) =>
+  sectionsIn("tab", settings).map(([id]) => id);
 
 export const isSettingsSection = (section: Section) =>
   SECTIONS_CONFIG[section].place === "settings";
