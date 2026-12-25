@@ -37,7 +37,8 @@ One command per recording.
 | Files  | "find my resume", "open the budget spreadsheet"                                                      | Opens the one clear match, or lists up to five to choose from |
 
 **Not in this plan:** playing a named song, websites, reminders at a clock time, closing apps, a
-wake word, a notch, screen questions and any AI agent. Each needs its own decision.
+wake word, a notch, screen questions and any AI agent. Each needs its own decision. Suggested next,
+once the five groups work: websites by name, then reminders at a clock time.
 
 ## Design
 
@@ -48,6 +49,10 @@ notice. `parse` is a pure function from text to a `Command` value, so every phra
 **New module `src-tauri/src/voice_command/`:** `parse.rs` (phrases, spoken numbers, durations),
 `names.rs` (matching a spoken name to an app or file), and `volume.rs`, `media.rs`, `apps.rs`,
 `timers.rs`, `files.rs` for the actions.
+
+**Honest and quick to stop** (lessons from Nixi's public release notes). The notice says "opened"
+only once the window is there. Escape stops a running command at once. A slow command shows that it
+is still working and has a time limit. A quick tap of the key shows nothing, not "no speech".
 
 **Where it joins the current code**
 
@@ -116,7 +121,8 @@ A dictation fault found in G1 acceptance ([todo.md](../todo.md)) still comes fir
 and can be the last. Tests run in CI.
 
 1. **Mockups.** The settings row, the result notice, the choice list and a running timer, each in
-   the current app's look. _Gate:_ Akshat picks.
+   the current app's look. Three designs were sent to Akshat; one also has a Commands page and
+   a "what can I say?" command. _Gate:_ Akshat picks.
 2. **Shortcut, volume and media.** The `Purpose` change, the parser, and the two groups that need no
    name matching. _Gate:_ the shared checks below, and no change in dictation tests or delay.
 3. **Apps.** Listing, matching, launching, switching and the choice list. _Gate:_ in the lab, no
