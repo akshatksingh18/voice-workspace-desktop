@@ -136,6 +136,7 @@ const installBackend = (options: { spoken: string[] }) => {
   backend.transcribed = [];
   // What the bar asked for, and the views its window was made to fit.
   backend.barAsked = [] as string[];
+  backend.timers = { running: [], ringing: null };
   backend.barViews = [] as string[];
   const barDid = (what: string) => {
     backend.barAsked.push(what);
@@ -351,6 +352,10 @@ const installBackend = (options: { spoken: string[] }) => {
     bar_dictate: () => barDid("dictate"),
     bar_action: ({ action }) => barDid(action),
     answer_command_choice: ({ place }) => barDid(`choice ${place}`),
+    timers: () => backend.timers,
+    cancel_timer: ({ endsAt }) => barDid(`cancel timer ${endsAt}`),
+    answer_timer: ({ oneMoreMinute }) =>
+      barDid(oneMoreMinute ? "one more minute" : "stop the timer"),
     finish_dictation: () => barDid("finish"),
     cancel_operation: () => barDid("cancel"),
     undo_cancelled_dictation: () => barDid("undo"),
@@ -1551,7 +1556,32 @@ test.describe("Everyday screens", () => {
     await expect(page.getByText("Open Excel")).toBeVisible();
     // Phrases that do nothing yet are not offered.
     await expect(page.getByText("Volume 30")).toBeVisible();
-    await expect(page.getByText(/timer|Find /)).toHaveCount(0);
+    await expect(page.getByText(/Find /)).toHaveCount(0);
+
+    // Timers are listed only while there are some.
+    const timers = page.getByRole("heading", { name: "Timers" });
+    await expect(timers).toHaveCount(0);
+    const endsAt = await page.evaluate(() => {
+      const endsAt = Date.now() + 9.7 * 60_000;
+      const backend = (window as any).backend;
+      backend.timers = {
+        running: [{ ends_at: endsAt, length_ms: 600_000 }],
+        ringing: { length_ms: 5_400_000, late_ms: 120_000 },
+      };
+      backend.emit("timers-changed");
+      return endsAt;
+    });
+    await expect(timers).toBeVisible();
+    await expect(page.getByText("10 minutes", { exact: true })).toBeVisible();
+    await expect(page.getByText(/^9:[34]\d$/)).toBeVisible();
+    await expect(page.getByText("1 hour 30 minutes")).toBeVisible();
+    await expect(page.getByText(/Time was up 2 minutes before/)).toBeVisible();
+    await shot(page, "commands timers");
+    await button("Cancel").click();
+    await button("Stop").click();
+    expect(await page.evaluate(() => (window as any).backend.barAsked)).toEqual(
+      [`cancel timer ${endsAt}`, "stop the timer"],
+    );
   });
 
   test("without the shortcut, as on a Mac, there is no Commands page", async ({
@@ -1681,6 +1711,69 @@ test.describe("Everyday screens", () => {
     await page.getByRole("button", { name: "Close" }).click();
     await expect.poll(bar.asked).toContain("choice 1");
     await expect.poll(bar.asked).toContain("choice null");
+  });
+
+  const setTimers = (page: Page, timers: unknown) =>
+    page.evaluate((value) => {
+      (window as any).backend.timers = value;
+      (window as any).backend.emit("timers-changed");
+    }, timers);
+
+  test("a timer that ends waits on the bar for an answer", async ({ page }) => {
+    const bar = await openBar(page, 340, 50);
+    const ringing = { length_ms: 600_000, late_ms: null as number | null };
+    await setTimers(page, { running: [], ringing });
+    await bar.show("time-up");
+    const card = page.getByRole("alert");
+    await expect(card).toContainText("Time’s up: 10 minutes");
+    await shot(page, "timer rings");
+    await page.getByRole("button", { name: "+1 min" }).click();
+    await page.getByRole("button", { name: "Stop" }).click();
+    const asked = await bar.asked();
+    expect(asked.slice(-2)).toEqual(["one more minute", "stop the timer"]);
+    // The longest words still leave both buttons inside the window.
+    await setTimers(page, {
+      running: [],
+      ringing: { length_ms: 5_445_000, late_ms: 7_325_000 },
+    });
+    await expect(card).toContainText("late");
+    const stop = page.getByRole("button", { name: "Stop" });
+    await shot(page, "timer rings late");
+    const box = await stop.boundingBox();
+    expect(box!.x + box!.width).toBeLessThanOrEqual(340);
+    // The usual ones fit whole.
+    await setTimers(page, {
+      running: [],
+      ringing: { length_ms: 600_000, late_ms: 754_000 },
+    });
+    const words = card.getByText("10 min timer, 13 min late");
+    await expect(words).toBeVisible();
+    expect(
+      await words.evaluate((text) => text.scrollWidth <= text.clientWidth),
+    ).toBe(true);
+  });
+
+  test("the resting bar shows what is left of the next timer", async ({
+    page,
+  }) => {
+    const bar = await openBar(page, 72, 22);
+    await setTimers(page, {
+      running: [
+        { ends_at: Date.now() + 5_048_000, length_ms: 5_400_000 },
+        { ends_at: Date.now() + 9_000_000, length_ms: 9_000_000 },
+      ],
+      ringing: null,
+    });
+    await bar.show("resting");
+    const clock = page.getByText(/^1:24:0\d$/);
+    await expect(clock).toBeVisible();
+    const box = await clock.boundingBox();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(72);
+    expect(box!.y).toBeGreaterThanOrEqual(0);
+    await shot(page, "bar with a timer");
+    await setTimers(page, { running: [], ringing: null });
+    await expect(clock).toHaveCount(0);
   });
 
   test("the resting bar dictates on a click and opens its menu", async ({

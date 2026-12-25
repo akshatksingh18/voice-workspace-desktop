@@ -4,7 +4,9 @@ import { useTranslation } from "react-i18next";
 import { commands } from "@/bindings";
 import type { AudioDevice, BarAction, BarView } from "@/bindings";
 import { useOsType } from "@/hooks/useOsType";
+import { useTimers } from "@/hooks/useTimers";
 import { formatKeyCombination } from "@/lib/utils/keyboard";
+import { formatCountdown } from "@/utils/dateFormat";
 
 /** The mouse passes the screen's edge on its way elsewhere all day long. */
 const HOVER_MS = 120;
@@ -21,6 +23,13 @@ const MENU: { action: BarAction; label: string }[] = [
 /** The system's default has a name in the list and none in the settings. */
 const micId = (name: string) =>
   name.toLowerCase() === "default" ? "default" : name;
+
+/** The pill itself; it shows what is left of the next timer. */
+const PillFace: React.FC = () => {
+  const { running, now } = useTimers();
+  if (running.length === 0) return <i />;
+  return <i className="time">{formatCountdown(running[0].ends_at - now)}</i>;
+};
 
 /**
  * The bar between dictations: a small pill. Under the mouse it says what a
@@ -209,7 +218,7 @@ export const RestingBar: React.FC<{ keys: string; microphone: string }> = ({
         onClick={() => void commands.barDictate()}
         onContextMenu={openMenu}
       >
-        <i />
+        <PillFace />
       </button>
     </div>
   );

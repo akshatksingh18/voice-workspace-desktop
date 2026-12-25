@@ -14,6 +14,7 @@ mod chinese_script;
 pub mod cli;
 mod clipboard;
 mod command_runner;
+mod command_timers;
 mod commands;
 mod correct_last;
 mod cursor_text;
@@ -433,6 +434,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     // Create the recording overlay window (hidden by default)
     utils::create_recording_overlay(app_handle);
     bar::watch(app_handle);
+    command_timers::watch(app_handle);
 
     // Start Local Cleanup's server when the setting is on and it is installed.
     local_cleanup_server::sync(app_handle);
@@ -872,6 +874,9 @@ pub fn run(cli_args: CliArgs) {
             bar::finish_dictation,
             bar::bar_action,
             command_runner::answer_command_choice,
+            command_timers::timers,
+            command_timers::cancel_timer,
+            command_timers::answer_timer,
             review::answer_review,
             review::keep_review_draft,
             undo_cancel::undo_cancelled_dictation,

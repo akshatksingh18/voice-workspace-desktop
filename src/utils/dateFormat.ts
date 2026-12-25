@@ -35,6 +35,45 @@ export const formatTime = (timestampMs: number, locale: string): string =>
     minute: "2-digit",
   }).format(timestampMs);
 
+/** What is left of a timer: "9:42" or "1:24:08". */
+export const formatCountdown = (ms: number): string => {
+  const seconds = Math.max(0, Math.ceil(ms / 1000));
+  const two = (n: number) => String(n).padStart(2, "0");
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor(seconds / 60) % 60;
+  return hours > 0
+    ? `${hours}:${two(minutes)}:${two(seconds % 60)}`
+    : `${minutes}:${two(seconds % 60)}`;
+};
+
+/** A length in words: "10 minutes", "1 hour 30 minutes". */
+export const formatLength = (
+  ms: number,
+  locale: string,
+  unitDisplay: "long" | "short" = "long",
+): string => {
+  const seconds = Math.max(1, Math.round(ms / 1000));
+  const parts: [number, string][] = [
+    [Math.floor(seconds / 3600), "hour"],
+    [Math.floor(seconds / 60) % 60, "minute"],
+    [seconds % 60, "second"],
+  ];
+  return parts
+    .filter(([count]) => count > 0)
+    .map(([count, unit]) =>
+      new Intl.NumberFormat(locale, {
+        style: "unit",
+        unit,
+        unitDisplay,
+      }).format(count),
+    )
+    .join(" ");
+};
+
+/** How late a timer rings: whole minutes, once there is one. */
+export const roundLateness = (ms: number): number =>
+  ms < 60_000 ? ms : Math.round(ms / 60_000) * 60_000;
+
 /** A day's heading: "Today", "Yesterday", or the date with its weekday. */
 export const formatDay = (
   timestampMs: number,

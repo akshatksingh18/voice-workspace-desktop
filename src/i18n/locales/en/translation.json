@@ -1515,6 +1515,12 @@
     "cancelled": "Cancelled",
     "undo": "Undo",
     "finish": "Finish",
+    "timeUp": {
+      "now": "Time’s up: {{length}}",
+      "late": "{{length}} timer, {{late}} late",
+      "more": "+1 min",
+      "stop": "Stop"
+    },
     "command": {
       "volume": "Volume {{percent}}%",
       "muted": "Muted",
@@ -1535,6 +1541,16 @@
       "stays-behind": "Windows kept {{name}} behind",
       "not-running": "{{name}} isn't open",
       "no-app": "No app called “{{name}}”",
+      "timer-set": "Timer set: {{length}}",
+      "too-many-timers": "Too many timers are running",
+      "time-left_one": "{{left}} left",
+      "time-left_other": "{{left}} left on the next of {{count}}",
+      "timer-cancelled": "Timer cancelled: {{length}}",
+      "timers-cancelled_one": "Timer cancelled",
+      "timers-cancelled_other": "{{count}} timers cancelled",
+      "timer-stopped": "Timer stopped",
+      "no-timer": "No timer is running",
+      "no-timer-length": "No timer set for {{length}}",
       "close": "Close",
       "which": "Which “{{name}}”?",
       "not-understood": "Heard “{{heard}}”"
@@ -1700,8 +1716,19 @@
     "removeKeys": "Turn off",
     "notUnderstood": "When a command isn’t clear, nothing happens and the bar shows what was heard.",
     "barOff": "When a command isn’t clear, nothing happens. The overlay is off, so the app can’t show you what it heard.",
+    "timers": {
+      "title": "Timers",
+      "ringsAt": "Rings at {{time}}",
+      "up": "Time’s up",
+      "upLate": "Time was up {{late}} before it could ring",
+      "cancel": "Cancel"
+    },
     "say": {
       "title": "What you can say",
+      "timers": {
+        "say": "“Set a timer for 10 minutes”, “how long is left?”",
+        "does": "Rings for a minute, or until you stop it"
+      },
       "apps": {
         "say": "“Open Excel”, “switch to Chrome”",
         "does": "Starts an app or brings it forward"

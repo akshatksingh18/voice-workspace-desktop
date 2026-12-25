@@ -14,6 +14,8 @@ import type { ModelStateEvent } from "@/lib/types/events";
 import { getLanguageDirection } from "@/lib/utils/rtl";
 import { RestingBar } from "./RestingBar";
 import { ReviewCard } from "./ReviewCard";
+import { TimeUpCard } from "./TimeUpCard";
+import { formatLength } from "@/utils/dateFormat";
 import { SILENCE_WARN_MS, hasSound } from "./silence";
 import { wordDiff } from "./wordDiff";
 
@@ -55,6 +57,7 @@ type OverlayState =
   | "review"
   | "command"
   | "command-choice"
+  | "time-up"
   | NoticeState;
 
 /** How a spoken command went (`voice_command/run.rs`). */
@@ -64,11 +67,15 @@ type CommandReport = {
   heard?: string;
   name?: string;
   apps?: { name: string }[];
+  length_ms?: number | null;
+  left_ms?: number;
+  count?: number;
 };
 /** Shown with a grey mark instead of a tick. */
 const COMMAND_MARKS: Record<string, string> = {
   "not-understood": "?",
   "no-app": "?",
+  "no-timer": "?",
   opening: "…",
 };
 const COMMAND_FAILURES = [
@@ -80,6 +87,7 @@ const COMMAND_FAILURES = [
   "not-opened",
   "stays-behind",
   "not-running",
+  "too-many-timers",
 ];
 
 /** The voice edit's preview: what was said, and the text before and after. */
@@ -454,6 +462,15 @@ const RecordingOverlay: React.FC = () => {
     );
   }
 
+  // ---- A timer rings.
+  if (state === "time-up") {
+    return (
+      <div dir={direction} className={`ov-stage on-band ${position}`}>
+        <TimeUpCard />
+      </div>
+    );
+  }
+
   // ---- A finished dictation, to check before it is pasted.
   if (state === "review") {
     return (
@@ -616,7 +633,10 @@ const RecordingOverlay: React.FC = () => {
 
   // ---- How a spoken command went; the line hides itself.
   if (state === "command" && commandReport) {
-    const { kind, ...values } = commandReport;
+    const { kind, length_ms, left_ms, ...values } = commandReport;
+    const words = (ms?: number | null) =>
+      ms ? formatLength(ms, i18n.language) : "";
+    const label = kind === "no-timer" && length_ms ? "no-timer-length" : kind;
     const mark = COMMAND_MARKS[kind];
     const failed = COMMAND_FAILURES.includes(kind);
     return (
@@ -636,7 +656,11 @@ const RecordingOverlay: React.FC = () => {
               {mark ?? (failed ? "!" : "✓")}
             </span>
             <span className="swork-label">
-              {t(`overlay.command.${kind}`, values)}
+              {t(`overlay.command.${label}`, {
+                ...values,
+                length: words(length_ms),
+                left: words(left_ms),
+              })}
             </span>
           </div>
         </div>

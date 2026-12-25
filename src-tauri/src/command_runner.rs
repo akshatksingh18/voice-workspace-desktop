@@ -2,10 +2,12 @@
 //! (`voice_command/run.rs`), the line the bar shows, and the list to choose
 //! from when several apps fit.
 
+use crate::command_timers;
 use crate::overlay;
 use crate::voice_command::apps::{self, App};
 use crate::voice_command::media::{self, Control, Outcome};
 use crate::voice_command::run::{open_app, run, Computer, Report};
+use crate::voice_command::timers::Cancelled;
 use crate::voice_command::volume::{self, Change, Level};
 use log::info;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -57,6 +59,26 @@ impl Computer for ThisComputer<'_> {
             info!("Spoken command: {}", report.kind());
             overlay::show_late_command_report(&handle, report);
         });
+    }
+
+    fn start_timer(&self, length: Duration) -> bool {
+        command_timers::start(self.0, length)
+    }
+
+    fn time_left(&self) -> Option<(Duration, usize)> {
+        command_timers::left()
+    }
+
+    fn cancel_timer(&self, length: Option<Duration>) -> Cancelled {
+        command_timers::cancel(self.0, length)
+    }
+
+    fn cancel_all_timers(&self) -> usize {
+        command_timers::cancel_all(self.0)
+    }
+
+    fn stop_ringing(&self) -> bool {
+        command_timers::stop_ringing(self.0)
     }
 
     // Commands are for Windows only.

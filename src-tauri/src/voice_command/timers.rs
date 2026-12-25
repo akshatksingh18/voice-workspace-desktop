@@ -17,6 +17,10 @@ pub struct Timer {
 }
 
 impl Timer {
+    pub fn ends_at(&self) -> i64 {
+        self.ends_at
+    }
+
     pub fn length(&self) -> Duration {
         Duration::from_millis(self.length_ms)
     }
@@ -37,8 +41,8 @@ pub struct Ringing {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Cancelled {
     One(Timer),
-    /// More than one fits: these, the next to end first.
-    Unclear(Vec<Timer>),
+    /// More than one fits.
+    Unclear,
     Nothing,
 }
 
@@ -49,6 +53,12 @@ pub struct Timers {
 }
 
 impl Timers {
+    pub const fn new() -> Self {
+        Self {
+            running: Vec::new(),
+        }
+    }
+
     /// What an earlier run saved; a damaged file counts as no timers.
     pub fn from_json(saved: &str) -> Self {
         let mut timers: Self = serde_json::from_str(saved).unwrap_or_default();
@@ -105,8 +115,17 @@ impl Timers {
         match fits[..] {
             [] => Cancelled::Nothing,
             [one] => Cancelled::One(self.running.remove(one)),
-            _ => Cancelled::Unclear(fits.into_iter().map(|i| self.running[i]).collect()),
+            _ => Cancelled::Unclear,
         }
+    }
+
+    /// Takes out the one that ends then; false when it already did.
+    pub fn remove(&mut self, ends_at: i64) -> bool {
+        let place = self
+            .running
+            .iter()
+            .position(|timer| timer.ends_at == ends_at);
+        place.map(|place| self.running.remove(place)).is_some()
     }
 
     /// How many there were.
@@ -158,13 +177,16 @@ mod tests {
         assert_eq!(timers.cancel(None), Cancelled::Nothing);
         let ten = timers.start(MINUTE * 10, 0).unwrap();
         let five = timers.start(MINUTE * 5, 0).unwrap();
-        assert_eq!(timers.cancel(None), Cancelled::Unclear(vec![five, ten]));
+        assert_eq!(timers.cancel(None), Cancelled::Unclear);
         assert_eq!(timers.cancel(Some(MINUTE)), Cancelled::Nothing);
         assert_eq!(timers.cancel(Some(MINUTE * 10)), Cancelled::One(ten));
         assert_eq!(timers.cancel(None), Cancelled::One(five));
         timers.start(MINUTE, 0).unwrap();
         timers.start(MINUTE, 0).unwrap();
-        assert_eq!(timers.cancel_all(), 2);
+        // Two alike: a click takes out one.
+        assert!(timers.remove(60_000));
+        assert!(!timers.remove(1));
+        assert_eq!(timers.cancel_all(), 1);
         assert!(timers.running().is_empty());
     }
 

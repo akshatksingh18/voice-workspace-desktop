@@ -791,8 +791,8 @@ Akshat's pick), which suggests Alt+Shift+C; without them nothing is registered.
 
 - **What it understands** (`voice_command/parse.rs`; fixed rules, no language model): apps ("open
   Excel", "switch to Chrome"), the volume ("volume 30", "turn it down", "mute"), the current player
-  ("pause", "play", "next song") and "what can I say?", which opens the page. The page lists only
-  what works now.
+  ("pause", "play", "next song"), timers ("set a timer for 10 minutes", "how long is left?", "cancel
+  the timer") and "what can I say?", which opens the page. The page lists only what works now.
 - **Apps** come from the Start menu, read again while each command is spoken; web links, documents,
   scripts and uninstallers in it are left out. "Open" brings an open window forward or starts the
   app; "switch to" never starts one. The bar says "Opening Excel…", and "Excel opened" only once the
@@ -801,6 +801,14 @@ Akshat's pick), which suggests Alt+Shift+C; without them nothing is registered.
 - **When several apps fit** ("outlook"), a card lists up to five: a number key or a click picks,
   Escape or 15 seconds closes it. The keys are taken only while the card shows. With the overlay
   off there is no card, so nothing opens.
+- **Timers** run from 1 second to 24 hours, up to 20 at once, and a restart keeps them
+  (`timers.json` in the data folder holds end times and lengths only). The bar between dictations
+  shows what is left of the next one, and the Commands page lists them all, each with its Cancel. At
+  the end a chime sounds for up to a minute and a card stays until **Stop** or **+1 min** is clicked,
+  or "stop" is said with the command keys. It rings with the overlay and the feedback sounds off, at
+  no less than 30% of the app's sound volume. A dictation is never interrupted: the ring waits for
+  its end. In a meeting it chimes once, because the meeting would record it. It does not wake a
+  sleeping computer; a late ring says how late it is.
 - **Anything else does nothing**, and the bar shows what was heard for three seconds. A player that
   cannot skip, a player that does not answer and nothing playing each have their own line. With the
   overlay off there is no line, and the page says so.
@@ -812,10 +820,11 @@ Akshat's pick), which suggests Alt+Shift+C; without them nothing is registered.
   "go back a song" in both voices; the rule was added after.) On the same laptop the volume moved
   and came back, and a silent test player paused, played, and was reported as unable to skip,
   each within 10 ms. Apps: in 62 clips of 31 phrases, 57 found the right app, 2 offered it on the
-  card, 3 were misheard and refused, none wrong, and all 18 ordinary sentences were left alone. Six
+  card, 3 were misheard and refused, none wrong, and all 18 ordinary sentences were left alone.
+  Timers: 44 of 44 clips right, 16 of 16 ordinary sentences left alone. Six
   Windows apps really opened there, each window within 1.1 seconds, and switching away and back
-  worked for all six. The page, the bar's lines and the card are Playwright-tested; the card's
-  number keys are not yet tried by hand.
+  worked for all six. The page, the bar's lines and clock and both cards are Playwright-tested; the
+  number keys, a ring after a sleep, and one during a dictation or a meeting are not yet tried.
 
 ## Notes
 

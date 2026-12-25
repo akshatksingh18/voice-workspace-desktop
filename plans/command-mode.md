@@ -1,8 +1,8 @@
 # Plan: spoken commands (command mode)
 
 **Status:** Akshat picked design C, the bar plus a Commands page. Phases 2
-(shortcut, volume, media) and 3 (apps) are built ([features.md](../features.md#spoken-commands)) and
-wait for a test by voice; phase 4 is next. `timers.rs` exists but nothing uses it yet.
+(shortcut, volume, media), 3 (apps) and 4 (timers) are built
+([features.md](../features.md#spoken-commands)) and wait for a test by voice; phase 5 is next.
 
 A separate shortcut that does something instead of typing: hold it, say "open Excel" or "set a
 timer for ten minutes", let go. Windows only at first. As each phase lands, move what is built into
@@ -142,7 +142,7 @@ eight named no installed app and one was a mishearing it missed ("clod" for Clau
 wordings, app names that sound alike, and ordinary sentences that must do nothing ("I'll open with
 the budget", "the volume was low"). Count right, refused and wrong separately. **Wrong must be
 zero;** at least 90% right is the proposed bar. Phase 2's run: 68 of 68 right, none wrong. Phase 3's: 57 of 62 right, 2 offered on the card, 3 refused, none
-wrong. That passes without giving the recognizer any app names, so none are given: a long list may
+wrong. Phase 4's: 44 of 44 right, none wrong. That passes without giving the recognizer any app names, so none are given: a long list may
 pull ordinary words toward them.
 
 **Shared acceptance checks**

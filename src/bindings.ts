@@ -900,6 +900,21 @@ async barAction(action: BarAction) : Promise<void> {
 async answerCommandChoice(place: number | null) : Promise<void> {
     await TAURI_INVOKE("answer_command_choice", { place });
 },
+async timers() : Promise<TimerList> {
+    return await TAURI_INVOKE("timers");
+},
+/**
+ * Cancels the running timer that ends then.
+ */
+async cancelTimer(endsAt: number) : Promise<void> {
+    await TAURI_INVOKE("cancel_timer", { endsAt });
+},
+/**
+ * The answer to a timer that rings: stop, or one more minute.
+ */
+async answerTimer(oneMoreMinute: boolean) : Promise<void> {
+    await TAURI_INVOKE("answer_timer", { oneMoreMinute });
+},
 /**
  * The card's answer: the text as it stands there, or nothing.
  */
@@ -2646,6 +2661,11 @@ export type NotePage = { notes: NoteSummary[]; has_more: boolean }
 /**
  * What a save did. A conflict changes nothing and returns the stored note.
  */
+export type EndedTimer = { length_ms: number; 
+/**
+ * How late it rings, after a restart or a sleep.
+ */
+late_ms: number | null }
 export type NoteSave = { outcome: "saved"; note: Note } | { outcome: "conflict"; current: Note }
 /**
  * A note as the inbox lists it: the start of its body, or the part that
@@ -2725,6 +2745,11 @@ note_id: number | null }
 /**
  * A retired ONNX model found on disk.
  */
+export type RunningTimer = { 
+/**
+ * Unix milliseconds.
+ */
+ends_at: number; length_ms: number }
 export type RetiredModel = { id: string; name: string; size_mb: number; replacement_repo: string }
 export type SecretMap = Partial<{ [key in string]: string }>
 export type SecureInputStatus = {
@@ -2865,6 +2890,11 @@ heard: string }
  * and `Dark` force one of the two palettes Handy already ships.
  */
 export type Theme = "system" | "light" | "dark"
+export type TimerList = { 
+/**
+ * The next to end first.
+ */
+running: RunningTimer[]; ringing: EndedTimer | null }
 export type TranscribeAcceleratorSetting = "auto" | "cpu" | "gpu"
 /**
  * Emitted when a dictation finishes (not on cancel); onboarding uses it to measure speed.

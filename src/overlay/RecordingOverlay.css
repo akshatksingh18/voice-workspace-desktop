@@ -405,6 +405,14 @@
   cursor: pointer;
 }
 
+.sundo.quiet {
+  margin-inline-start: 8px;
+  border: 1px solid var(--s-border);
+  padding: 3px 11px;
+  color: var(--color-text);
+  background: none;
+}
+
 /* Between dictations: a small pill. The button around it fills the window, so
    it is easy to hit; the window is no larger than that. */
 .rgrip {
@@ -435,6 +443,18 @@
   border: 1px solid var(--s-border);
   opacity: 0.85;
   transition: opacity 120ms ease;
+}
+.rpill i.time {
+  width: auto;
+  height: 18px;
+  padding: 0 9px;
+  border-radius: 9px;
+  font-size: 11px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  color: var(--color-text);
+  opacity: 1;
 }
 .rpill:hover i {
   opacity: 1;

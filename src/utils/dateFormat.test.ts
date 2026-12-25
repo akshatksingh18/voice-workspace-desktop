@@ -1,5 +1,10 @@
 import { strict as assert } from "node:assert";
-import { formatDay } from "./dateFormat";
+import {
+  formatCountdown,
+  formatDay,
+  formatLength,
+  roundLateness,
+} from "./dateFormat";
 
 const now = new Date(2026, 0, 2, 0, 30);
 const day = (year: number, month: number, date: number, hour = 12) =>
@@ -13,5 +18,18 @@ assert.equal(
   formatDay(new Date(2026, 0, 5).getTime(), "en-US", new Date(2026, 5, 1)),
   "Monday, January 5",
 );
+
+const minutes = (n: number) => n * 60_000;
+assert.equal(formatCountdown(minutes(10) - 18_000), "9:42");
+assert.equal(formatCountdown(minutes(84) + 8_000), "1:24:08");
+// The last second counts until it is over.
+assert.equal(formatCountdown(1), "0:01");
+assert.equal(formatCountdown(-5), "0:00");
+assert.equal(formatLength(minutes(1), "en"), "1 minute");
+assert.equal(formatLength(minutes(90), "en"), "1 hour 30 minutes");
+assert.equal(formatLength(45_000, "en"), "45 seconds");
+assert.equal(formatLength(minutes(10), "en", "short"), "10 min");
+assert.equal(roundLateness(125_000), minutes(2));
+assert.equal(roundLateness(40_000), 40_000);
 
 console.log("dateFormat: ok");

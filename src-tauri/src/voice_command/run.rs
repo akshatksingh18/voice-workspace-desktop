@@ -4,8 +4,10 @@ use super::apps::App;
 use super::media::{Control, Outcome};
 use super::names::{find, Found};
 use super::parse::{parse, Command};
+use super::timers::Cancelled;
 use super::volume::{Change, Level};
 use serde::Serialize;
+use std::time::Duration;
 
 /// The line the bar shows afterwards.
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
@@ -62,6 +64,26 @@ pub enum Report {
         #[serde(skip)]
         only_switch: bool,
     },
+    TimerSet {
+        length_ms: u64,
+    },
+    TooManyTimers,
+    /// Of the next to end.
+    TimeLeft {
+        left_ms: u64,
+        count: usize,
+    },
+    TimerCancelled {
+        length_ms: u64,
+    },
+    TimersCancelled {
+        count: usize,
+    },
+    TimerStopped,
+    /// None runs, or none of this length.
+    NoTimer {
+        length_ms: Option<u64>,
+    },
     /// The Commands page opened, so the bar shows nothing.
     PageOpened,
     /// Nothing was done.
@@ -80,6 +102,15 @@ pub trait Computer {
     fn bring_front(&self, app: &App) -> bool;
     /// Starts the app without waiting for it.
     fn start(&self, app: &App);
+    /// False when too many are running already.
+    fn start_timer(&self, length: Duration) -> bool;
+    /// What is left of the next to end, and how many run.
+    fn time_left(&self) -> Option<(Duration, usize)>;
+    fn cancel_timer(&self, length: Option<Duration>) -> Cancelled;
+    /// How many there were.
+    fn cancel_all_timers(&self) -> usize;
+    /// False when no timer rings.
+    fn stop_ringing(&self) -> bool;
 }
 
 /// Does what `heard` asks for, or nothing. Can take seconds, so never call it
@@ -101,16 +132,51 @@ pub fn run(heard: &str, computer: &impl Computer) -> Report {
         }
         Some(Open(name)) => find_app(&name, computer, false),
         Some(SwitchTo(name)) => find_app(&name, computer, true),
-        // Files and timers are the next phases of plans/command-mode.md.
-        Some(FindFile(_) | StartTimer(_) | TimeLeft | CancelTimer(_) | CancelAllTimers) | None => {
-            Report::NotUnderstood {
-                heard: heard.trim().to_string(),
-            }
-        }
+        Some(StartTimer(length)) if computer.start_timer(length) => Report::TimerSet {
+            length_ms: millis(length),
+        },
+        Some(StartTimer(_)) => Report::TooManyTimers,
+        Some(TimeLeft) => match computer.time_left() {
+            Some((left, count)) => Report::TimeLeft {
+                left_ms: millis(left),
+                count,
+            },
+            None => Report::NoTimer { length_ms: None },
+        },
+        Some(Stop | CancelTimer(None)) if computer.stop_ringing() => Report::TimerStopped,
+        Some(CancelTimer(length)) => cancel_timer(length, computer),
+        Some(CancelAllTimers) => match computer.cancel_all_timers() {
+            0 => Report::NoTimer { length_ms: None },
+            count => Report::TimersCancelled { count },
+        },
+        // Files are the next phase of plans/command-mode.md.
+        Some(FindFile(_) | Stop) | None => Report::NotUnderstood {
+            heard: heard.trim().to_string(),
+        },
     };
     // Never the words themselves.
     log::info!("Spoken command: {}", report.kind());
     report
+}
+
+fn millis(length: Duration) -> u64 {
+    u64::try_from(length.as_millis()).unwrap_or(u64::MAX)
+}
+
+fn cancel_timer(length: Option<Duration>, computer: &impl Computer) -> Report {
+    match computer.cancel_timer(length) {
+        Cancelled::One(timer) => Report::TimerCancelled {
+            length_ms: millis(timer.length()),
+        },
+        Cancelled::Unclear => {
+            // The page lists them, each with its own button.
+            computer.open_commands_page();
+            Report::PageOpened
+        }
+        Cancelled::Nothing => Report::NoTimer {
+            length_ms: length.map(millis),
+        },
+    }
 }
 
 fn find_app(spoken: &str, computer: &impl Computer, only_switch: bool) -> Report {
@@ -181,6 +247,13 @@ impl Report {
             Self::NotRunning { .. } => "app is not running",
             Self::NoApp { .. } => "no such app",
             Self::Choose { .. } => "several apps fit",
+            Self::TimerSet { .. } => "timer set",
+            Self::TooManyTimers => "too many timers",
+            Self::TimeLeft { .. } => "time left",
+            Self::TimerCancelled { .. } => "timer cancelled",
+            Self::TimersCancelled { .. } => "timers cancelled",
+            Self::TimerStopped => "timer stopped",
+            Self::NoTimer { .. } => "no such timer",
             Self::PageOpened => "commands page opened",
             Self::NotUnderstood { .. } => "not understood",
         }
@@ -214,7 +287,8 @@ fn play(computer: &impl Computer, control: Control) -> Report {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::cell::RefCell;
+    use crate::voice_command::timers::Timers;
+    use std::cell::{Cell, RefCell};
 
     /// Notes what it was asked to do.
     struct StandIn {
@@ -224,6 +298,8 @@ mod tests {
         /// The apps with a window.
         open: Vec<&'static str>,
         comes_front: bool,
+        timers: RefCell<Timers>,
+        rings: Cell<bool>,
     }
 
     fn app(name: &str) -> App {
@@ -245,6 +321,8 @@ mod tests {
                 player: Outcome::Done,
                 open: vec![],
                 comes_front: true,
+                timers: RefCell::default(),
+                rings: Cell::new(false),
             }
         }
     }
@@ -287,6 +365,23 @@ mod tests {
         }
         fn start(&self, app: &App) {
             self.asked.borrow_mut().push(format!("start {}", app.name));
+        }
+        fn start_timer(&self, length: Duration) -> bool {
+            self.timers.borrow_mut().start(length, 0).is_some()
+        }
+        fn time_left(&self) -> Option<(Duration, usize)> {
+            let timers = self.timers.borrow();
+            let next = timers.running().first()?;
+            Some((next.left(18_000), timers.running().len()))
+        }
+        fn cancel_timer(&self, length: Option<Duration>) -> Cancelled {
+            self.timers.borrow_mut().cancel(length)
+        }
+        fn cancel_all_timers(&self) -> usize {
+            self.timers.borrow_mut().cancel_all()
+        }
+        fn stop_ringing(&self) -> bool {
+            self.rings.take()
         }
     }
 
@@ -393,6 +488,68 @@ mod tests {
                 name: named("outlook")
             }
         );
+    }
+
+    #[test]
+    fn timers_are_set_asked_about_and_cancelled() {
+        const MINUTE: u64 = 60_000;
+        let computer = StandIn::default();
+        let none = |length_ms| Report::NoTimer { length_ms };
+        for (words, report) in [
+            ("How long is left?", none(None)),
+            ("Cancel the timer", none(None)),
+            ("Cancel all timers", none(None)),
+            (
+                "Set a timer for 10 minutes.",
+                Report::TimerSet {
+                    length_ms: 10 * MINUTE,
+                },
+            ),
+            (
+                "How long is left?",
+                Report::TimeLeft {
+                    left_ms: 582_000,
+                    count: 1,
+                },
+            ),
+            (
+                "Set a timer for 5 minutes",
+                Report::TimerSet {
+                    length_ms: 5 * MINUTE,
+                },
+            ),
+            // Two fit, so the page lists them.
+            ("Cancel the timer", Report::PageOpened),
+            ("Cancel the two minute timer", none(Some(2 * MINUTE))),
+            (
+                "Cancel the ten minute timer",
+                Report::TimerCancelled {
+                    length_ms: 10 * MINUTE,
+                },
+            ),
+            ("Cancel all timers", Report::TimersCancelled { count: 1 }),
+        ] {
+            assert_eq!(computer.hears(words).0, report, "{words}");
+        }
+        for _ in 0..20 {
+            computer.hears("One minute timer");
+        }
+        assert_eq!(computer.hears("One minute timer").0, Report::TooManyTimers);
+    }
+
+    #[test]
+    fn stop_ends_the_ringing_and_nothing_else() {
+        let computer = StandIn::default();
+        computer.hears("Set a timer for 5 minutes");
+        for words in ["Stop.", "Cancel the timer"] {
+            computer.rings.set(true);
+            assert_eq!(computer.hears(words).0, Report::TimerStopped, "{words}");
+        }
+        assert!(matches!(
+            computer.hears("Stop.").0,
+            Report::NotUnderstood { .. }
+        ));
+        assert_eq!(computer.timers.borrow().running().len(), 1);
     }
 
     #[test]

@@ -71,6 +71,9 @@ const CHOICE_STATE: &str = "command-choice";
 /// Room for its heading and five rows.
 const OVERLAY_CHOICE_HEIGHT: f64 = 240.0;
 
+/// The card of a timer that rings.
+const TIME_UP_STATE: &str = "time-up";
+
 /// The overlay state of the voice edit's preview card.
 pub const VOICE_EDIT_STATE: &str = "voice-edit";
 
@@ -109,7 +112,7 @@ fn overlay_dimensions(state: &str) -> (f64, f64) {
         (OVERLAY_STREAM_WIDTH, OVERLAY_REVIEW_HEIGHT)
     } else if state == VOICE_EDIT_STATE {
         (OVERLAY_STREAM_WIDTH, OVERLAY_EDIT_HEIGHT)
-    } else if state == COMMAND_STATE {
+    } else if matches!(state, COMMAND_STATE | TIME_UP_STATE) {
         (OVERLAY_COMMAND_WIDTH, OVERLAY_HEIGHT)
     } else if state == CHOICE_STATE {
         (OVERLAY_COMMAND_WIDTH, OVERLAY_CHOICE_HEIGHT)
@@ -983,9 +986,29 @@ pub fn show_command_choice(app_handle: &AppHandle, report: Report) -> bool {
     true
 }
 
-/// Whether `state` is a card that waits for a key.
+/// Shows that a timer ended, once nothing else uses the overlay; also with the
+/// overlay turned off, because a timer must not pass unnoticed.
+pub fn show_time_up(app_handle: &AppHandle) {
+    let handle = app_handle.clone();
+    let _ = app_handle.run_on_main_thread(move || {
+        if !is_busy() {
+            show_overlay_state_on_main(&handle, TIME_UP_STATE);
+        }
+    });
+}
+
+pub fn hide_time_up(app_handle: &AppHandle) {
+    if shown_state() == TIME_UP_STATE {
+        hide_recording_overlay(app_handle);
+    }
+}
+
+/// Whether `state` is a card that waits for a key or a click.
 fn waits_for_answer(state: &str) -> bool {
-    matches!(state, REVIEW_STATE | VOICE_EDIT_STATE | CHOICE_STATE)
+    matches!(
+        state,
+        REVIEW_STATE | VOICE_EDIT_STATE | CHOICE_STATE | TIME_UP_STATE
+    )
 }
 
 fn keeps_overlay(app_handle: &AppHandle) -> bool {
@@ -1292,6 +1315,7 @@ mod tests {
         assert!(waits_for_answer(REVIEW_STATE));
         assert!(waits_for_answer(VOICE_EDIT_STATE));
         assert!(waits_for_answer(CHOICE_STATE));
+        assert!(waits_for_answer(TIME_UP_STATE));
         for state in [
             "",
             "recording",

@@ -31,6 +31,8 @@ pub enum Command {
     /// The timer set for this long, or the only one.
     CancelTimer(Option<Duration>),
     CancelAllTimers,
+    /// "Stop" alone: the timer that rings.
+    Stop,
     WhatCanISay,
 }
 
@@ -274,6 +276,7 @@ fn timer(words: &[&str]) -> Option<Command> {
             .then_some(Command::TimeLeft);
         }
         ["time", "left"] => return Some(Command::TimeLeft),
+        ["stop"] | ["stop", "it" | "ringing"] => return Some(Command::Stop),
         ["cancel" | "stop" | "delete" | "clear" | "end", rest @ ..] => {
             return match rest {
                 ["all", "timers"] | ["all", "the" | "my", "timers"] | ["the" | "my", "timers"] => {
@@ -618,6 +621,8 @@ mod tests {
                 CancelTimer(Some(Duration::from_secs(600))),
             ),
             ("Cancel all timers", CancelAllTimers),
+            ("Stop.", Stop),
+            ("Stop it!", Stop),
             ("What can I say?", WhatCanISay),
         ]);
     }
@@ -642,8 +647,6 @@ mod tests {
             "Play Bohemian Rhapsody.",
             "Next week.",
             "Next, we need the budget.",
-            "Stop.",
-            "Stop it.",
             "Pause before the last slide.",
             "Set a timer.",
             "Set a timer for ten.",

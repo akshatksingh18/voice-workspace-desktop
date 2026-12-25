@@ -6,8 +6,6 @@ pub mod media;
 pub mod names;
 pub mod parse;
 pub mod run;
-// Not used yet: no command starts a timer.
-#[allow(dead_code)]
 pub mod timers;
 pub mod volume;
 

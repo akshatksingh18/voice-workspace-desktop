@@ -9,12 +9,13 @@ import { formatKeyCombination } from "../../lib/utils/keyboard";
 import { CapturedKeys, Keycaps, captureHintKey } from "../shared/Keycaps";
 import { Button } from "../ui/Button";
 import { SettingsGroup } from "../ui/SettingsGroup";
+import { TimerRows } from "./TimerRows";
 
 const BINDING = "voice_command";
 const SUGGESTED_KEYS = "alt+shift+c";
 
 /** What works today; the rest of plans/command-mode.md joins as it is built. */
-const PHRASES = ["apps", "volume", "media", "help"];
+const PHRASES = ["apps", "volume", "media", "timers", "help"];
 
 /** The keys that start a spoken command: none until the user picks some. */
 const CommandKeys: React.FC = () => {
@@ -101,6 +102,8 @@ export const CommandsPage: React.FC = () => {
         </h2>
         <CommandKeys />
       </section>
+
+      <TimerRows />
 
       <SettingsGroup title={t("commandsPage.say.title")}>
         <ul className="grid grid-cols-2 gap-x-8 gap-y-5 px-6 py-5 max-[700px]:grid-cols-1">
