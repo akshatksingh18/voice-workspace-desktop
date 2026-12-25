@@ -1761,7 +1761,7 @@
     },
     "timers": {
       "title": "Timers and reminders",
-      "ringsAt": "Rings at {{time}}",
+      "ringsAt": "Rings: {{time}}",
       "up": "Time’s up",
       "upLate": "Time was up {{late}} before it could ring",
       "cancel": "Cancel"

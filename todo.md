@@ -159,9 +159,7 @@ first; a new crate, network host, sign-in or online AI needs Akshat's OK:
 - [ ] The notch (three designs drawn, waiting for a pick): a status area at the top of the screen (what is playing, timers, lists). Titles of
       what is playing may be shown, never stored or logged.
 - [ ] A wake word: off by default, a visible listening state, one click turns it off; sound before it
-      is never stored or logged, and only a command follows it, never dictation. Its name is Akshat's
-      choice (not Nixi's). Try the voice detector and the speech model on short pieces before adding
-      a model; measure battery and CPU on the ARM64 laptop.
+      is never stored or logged, and only a command follows it, never dictation. Akshat chose "Hey Bhoji": always the whole phrase, never "Bhoji" alone. The present speech model writes it "Boji", "Poji" or "Hoji" and tells it from "hey buddy" and "hey Bobby" on synthetic clips in quiet, so no model is added yet; with voices close by it misses a quarter to half (lab performance.md). Still to do: build it, try real voices, measure battery and CPU on the ARM64 laptop.
 - [ ] A named song: opens a search in the player, with no sign-in. Playing the exact song is a
       separate question for Akshat.
 - [ ] Questions about the screen: only when asked, on a region the user marks, the picture in memory

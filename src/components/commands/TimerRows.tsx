@@ -5,7 +5,6 @@ import { useTimers } from "@/hooks/useTimers";
 import {
   formatCountdown,
   formatLength,
-  formatTime,
   formatWhen,
   roundLateness,
 } from "@/utils/dateFormat";
@@ -77,7 +76,7 @@ export const TimerRows: React.FC = () => {
           note={
             timer.text === null
               ? t("commandsPage.timers.ringsAt", {
-                  time: formatTime(timer.ends_at, i18n.language),
+                  time: when(timer.ends_at),
                 })
               : when(timer.ends_at)
           }

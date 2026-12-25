@@ -617,7 +617,7 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
      56 synthetic clips right, 2 refused, none wrong; over 123,208 ordinary sentences the only new
      matches were one real "remind me to" sentence and one "visit" sentence that names no site, so
      neither did anything. Also fixed: with the bar along the top edge, cards with several rows
-     were upside down. On `main`, not released.
+     were upside down. A test copy rang a late reminder with its words, kept them over **+10 min**, rang an alarm 0.2 s after its minute and opened a list in Notes. On `main`, not released.
 
 ## Backlog
 
