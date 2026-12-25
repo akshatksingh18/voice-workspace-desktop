@@ -19,6 +19,11 @@ const HIDE_FOR: Duration = Duration::from_secs(60 * 60);
 
 /// The bar's page listens; a state sent earlier would be lost.
 static PAGE_READY: AtomicBool = AtomicBool::new(false);
+
+pub fn page_ready() -> bool {
+    PAGE_READY.load(Ordering::Relaxed)
+}
+
 /// "Hide for 1 hour", in seconds since 1970. Not kept over a restart.
 static HIDDEN_UNTIL: AtomicU64 = AtomicU64::new(0);
 
@@ -65,9 +70,7 @@ fn now() -> u64 {
 
 /// Whether the pill belongs on the screen when nothing is being dictated.
 pub fn wanted(app: &AppHandle) -> bool {
-    if !cfg!(target_os = "windows")
-        || !PAGE_READY.load(Ordering::Relaxed)
-        || HIDDEN_UNTIL.load(Ordering::Relaxed) > now()
+    if !cfg!(target_os = "windows") || !page_ready() || HIDDEN_UNTIL.load(Ordering::Relaxed) > now()
     {
         return false;
     }

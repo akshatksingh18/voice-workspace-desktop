@@ -607,7 +607,9 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
      command clips right, 24 ordinary sentences left alone, none wrong. Then opening and
      switching apps, with a card to choose from when several fit: 57 of 62 app clips right,
      none wrong. Then timers: 44 of 44 clips right, none wrong. Then finding and
-     opening files: 54 of 54 clips right, none wrong. The plan is retired into architecture.md; the
+     opening files: 54 of 54 clips right, none wrong. The check in the
+     running app found that a timer which ended while the app was closed rang without its card; fixed.
+     The plan is retired into architecture.md; the
      open checks are in todo.md. On `main`, not released.
 
 ## Backlog

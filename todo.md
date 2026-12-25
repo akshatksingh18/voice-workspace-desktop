@@ -144,8 +144,8 @@ Rules: [architecture.md](architecture.md#spoken-commands). Open, in the next rel
 
 - [ ] Akshat's test by voice on both laptops: every example on the Commands page, a file opened and a
       program only shown in its folder, and the card answered with a number key.
-- [ ] A timer that ends with the overlay off, after a restart, during a dictation, during a meeting
-      and while the laptop sleeps.
+- [ ] A timer that ends during a dictation, during a meeting and while the laptop sleeps (with the
+      overlay off and after a restart: passed in a test copy).
 - [ ] A dictated "open Excel" is typed; the same words with the command keys open Excel.
 - [ ] Unknown words do nothing and show what was heard; Escape before the action stops it.
 - [ ] No spoken words, app names or file names in the log, and no recording left behind.

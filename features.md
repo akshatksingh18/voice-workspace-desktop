@@ -837,8 +837,12 @@ Akshat's pick), which suggests Alt+Shift+C; without them nothing is registered.
   all close to literal ones, and 2 ("Where is the …?") found a file there. Six
   Windows apps really opened there, each window within 1.1 seconds, and switching away and back
   worked for all six. A made-up picture opened the same way,
-  its window there after 1.9 seconds. The page, the bar's lines and clock and both cards are Playwright-tested; the
-  number keys, a ring after a sleep, and one during a dictation or a meeting are not yet tried.
+  its window there after 1.9 seconds. In a test copy of the
+  app on the ARM64 laptop two timers survived a restart, the one that had ended meanwhile rang with its
+  card, and with the overlay off the other showed its card 0.15 s after its end and chimed within
+  0.4 s; +1 min, Stop, Cancel and the folder list worked. The page, the bar's lines and clock and both
+  cards are Playwright-tested; the number keys, a ring after a sleep, and one during a dictation or a
+  meeting are not yet tried.
 
 ## Notes
 

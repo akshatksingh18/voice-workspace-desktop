@@ -991,7 +991,8 @@ pub fn show_command_choice(app_handle: &AppHandle, report: Report) -> bool {
 pub fn show_time_up(app_handle: &AppHandle) {
     let handle = app_handle.clone();
     let _ = app_handle.run_on_main_thread(move || {
-        if !is_busy() {
+        // A late timer rings while the app still starts; the next call shows it.
+        if !is_busy() && crate::bar::page_ready() {
             show_overlay_state_on_main(&handle, TIME_UP_STATE);
         }
     });
