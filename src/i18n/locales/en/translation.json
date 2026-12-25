@@ -1527,6 +1527,16 @@
       "nothing-playing": "Nothing is playing",
       "cannot-skip": "The player can't skip",
       "no-answer": "The player didn't respond",
+      "opening": "Opening {{name}}…",
+      "opened": "{{name}} opened",
+      "started": "{{name}} started, but no window yet",
+      "not-opened": "{{name}} couldn't be opened",
+      "in-front": "{{name}} is in front",
+      "stays-behind": "Windows kept {{name}} behind",
+      "not-running": "{{name}} isn't open",
+      "no-app": "No app called “{{name}}”",
+      "close": "Close",
+      "which": "Which “{{name}}”?",
       "not-understood": "Heard “{{heard}}”"
     },
     "bar": {
@@ -1692,6 +1702,10 @@
     "barOff": "When a command isn’t clear, nothing happens. The overlay is off, so the app can’t show you what it heard.",
     "say": {
       "title": "What you can say",
+      "apps": {
+        "say": "“Open Excel”, “switch to Chrome”",
+        "does": "Starts an app or brings it forward"
+      },
       "volume": {
         "say": "“Volume 30”, “turn it down”, “mute”",
         "does": "Changes the speakers"

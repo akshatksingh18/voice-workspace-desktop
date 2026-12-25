@@ -1,11 +1,14 @@
 //! Does what a command says, and says how it went.
 
-use super::media::{self, Control, Outcome};
+use super::apps::App;
+use super::media::{Control, Outcome};
+use super::names::{find, Found};
 use super::parse::{parse, Command};
-use super::volume::{self, Change, Level};
+use super::volume::{Change, Level};
 use serde::Serialize;
 
 /// The line the bar shows afterwards.
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum Report {
@@ -24,6 +27,41 @@ pub enum Report {
     NothingPlaying,
     CannotSkip,
     NoAnswer,
+    /// Asked to start; how that went follows.
+    Opening {
+        name: String,
+    },
+    /// Its window is there.
+    Opened {
+        name: String,
+    },
+    /// Started, but no window came in time.
+    Started {
+        name: String,
+    },
+    NotOpened {
+        name: String,
+    },
+    InFront {
+        name: String,
+    },
+    /// Windows kept another window in front.
+    StaysBehind {
+        name: String,
+    },
+    NotRunning {
+        name: String,
+    },
+    NoApp {
+        name: String,
+    },
+    /// Several fit, and the user picks one.
+    Choose {
+        name: String,
+        apps: Vec<App>,
+        #[serde(skip)]
+        only_switch: bool,
+    },
     /// The Commands page opened, so the bar shows nothing.
     PageOpened,
     /// Nothing was done.
@@ -37,6 +75,11 @@ pub trait Computer {
     fn volume(&self, change: Change) -> Result<Level, String>;
     fn media(&self, control: Control) -> Outcome;
     fn open_commands_page(&self);
+    fn apps(&self) -> Vec<App>;
+    fn has_window(&self, app: &App) -> bool;
+    fn bring_front(&self, app: &App) -> bool;
+    /// Starts the app without waiting for it.
+    fn start(&self, app: &App);
 }
 
 /// Does what `heard` asks for, or nothing. Can take seconds, so never call it
@@ -56,22 +99,67 @@ pub fn run(heard: &str, computer: &impl Computer) -> Report {
             computer.open_commands_page();
             Report::PageOpened
         }
-        // Apps, files and timers are the next phases of plans/command-mode.md.
-        Some(
-            Open(_) | SwitchTo(_) | FindFile(_) | StartTimer(_) | TimeLeft | CancelTimer(_)
-            | CancelAllTimers,
-        )
-        | None => Report::NotUnderstood {
-            heard: heard.trim().to_string(),
-        },
+        Some(Open(name)) => find_app(&name, computer, false),
+        Some(SwitchTo(name)) => find_app(&name, computer, true),
+        // Files and timers are the next phases of plans/command-mode.md.
+        Some(FindFile(_) | StartTimer(_) | TimeLeft | CancelTimer(_) | CancelAllTimers) | None => {
+            Report::NotUnderstood {
+                heard: heard.trim().to_string(),
+            }
+        }
     };
     // Never the words themselves.
     log::info!("Spoken command: {}", report.kind());
     report
 }
 
+fn find_app(spoken: &str, computer: &impl Computer, only_switch: bool) -> Report {
+    let apps = computer.apps();
+    let names: Vec<String> = apps.iter().map(|app| app.name.clone()).collect();
+    let mut fitting: Vec<App> = match find(spoken, &names) {
+        Found::One(index) => vec![apps[index].clone()],
+        Found::Several(places) => places.iter().map(|place| apps[*place].clone()).collect(),
+        Found::Nothing => {
+            return Report::NoApp {
+                name: spoken.to_string(),
+            }
+        }
+    };
+    if only_switch && fitting.len() > 1 {
+        fitting.retain(|app| computer.has_window(app));
+    }
+    match fitting.as_slice() {
+        [] => Report::NotRunning {
+            name: spoken.to_string(),
+        },
+        [app] => open_app(app, computer, only_switch),
+        _ => Report::Choose {
+            name: spoken.to_string(),
+            apps: fitting,
+            only_switch,
+        },
+    }
+}
+
+/// Brings the app's window forward, or starts the app when it has none.
+pub fn open_app(app: &App, computer: &impl Computer, only_switch: bool) -> Report {
+    let name = app.name.clone();
+    if computer.has_window(app) {
+        if computer.bring_front(app) {
+            Report::InFront { name }
+        } else {
+            Report::StaysBehind { name }
+        }
+    } else if only_switch {
+        Report::NotRunning { name }
+    } else {
+        computer.start(app);
+        Report::Opening { name }
+    }
+}
+
 impl Report {
-    fn kind(&self) -> &'static str {
+    pub fn kind(&self) -> &'static str {
         match self {
             Self::Volume { .. } => "volume changed",
             Self::Muted => "muted",
@@ -84,6 +172,15 @@ impl Report {
             Self::NothingPlaying => "nothing is playing",
             Self::CannotSkip => "the player cannot skip",
             Self::NoAnswer => "the player did not answer",
+            Self::Opening { .. } => "opening an app",
+            Self::Opened { .. } => "app opened",
+            Self::Started { .. } => "app started without a window",
+            Self::NotOpened { .. } => "app could not be started",
+            Self::InFront { .. } => "app brought forward",
+            Self::StaysBehind { .. } => "app stays behind",
+            Self::NotRunning { .. } => "app is not running",
+            Self::NoApp { .. } => "no such app",
+            Self::Choose { .. } => "several apps fit",
             Self::PageOpened => "commands page opened",
             Self::NotUnderstood { .. } => "not understood",
         }
@@ -114,25 +211,6 @@ fn play(computer: &impl Computer, control: Control) -> Report {
     }
 }
 
-/// The computer the app runs on.
-pub struct ThisComputer<F: Fn()> {
-    pub open_commands_page: F,
-}
-
-impl<F: Fn()> Computer for ThisComputer<F> {
-    fn volume(&self, change: Change) -> Result<Level, String> {
-        volume::change(change)
-    }
-
-    fn media(&self, control: Control) -> Outcome {
-        media::control(control)
-    }
-
-    fn open_commands_page(&self) {
-        (self.open_commands_page)()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -143,6 +221,17 @@ mod tests {
         asked: RefCell<Vec<String>>,
         level: Result<Level, String>,
         player: Outcome,
+        /// The apps with a window.
+        open: Vec<&'static str>,
+        comes_front: bool,
+    }
+
+    fn app(name: &str) -> App {
+        App {
+            name: name.to_string(),
+            id: name.to_string(),
+            program: None,
+        }
     }
 
     impl Default for StandIn {
@@ -154,6 +243,8 @@ mod tests {
                     muted: false,
                 }),
                 player: Outcome::Done,
+                open: vec![],
+                comes_front: true,
             }
         }
     }
@@ -176,6 +267,26 @@ mod tests {
         }
         fn open_commands_page(&self) {
             self.asked.borrow_mut().push("page".to_string());
+        }
+        fn apps(&self) -> Vec<App> {
+            [
+                "Excel",
+                "Outlook (classic)",
+                "Outlook (new)",
+                "Google Chrome",
+            ]
+            .map(app)
+            .to_vec()
+        }
+        fn has_window(&self, app: &App) -> bool {
+            self.open.contains(&app.name.as_str())
+        }
+        fn bring_front(&self, app: &App) -> bool {
+            self.asked.borrow_mut().push(format!("front {}", app.name));
+            self.comes_front
+        }
+        fn start(&self, app: &App) {
+            self.asked.borrow_mut().push(format!("start {}", app.name));
         }
     }
 
@@ -200,12 +311,88 @@ mod tests {
     #[test]
     fn anything_else_does_nothing_and_shows_what_was_heard() {
         let computer = StandIn::default();
-        for words in ["the volume was low", "open the window", "send it"] {
+        for words in ["the volume was low", "find the door", "send it"] {
             let report = Report::NotUnderstood {
                 heard: words.to_string(),
             };
             assert_eq!(computer.hears(&format!(" {words} ")), (report, vec![]));
         }
+    }
+
+    #[test]
+    fn an_app_is_started_or_brought_forward() {
+        let named = |name: &str| name.to_string();
+        let computer = StandIn {
+            open: vec!["Google Chrome", "Outlook (new)"],
+            ..StandIn::default()
+        };
+        for (words, asked, report) in [
+            (
+                "Open Excel.",
+                vec!["start Excel"],
+                Report::Opening {
+                    name: named("Excel"),
+                },
+            ),
+            (
+                "Open Chrome",
+                vec!["front Google Chrome"],
+                Report::InFront {
+                    name: named("Google Chrome"),
+                },
+            ),
+            // Only one of the two is running.
+            (
+                "Switch to Outlook",
+                vec!["front Outlook (new)"],
+                Report::InFront {
+                    name: named("Outlook (new)"),
+                },
+            ),
+            (
+                "Switch to Excel",
+                vec![],
+                Report::NotRunning {
+                    name: named("Excel"),
+                },
+            ),
+            (
+                "Open the window",
+                vec![],
+                Report::NoApp {
+                    name: named("window"),
+                },
+            ),
+            (
+                "Open Outlook",
+                vec![],
+                Report::Choose {
+                    name: named("outlook"),
+                    apps: vec![app("Outlook (classic)"), app("Outlook (new)")],
+                    only_switch: false,
+                },
+            ),
+        ] {
+            let asked = asked.into_iter().map(str::to_string).collect::<Vec<_>>();
+            assert_eq!(computer.hears(words), (report, asked), "{words}");
+        }
+        let behind = StandIn {
+            comes_front: false,
+            ..computer
+        };
+        assert_eq!(
+            behind.hears("open chrome").0,
+            Report::StaysBehind {
+                name: named("Google Chrome")
+            }
+        );
+        let none = StandIn::default();
+        assert_eq!(
+            none.hears("switch to outlook").0,
+            Report::NotRunning {
+                name: named("outlook")
+            }
+        );
     }
 
     #[test]

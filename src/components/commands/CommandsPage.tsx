@@ -14,7 +14,7 @@ const BINDING = "voice_command";
 const SUGGESTED_KEYS = "alt+shift+c";
 
 /** What works today; the rest of plans/command-mode.md joins as it is built. */
-const PHRASES = ["volume", "media", "help"];
+const PHRASES = ["apps", "volume", "media", "help"];
 
 /** The keys that start a spoken command: none until the user picks some. */
 const CommandKeys: React.FC = () => {

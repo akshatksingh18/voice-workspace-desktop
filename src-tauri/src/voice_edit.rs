@@ -19,7 +19,6 @@
 use crate::edit_check::{self, EditCheck};
 use crate::local_cleanup_server::{self, Endpoint, EDIT};
 use crate::pinned_download::{self, Pin};
-use crate::settings::ShortcutBinding;
 use crate::voice_write;
 use log::{info, warn};
 use once_cell::sync::Lazy;
@@ -444,23 +443,7 @@ fn reconcile_keys(app: &AppHandle) {
         if wanted == *registered {
             return;
         }
-        for (id, key) in PREVIEW_KEYS {
-            let binding = ShortcutBinding {
-                id: id.to_string(),
-                name: id.to_string(),
-                description: String::new(),
-                default_binding: key.to_string(),
-                current_binding: key.to_string(),
-            };
-            let result = if wanted {
-                crate::shortcut::register_shortcut(&app, binding)
-            } else {
-                crate::shortcut::unregister_shortcut(&app, binding)
-            };
-            if let Err(error) = result {
-                warn!("Voice edit key {key}: {error}");
-            }
-        }
+        crate::shortcut::set_temporary_keys(&app, &PREVIEW_KEYS, wanted);
         *registered = wanted;
     });
 }

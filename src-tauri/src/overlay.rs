@@ -2,6 +2,7 @@ use crate::bar::{self, BarView};
 use crate::input;
 use crate::settings;
 use crate::settings::{OverlayPosition, OverlayStyle};
+use crate::voice_command::run::Report;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -65,6 +66,11 @@ const COMMAND_STATE: &str = "command";
 /// Wide, for the words heard when they were not understood.
 const OVERLAY_COMMAND_WIDTH: f64 = 340.0;
 
+/// The list to choose from when several names fit a spoken command.
+const CHOICE_STATE: &str = "command-choice";
+/// Room for its heading and five rows.
+const OVERLAY_CHOICE_HEIGHT: f64 = 240.0;
+
 /// The overlay state of the voice edit's preview card.
 pub const VOICE_EDIT_STATE: &str = "voice-edit";
 
@@ -105,6 +111,8 @@ fn overlay_dimensions(state: &str) -> (f64, f64) {
         (OVERLAY_STREAM_WIDTH, OVERLAY_EDIT_HEIGHT)
     } else if state == COMMAND_STATE {
         (OVERLAY_COMMAND_WIDTH, OVERLAY_HEIGHT)
+    } else if state == CHOICE_STATE {
+        (OVERLAY_COMMAND_WIDTH, OVERLAY_CHOICE_HEIGHT)
     } else if is_large(state) {
         (OVERLAY_STREAM_WIDTH, OVERLAY_STREAM_HEIGHT)
     } else {
@@ -935,28 +943,59 @@ fn show_for(app_handle: &AppHandle, state: &str, duration: std::time::Duration) 
     });
 }
 
-/// Shows how a spoken command went, as a notice does.
-pub fn show_command_report(app_handle: &AppHandle, report: crate::voice_command::run::Report) {
+/// Shows how a spoken command went, as a notice does. "Opening" stays until the
+/// app's window is there.
+pub fn show_command_report(app_handle: &AppHandle, report: Report) {
     if settings::get_settings(app_handle).overlay_style == OverlayStyle::None {
         hide_recording_overlay(app_handle);
         return;
     }
+    let duration = match report {
+        Report::Opening { .. } => crate::command_runner::OPENS_WITHIN,
+        _ => NOTICE_DURATION,
+    };
     let handle = app_handle.clone();
     let _ = app_handle.run_on_main_thread(move || {
         let _ = handle.emit_to("recording_overlay", "command-report", report);
-        show_for(&handle, COMMAND_STATE, NOTICE_DURATION);
+        show_for(&handle, COMMAND_STATE, duration);
     });
 }
 
-/// Whether `state` is a card that waits for Enter or Escape.
+/// The same for a result that comes later: a dictation or a card started
+/// meanwhile keeps the overlay.
+pub fn show_late_command_report(app_handle: &AppHandle, report: Report) {
+    if !keeps_overlay(app_handle) {
+        show_command_report(app_handle, report);
+    }
+}
+
+/// Shows the list to choose from, or returns false with the overlay turned off.
+pub fn show_command_choice(app_handle: &AppHandle, report: Report) -> bool {
+    if settings::get_settings(app_handle).overlay_style == OverlayStyle::None {
+        hide_recording_overlay(app_handle);
+        return false;
+    }
+    let handle = app_handle.clone();
+    let _ = app_handle.run_on_main_thread(move || {
+        let _ = handle.emit_to("recording_overlay", "command-report", report);
+        show_overlay_state_on_main(&handle, CHOICE_STATE);
+    });
+    true
+}
+
+/// Whether `state` is a card that waits for a key.
 fn waits_for_answer(state: &str) -> bool {
-    matches!(state, REVIEW_STATE | VOICE_EDIT_STATE)
+    matches!(state, REVIEW_STATE | VOICE_EDIT_STATE | CHOICE_STATE)
+}
+
+fn keeps_overlay(app_handle: &AppHandle) -> bool {
+    waits_for_answer(&shown_state()) || crate::tray::dictation_in_progress(app_handle)
 }
 
 /// A notice about something beside the dictation (a word added, a meeting still
 /// running): a dictation, or a card waiting for an answer, keeps the overlay.
 pub fn show_side_notice(app_handle: &AppHandle, notice: OverlayNotice) {
-    if waits_for_answer(&shown_state()) || crate::tray::dictation_in_progress(app_handle) {
+    if keeps_overlay(app_handle) {
         log::debug!("Not shown over the dictation: {}", notice.state());
         return;
     }
@@ -1252,6 +1291,7 @@ mod tests {
     fn only_a_card_waits_for_an_answer() {
         assert!(waits_for_answer(REVIEW_STATE));
         assert!(waits_for_answer(VOICE_EDIT_STATE));
+        assert!(waits_for_answer(CHOICE_STATE));
         for state in [
             "",
             "recording",

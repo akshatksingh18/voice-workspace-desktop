@@ -895,6 +895,12 @@ async barAction(action: BarAction) : Promise<void> {
     await TAURI_INVOKE("bar_action", { action });
 },
 /**
+ * A click on the list, or on its close button.
+ */
+async answerCommandChoice(place: number | null) : Promise<void> {
+    await TAURI_INVOKE("answer_command_choice", { place });
+},
+/**
  * The card's answer: the text as it stands there, or nothing.
  */
 async answerReview(text: string | null) : Promise<void> {

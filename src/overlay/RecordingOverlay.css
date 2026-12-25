@@ -625,6 +625,54 @@
   font: inherit;
   font-weight: 600;
 }
+.scard.cchoice {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--color-text);
+}
+.cchoice-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px 4px 8px;
+  color: var(--s-muted);
+}
+.cchoice-head span,
+.cchoice-row span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cchoice-head .ekey {
+  flex: none;
+}
+.cchoice-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.cchoice-row:hover,
+.cchoice-row:focus-visible {
+  background: color-mix(in srgb, var(--color-text) 14%, transparent);
+}
+.cchoice-row kbd {
+  font: inherit;
+  font-weight: 600;
+  color: var(--s-muted);
+}
 .ekey.primary {
   background: var(--color-text);
   border-color: var(--color-text);

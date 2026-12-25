@@ -54,6 +54,7 @@ type OverlayState =
   | "resting"
   | "review"
   | "command"
+  | "command-choice"
   | NoticeState;
 
 /** How a spoken command went (`voice_command/run.rs`). */
@@ -61,13 +62,24 @@ type CommandReport = {
   kind: string;
   percent?: number;
   heard?: string;
+  name?: string;
+  apps?: { name: string }[];
 };
-/** What failed; the rest was done or, "not-understood", did nothing. */
+/** Shown with a grey mark instead of a tick. */
+const COMMAND_MARKS: Record<string, string> = {
+  "not-understood": "?",
+  "no-app": "?",
+  opening: "…",
+};
 const COMMAND_FAILURES = [
   "volume-failed",
   "nothing-playing",
   "cannot-skip",
   "no-answer",
+  "started",
+  "not-opened",
+  "stays-behind",
+  "not-running",
 ];
 
 /** The voice edit's preview: what was said, and the text before and after. */
@@ -570,10 +582,42 @@ const RecordingOverlay: React.FC = () => {
     );
   }
 
+  // ---- Several apps fit a spoken command: a number key or a click picks one.
+  if (state === "command-choice" && commandReport?.apps) {
+    return (
+      <div dir={direction} className={`ov-stage on-band ${position}`}>
+        <div className="scard cchoice" role="dialog" aria-live="polite">
+          <div className="cchoice-head">
+            <span>
+              {t("overlay.command.which", { name: commandReport.name })}
+            </span>
+            <button
+              className="ekey"
+              onClick={() => commands.answerCommandChoice(null)}
+            >
+              <kbd>{t("overlay.voiceEdit.keepKey")}</kbd>{" "}
+              {t("overlay.command.close")}
+            </button>
+          </div>
+          {commandReport.apps.map((app, place) => (
+            <button
+              key={place}
+              className="cchoice-row"
+              onClick={() => commands.answerCommandChoice(place)}
+            >
+              <kbd>{place + 1}</kbd>
+              <span>{app.name}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   // ---- How a spoken command went; the line hides itself.
   if (state === "command" && commandReport) {
     const { kind, ...values } = commandReport;
-    const unclear = kind === "not-understood";
+    const mark = COMMAND_MARKS[kind];
     const failed = COMMAND_FAILURES.includes(kind);
     return (
       <div
@@ -582,14 +626,14 @@ const RecordingOverlay: React.FC = () => {
       >
         <div
           className="scard compact cnotice ccommand"
-          role={failed || unclear ? "alert" : "status"}
+          role={failed || mark === "?" ? "alert" : "status"}
         >
           <div className="sbase">
             <span
-              className={`snotice ${unclear ? "plain" : failed ? "" : "done"}`}
+              className={`snotice ${mark ? "plain" : failed ? "" : "done"}`}
               aria-hidden="true"
             >
-              {unclear ? "?" : failed ? "!" : "✓"}
+              {mark ?? (failed ? "!" : "✓")}
             </span>
             <span className="swork-label">
               {t(`overlay.command.${kind}`, values)}

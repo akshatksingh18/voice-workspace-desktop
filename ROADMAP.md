@@ -604,8 +604,9 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
      spoken emoji, and "one half cup" no longer comes out as "1 half cup". On `main`, not released.
 129. **Iteration 129** (spoken commands; Akshat picked design C): the shortcut, volume and media
      commands, the Commands page and the bar's result line (features.md). 68 of 68 synthetic
-     command clips right, 24 ordinary sentences left alone, none wrong. Apps, timers and files
-     follow (plans/command-mode.md). On `main`, not released.
+     command clips right, 24 ordinary sentences left alone, none wrong. Then opening and
+     switching apps, with a card to choose from when several fit: 57 of 62 app clips right,
+     none wrong. Timers and files follow (plans/command-mode.md). On `main`, not released.
 
 ## Backlog
 

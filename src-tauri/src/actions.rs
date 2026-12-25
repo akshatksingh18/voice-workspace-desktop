@@ -685,7 +685,11 @@ impl ShortcutAction for TranscribeAction {
         // A new dictation ends a voice edit preview still waiting (keeping the
         // original), so Enter and Esc are not held during it.
         crate::voice_edit::reject(app);
+        crate::command_runner::close_choice(app);
 
+        if self.purpose == Purpose::Command {
+            crate::voice_command::apps::read_soon();
+        }
         if self.purpose == Purpose::Note {
             let target = if binding_id == QUICK_NOTE_BINDING {
                 quick_note_id(app)
@@ -1538,41 +1542,22 @@ async fn press_send(app: &AppHandle, window: Option<TargetWindow>) -> Transcript
 /// Does the spoken command and shows how it went. Speech that says nothing just
 /// ends.
 async fn finish_command(ah: &AppHandle, heard: String) -> TranscriptionOutcome {
-    use crate::voice_command::run::{run, Report, ThisComputer};
     if is_blank_transcription(&heard) {
         utils::hide_recording_overlay(ah);
         set_tray_state(ah, TrayIconState::Idle);
         return TranscriptionOutcome::Empty;
     }
     let app = ah.clone();
-    let report = tauri::async_runtime::spawn_blocking(move || {
-        run(
-            &heard,
-            &ThisComputer {
-                open_commands_page: || {
-                    crate::show_main_window(&app);
-                    let _ = app.emit("show-commands", ());
-                },
-            },
-        )
-    })
-    .await;
+    let done =
+        tauri::async_runtime::spawn_blocking(move || crate::command_runner::hear(&app, &heard))
+            .await;
     set_tray_state(ah, TrayIconState::Idle);
-    match report {
-        Ok(Report::PageOpened) => {
-            utils::hide_recording_overlay(ah);
-            TranscriptionOutcome::Command
-        }
-        Ok(report) => {
-            utils::show_command_report(ah, report);
-            TranscriptionOutcome::Command
-        }
-        Err(error) => {
-            error!("The spoken command stopped: {error}");
-            utils::hide_recording_overlay(ah);
-            TranscriptionOutcome::Failed
-        }
+    if let Err(error) = done {
+        error!("The spoken command stopped: {error}");
+        utils::hide_recording_overlay(ah);
+        return TranscriptionOutcome::Failed;
     }
+    TranscriptionOutcome::Command
 }
 
 /// Ends the voice edit: copies the selection the task started copying, asks
@@ -1671,6 +1656,17 @@ impl ShortcutAction for VoiceEditKey {
         } else {
             crate::voice_edit::reject(app);
         }
+    }
+
+    fn stop(&self, _app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {}
+}
+
+/// A number key or Esc while a spoken command's list shows.
+struct CommandChoiceKey;
+
+impl ShortcutAction for CommandChoiceKey {
+    fn start(&self, app: &AppHandle, binding_id: &str, _shortcut_str: &str) {
+        crate::command_runner::choice_key(app, binding_id);
     }
 
     fn stop(&self, _app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {}
@@ -2006,6 +2002,12 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
         crate::voice_edit::REJECT_BINDING.to_string(),
         Arc::new(VoiceEditKey { accept: false }) as Arc<dyn ShortcutAction>,
     );
+    for (id, _) in crate::command_runner::CHOICE_KEYS {
+        map.insert(
+            id.to_string(),
+            Arc::new(CommandChoiceKey) as Arc<dyn ShortcutAction>,
+        );
+    }
     map.insert(
         "cancel".to_string(),
         Arc::new(CancelAction) as Arc<dyn ShortcutAction>,

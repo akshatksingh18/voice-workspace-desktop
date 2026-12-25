@@ -110,6 +110,12 @@ windows = { version = "0.61.3", features = [
   # Play, pause and skip by voice (voice_command/media.rs).
   "Foundation_Collections",
   "Media_Control",
+  # Open and switch apps by voice (voice_command/apps.rs).
+  "Win32_Graphics_Dwm",
+  "Win32_Storage_Packaging_Appx",
+  "Win32_System_Registry",
+  "Win32_UI_Shell_Common",
+  "Win32_UI_Shell_PropertiesSystem",
   "System_UserProfile",
   "Win32_Media_Audio_Endpoints",
   "Win32_System_Com_StructuredStorage",

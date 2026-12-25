@@ -120,9 +120,12 @@ Voice Workspace is a cross-platform desktop speech-to-text application built wit
 - `voice_command/` - Spoken commands (the `voice_command` binding, `Purpose::Command` in
   `actions.rs`; [plans/command-mode.md](plans/command-mode.md)): `parse.rs` turns heard words into
   one command or none, `run.rs` does it through the `Computer` trait (tests use a stand-in) and
-  reports how it went, `volume.rs` and `media.rs` act through Windows, and the overlay's `command`
-  state shows the report. Not used yet: `names.rs` picks the app or file a spoken name means, and
-  `timers.rs` keeps running timers
+  reports how it went, `volume.rs`, `media.rs` and `apps.rs` act through Windows, and `names.rs`
+  picks the app a spoken name means. Nothing in there needs Tauri. Not used yet: `timers.rs` keeps
+  running timers
+- `command_runner.rs` - Runs those commands in the app: the real `Computer`, the wait for a started
+  app's window, and the list to choose from (number keys registered only while it shows); the
+  overlay's `command` and `command-choice` states show them
 - `voice_edit.rs` - Selected-text voice edit (the `voice_edit` binding, a `TranscribeAction`
   mode in `actions.rs`): the prompt, the request to the edit server and checks on the answer,
   the preview (Enter/Esc registered only while it shows) and the opt-in download of Granite 4.0

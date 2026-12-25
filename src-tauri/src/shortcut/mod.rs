@@ -153,6 +153,28 @@ pub fn unregister_shortcut(app: &AppHandle, binding: ShortcutBinding) -> Result<
     }
 }
 
+/// Takes or frees keys that only work while a card of the overlay shows
+/// (pairs of binding ID and key).
+pub fn set_temporary_keys(app: &AppHandle, keys: &[(&str, &str)], on: bool) {
+    for (id, key) in keys {
+        let binding = ShortcutBinding {
+            id: id.to_string(),
+            name: id.to_string(),
+            description: String::new(),
+            default_binding: key.to_string(),
+            current_binding: key.to_string(),
+        };
+        let result = if on {
+            register_shortcut(app, binding)
+        } else {
+            unregister_shortcut(app, binding)
+        };
+        if let Err(error) = result {
+            warn!("Key {key} of {id}: {error}");
+        }
+    }
+}
+
 // ============================================================================
 // Binding Management Commands
 // ============================================================================

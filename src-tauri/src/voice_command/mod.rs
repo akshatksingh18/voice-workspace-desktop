@@ -1,9 +1,8 @@
 //! Spoken commands: a separate shortcut that does something instead of typing
 //! (`plans/command-mode.md`). Fixed rules only, with no language model.
 
+pub mod apps;
 pub mod media;
-// Not used yet: for the app and file commands.
-#[allow(dead_code)]
 pub mod names;
 pub mod parse;
 pub mod run;

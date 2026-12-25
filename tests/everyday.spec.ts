@@ -350,6 +350,7 @@ const installBackend = (options: { spoken: string[] }) => {
     bar_ready: () => barDid("ready"),
     bar_dictate: () => barDid("dictate"),
     bar_action: ({ action }) => barDid(action),
+    answer_command_choice: ({ place }) => barDid(`choice ${place}`),
     finish_dictation: () => barDid("finish"),
     cancel_operation: () => barDid("cancel"),
     undo_cancelled_dictation: () => barDid("undo"),
@@ -1547,9 +1548,10 @@ test.describe("Everyday screens", () => {
 
     await button("Turn off").click();
     await expect(button("Use Alt + Shift + C")).toBeVisible();
+    await expect(page.getByText("Open Excel")).toBeVisible();
     // Phrases that do nothing yet are not offered.
     await expect(page.getByText("Volume 30")).toBeVisible();
-    await expect(page.getByText(/timer|Open /)).toHaveCount(0);
+    await expect(page.getByText(/timer|Find /)).toHaveCount(0);
   });
 
   test("without the shortcut, as on a Mac, there is no Commands page", async ({
@@ -1635,6 +1637,8 @@ test.describe("Everyday screens", () => {
       "Heard “Open the window.”",
     );
     await shot(page, "command not understood");
+    await report({ kind: "opening", name: "Excel" });
+    await expect(page.getByRole("status")).toContainText("Opening Excel");
     // A long sentence is cut off, not spilled over the edge.
     await report({
       kind: "not-understood",
@@ -1645,6 +1649,38 @@ test.describe("Everyday screens", () => {
     expect(card!.width).toBeLessThanOrEqual(340);
     expect(card!.x).toBeGreaterThanOrEqual(0);
     await shot(page, "command long");
+  });
+
+  test("a command that fits several apps lets the user pick one", async ({
+    page,
+  }) => {
+    const bar = await openBar(page, 340, 240);
+    await page.evaluate(() =>
+      (window as any).backend.emit("command-report", {
+        kind: "choose",
+        name: "outlook",
+        apps: [
+          { name: "Outlook (classic)" },
+          { name: "Outlook (new)" },
+          { name: "Outlook with a name that is far too long for the list" },
+          { name: "Outlook 4" },
+          { name: "Outlook 5" },
+        ],
+      }),
+    );
+    await bar.show("command-choice");
+    const list = page.getByRole("dialog");
+    await expect(list).toContainText("Which “outlook”?");
+    // Five rows fit the window.
+    const box = (await list.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(240);
+    expect(box.x + box.width).toBeLessThanOrEqual(340);
+    await shot(page, "command choice");
+    await page.getByRole("button", { name: "Outlook (new)" }).click();
+    await page.getByRole("button", { name: "Close" }).click();
+    await expect.poll(bar.asked).toContain("choice 1");
+    await expect.poll(bar.asked).toContain("choice null");
   });
 
   test("the resting bar dictates on a click and opens its menu", async ({

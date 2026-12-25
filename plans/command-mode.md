@@ -1,8 +1,8 @@
 # Plan: spoken commands (command mode)
 
-**Status:** Akshat picked design C, the bar plus a Commands page. Phase 2 (shortcut, volume, media) is
-built ([features.md](../features.md#spoken-commands)) and waits for a test by voice; phase 3 is next.
-The parts `names.rs` and `timers.rs` exist but nothing uses them yet.
+**Status:** Akshat picked design C, the bar plus a Commands page. Phases 2
+(shortcut, volume, media) and 3 (apps) are built ([features.md](../features.md#spoken-commands)) and
+wait for a test by voice; phase 4 is next. `timers.rs` exists but nothing uses it yet.
 
 A separate shortcut that does something instead of typing: hold it, say "open Excel" or "set a
 timer for ten minutes", let go. Windows only at first. As each phase lands, move what is built into
@@ -64,7 +64,7 @@ is still working and has a time limit. A quick tap of the key shows nothing, not
 | `transcription_coordinator.rs`    | Add the binding to `is_transcribe_binding`, which gives it hold, toggle and lock-screen handling, and to `ACTION_MAP` in `actions.rs`                                                                                                                                                                                                                                                          |
 | `shortcut/handy_keys.rs`          | Add it to `HELD_CANCEL_IDS`, so Escape works while the key is held                                                                                                                                                                                                                                                                                                                             |
 | `settings.rs`                     | A `voice_command` binding, empty by default like the second dictation shortcut: choosing a key is what turns the feature on                                                                                                                                                                                                                                                                    |
-| `transcribe_recording(…)`         | Pass `word_for_word = true` so cleanup does not reshape the words, and likely app names as `names`, which already count as Custom Words for one run. Only a batch run hears with them: a phrase recognized early, during a pause, gets them as a text fix afterwards                                                                                                                           |
+| `transcribe_recording(…)`         | Pass `word_for_word = true` so cleanup does not reshape the words                                                                                                                                                                                                                                                                                                                              |
 | `lower_audio.rs`                  | Share its `Speakers` type with `volume.rs`                                                                                                                                                                                                                                                                                                                                                     |
 | `overlay.rs`                      | Results with text (what was done or heard) and the choice list, following the voice edit card                                                                                                                                                                                                                                                                                                  |
 | `unfinished_audio.rs`             | Keep no crash copy of a command: recovery would put it into History. The copy starts in `managers/audio.rs`, which knows the binding but not the purpose, so pass that in                                                                                                                                                                                                                      |
@@ -89,7 +89,7 @@ accept and do nothing. Titles are not read. A media key press is not used as a f
 it can act on a different app.
 
 **Apps.** The list comes from Windows' Applications folder (`FOLDERID_AppsFolder`), which holds both
-desktop and Store apps. It is read in the background at start-up and again when a name is not found.
+desktop and Store apps. It is read in the background each time a command is being spoken.
 Entries such as "Uninstall …" and help pages are left out. Matching goes: exact name, then whole
 words ("Chrome" → Google Chrome), then the sound match Custom Words uses. The best match must beat
 the second clearly; otherwise the choice list opens. Switching reuses `target_window.rs`; Windows
@@ -111,10 +111,9 @@ Windows' own search index was considered: it answers quickly, but covers only wh
 so a folder outside the user profile would be missed without a word.
 
 **Checked on the ARM64 laptop** (read-only, from an ordinary unpackaged process): the Applications
-folder listed 157 entries in 1.2 s, 11 of them uninstallers or help pages; the media session manager
+folder listed 157 entries in 0.5 to 1.2 s, of which 140 are apps; the media session manager
 answered in 65 ms without any special permission; walking the three starting folders took under
-0.1 s, and Documents contains links that refuse access. Launching from the list, and sending
-media commands, are not yet tried.
+0.1 s, and Documents contains links that refuse access.
 
 ## Phases and gates
 
@@ -142,9 +141,9 @@ eight named no installed app and one was a mishearing it missed ("clod" for Clau
 **Lab check (phases 2–5).** Synthetic clips, voiced like the lab's others: each command in several
 wordings, app names that sound alike, and ordinary sentences that must do nothing ("I'll open with
 the budget", "the volume was low"). Count right, refused and wrong separately. **Wrong must be
-zero;** at least 90% right is the proposed bar. Phase 2's run: 68 of 68 right, none wrong. Also compare
-passing no app names, 25 and all of them to the recognizer, since a long list may pull ordinary
-words toward app names.
+zero;** at least 90% right is the proposed bar. Phase 2's run: 68 of 68 right, none wrong. Phase 3's: 57 of 62 right, 2 offered on the card, 3 refused, none
+wrong. That passes without giving the recognizer any app names, so none are given: a long list may
+pull ordinary words toward them.
 
 **Shared acceptance checks**
 

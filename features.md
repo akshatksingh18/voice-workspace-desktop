@@ -789,9 +789,18 @@ Windows only, not released yet and not tried with a real voice. A separate short
 instead of typing it. It has no keys until some are picked on the **Commands** page (design C,
 Akshat's pick), which suggests Alt+Shift+C; without them nothing is registered.
 
-- **What it understands** (`voice_command/parse.rs`; fixed rules, no language model): the volume
-  ("volume 30", "turn it down", "mute"), the current player ("pause", "play", "next song") and "what
-  can I say?", which opens the page. The page lists only what works now.
+- **What it understands** (`voice_command/parse.rs`; fixed rules, no language model): apps ("open
+  Excel", "switch to Chrome"), the volume ("volume 30", "turn it down", "mute"), the current player
+  ("pause", "play", "next song") and "what can I say?", which opens the page. The page lists only
+  what works now.
+- **Apps** come from the Start menu, read again while each command is spoken; web links, documents,
+  scripts and uninstallers in it are left out. "Open" brings an open window forward or starts the
+  app; "switch to" never starts one. The bar says "Opening Excel…", and "Excel opened" only once the
+  window is there (it stops waiting after 15 seconds). Someone who moves to another window meanwhile
+  stays there. An app that only sits in the tray has no window, so it is started again.
+- **When several apps fit** ("outlook"), a card lists up to five: a number key or a click picks,
+  Escape or 15 seconds closes it. The keys are taken only while the card shows. With the overlay
+  off there is no card, so nothing opens.
 - **Anything else does nothing**, and the bar shows what was heard for three seconds. A player that
   cannot skip, a player that does not answer and nothing playing each have their own line. With the
   overlay off there is no line, and the page says so.
@@ -802,7 +811,11 @@ Akshat's pick), which suggests Alt+Shift+C; without them nothing is registered.
   command clips right, 24 of 24 ordinary sentences left alone, none wrong. (The first run missed
   "go back a song" in both voices; the rule was added after.) On the same laptop the volume moved
   and came back, and a silent test player paused, played, and was reported as unable to skip,
-  each within 10 ms. The page and the bar's lines are Playwright-tested.
+  each within 10 ms. Apps: in 62 clips of 31 phrases, 57 found the right app, 2 offered it on the
+  card, 3 were misheard and refused, none wrong, and all 18 ordinary sentences were left alone. Six
+  Windows apps really opened there, each window within 1.1 seconds, and switching away and back
+  worked for all six. The page, the bar's lines and the card are Playwright-tested; the card's
+  number keys are not yet tried by hand.
 
 ## Notes
 

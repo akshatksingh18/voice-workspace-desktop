@@ -13,6 +13,7 @@ mod catalog;
 mod chinese_script;
 pub mod cli;
 mod clipboard;
+mod command_runner;
 mod commands;
 mod correct_last;
 mod cursor_text;
@@ -870,6 +871,7 @@ pub fn run(cli_args: CliArgs) {
             bar::bar_dictate,
             bar::finish_dictation,
             bar::bar_action,
+            command_runner::answer_command_choice,
             review::answer_review,
             review::keep_review_draft,
             undo_cancel::undo_cancelled_dictation,
