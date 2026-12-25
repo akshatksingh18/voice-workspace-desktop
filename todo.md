@@ -138,9 +138,9 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
       signing needs a paid certificate and an automatic updater a new crate and a signing secret,
       each Akshat's decision. Sustained meeting soak tests and a recovery exercise are open.
 
-## Spoken commands (built, not tried by voice)
+## Spoken commands (in v0.33.0, not tried by voice)
 
-Rules: [architecture.md](architecture.md#spoken-commands). Open, in the next release:
+Rules: [architecture.md](architecture.md#spoken-commands). Open:
 
 - [ ] Akshat's test by voice on both laptops: every example on the Commands page, a file opened and a
       program only shown in its folder, and the card answered with a number key.
@@ -150,6 +150,24 @@ Rules: [architecture.md](architecture.md#spoken-commands). Open, in the next rel
 - [ ] Unknown words do nothing and show what was heard; Escape before the action stops it.
 - [ ] No spoken words, app names or file names in the log, and no recording left behind.
 - [ ] From letting go of the keys to the action is no slower than from letting go to a paste.
+
+Akshat approved eight additions, built in this order. Each new screen is a mockup for Akshat's pick
+first; a new crate, network host, sign-in or online AI needs Akshat's OK:
+
+- [ ] Websites by name, reminders and alarms at a clock time, and to-do lists (Iteration 130).
+- [ ] The notch: a status area at the top of the screen (what is playing, timers, lists). Titles of
+      what is playing may be shown, never stored or logged.
+- [ ] A wake word: off by default, a visible listening state, one click turns it off; sound before it
+      is never stored or logged, and only a command follows it, never dictation. Its name is Akshat's
+      choice (not Nixi's). Try the voice detector and the speech model on short pieces before adding
+      a model; measure battery and CPU on the ARM64 laptop.
+- [ ] A named song: opens a search in the player, with no sign-in. Playing the exact song is a
+      separate question for Akshat.
+- [ ] Questions about the screen: only when asked, on a region the user marks, the picture in memory
+      only, with a local model that is an optional download.
+- [ ] The step-by-step agent, last: a short list of allowed actions, every step shown, Escape stops
+      it, and it asks before anything that sends, deletes, buys, submits or changes settings. Text on
+      the screen is data, never instructions.
 
 ## Deferred / requires another decision
 

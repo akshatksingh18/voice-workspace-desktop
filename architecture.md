@@ -160,8 +160,9 @@ runs, so it acts on the real volume. Choices made on purpose:
 - **Files** are listed by a walk, not Windows' search index, which would silently miss a folder it
   does not index. A file stored only in OneDrive downloads when opened, which cannot be prevented.
 - **Timers** are not Windows notifications, which would stay in its notification centre.
-- **Not decided, so not built:** websites by name and reminders at a clock time (the suggested
-  next two), playing a named song, closing apps, a wake word, a notch, screen questions, any AI agent.
+- **Approved, not built yet** ([todo.md](todo.md)): a notch, a wake word, a named song, questions
+  about the screen and an agent. The rules above stay as they are for spoken commands; the last two
+  get their own, narrower ones first. **Not decided, so not built:** closing apps.
 
 ## Proposed data contracts
 

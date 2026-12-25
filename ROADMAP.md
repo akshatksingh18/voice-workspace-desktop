@@ -80,8 +80,9 @@ installed there. Iteration 123 was released in v0.29.0 (`ca1be74e`) and installe
 Iteration 124 was released in v0.30.0 (`c4efdb9e`) and installed there. Iteration 125 was
 released in v0.31.0 (`d781ad70`) and installed there. Iteration 126, a restarted thought said in
 other words, comes from a live dictation where the abandoned start stayed; it was released in
-v0.32.0 (`5d69f1d1`) and installed there. Iterations 127 and 128 fix three misses from the first
-spoken pass of the acceptance sentences and a set of edge cases; they are not released.
+v0.32.0 (`5d69f1d1`) and installed there. Iterations 127 (misses from the first
+spoken pass of the acceptance sentences), 128 (edge cases) and 129 (spoken commands) were released
+in v0.33.0 (`d5b07273`) and installed there.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
 **Candidates for the next batch** (market-research.md, December looks): `handy-recorder` 0.1.2
@@ -594,14 +595,14 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
 127. **Iteration 127** (from the first spoken pass of the acceptance sentences; lab performance.md):
      a number cut by a pause is recognized again as one piece, "deploy to production I mean deploy
      to staging" keeps the second try without a full stop before "I mean", and "the fast API
-     service" beside a Python tool is FastAPI (features.md). On `main`, not released.
+     service" beside a Python tool is FastAPI (features.md). In v0.33.0.
 128. **Iteration 128** (edge cases; Akshat: "now we just need some edge cases to figure out"): 70
      made-up correction phrasings and 16 sentences cut at a pause. Corrected names, days, counts,
      directions and units without full stops, and small words said twice, now keep one version; a
      pause inside a sentence no longer leaves a full stop there (features.md). Over 123,208 book
      and lab sentences the new rules change 5 more, each a real self-correction or a doubled word,
      and undo 1 wrong change. From the popular GitHub apps (market-research.md, eleventh look):
-     spoken emoji, and "one half cup" no longer comes out as "1 half cup". On `main`, not released.
+     spoken emoji, and "one half cup" no longer comes out as "1 half cup". In v0.33.0.
 129. **Iteration 129** (spoken commands; Akshat picked design C): the shortcut, volume and media
      commands, the Commands page and the bar's result line (features.md). 68 of 68 synthetic
      command clips right, 24 ordinary sentences left alone, none wrong. Then opening and
@@ -610,7 +611,7 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
      opening files: 54 of 54 clips right, none wrong. The check in the
      running app found that a timer which ended while the app was closed rang without its card; fixed.
      The plan is retired into architecture.md; the
-     open checks are in todo.md. On `main`, not released.
+     open checks are in todo.md. In v0.33.0.
 
 ## Backlog
 

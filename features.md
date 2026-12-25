@@ -785,7 +785,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
 
 ## Spoken commands
 
-Windows only, not released yet and not tried with a real voice. A separate shortcut does what you say
+Windows only, and not tried with a real voice yet. A separate shortcut does what you say
 instead of typing it. It has no keys until some are picked on the **Commands** page (design C,
 Akshat's pick), which suggests Alt+Shift+C; without them nothing is registered.
 
