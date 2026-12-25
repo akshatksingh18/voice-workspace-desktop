@@ -361,8 +361,8 @@ const installBackend = (options: { spoken: string[] }) => {
     },
     timers: () => backend.timers,
     cancel_timer: ({ endsAt }) => barDid(`cancel timer ${endsAt}`),
-    answer_timer: ({ oneMoreMinute }) =>
-      barDid(oneMoreMinute ? "one more minute" : "stop the timer"),
+    answer_timer: ({ later }) =>
+      barDid(later ? "a little later" : "stop the timer"),
     finish_dictation: () => barDid("finish"),
     cancel_operation: () => barDid("cancel"),
     undo_cancelled_dictation: () => barDid("undo"),
@@ -1586,8 +1586,20 @@ test.describe("Everyday screens", () => {
       const endsAt = Date.now() + 9.7 * 60_000;
       const backend = (window as any).backend;
       backend.timers = {
-        running: [{ ends_at: endsAt, length_ms: 600_000 }],
-        ringing: { length_ms: 5_400_000, late_ms: 120_000 },
+        running: [
+          { ends_at: endsAt, length_ms: 600_000, text: null },
+          {
+            ends_at: new Date().setHours(36, 0, 0, 0),
+            length_ms: 80_000_000,
+            text: "Call the dentist",
+          },
+        ],
+        ringing: {
+          ends_at: Date.now() - 120_000,
+          length_ms: 5_400_000,
+          late_ms: 120_000,
+          text: null,
+        },
       };
       backend.emit("timers-changed");
       return endsAt;
@@ -1597,12 +1609,26 @@ test.describe("Everyday screens", () => {
     await expect(page.getByText(/^9:[34]\d$/)).toBeVisible();
     await expect(page.getByText("1 hour 30 minutes")).toBeVisible();
     await expect(page.getByText(/Time was up 2 minutes before/)).toBeVisible();
+    // A reminder says what and when; it has no clock.
+    await expect(page.getByText("Call the dentist")).toBeVisible();
+    await expect(page.getByText(/^Tomorrow, 12:00\sPM$/)).toBeVisible();
     await shot(page, "commands timers");
-    await button("Cancel").click();
+    await button("Cancel").first().click();
     await button("Stop").click();
     expect(await page.evaluate(() => (window as any).backend.barAsked)).toEqual(
       [`cancel timer ${endsAt}`, "stop the timer"],
     );
+  });
+
+  test("a list asked for by voice opens in Notes", async ({ page }) => {
+    await openApp(page);
+    await expect
+      .poll(() =>
+        page.evaluate(() => (window as any).backend.listens("show-note")),
+      )
+      .toBe(true);
+    await page.evaluate(() => (window as any).backend.emit("show-note", 1));
+    await expect(page.getByRole("textbox", { name: "Title" })).toBeVisible();
   });
 
   test("without the shortcut, as on a Mac, there is no Commands page", async ({
@@ -1700,6 +1726,22 @@ test.describe("Everyday screens", () => {
     expect(card!.width).toBeLessThanOrEqual(340);
     expect(card!.x).toBeGreaterThanOrEqual(0);
     await shot(page, "command long");
+    // The time comes first, so a long reminder never hides it.
+    await report({
+      kind: "reminder-set",
+      name: "Call the dentist about the appointment on Thursday",
+      at_ms: new Date().setHours(36, 0, 0, 0),
+    });
+    await expect(page.getByRole("status")).toContainText(
+      /Tomorrow, 12:00\sPM: Call the dentist/,
+    );
+    await shot(page, "command reminder");
+    await report({ kind: "item-added", name: "Milk", list: "Shopping list" });
+    await expect(page.getByRole("status")).toContainText(
+      "Shopping list: Milk added",
+    );
+    await report({ kind: "needs-time" });
+    await expect(page.getByRole("alert")).toContainText("Say when");
   });
 
   test("a command that fits several apps lets the user pick one", async ({
@@ -1766,7 +1808,12 @@ test.describe("Everyday screens", () => {
 
   test("a timer that ends waits on the bar for an answer", async ({ page }) => {
     const bar = await openBar(page, 340, 50);
-    const ringing = { length_ms: 600_000, late_ms: null as number | null };
+    const ringing = {
+      ends_at: Date.now(),
+      length_ms: 600_000,
+      late_ms: null,
+      text: null,
+    };
     await setTimers(page, { running: [], ringing });
     await bar.show("time-up");
     const card = page.getByRole("alert");
@@ -1775,11 +1822,11 @@ test.describe("Everyday screens", () => {
     await page.getByRole("button", { name: "+1 min" }).click();
     await page.getByRole("button", { name: "Stop" }).click();
     const asked = await bar.asked();
-    expect(asked.slice(-2)).toEqual(["one more minute", "stop the timer"]);
+    expect(asked.slice(-2)).toEqual(["a little later", "stop the timer"]);
     // The longest words still leave both buttons inside the window.
     await setTimers(page, {
       running: [],
-      ringing: { length_ms: 5_445_000, late_ms: 7_325_000 },
+      ringing: { ...ringing, length_ms: 5_445_000, late_ms: 7_325_000 },
     });
     await expect(card).toContainText("late");
     const stop = page.getByRole("button", { name: "Stop" });
@@ -1789,7 +1836,7 @@ test.describe("Everyday screens", () => {
     // The usual ones fit whole.
     await setTimers(page, {
       running: [],
-      ringing: { length_ms: 600_000, late_ms: 754_000 },
+      ringing: { ...ringing, late_ms: 754_000 },
     });
     const words = card.getByText("10 min timer, 13 min late");
     await expect(words).toBeVisible();
@@ -1798,14 +1845,59 @@ test.describe("Everyday screens", () => {
     ).toBe(true);
   });
 
+  test("a reminder that rings shows its words", async ({ page }) => {
+    const bar = await openBar(page, 340, 156);
+    const ends_at = new Date().setHours(15, 0, 0, 0);
+    const ringing = { ends_at, length_ms: 600_000, late_ms: null };
+    const text =
+      "Call the dentist about Thursday, ask whether the x-ray from last year is still good, and find out where to park";
+    await setTimers(page, { running: [], ringing: { ...ringing, text } });
+    await bar.show("reminder-up");
+    const card = page.getByRole("alert");
+    await expect(card).toContainText(/Reminder, 3:00\sPM/);
+    await expect(card).toContainText("Call the dentist about Thursday");
+    await shot(page, "reminder rings");
+    // Even the longest one fits the window with its buttons.
+    await setTimers(page, {
+      running: [],
+      ringing: { ...ringing, late_ms: 7_325_000, text: `${text}. ${text}` },
+    });
+    await expect(card).toContainText("2 hr 2 min late");
+    await shot(page, "reminder rings late");
+    const box = (await card.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(156);
+    expect(box.x + box.width).toBeLessThanOrEqual(340);
+    // With the bar along the top edge, the words still come before the buttons.
+    const stop = page.getByRole("button", { name: "Stop" });
+    await page
+      .locator(".ov-stage")
+      .evaluate((stage) => stage.classList.add("top"));
+    const above = (await card.getByText("Call the dentist").boundingBox())!;
+    expect(above.y).toBeLessThan((await stop.boundingBox())!.y);
+    await page.getByRole("button", { name: "+10 min" }).click();
+    await stop.click();
+    const asked = await bar.asked();
+    expect(asked.slice(-2)).toEqual(["a little later", "stop the timer"]);
+
+    // An alarm has no words, so it is as small as a timer.
+    await page.setViewportSize({ width: 340, height: 50 });
+    await setTimers(page, { running: [], ringing: { ...ringing, text: "" } });
+    await bar.show("time-up");
+    await expect(card).toContainText(/Alarm: 3:00\sPM/);
+    await shot(page, "alarm rings");
+  });
+
   test("the resting bar shows what is left of the next timer", async ({
     page,
   }) => {
     const bar = await openBar(page, 72, 22);
     await setTimers(page, {
       running: [
-        { ends_at: Date.now() + 5_048_000, length_ms: 5_400_000 },
-        { ends_at: Date.now() + 9_000_000, length_ms: 9_000_000 },
+        // A reminder comes first, but only a timer counts down here.
+        { ends_at: Date.now() + 60_000, length_ms: 60_000, text: "Stretch" },
+        { ends_at: Date.now() + 5_048_000, length_ms: 5_400_000, text: null },
+        { ends_at: Date.now() + 9_000_000, length_ms: 9_000_000, text: null },
       ],
       ringing: null,
     });

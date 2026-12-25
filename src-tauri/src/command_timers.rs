@@ -1,9 +1,11 @@
-//! Spoken timers in the app: keeps the running ones in `timers.json`, rings
-//! when one ends, and tells the bar and the Commands page.
+//! Spoken timers, alarms and reminders in the app: keeps the running ones in
+//! `timers.json`, rings when one ends, and tells the bar and the Commands page.
 
 use crate::meeting::runtime::MeetingManager;
 use crate::overlay;
-use crate::voice_command::timers::{Cancelled, Ringing, Timer, Timers};
+use crate::voice_command::reminders::When;
+use crate::voice_command::run::Reminded;
+use crate::voice_command::timers::{Cancelled, Kind, Ringing, Timer, Timers, Which};
 use log::{debug, error, warn};
 use serde::Serialize;
 use specta::Type;
@@ -20,6 +22,8 @@ const PAUSE: Duration = Duration::from_secs(1);
 /// A computer that slept is noticed this soon.
 const LOOK_EVERY: Duration = Duration::from_secs(1);
 const ONE_MORE: Duration = Duration::from_secs(60);
+/// An alarm or a reminder put off.
+const LATER: Duration = Duration::from_secs(10 * 60);
 
 struct State {
     timers: Timers,
@@ -97,7 +101,7 @@ fn look(app: &AppHandle, sounding: &mut Option<(Ringing, Instant)>) {
         state.ringing.extend(ended);
         return changed(app, state, true);
     }
-    let Some(ringing) = state.ringing.front().copied() else {
+    let Some(ringing) = state.ringing.front().cloned() else {
         *sounding = None;
         let next = state
             .timers
@@ -117,13 +121,13 @@ fn look(app: &AppHandle, sounding: &mut Option<(Ringing, Instant)>) {
     if crate::tray::dictation_in_progress(app) {
         return std::thread::sleep(PAUSE / 4);
     }
-    overlay::show_time_up(app);
+    overlay::show_time_up(app, ringing.kind() == Kind::Reminder);
     // Each one sounds for its own minute.
-    let began = match *sounding {
-        Some((rung, began)) if rung == ringing => began,
+    let began = match sounding {
+        Some((rung, began)) if *rung == ringing => *began,
         _ => Instant::now(),
     };
-    *sounding = Some((ringing, began));
+    *sounding = Some((ringing.clone(), began));
     let goes_on = || {
         self::state().ringing.front() == Some(&ringing) && !crate::tray::dictation_in_progress(app)
     };
@@ -157,42 +161,67 @@ pub fn start(app: &AppHandle, length: Duration) -> bool {
     started
 }
 
-/// What is left of the next to end, and how many run.
-pub fn left() -> Option<(Duration, usize)> {
-    let state = state();
-    let running = state.timers.running();
-    running
-        .first()
-        .map(|timer| (timer.left(now()), running.len()))
+/// Sets a reminder, or an alarm without text.
+pub fn remind(app: &AppHandle, text: &str, when: When) -> Reminded {
+    let Some(at) = when.moment(&chrono::Local::now()) else {
+        return Reminded::Passed;
+    };
+    let mut state = state();
+    let set = state.timers.remind(text, at, now()).is_some();
+    changed(app, state, set);
+    if set {
+        Reminded::At(at)
+    } else {
+        Reminded::TooMany
+    }
 }
 
-pub fn cancel(app: &AppHandle, length: Option<Duration>) -> Cancelled {
+/// What is left of the next timer to end, and how many run.
+pub fn left() -> Option<(Duration, usize)> {
+    let state = state();
+    let next = state.timers.of(Kind::Timer).next()?;
+    Some((next.left(now()), state.timers.of(Kind::Timer).count()))
+}
+
+pub fn cancel(app: &AppHandle, which: &Which) -> Cancelled {
     let mut state = state();
-    let cancelled = state.timers.cancel(length);
+    let cancelled = state.timers.cancel(which);
     let save = matches!(cancelled, Cancelled::One(_));
     changed(app, state, save);
     cancelled
 }
 
 /// How many there were, with the ones that rang.
-pub fn cancel_all(app: &AppHandle) -> usize {
+pub fn cancel_all(app: &AppHandle, kind: Kind) -> usize {
     let mut state = state();
-    let count = state.timers.cancel_all() + state.ringing.len();
-    state.ringing.clear();
+    let mut count = state.timers.cancel_all(kind);
+    while take_ringing(app, &mut state, Some(kind)).is_some() {
+        count += 1;
+    }
     changed(app, state, true);
-    overlay::hide_time_up(app);
     count
 }
 
-/// Stops the one that rings; false when none does.
-pub fn stop_ringing(app: &AppHandle) -> bool {
+/// Stops the one that rings; false when none of this kind does.
+pub fn stop_ringing(app: &AppHandle, kind: Option<Kind>) -> bool {
+    stop(app, kind).is_some()
+}
+
+fn stop(app: &AppHandle, kind: Option<Kind>) -> Option<Ringing> {
     let mut state = state();
-    let stopped = state.ringing.pop_front().is_some();
-    if stopped {
-        changed(app, state, false);
+    let stopped = take_ringing(app, &mut state, kind)?;
+    changed(app, state, false);
+    Some(stopped)
+}
+
+/// Takes out the oldest that rings, and its card when that is the one shown.
+fn take_ringing(app: &AppHandle, state: &mut State, kind: Option<Kind>) -> Option<Ringing> {
+    let mut all = state.ringing.iter();
+    let place = all.position(|one| kind.is_none_or(|kind| one.kind() == kind))?;
+    if place == 0 {
         overlay::hide_time_up(app);
     }
-    stopped
+    state.ringing.remove(place)
 }
 
 /// A running timer, for the interface.
@@ -201,12 +230,16 @@ pub struct RunningTimer {
     /// Unix milliseconds.
     ends_at: i64,
     length_ms: u64,
+    /// What to be reminded of; empty for an alarm, nothing for a timer.
+    text: Option<String>,
 }
 
 /// A timer that has ended.
 #[derive(Clone, Debug, Serialize, Type)]
 pub struct EndedTimer {
+    ends_at: i64,
     length_ms: u64,
+    text: Option<String>,
     /// How late it rings, after a restart or a sleep.
     late_ms: Option<u64>,
 }
@@ -230,10 +263,13 @@ pub fn timers() -> TimerList {
             .map(|timer: &Timer| RunningTimer {
                 ends_at: timer.ends_at(),
                 length_ms: millis(timer.length()),
+                text: timer.text().map(str::to_string),
             })
             .collect(),
         ringing: state.ringing.front().map(|ringing| EndedTimer {
+            ends_at: ringing.ends_at,
             length_ms: millis(ringing.length),
+            text: ringing.text.clone(),
             late_ms: ringing.late.map(millis),
         }),
     }
@@ -248,11 +284,15 @@ pub fn cancel_timer(app: AppHandle, ends_at: i64) {
     changed(&app, state, save);
 }
 
-/// The answer to a timer that rings: stop, or one more minute.
+/// The answer to a timer that rings: stop, or again a little later.
 #[tauri::command]
 #[specta::specta]
-pub fn answer_timer(app: AppHandle, one_more_minute: bool) {
-    if stop_ringing(&app) && one_more_minute {
-        start(&app, ONE_MORE);
+pub fn answer_timer(app: AppHandle, later: bool) {
+    let Some(rang) = stop(&app, None).filter(|_| later) else {
+        return;
+    };
+    match rang.text {
+        None => drop(start(&app, ONE_MORE)),
+        Some(text) => drop(remind(&app, &text, When::In(LATER))),
     }
 }

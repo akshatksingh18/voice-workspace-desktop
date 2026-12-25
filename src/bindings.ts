@@ -916,10 +916,10 @@ async cancelTimer(endsAt: number) : Promise<void> {
     await TAURI_INVOKE("cancel_timer", { endsAt });
 },
 /**
- * The answer to a timer that rings: stop, or one more minute.
+ * The answer to a timer that rings: stop, or again a little later.
  */
-async answerTimer(oneMoreMinute: boolean) : Promise<void> {
-    await TAURI_INVOKE("answer_timer", { oneMoreMinute });
+async answerTimer(later: boolean) : Promise<void> {
+    await TAURI_INVOKE("answer_timer", { later });
 },
 /**
  * The card's answer: the text as it stands there, or nothing.
@@ -2544,7 +2544,7 @@ revision: number;
  */
 deleted_at: number | null }
 /**
- * Emitted when dictated text was added to a note.
+ * Emitted when a dictation or a spoken command changed a note.
  */
 export type Block = { id: number; source: Source; speaker_key: string; text: string; start_ms: number; end_ms: number; 
 /**
@@ -2672,7 +2672,7 @@ export type NotePage = { notes: NoteSummary[]; has_more: boolean }
 /**
  * What a save did. A conflict changes nothing and returns the stored note.
  */
-export type EndedTimer = { length_ms: number; 
+export type EndedTimer = { ends_at: number; length_ms: number; text: string | null; 
 /**
  * How late it rings, after a restart or a sleep.
  */
@@ -2760,7 +2760,11 @@ export type RunningTimer = {
 /**
  * Unix milliseconds.
  */
-ends_at: number; length_ms: number }
+ends_at: number; length_ms: number; 
+/**
+ * What to be reminded of; empty for an alarm, nothing for a timer.
+ */
+text: string | null }
 export type RetiredModel = { id: string; name: string; size_mb: number; replacement_repo: string }
 export type SecretMap = Partial<{ [key in string]: string }>
 export type SecureInputStatus = {

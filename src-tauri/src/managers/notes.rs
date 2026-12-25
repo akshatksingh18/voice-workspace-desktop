@@ -249,6 +249,37 @@ impl NotesStore {
         })
     }
 
+    /// The notes whose title `is_meant`, the last changed first.
+    pub fn titled(&self, is_meant: fn(&str) -> bool) -> Result<Vec<Note>> {
+        self.with(|conn| {
+            let titles = conn
+                .prepare(
+                    "SELECT id, title FROM notes WHERE deleted_at IS NULL
+                     ORDER BY updated_at DESC, id DESC",
+                )?
+                .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+                .collect::<rusqlite::Result<Vec<(i64, String)>>>()?;
+            let meant = titles.iter().filter(|(_, title)| is_meant(title));
+            meant.map(|(id, _)| get(conn, *id)).collect()
+        })
+    }
+
+    /// Changes the text as it stands now, whoever saved it last.
+    pub fn change_body(&self, id: i64, change: &dyn Fn(&str) -> String) -> Result<Note> {
+        self.with(|conn| {
+            let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            let body = change(&get_editable(&tx, id)?.body);
+            tx.execute(
+                "UPDATE notes SET body = ?2, updated_at = ?3, revision = revision + 1
+                 WHERE id = ?1",
+                params![id, body, now_ms()],
+            )?;
+            let note = get(&tx, id)?;
+            tx.commit()?;
+            Ok(note)
+        })
+    }
+
     /// Autosave. Saves only over the revision the editor started from, so a
     /// late save can never undo a dictation or another window's edit.
     pub fn save(
@@ -944,6 +975,26 @@ mod tests {
         let second = store.find_or_create("Quick notes").unwrap();
         assert_ne!(second.id, first.id);
         assert_eq!(second.body, "");
+    }
+
+    #[test]
+    fn a_list_changes_as_it_stands_now() {
+        let store = store();
+        let list = store.create("Shopping list", "Milk", &[]).unwrap();
+        store.create("Plan", "", &[]).unwrap();
+        let gone = store.create("Old list", "", &[]).unwrap();
+        store.trash(gone.id).unwrap();
+        let lists = store.titled(|title| title.ends_with(" list")).unwrap();
+        assert_eq!(lists.len(), 1);
+        assert_eq!(lists[0].id, list.id);
+
+        store.append_dictation(list.id, "eggs", "Eggs").unwrap();
+        let changed = store
+            .change_body(list.id, &|body| format!("{body}\nTea"))
+            .unwrap();
+        assert!(changed.body.starts_with("Milk") && changed.body.ends_with("Eggs\nTea"));
+        assert_eq!(changed.revision, list.revision + 2);
+        assert!(store.change_body(gone.id, &|_| String::new()).is_err());
     }
 
     #[test]

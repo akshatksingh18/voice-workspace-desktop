@@ -1518,7 +1518,17 @@
     "timeUp": {
       "now": "Time’s up: {{length}}",
       "late": "{{length}} timer, {{late}} late",
+      "alarm": "Alarm",
+      "alarmAt": {
+        "now": "Alarm: {{at}}",
+        "late": "{{at}} alarm, {{late}} late"
+      },
+      "reminder": {
+        "now": "Reminder, {{at}}",
+        "late": "Reminder, {{at}} ({{late}} late)"
+      },
       "more": "+1 min",
+      "later": "+10 min",
       "stop": "Stop"
     },
     "command": {
@@ -1547,13 +1557,32 @@
       "shown-in-folder": "Shown in its folder: {{name}}",
       "fileFrom": "{{folder}}, {{date}}",
       "timer-set": "Timer set: {{length}}",
-      "too-many-timers": "Too many timers are running",
+      "too-many-timers": "Too many timers and reminders",
       "time-left_one": "{{left}} left",
       "time-left_other": "{{left}} left on the next of {{count}}",
       "timer-cancelled": "Timer cancelled: {{length}}",
       "timers-cancelled_one": "Timer cancelled",
       "timers-cancelled_other": "{{count}} timers cancelled",
-      "timer-stopped": "Timer stopped",
+      "timer-stopped": "Stopped",
+      "reminder-set": "{{at}}: {{name}}",
+      "alarm-set": "Alarm set: {{at}}",
+      "needs-time": "Say when, like “at 5 pm”",
+      "time-passed": "That time has passed",
+      "reminder-cancelled": "Reminder cancelled: {{name}}",
+      "reminders-cancelled_one": "Reminder cancelled",
+      "reminders-cancelled_other": "{{count}} reminders cancelled",
+      "alarms-cancelled_one": "Alarm cancelled",
+      "alarms-cancelled_other": "{{count}} alarms cancelled",
+      "no-reminder": "No reminder like that",
+      "no-alarm": "No alarm is set",
+      "opening-site": "Opening {{name}}",
+      "no-site": "No website called “{{name}}”",
+      "item-added": "{{list}}: {{name}} added",
+      "item-done": "Done: {{name}}",
+      "no-item": "Not on your lists: “{{name}}”",
+      "which-item": "Several items say “{{name}}”",
+      "no-list": "No list called “{{name}}”",
+      "list-failed": "Couldn’t save the list",
       "no-timer": "No timer is running",
       "no-timer-length": "No timer set for {{length}}",
       "close": "Close",
@@ -1731,7 +1760,7 @@
       "removeOne": "Remove {{folder}}"
     },
     "timers": {
-      "title": "Timers",
+      "title": "Timers and reminders",
       "ringsAt": "Rings at {{time}}",
       "up": "Time’s up",
       "upLate": "Time was up {{late}} before it could ring",
@@ -1746,6 +1775,18 @@
       "timers": {
         "say": "“Set a timer for 10 minutes”, “how long is left?”",
         "does": "Rings for a minute, or until you stop it"
+      },
+      "reminders": {
+        "say": "“Remind me to call Dad at 5”, “set an alarm for 7”",
+        "does": "Rings while the app is running, and shows what it is about"
+      },
+      "lists": {
+        "say": "“Add milk to my shopping list”, “mark milk as done”",
+        "does": "Keeps the list in Notes"
+      },
+      "sites": {
+        "say": "“Go to YouTube”, “open wikipedia.org”",
+        "does": "Opens the website in your browser"
       },
       "apps": {
         "say": "“Open Excel”, “switch to Chrome”",

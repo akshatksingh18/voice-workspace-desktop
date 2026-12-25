@@ -154,8 +154,9 @@ Rules: [architecture.md](architecture.md#spoken-commands). Open:
 Akshat approved eight additions, built in this order. Each new screen is a mockup for Akshat's pick
 first; a new crate, network host, sign-in or online AI needs Akshat's OK:
 
-- [ ] Websites by name, reminders and alarms at a clock time, and to-do lists (Iteration 130).
-- [ ] The notch: a status area at the top of the screen (what is playing, timers, lists). Titles of
+- [ ] Websites by name, reminders and alarms at a clock time, and to-do lists: built (Iteration 130),
+      to be released and tried by voice.
+- [ ] The notch (three designs drawn, waiting for a pick): a status area at the top of the screen (what is playing, timers, lists). Titles of
       what is playing may be shown, never stored or logged.
 - [ ] A wake word: off by default, a visible listening state, one click turns it off; sound before it
       is never stored or logged, and only a command follows it, never dictation. Its name is Akshat's

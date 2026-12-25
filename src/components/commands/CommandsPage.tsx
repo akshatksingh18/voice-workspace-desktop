@@ -15,7 +15,17 @@ import { TimerRows } from "./TimerRows";
 const BINDING = "voice_command";
 const SUGGESTED_KEYS = "alt+shift+c";
 
-const PHRASES = ["apps", "files", "volume", "media", "timers", "help"];
+const PHRASES = [
+  "apps",
+  "sites",
+  "files",
+  "lists",
+  "reminders",
+  "timers",
+  "volume",
+  "media",
+  "help",
+];
 
 /** The keys that start a spoken command: none until the user picks some. */
 const CommandKeys: React.FC = () => {

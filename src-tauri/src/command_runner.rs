@@ -3,19 +3,24 @@
 //! from when several apps or files fit.
 
 use crate::command_timers;
+use crate::managers::notes::NotesStore;
 use crate::overlay;
 use crate::voice_command::apps::{self, App};
 use crate::voice_command::files::{self, File};
+use crate::voice_command::lists;
 use crate::voice_command::media::{self, Control, Outcome};
-use crate::voice_command::run::{open_app, open_file, run, Computer, Report};
-use crate::voice_command::timers::Cancelled;
+use crate::voice_command::reminders::When;
+use crate::voice_command::run::{open_app, open_file, run, Computer, List, Reminded, Report};
+use crate::voice_command::sites::Site;
+use crate::voice_command::timers::{Cancelled, Kind, Which};
 use crate::voice_command::volume::{self, Change, Level};
 use log::info;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
+use tauri_specta::Event;
 
 /// How long the bar says "Opening" before it stops waiting for a window.
 pub const OPENS_WITHIN: Duration = Duration::from_secs(15);
@@ -88,16 +93,55 @@ impl Computer for ThisComputer<'_> {
         command_timers::left()
     }
 
-    fn cancel_timer(&self, length: Option<Duration>) -> Cancelled {
-        command_timers::cancel(self.0, length)
+    fn remind(&self, text: &str, when: When) -> Reminded {
+        command_timers::remind(self.0, text, when)
     }
 
-    fn cancel_all_timers(&self) -> usize {
-        command_timers::cancel_all(self.0)
+    fn cancel(&self, which: &Which) -> Cancelled {
+        command_timers::cancel(self.0, which)
     }
 
-    fn stop_ringing(&self) -> bool {
-        command_timers::stop_ringing(self.0)
+    fn cancel_all(&self, kind: Kind) -> usize {
+        command_timers::cancel_all(self.0, kind)
+    }
+
+    fn stop_ringing(&self, kind: Option<Kind>) -> bool {
+        command_timers::stop_ringing(self.0, kind)
+    }
+
+    fn open_site(&self, site: &Site) -> bool {
+        use tauri_plugin_opener::OpenerExt;
+        // The error can hold the address, so it is not logged.
+        let address = format!("https://{}", site.address);
+        self.0.opener().open_url(address, None::<&str>).is_ok()
+    }
+
+    fn lists(&self) -> Result<Vec<List>, String> {
+        let notes = self.0.state::<Arc<NotesStore>>();
+        let lists = notes.titled(lists::is_list).map_err(|e| e.to_string())?;
+        let list = |note: crate::managers::notes::Note| List {
+            id: note.id,
+            title: note.title,
+            body: note.body,
+        };
+        Ok(lists.into_iter().map(list).collect())
+    }
+
+    fn write_list(&self, title: &str, change: &dyn Fn(&str) -> String) -> Result<(), String> {
+        let notes = self.0.state::<Arc<NotesStore>>();
+        let note = notes
+            .find_or_create(title)
+            .and_then(|note| notes.change_body(note.id, change))
+            .map_err(|e| e.to_string())?;
+        if let Err(e) = (crate::actions::NoteDictatedEvent { note }).emit(self.0) {
+            log::warn!("Failed to tell that a list changed: {e}");
+        }
+        Ok(())
+    }
+
+    fn open_list(&self, list: &List) {
+        crate::show_main_window(self.0);
+        let _ = self.0.emit("show-note", list.id);
     }
 
     // Commands are for Windows only.

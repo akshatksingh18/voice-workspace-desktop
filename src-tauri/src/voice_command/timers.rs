@@ -1,22 +1,59 @@
-//! Running timers: kept by the time they end, so a restart or a sleeping
+//! Running timers, alarms and reminders: kept by the time they end, so a restart or a sleeping
 //! computer does not lose or stretch one. Ringing and showing them is up to
 //! the caller. Times are Unix milliseconds.
 
+use super::names::has_words;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
 /// More than anyone runs at once; stops a stuck key from filling the file.
-const MAX_TIMERS: usize = 20;
+const MAX_TIMERS: usize = 50;
 /// Checks run about once a second, so a later ring was asleep or closed.
 const LATE_AFTER: Duration = Duration::from_secs(5);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Timer,
+    Alarm,
+    Reminder,
+}
+
+/// The one to cancel.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Which {
+    /// Set for this long, or the only one.
+    Timer(Option<Duration>),
+    Alarm,
+    /// With these words in it, or the only one.
+    Reminder(Option<String>),
+}
+
+fn kind_of(text: &Option<String>) -> Kind {
+    match text.as_deref() {
+        None => Kind::Timer,
+        Some("") => Kind::Alarm,
+        Some(_) => Kind::Reminder,
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Timer {
     ends_at: i64,
     length_ms: u64,
+    /// What to be reminded of; empty for an alarm, `None` for a timer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    text: Option<String>,
 }
 
 impl Timer {
+    pub fn kind(&self) -> Kind {
+        kind_of(&self.text)
+    }
+
+    pub fn text(&self) -> Option<&str> {
+        self.text.as_deref()
+    }
+
     pub fn ends_at(&self) -> i64 {
         self.ends_at
     }
@@ -31,11 +68,21 @@ impl Timer {
 }
 
 /// A timer that has ended.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ringing {
     pub length: Duration,
+    /// When it was to ring.
+    pub ends_at: i64,
+    /// As in `Timer`.
+    pub text: Option<String>,
     /// How late it rings, when it is late enough to say so.
     pub late: Option<Duration>,
+}
+
+impl Ringing {
+    pub fn kind(&self) -> Kind {
+        kind_of(&self.text)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -73,23 +120,39 @@ impl Timers {
 
     /// `None` when too many are running already.
     pub fn start(&mut self, length: Duration, now: i64) -> Option<Timer> {
+        let ends_at = now.checked_add(i64::try_from(length.as_millis()).ok()?)?;
+        self.add(ends_at, None, now)
+    }
+
+    /// The same for a reminder, or an alarm without text.
+    pub fn remind(&mut self, text: &str, at: i64, now: i64) -> Option<Timer> {
+        self.add(at, Some(text.to_string()), now)
+    }
+
+    fn add(&mut self, ends_at: i64, text: Option<String>, now: i64) -> Option<Timer> {
         if self.running.len() >= MAX_TIMERS {
             return None;
         }
-        let length_ms = u64::try_from(length.as_millis()).ok()?;
         let timer = Timer {
-            ends_at: now.checked_add(i64::try_from(length_ms).ok()?)?,
-            length_ms,
+            ends_at,
+            length_ms: u64::try_from(ends_at.saturating_sub(now)).unwrap_or(0),
+            text,
         };
         let place = self
             .running
             .partition_point(|other| other.ends_at <= timer.ends_at);
-        self.running.insert(place, timer);
+        self.running.insert(place, timer.clone());
         Some(timer)
     }
 
     pub fn running(&self) -> &[Timer] {
         &self.running
+    }
+
+    pub fn of(&self, kind: Kind) -> impl Iterator<Item = &Timer> {
+        self.running
+            .iter()
+            .filter(move |timer| timer.kind() == kind)
     }
 
     /// Takes out the timers that have ended.
@@ -101,16 +164,27 @@ impl Timers {
                 let late = Duration::from_millis(now.abs_diff(timer.ends_at));
                 Ringing {
                     length: timer.length(),
+                    ends_at: timer.ends_at,
+                    text: timer.text,
                     late: (late >= LATE_AFTER).then_some(late),
                 }
             })
             .collect()
     }
 
-    /// The one set for `length`, or the only one there is.
-    pub fn cancel(&mut self, length: Option<Duration>) -> Cancelled {
+    pub fn cancel(&mut self, which: &Which) -> Cancelled {
+        let is_meant = |timer: &Timer| match (which, timer.kind()) {
+            (Which::Timer(length), Kind::Timer) => {
+                length.is_none_or(|length| timer.length() == length)
+            }
+            (Which::Alarm, Kind::Alarm) => true,
+            (Which::Reminder(words), Kind::Reminder) => words
+                .as_deref()
+                .is_none_or(|words| timer.text().is_some_and(|text| has_words(text, words))),
+            _ => false,
+        };
         let fits: Vec<usize> = (0..self.running.len())
-            .filter(|i| length.is_none_or(|length| self.running[*i].length() == length))
+            .filter(|i| is_meant(&self.running[*i]))
             .collect();
         match fits[..] {
             [] => Cancelled::Nothing,
@@ -129,8 +203,10 @@ impl Timers {
     }
 
     /// How many there were.
-    pub fn cancel_all(&mut self) -> usize {
-        std::mem::take(&mut self.running).len()
+    pub fn cancel_all(&mut self, kind: Kind) -> usize {
+        let before = self.running.len();
+        self.running.retain(|timer| timer.kind() != kind);
+        before - self.running.len()
     }
 }
 
@@ -149,6 +225,8 @@ mod tests {
         assert!(timers.take_ended(59_999).is_empty());
         let ringing = Ringing {
             length: MINUTE,
+            ends_at: 60_000,
+            text: None,
             late: None,
         };
         assert_eq!(timers.take_ended(60_400), [ringing]);
@@ -161,11 +239,15 @@ mod tests {
         let mut timers = Timers::default();
         timers.start(MINUTE, 1_000).unwrap();
         timers.start(MINUTE * 60, 1_000).unwrap();
+        timers.remind("Call Sam", 7_200_000, 1_000).unwrap();
         let mut after = Timers::from_json(&timers.to_json());
         assert_eq!(after, timers);
         let ended = after.take_ended(1_000 + 180_000);
         assert_eq!(ended[0].late, Some(MINUTE * 2));
-        assert_eq!(after.running().len(), 1);
+        assert_eq!(after.running()[1].text(), Some("Call Sam"));
+        // As 0.33.0 saved it.
+        let old = Timers::from_json(r#"{"running":[{"ends_at":5,"length_ms":4}]}"#);
+        assert_eq!(old.running()[0].kind(), Kind::Timer);
         for damaged in ["", "{", "[]", r#"{"running":[{"ends_at":"soon"}]}"#] {
             assert_eq!(Timers::from_json(damaged), Timers::default(), "{damaged}");
         }
@@ -174,20 +256,39 @@ mod tests {
     #[test]
     fn cancelling_never_guesses() {
         let mut timers = Timers::default();
-        assert_eq!(timers.cancel(None), Cancelled::Nothing);
+        assert_eq!(timers.cancel(&Which::Timer(None)), Cancelled::Nothing);
         let ten = timers.start(MINUTE * 10, 0).unwrap();
         let five = timers.start(MINUTE * 5, 0).unwrap();
-        assert_eq!(timers.cancel(None), Cancelled::Unclear);
-        assert_eq!(timers.cancel(Some(MINUTE)), Cancelled::Nothing);
-        assert_eq!(timers.cancel(Some(MINUTE * 10)), Cancelled::One(ten));
-        assert_eq!(timers.cancel(None), Cancelled::One(five));
+        assert_eq!(timers.cancel(&Which::Timer(None)), Cancelled::Unclear);
+        let of = |minutes| Which::Timer(Some(MINUTE * minutes));
+        assert_eq!(timers.cancel(&of(1)), Cancelled::Nothing);
+        assert_eq!(timers.cancel(&of(10)), Cancelled::One(ten));
+        assert_eq!(timers.cancel(&Which::Timer(None)), Cancelled::One(five));
         timers.start(MINUTE, 0).unwrap();
         timers.start(MINUTE, 0).unwrap();
         // Two alike: a click takes out one.
         assert!(timers.remove(60_000));
         assert!(!timers.remove(1));
-        assert_eq!(timers.cancel_all(), 1);
+        assert_eq!(timers.cancel_all(Kind::Timer), 1);
         assert!(timers.running().is_empty());
+    }
+
+    #[test]
+    fn a_timer_an_alarm_and_a_reminder_are_kept_apart() {
+        let mut timers = Timers::default();
+        let timer = timers.start(MINUTE, 0).unwrap();
+        let alarm = timers.remind("", 90_000, 0).unwrap();
+        let bank = timers.remind("Call the bank", 70_000, 0).unwrap();
+        timers.remind("Water the plants", 80_000, 0).unwrap();
+        let about = |words: &str| Which::Reminder(Some(words.to_string()));
+        assert_eq!(timers.cancel(&Which::Timer(None)), Cancelled::One(timer));
+        assert_eq!(timers.cancel(&Which::Reminder(None)), Cancelled::Unclear);
+        assert_eq!(timers.cancel(&about("the")), Cancelled::Unclear);
+        assert_eq!(timers.cancel(&about("rent")), Cancelled::Nothing);
+        assert_eq!(timers.cancel(&about("call the bank")), Cancelled::One(bank));
+        assert_eq!(timers.cancel(&Which::Alarm), Cancelled::One(alarm));
+        assert_eq!(timers.cancel_all(Kind::Timer), 0);
+        assert_eq!(timers.take_ended(80_000)[0].kind(), Kind::Reminder);
     }
 
     #[test]

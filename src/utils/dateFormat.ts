@@ -35,6 +35,30 @@ export const formatTime = (timestampMs: number, locale: string): string =>
     minute: "2-digit",
   }).format(timestampMs);
 
+/** When something rings: "3:00 PM", "Tomorrow, 3:00 PM", "Mon, 3:00 PM". */
+export const formatWhen = (
+  timestampMs: number,
+  locale: string,
+  now = new Date(),
+): string => {
+  const date = new Date(timestampMs);
+  const time = new Intl.DateTimeFormat(locale, { timeStyle: "short" }).format(
+    date,
+  );
+  const days = daysBetween(now, date);
+  if (days === 0) return time;
+  const day =
+    days === 1
+      ? dayName(1, locale)
+      : new Intl.DateTimeFormat(
+          locale,
+          days > 1 && days < 7
+            ? { weekday: "short" }
+            : { month: "short", day: "numeric" },
+        ).format(date);
+  return `${day}, ${time}`;
+};
+
 /** "Aug 3, 2026" */
 export const formatShortDate = (timestampMs: number, locale: string): string =>
   new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(timestampMs);
@@ -78,6 +102,21 @@ export const formatLength = (
 export const roundLateness = (ms: number): number =>
   ms < 60_000 ? ms : Math.round(ms / 60_000) * 60_000;
 
+/** By the calendar, not by hours. */
+const daysBetween = (from: Date, to: Date): number => {
+  const midnight = (day: Date) =>
+    Date.UTC(day.getFullYear(), day.getMonth(), day.getDate());
+  return (midnight(to) - midnight(from)) / 86_400_000;
+};
+
+/** "Yesterday", "Today" or "Tomorrow" */
+const dayName = (days: number, locale: string): string => {
+  const name = new Intl.RelativeTimeFormat(locale, {
+    numeric: "auto",
+  }).format(days, "day");
+  return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1);
+};
+
 /** A day's heading: "Today", "Yesterday", or the date with its weekday. */
 export const formatDay = (
   timestampMs: number,
@@ -85,15 +124,8 @@ export const formatDay = (
   now = new Date(),
 ): string => {
   const date = new Date(timestampMs);
-  const midnight = (day: Date) =>
-    Date.UTC(day.getFullYear(), day.getMonth(), day.getDate());
-  const daysAgo = (midnight(now) - midnight(date)) / 86_400_000;
-  if (daysAgo === 0 || daysAgo === 1) {
-    const name = new Intl.RelativeTimeFormat(locale, {
-      numeric: "auto",
-    }).format(-daysAgo, "day");
-    return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1);
-  }
+  const days = daysBetween(now, date);
+  if (days === 0 || days === -1) return dayName(days, locale);
   return new Intl.DateTimeFormat(locale, {
     weekday: "long",
     month: "long",

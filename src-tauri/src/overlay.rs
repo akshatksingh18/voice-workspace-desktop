@@ -71,8 +71,11 @@ const CHOICE_STATE: &str = "command-choice";
 /// Room for its heading and five rows.
 const OVERLAY_CHOICE_HEIGHT: f64 = 240.0;
 
-/// The card of a timer that rings.
+/// The card of a timer or an alarm that rings.
 const TIME_UP_STATE: &str = "time-up";
+/// The same for a reminder, with room for its words.
+const REMINDER_STATE: &str = "reminder-up";
+const OVERLAY_REMINDER_HEIGHT: f64 = 156.0;
 
 /// The overlay state of the voice edit's preview card.
 pub const VOICE_EDIT_STATE: &str = "voice-edit";
@@ -116,6 +119,8 @@ fn overlay_dimensions(state: &str) -> (f64, f64) {
         (OVERLAY_COMMAND_WIDTH, OVERLAY_HEIGHT)
     } else if state == CHOICE_STATE {
         (OVERLAY_COMMAND_WIDTH, OVERLAY_CHOICE_HEIGHT)
+    } else if state == REMINDER_STATE {
+        (OVERLAY_COMMAND_WIDTH, OVERLAY_REMINDER_HEIGHT)
     } else if is_large(state) {
         (OVERLAY_STREAM_WIDTH, OVERLAY_STREAM_HEIGHT)
     } else {
@@ -988,18 +993,23 @@ pub fn show_command_choice(app_handle: &AppHandle, report: Report) -> bool {
 
 /// Shows that a timer ended, once nothing else uses the overlay; also with the
 /// overlay turned off, because a timer must not pass unnoticed.
-pub fn show_time_up(app_handle: &AppHandle) {
+pub fn show_time_up(app_handle: &AppHandle, reminder: bool) {
     let handle = app_handle.clone();
+    let state = if reminder {
+        REMINDER_STATE
+    } else {
+        TIME_UP_STATE
+    };
     let _ = app_handle.run_on_main_thread(move || {
         // A late timer rings while the app still starts; the next call shows it.
         if !is_busy() && crate::bar::page_ready() {
-            show_overlay_state_on_main(&handle, TIME_UP_STATE);
+            show_overlay_state_on_main(&handle, state);
         }
     });
 }
 
 pub fn hide_time_up(app_handle: &AppHandle) {
-    if shown_state() == TIME_UP_STATE {
+    if matches!(shown_state().as_str(), TIME_UP_STATE | REMINDER_STATE) {
         hide_recording_overlay(app_handle);
     }
 }
@@ -1008,7 +1018,7 @@ pub fn hide_time_up(app_handle: &AppHandle) {
 fn waits_for_answer(state: &str) -> bool {
     matches!(
         state,
-        REVIEW_STATE | VOICE_EDIT_STATE | CHOICE_STATE | TIME_UP_STATE
+        REVIEW_STATE | VOICE_EDIT_STATE | CHOICE_STATE | TIME_UP_STATE | REMINDER_STATE
     )
 }
 
@@ -1317,6 +1327,7 @@ mod tests {
         assert!(waits_for_answer(VOICE_EDIT_STATE));
         assert!(waits_for_answer(CHOICE_STATE));
         assert!(waits_for_answer(TIME_UP_STATE));
+        assert!(waits_for_answer(REMINDER_STATE));
         for state in [
             "",
             "recording",

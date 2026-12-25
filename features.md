@@ -785,14 +785,15 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
 
 ## Spoken commands
 
-Windows only, and not tried with a real voice yet. A separate shortcut does what you say
+Windows only, and not tried with a real voice yet. Websites, reminders, alarms and to-do lists are on
+`main`, not released. A separate shortcut does what you say
 instead of typing it. It has no keys until some are picked on the **Commands** page (design C,
 Akshat's pick), which suggests Alt+Shift+C; without them nothing is registered.
 
 - **What it understands** (`voice_command/parse.rs`; fixed rules, no language model): apps ("open
   Excel", "switch to Chrome"), the volume ("volume 30", "turn it down", "mute"), the current player
-  ("pause", "play", "next song"), files ("find my resume"), timers ("set a timer for 10 minutes", "how long is left?", "cancel
-  the timer") and "what can I say?", which opens the page. The page lists only what works now.
+  ("pause", "play", "next song"), files ("find my resume"), websites ("go to YouTube"), timers ("set a timer for 10 minutes", "how long is left?", "cancel
+  the timer"), reminders and alarms ("remind me to call Dad at 5"), to-do lists ("add milk to my shopping list") and "what can I say?", which opens the page. The page lists only what works now.
 - **Apps** come from the Start menu, read again while each command is spoken; web links, documents,
   scripts and uninstallers in it are left out. "Open" brings an open window forward or starts the
   app; "switch to" never starts one. The bar says "Opening Excel…", and "Excel opened" only once the
@@ -810,14 +811,28 @@ Akshat's pick), which suggests Alt+Shift+C; without them nothing is registered.
   each with its folder and date. "Open" with a single word that is only part of a file's name shows
   the card even for one match. Only documents, pictures, sound and video open. Programs, scripts,
   installers, shortcuts, web pages and documents with macros are shown in their folder instead.
-- **Timers** run from 1 second to 24 hours, up to 20 at once, and a restart keeps them
-  (`timers.json` in the data folder holds end times and lengths only). The bar between dictations
+- **Timers** run from 1 second to 24 hours, and a restart keeps them (`timers.json` in the data folder). The bar between dictations
   shows what is left of the next one, and the Commands page lists them all, each with its Cancel. At
   the end a chime sounds for up to a minute and a card stays until **Stop** or **+1 min** is clicked,
   or "stop" is said with the command keys. It rings with the overlay and the feedback sounds off, at
   no less than 30% of the app's sound volume. A dictation is never interrupted: the ring waits for
-  its end. In a meeting it chimes once, because the meeting would record it. It does not wake a
-  sleeping computer; a late ring says how late it is.
+  its end. In a meeting it chimes once, because the meeting would record it. It does not wake a sleeping computer; a late ring says how late it is.
+- **Reminders and alarms** (`voice_command/reminders.rs`) ring like timers and are kept in the same file,
+  the words included, until they have rung. A time can be a clock time ("at half past three", "at 5 pm", "at
+  noon"), a day with one ("tomorrow at 9", "on Monday at 11", "tonight at 8") or a wait ("in 20
+  minutes"). Without am or pm the next such time counts, and "wake me up at 7" is the morning. The bar
+  answers with the day and time it understood. Without a time it asks for one, a time that has passed is
+  refused, and repeats ("every Monday") and dates ("on January 5") are not understood. A reminder's card shows
+  its words, up to three lines, with **Stop** and **+10 min**. "Show my reminders" opens the page and
+  "cancel my reminder about the dentist" removes one. Together with timers there are at most 50.
+- **To-do lists** (`voice_command/lists.rs`) are ordinary notes titled "To-do" or ending in "list", with a
+  ☐ or ☑ before each line, so they can be edited, searched and exported like any note. "Add milk to my
+  shopping list" starts the list when there is none, "mark milk as done" ticks the item, and "what's on
+  my shopping list?" opens the note. When several items fit, none is ticked and the bar says so. Nothing is
+  removed from a list by voice.
+- **Websites** (`voice_command/sites.rs`): about 50 well-known names and any plain address ("open
+  wikipedia dot org") open in the default browser over https. "Go to" and "open" prefer an app with exactly that
+  name. An unknown name opens nothing; there is no web search.
 - **Anything else does nothing**, and the bar shows what was heard for three seconds. A player that
   cannot skip, a player that does not answer and nothing playing each have their own line. With the
   overlay off there is no line, and the page says so.

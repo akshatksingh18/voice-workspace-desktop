@@ -61,9 +61,11 @@
    no flowing text, so this only affects the Live panel. The text region keeps the
    same fade + scroll-pin; older lines dissolve up under the pill. */
 .ov-stage.top .scard {
+  transform-origin: top center;
+}
+.ov-stage.top .scard:has(> .stext) {
   /* column-reverse stacks the control pill above the text region. */
   flex-direction: column-reverse;
-  transform-origin: top center;
 }
 .ov-stage.top .stext-cap {
   /* Mirror of the bottom overlay (top: 12 / bottom: 0): the first line sits flush
@@ -706,6 +708,27 @@
   font: inherit;
   font-weight: 600;
   color: var(--s-muted);
+}
+/* A reminder that rings; the window fits three lines. */
+.scard.creminder {
+  padding: 12px 14px;
+  gap: 6px;
+}
+.creminder p {
+  margin: 0;
+}
+.creminder-when {
+  font-size: 12px;
+  color: var(--s-muted);
+}
+.creminder-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.35;
 }
 .ekey.primary {
   background: var(--color-text);

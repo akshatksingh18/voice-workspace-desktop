@@ -59,7 +59,7 @@ pub struct TranscriptionCompleteEvent {
     pub wait_seconds: f64,
 }
 
-/// Emitted when dictated text was added to a note.
+/// Emitted when a dictation or a spoken command changed a note.
 #[derive(Clone, Debug, Serialize, Deserialize, Type, tauri_specta::Event)]
 pub struct NoteDictatedEvent {
     pub note: Note,

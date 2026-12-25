@@ -65,8 +65,20 @@ pub fn find(spoken: &str, names: &[String]) -> Found {
 
 /// Whether `spoken` is the whole of `name`, give or take a maker or a number.
 pub fn is_name(spoken: &str, name: &str) -> bool {
-    let (heard, name) = (name_words(spoken).concat(), name_words(name));
-    !heard.is_empty() && (name.concat() == heard || core(&name).concat() == heard)
+    let heard = name_words(spoken).concat();
+    same_name(spoken, name) || (!heard.is_empty() && core(&name_words(name)).concat() == heard)
+}
+
+/// Whether both are the same words, however they are written.
+pub fn same_name(spoken: &str, name: &str) -> bool {
+    let heard = name_words(spoken).concat();
+    !heard.is_empty() && name_words(name).concat() == heard
+}
+
+/// Whether `spoken` is some words next to each other in `name`.
+pub fn has_words(name: &str, spoken: &str) -> bool {
+    let heard = name_words(spoken).concat();
+    !heard.is_empty() && has_run(&name_words(name), &heard)
 }
 
 pub fn word_count(spoken: &str) -> usize {

@@ -3,10 +3,13 @@
 
 pub mod apps;
 pub mod files;
+pub mod lists;
 pub mod media;
 pub mod names;
 pub mod parse;
+pub mod reminders;
 pub mod run;
+pub mod sites;
 pub mod timers;
 pub mod volume;
 

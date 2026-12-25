@@ -3,6 +3,7 @@ import {
   formatCountdown,
   formatDay,
   formatLength,
+  formatWhen,
   roundLateness,
 } from "./dateFormat";
 
@@ -18,6 +19,17 @@ assert.equal(
   formatDay(new Date(2026, 0, 5).getTime(), "en-US", new Date(2026, 5, 1)),
   "Monday, January 5",
 );
+
+const when = (month: number, date: number) =>
+  formatWhen(new Date(2026, month, date, 15).getTime(), "en-US", now).replace(
+    "\u202f",
+    " ",
+  );
+assert.equal(when(0, 2), "3:00 PM");
+assert.equal(when(0, 3), "Tomorrow, 3:00 PM");
+assert.equal(when(0, 5), "Mon, 3:00 PM");
+// Not "Fri" for the Friday after this one.
+assert.equal(when(0, 9), "Jan 9, 3:00 PM");
 
 const minutes = (n: number) => n * 60_000;
 assert.equal(formatCountdown(minutes(10) - 18_000), "9:42");

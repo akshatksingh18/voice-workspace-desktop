@@ -27,8 +27,9 @@ const micId = (name: string) =>
 /** The pill itself; it shows what is left of the next timer. */
 const PillFace: React.FC = () => {
   const { running, now } = useTimers();
-  if (running.length === 0) return <i />;
-  return <i className="time">{formatCountdown(running[0].ends_at - now)}</i>;
+  const next = running.find((one) => one.text === null);
+  if (!next) return <i />;
+  return <i className="time">{formatCountdown(next.ends_at - now)}</i>;
 };
 
 /**

@@ -2,10 +2,13 @@
 
 use super::apps::App;
 use super::files::{self, File};
+use super::lists::{self, ListCommand};
 use super::media::{Control, Outcome};
-use super::names::{find, Found};
+use super::names::{find, is_name, Found};
 use super::parse::{parse, Command};
-use super::timers::Cancelled;
+use super::reminders::{Reminder, When};
+use super::sites::{self, Site};
+use super::timers::{Cancelled, Kind, Which};
 use super::volume::{Change, Level};
 use serde::Serialize;
 use std::time::Duration;
@@ -105,7 +108,54 @@ pub enum Report {
     NoTimer {
         length_ms: Option<u64>,
     },
-    /// The Commands page opened, so the bar shows nothing.
+    ReminderSet {
+        name: String,
+        at_ms: i64,
+    },
+    AlarmSet {
+        at_ms: i64,
+    },
+    /// The words were clear, but not when.
+    NeedsTime,
+    TimePassed,
+    ReminderCancelled {
+        name: String,
+    },
+    RemindersCancelled {
+        count: usize,
+    },
+    AlarmsCancelled {
+        count: usize,
+    },
+    NoReminder,
+    NoAlarm,
+    /// The default browser has the address.
+    OpeningSite {
+        name: String,
+    },
+    NoSite {
+        name: String,
+    },
+    ItemAdded {
+        name: String,
+        list: String,
+    },
+    ItemDone {
+        name: String,
+    },
+    /// Nothing like it is still to do.
+    NoItem {
+        name: String,
+    },
+    /// Several fit, and none is ticked.
+    WhichItem {
+        name: String,
+    },
+    NoList {
+        name: String,
+    },
+    ListFailed,
+    /// A page of the app opened, so the bar shows nothing.
     PageOpened,
     /// Nothing was done.
     NotUnderstood {
@@ -132,11 +182,35 @@ pub trait Computer {
     fn start_timer(&self, length: Duration) -> bool;
     /// What is left of the next to end, and how many run.
     fn time_left(&self) -> Option<(Duration, usize)>;
-    fn cancel_timer(&self, length: Option<Duration>) -> Cancelled;
+    fn remind(&self, text: &str, when: When) -> Reminded;
+    fn cancel(&self, which: &Which) -> Cancelled;
     /// How many there were.
-    fn cancel_all_timers(&self) -> usize;
-    /// False when no timer rings.
-    fn stop_ringing(&self) -> bool;
+    fn cancel_all(&self, kind: Kind) -> usize;
+    /// False when nothing of this kind rings.
+    fn stop_ringing(&self, kind: Option<Kind>) -> bool;
+    /// False when no browser took it.
+    fn open_site(&self, site: &Site) -> bool;
+    /// The notes that are to-do lists, the last changed first.
+    fn lists(&self) -> Result<Vec<List>, String>;
+    /// Changes the list's text, or starts the list with it.
+    fn write_list(&self, title: &str, change: &dyn Fn(&str) -> String) -> Result<(), String>;
+    fn open_list(&self, list: &List);
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reminded {
+    /// In Unix milliseconds.
+    At(i64),
+    Passed,
+    TooMany,
+}
+
+/// A note that is a to-do list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct List {
+    pub id: i64,
+    pub title: String,
+    pub body: String,
 }
 
 /// Does what `heard` asks for, or nothing. Can take seconds, so never call it
@@ -156,12 +230,17 @@ pub fn run(heard: &str, computer: &impl Computer) -> Report {
             computer.open_commands_page();
             Report::PageOpened
         }
-        Some(Open(name)) => match find_app(&name, computer, false) {
-            Report::NoApp { name } => find_file(name, computer, false),
-            report => report,
-        },
+        Some(Open(name)) => open(name, computer),
         Some(FindFile(name)) => find_file(name, computer, true),
         Some(SwitchTo(name)) => find_app(&name, computer, true),
+        Some(GoTo(name)) => match sites::find(&name) {
+            Some(site) if !has_app_window(&name, computer) => open_site(&site, computer),
+            _ => find_app(&name, computer, true),
+        },
+        Some(OpenSite(name)) => match sites::find(&name) {
+            Some(site) => open_site(&site, computer),
+            None => Report::NoSite { name },
+        },
         Some(StartTimer(length)) if computer.start_timer(length) => Report::TimerSet {
             length_ms: millis(length),
         },
@@ -173,12 +252,23 @@ pub fn run(heard: &str, computer: &impl Computer) -> Report {
             },
             None => Report::NoTimer { length_ms: None },
         },
-        Some(Stop | CancelTimer(None)) if computer.stop_ringing() => Report::TimerStopped,
-        Some(CancelTimer(length)) => cancel_timer(length, computer),
-        Some(CancelAllTimers) => match computer.cancel_all_timers() {
-            0 => Report::NoTimer { length_ms: None },
-            count => Report::TimersCancelled { count },
+        Some(Remind(reminder)) => remind(reminder, computer),
+        Some(Stop) if computer.stop_ringing(None) => Report::TimerStopped,
+        Some(Cancel(which)) => cancel(which, computer),
+        Some(CancelAll(kind)) => match (computer.cancel_all(kind), kind) {
+            (0, _) => none_of(kind),
+            (count, Kind::Timer) => Report::TimersCancelled { count },
+            (count, Kind::Alarm) => Report::AlarmsCancelled { count },
+            (count, Kind::Reminder) => Report::RemindersCancelled { count },
         },
+        Some(ShowTimers) => {
+            computer.open_commands_page();
+            Report::PageOpened
+        }
+        Some(List(command)) => list(command, computer).unwrap_or_else(|error| {
+            log::warn!("The to-do list could not be read or changed: {error}");
+            Report::ListFailed
+        }),
         Some(Stop) | None => Report::NotUnderstood {
             heard: heard.trim().to_string(),
         },
@@ -192,20 +282,147 @@ fn millis(length: Duration) -> u64 {
     u64::try_from(length.as_millis()).unwrap_or(u64::MAX)
 }
 
-fn cancel_timer(length: Option<Duration>, computer: &impl Computer) -> Report {
-    match computer.cancel_timer(length) {
-        Cancelled::One(timer) => Report::TimerCancelled {
-            length_ms: millis(timer.length()),
+fn none_of(kind: Kind) -> Report {
+    match kind {
+        Kind::Timer => Report::NoTimer { length_ms: None },
+        Kind::Alarm => Report::NoAlarm,
+        Kind::Reminder => Report::NoReminder,
+    }
+}
+
+fn cancel(which: Which, computer: &impl Computer) -> Report {
+    // Without a length or a name, the one that rings is meant.
+    let any_of = match which {
+        Which::Timer(None) => Some(Kind::Timer),
+        Which::Alarm => Some(Kind::Alarm),
+        Which::Reminder(None) => Some(Kind::Reminder),
+        _ => None,
+    };
+    if any_of.is_some_and(|kind| computer.stop_ringing(Some(kind))) {
+        return Report::TimerStopped;
+    }
+    match (computer.cancel(&which), which) {
+        (Cancelled::One(timer), _) => match timer.text() {
+            None => Report::TimerCancelled {
+                length_ms: millis(timer.length()),
+            },
+            Some("") => Report::AlarmsCancelled { count: 1 },
+            Some(text) => Report::ReminderCancelled {
+                name: text.to_string(),
+            },
         },
-        Cancelled::Unclear => {
+        (Cancelled::Unclear, _) => {
             // The page lists them, each with its own button.
             computer.open_commands_page();
             Report::PageOpened
         }
-        Cancelled::Nothing => Report::NoTimer {
+        (Cancelled::Nothing, Which::Timer(length)) => Report::NoTimer {
             length_ms: length.map(millis),
         },
+        (Cancelled::Nothing, Which::Alarm) => Report::NoAlarm,
+        (Cancelled::Nothing, Which::Reminder(_)) => Report::NoReminder,
     }
+}
+
+fn remind(reminder: Reminder, computer: &impl Computer) -> Report {
+    let Reminder { text, when } = reminder;
+    let Some(when) = when else {
+        return Report::NeedsTime;
+    };
+    match computer.remind(&text, when) {
+        Reminded::At(at_ms) if text.is_empty() => Report::AlarmSet { at_ms },
+        Reminded::At(at_ms) => Report::ReminderSet { name: text, at_ms },
+        Reminded::Passed => Report::TimePassed,
+        Reminded::TooMany => Report::TooManyTimers,
+    }
+}
+
+/// An app of exactly this name, then a website, an app that has the name in
+/// it, a to-do list and a file.
+fn open(name: String, computer: &impl Computer) -> Report {
+    if let Some(site) = sites::find(&name) {
+        // "logo.ai" can also be a drawing.
+        let is_file = || name.contains('.') && files::fitting(&name, &computer.files()).clear;
+        if !computer.apps().iter().any(|app| is_name(&name, &app.name)) && !is_file() {
+            return open_site(&site, computer);
+        }
+    }
+    let list = lists::title(&name).and_then(|title| {
+        let lists = computer.lists().ok()?;
+        lists.into_iter().find(|list| is_name(&title, &list.title))
+    });
+    if let Some(list) = list {
+        computer.open_list(&list);
+        return Report::PageOpened;
+    }
+    match find_app(&name, computer, false) {
+        Report::NoApp { name } => find_file(name, computer, false),
+        report => report,
+    }
+}
+
+fn has_app_window(name: &str, computer: &impl Computer) -> bool {
+    let apps = computer.apps();
+    let mut named = apps.iter().filter(|app| is_name(name, &app.name));
+    named.any(|app| computer.has_window(app))
+}
+
+fn open_site(site: &Site, computer: &impl Computer) -> Report {
+    let name = site.name.clone();
+    if computer.open_site(site) {
+        Report::OpeningSite { name }
+    } else {
+        Report::NotOpened { name }
+    }
+}
+
+fn list(command: ListCommand, computer: &impl Computer) -> Result<Report, String> {
+    let named = |title: &str| -> Result<Option<List>, String> {
+        let lists = computer.lists()?;
+        Ok(lists.into_iter().find(|list| is_name(title, &list.title)))
+    };
+    Ok(match command {
+        ListCommand::Add { item, list } => {
+            // "Shopping List" by hand is the same one.
+            let title = named(&list)?.map_or(list, |found| found.title);
+            computer.write_list(&title, &|body| lists::with_item(body, &item))?;
+            Report::ItemAdded {
+                name: item,
+                list: title,
+            }
+        }
+        ListCommand::Show(title) => match named(&title)? {
+            Some(list) => {
+                computer.open_list(&list);
+                Report::PageOpened
+            }
+            None => Report::NoList { name: title },
+        },
+        ListCommand::Done { item, list } => {
+            let lists = match list {
+                None => computer.lists()?,
+                Some(title) => match named(&title)? {
+                    Some(list) => vec![list],
+                    None => return Ok(Report::NoList { name: title }),
+                },
+            };
+            let fits: Vec<(&List, String)> = lists
+                .iter()
+                .flat_map(|list| {
+                    let items = lists::matching(&list.body, &item);
+                    items.into_iter().map(move |item| (list, item))
+                })
+                .collect();
+            match fits.as_slice() {
+                [] => Report::NoItem { name: item },
+                [(list, item)] => {
+                    computer.write_list(&list.title, &|body| lists::ticked(body, item))?;
+                    Report::ItemDone { name: item.clone() }
+                }
+                _ => Report::WhichItem { name: item },
+            }
+        }
+    })
 }
 
 fn find_app(spoken: &str, computer: &impl Computer, only_switch: bool) -> Report {
@@ -313,7 +530,24 @@ impl Report {
             Self::TimersCancelled { .. } => "timers cancelled",
             Self::TimerStopped => "timer stopped",
             Self::NoTimer { .. } => "no such timer",
-            Self::PageOpened => "commands page opened",
+            Self::ReminderSet { .. } => "reminder set",
+            Self::AlarmSet { .. } => "alarm set",
+            Self::NeedsTime => "no time given",
+            Self::TimePassed => "the time has passed",
+            Self::ReminderCancelled { .. } => "reminder cancelled",
+            Self::RemindersCancelled { .. } => "reminders cancelled",
+            Self::AlarmsCancelled { .. } => "alarms cancelled",
+            Self::NoReminder => "no such reminder",
+            Self::NoAlarm => "no such alarm",
+            Self::OpeningSite { .. } => "opening a website",
+            Self::NoSite { .. } => "no such website",
+            Self::ItemAdded { .. } => "added to a list",
+            Self::ItemDone { .. } => "ticked on a list",
+            Self::NoItem { .. } => "not on a list",
+            Self::WhichItem { .. } => "several on the lists fit",
+            Self::NoList { .. } => "no such list",
+            Self::ListFailed => "a list could not be changed",
+            Self::PageOpened => "a page of the app opened",
             Self::NotUnderstood { .. } => "not understood",
         }
     }
@@ -360,7 +594,8 @@ mod tests {
         comes_front: bool,
         files: Vec<&'static str>,
         timers: RefCell<Timers>,
-        rings: Cell<bool>,
+        rings: Cell<Option<Kind>>,
+        lists: RefCell<Vec<List>>,
     }
 
     fn app(name: &str) -> App {
@@ -389,7 +624,8 @@ mod tests {
                     "Window sizes.txt",
                 ],
                 timers: RefCell::default(),
-                rings: Cell::new(false),
+                rings: Cell::new(None),
+                lists: RefCell::default(),
             }
         }
     }
@@ -449,17 +685,58 @@ mod tests {
         }
         fn time_left(&self) -> Option<(Duration, usize)> {
             let timers = self.timers.borrow();
-            let next = timers.running().first()?;
-            Some((next.left(18_000), timers.running().len()))
+            let next = timers.of(Kind::Timer).next()?;
+            Some((next.left(18_000), timers.of(Kind::Timer).count()))
         }
-        fn cancel_timer(&self, length: Option<Duration>) -> Cancelled {
-            self.timers.borrow_mut().cancel(length)
+        fn remind(&self, text: &str, when: When) -> Reminded {
+            // Friday, 1 January 2027, 14:30.
+            let now = chrono::DateTime::from_timestamp(1_798_813_800, 0).unwrap();
+            let Some(at) = when.moment(&now) else {
+                return Reminded::Passed;
+            };
+            self.timers.borrow_mut().remind(text, at, 0).unwrap();
+            Reminded::At(at)
         }
-        fn cancel_all_timers(&self) -> usize {
-            self.timers.borrow_mut().cancel_all()
+        fn cancel(&self, which: &Which) -> Cancelled {
+            self.timers.borrow_mut().cancel(which)
         }
-        fn stop_ringing(&self) -> bool {
-            self.rings.take()
+        fn cancel_all(&self, kind: Kind) -> usize {
+            self.timers.borrow_mut().cancel_all(kind)
+        }
+        fn stop_ringing(&self, kind: Option<Kind>) -> bool {
+            let rings = self.rings.get();
+            let stops = rings.is_some() && (kind.is_none() || kind == rings);
+            if stops {
+                self.rings.set(None);
+            }
+            stops
+        }
+        fn open_site(&self, site: &Site) -> bool {
+            self.asked
+                .borrow_mut()
+                .push(format!("site {}", site.address));
+            true
+        }
+        fn lists(&self) -> Result<Vec<List>, String> {
+            Ok(self.lists.borrow().clone())
+        }
+        fn write_list(&self, title: &str, change: &dyn Fn(&str) -> String) -> Result<(), String> {
+            let mut lists = self.lists.borrow_mut();
+            let place = lists.iter().position(|list| list.title == title);
+            let place = place.unwrap_or_else(|| {
+                let id = lists.len() as i64;
+                lists.push(List {
+                    id,
+                    title: title.to_string(),
+                    body: String::new(),
+                });
+                lists.len() - 1
+            });
+            lists[place].body = change(&lists[place].body);
+            Ok(())
+        }
+        fn open_list(&self, list: &List) {
+            self.asked.borrow_mut().push(format!("list {}", list.title));
         }
     }
 
@@ -679,7 +956,7 @@ mod tests {
         ] {
             assert_eq!(computer.hears(words).0, report, "{words}");
         }
-        for _ in 0..20 {
+        for _ in 0..50 {
             computer.hears("One minute timer");
         }
         assert_eq!(computer.hears("One minute timer").0, Report::TooManyTimers);
@@ -690,14 +967,161 @@ mod tests {
         let computer = StandIn::default();
         computer.hears("Set a timer for 5 minutes");
         for words in ["Stop.", "Cancel the timer"] {
-            computer.rings.set(true);
+            computer.rings.set(Some(Kind::Timer));
             assert_eq!(computer.hears(words).0, Report::TimerStopped, "{words}");
         }
+        // The timer still runs while something else rings.
+        computer.rings.set(Some(Kind::Reminder));
+        assert_eq!(computer.hears("Cancel my alarm").0, Report::NoAlarm);
+        assert_eq!(computer.hears("Stop").0, Report::TimerStopped);
         assert!(matches!(
             computer.hears("Stop.").0,
             Report::NotUnderstood { .. }
         ));
         assert_eq!(computer.timers.borrow().running().len(), 1);
+    }
+
+    #[test]
+    fn a_reminder_is_set_and_cancelled() {
+        let computer = StandIn::default();
+        let set = |name: &str, at_ms| Report::ReminderSet {
+            name: name.to_string(),
+            at_ms,
+        };
+        for (words, report) in [
+            (
+                "Remind me at 5 p.m. to call the bank.",
+                set("Call the bank", 1_798_822_800_000),
+            ),
+            (
+                "Remind me to stretch in 20 minutes",
+                set("Stretch", 1_798_815_000_000),
+            ),
+            (
+                "Set an alarm for 7 a.m.",
+                Report::AlarmSet {
+                    at_ms: 1_798_873_200_000,
+                },
+            ),
+            ("Remind me to call Sam", Report::NeedsTime),
+            ("Remind me today at 9 a.m. to eat", Report::TimePassed),
+            // Neither is a timer.
+            ("How long is left?", Report::NoTimer { length_ms: None }),
+            ("Cancel all timers", Report::NoTimer { length_ms: None }),
+            ("Cancel the reminder to pay rent", Report::NoReminder),
+            ("Cancel my reminder", Report::PageOpened),
+            (
+                "Cancel the reminder to call the bank",
+                Report::ReminderCancelled {
+                    name: "Call the bank".to_string(),
+                },
+            ),
+            (
+                "Cancel all my reminders",
+                Report::RemindersCancelled { count: 1 },
+            ),
+            ("Cancel the alarm", Report::AlarmsCancelled { count: 1 }),
+            ("Cancel the alarm", Report::NoAlarm),
+            ("Show my reminders", Report::PageOpened),
+        ] {
+            assert_eq!(computer.hears(words).0, report, "{words}");
+        }
+    }
+
+    #[test]
+    fn a_website_opens_by_name_or_address() {
+        let site = |name: &str| Report::OpeningSite {
+            name: name.to_string(),
+        };
+        let computer = StandIn::default();
+        for (words, asked, report) in [
+            ("Open YouTube.", "site www.youtube.com", site("YouTube")),
+            ("Go to github.com", "site github.com", site("github.com")),
+            ("Go to Gmail", "site mail.google.com", site("Gmail")),
+            // Not the browser, whose name only has "Google" in it.
+            ("Open Google", "site www.google.com", site("Google")),
+            (
+                "Open the Reddit website",
+                "site www.reddit.com",
+                site("Reddit"),
+            ),
+            (
+                "Visit example dot com",
+                "site example.com",
+                site("example.com"),
+            ),
+        ] {
+            let heard = computer.hears(words);
+            assert_eq!(heard, (report, vec![asked.to_string()]), "{words}");
+        }
+        let nothing = Report::NoSite {
+            name: "bakery".to_string(),
+        };
+        assert_eq!(computer.hears("Open the bakery website"), (nothing, vec![]));
+        // An app and a file of exactly the name come first.
+        let both = StandIn {
+            files: vec!["logo.ai"],
+            ..StandIn::default()
+        };
+        assert_eq!(both.hears("Open logo.ai").1, ["show logo.ai"]);
+        assert_eq!(both.hears("Go to Excel").1, Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_list_takes_things_and_ticks_them() {
+        let computer = StandIn::default();
+        let name = |name: &str| name.to_string();
+        let added = |item: &str, list: &str| Report::ItemAdded {
+            name: name(item),
+            list: name(list),
+        };
+        for (words, report) in [
+            (
+                "What's on my to-do list?",
+                Report::NoList {
+                    name: name("To-do"),
+                },
+            ),
+            (
+                "Add milk to my shopping list",
+                added("Milk", "Shopping list"),
+            ),
+            (
+                "Add oat milk to the shopping list.",
+                added("Oat milk", "Shopping list"),
+            ),
+            ("Add call Sam to my to-do list", added("Call Sam", "To-do")),
+            ("Add call Ann to my list", added("Call Ann", "To-do")),
+            ("Check off milk", Report::ItemDone { name: name("Milk") }),
+            ("Check off call", Report::WhichItem { name: name("Call") }),
+            (
+                "Check off bread",
+                Report::NoItem {
+                    name: name("Bread"),
+                },
+            ),
+            (
+                "Cross call Sam off my to-do list",
+                Report::ItemDone {
+                    name: name("Call Sam"),
+                },
+            ),
+        ] {
+            assert_eq!(computer.hears(words), (report, vec![]), "{words}");
+        }
+        assert_eq!(computer.lists.borrow()[0].body, "☑ Milk\n☐ Oat milk");
+        assert_eq!(computer.lists.borrow()[1].body, "☑ Call Sam\n☐ Call Ann");
+        for words in ["Open my shopping list", "What's on the shopping list?"] {
+            let heard = computer.hears(words);
+            assert_eq!(
+                heard,
+                (Report::PageOpened, vec![name("list Shopping list")])
+            );
+        }
+        assert!(matches!(
+            computer.hears("Open the price list").0,
+            Report::NothingCalled { .. }
+        ));
     }
 
     #[test]

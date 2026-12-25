@@ -46,7 +46,7 @@ import { commands } from "@/bindings";
 import type { FoundSetting } from "@/lib/settingsSearch";
 import { lightUp } from "@/lib/utils/lightUp";
 import { useTextSize } from "@/lib/utils/textSize";
-import { useOpenTarget } from "@/stores/openTargetStore";
+import { openTarget, useOpenTarget } from "@/stores/openTargetStore";
 import { deleteRetiredModel } from "@/lib/models/retired";
 import { getLanguageDirection, initializeRTL } from "@/lib/utils/rtl";
 
@@ -275,6 +275,16 @@ function App() {
   useEffect(() => {
     const unlisten = listen("show-commands", () =>
       setCurrentSection("commands"),
+    );
+    return () => {
+      unlisten.then((fn) => fn());
+    };
+  }, []);
+
+  // A to-do list was asked for by voice.
+  useEffect(() => {
+    const unlisten = listen<number>("show-note", ({ payload }) =>
+      openTarget({ page: "notes", id: payload }),
     );
     return () => {
       unlisten.then((fn) => fn());

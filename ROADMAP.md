@@ -612,6 +612,12 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
      running app found that a timer which ended while the app was closed rang without its card; fixed.
      The plan is retired into architecture.md; the
      open checks are in todo.md. In v0.33.0.
+130. **Iteration 130** (the first three of eight command additions Akshat approved; todo.md): websites
+     by name, reminders and alarms at a clock time, and to-do lists kept in Notes (features.md). 54 of
+     56 synthetic clips right, 2 refused, none wrong; over 123,208 ordinary sentences the only new
+     matches were one real "remind me to" sentence and one "visit" sentence that names no site, so
+     neither did anything. Also fixed: with the bar along the top edge, cards with several rows
+     were upside down. On `main`, not released.
 
 ## Backlog
 

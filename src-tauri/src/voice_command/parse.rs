@@ -4,11 +4,13 @@
 //! or a second command mean `None`, and nothing happens. Whether an app or a
 //! file of that name exists is decided later.
 
+use super::lists::{self, ListCommand};
+use super::reminders::{self, Reminder};
+use super::sites;
+use super::timers::{Kind, Which};
 use std::time::Duration;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-// The names and times are for the phases still to come.
-#[allow(dead_code)]
 pub enum Command {
     /// 0 to 100.
     SetVolume(u8),
@@ -20,25 +22,32 @@ pub enum Command {
     Pause,
     NextTrack,
     PreviousTrack,
-    /// An app, or a file when no app has the name.
+    /// An app, a website, a list or a file, whichever has the name.
     Open(String),
     /// Only an app.
     SwitchTo(String),
+    /// An app's window or a website.
+    GoTo(String),
+    /// Only a website.
+    OpenSite(String),
     /// Only a file.
     FindFile(String),
     StartTimer(Duration),
     TimeLeft,
-    /// The timer set for this long, or the only one.
-    CancelTimer(Option<Duration>),
-    CancelAllTimers,
-    /// "Stop" alone: the timer that rings.
+    Remind(Reminder),
+    Cancel(Which),
+    CancelAll(Kind),
+    /// "Stop" alone: what rings.
     Stop,
+    /// The timers, alarms and reminders.
+    ShowTimers,
+    List(ListCommand),
     WhatCanISay,
 }
 
 /// What "up" and "down" move without a number.
 const VOLUME_STEP: i8 = 10;
-const LONGEST_TIMER: Duration = Duration::from_secs(24 * 60 * 60);
+pub(super) const LONGEST_TIMER: Duration = Duration::from_secs(24 * 60 * 60);
 /// A longer name is a sentence.
 const MAX_NAME_WORDS: usize = 6;
 
@@ -56,8 +65,8 @@ const LEAD_INS: &[&[&str]] = &[
 const CLOSINGS: &[&[&str]] = &[&["please"], &["for", "me"], &["thanks"], &["thank", "you"]];
 
 pub fn parse(heard: &str) -> Option<Command> {
-    let words = command_words(heard);
-    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    let spoken = spoken_words(heard);
+    let words: Vec<&str> = spoken.iter().map(|word| word.key.as_str()).collect();
     if words.is_empty() {
         return None;
     }
@@ -65,14 +74,37 @@ pub fn parse(heard: &str) -> Option<Command> {
         .or_else(|| volume(&words))
         .or_else(|| media(&words))
         .or_else(|| timer(&words))
+        .or_else(|| reminders::parse(&spoken).map(Command::Remind))
+        .or_else(|| lists::parse(&spoken).map(Command::List))
+        .or_else(|| site(&words))
         .or_else(|| names(&words))
 }
 
-/// Lowercase words without marks, hesitations and politeness.
-fn command_words(heard: &str) -> Vec<String> {
-    let mut words: Vec<String> = Vec::new();
-    for word in heard.split_whitespace() {
-        let word = word.to_lowercase().replace('’', "'");
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Word {
+    /// Lowercase, without marks.
+    pub key: String,
+    /// As heard; empty when the word before it shows both.
+    pub shown: String,
+}
+
+/// The words as heard, for a reminder or a list: "call Dr. Lee." is
+/// "Call Dr. Lee".
+pub(super) fn closing_words(words: &[Word]) -> String {
+    let shown: Vec<&str> = words
+        .iter()
+        .map(|word| word.shown.as_str())
+        .filter(|shown| !shown.is_empty())
+        .collect();
+    let marks = |c: char| ".,!?;:-…\"“”".contains(c);
+    lists::capital(shown.join(" ").trim_matches(marks).trim())
+}
+
+/// The words without marks, hesitations and politeness.
+pub(super) fn spoken_words(heard: &str) -> Vec<Word> {
+    let mut words: Vec<Word> = Vec::new();
+    for shown in heard.split_whitespace() {
+        let word = shown.to_lowercase().replace('’', "'");
         let word =
             word.trim_matches(|c: char| !c.is_alphanumeric() && !matches!(c, '%' | '+' | '#'));
         // "thirty-five" is two number words; "wi-fi" is one name.
@@ -89,19 +121,26 @@ fn command_words(heard: &str) -> Vec<String> {
             }
             _ => vec![word],
         };
+        let mut shown = shown;
+        let mut push = |key: &str| {
+            words.push(Word {
+                key: key.to_string(),
+                shown: std::mem::take(&mut shown).to_string(),
+            })
+        };
         for part in parts {
             if let Some(number) = part.strip_suffix('%').filter(|number| !number.is_empty()) {
-                words.push(number.to_string());
-                words.push("percent".to_string());
+                push(number);
+                push("percent");
             } else if part == "%" {
-                words.push("percent".to_string());
+                push("percent");
             } else if !part.is_empty() && !HESITATIONS.contains(&part) {
-                words.push(part.to_string());
+                push(part);
             }
         }
     }
-    let starts = |words: &[String], phrase: &[&str]| {
-        words.len() >= phrase.len() && phrase.iter().zip(words).all(|(a, b)| a == b)
+    let starts = |words: &[Word], phrase: &[&str]| {
+        words.len() >= phrase.len() && phrase.iter().zip(words).all(|(a, b)| *a == b.key)
     };
     while let Some(phrase) = LEAD_INS.iter().find(|phrase| starts(&words, phrase)) {
         words.drain(..phrase.len());
@@ -277,17 +316,14 @@ fn timer(words: &[&str]) -> Option<Command> {
         }
         ["time", "left"] => return Some(Command::TimeLeft),
         ["stop"] | ["stop", "it" | "ringing"] => return Some(Command::Stop),
-        ["cancel" | "stop" | "delete" | "clear" | "end", rest @ ..] => {
-            return match rest {
-                ["all", "timers"] | ["all", "the" | "my", "timers"] | ["the" | "my", "timers"] => {
-                    Some(Command::CancelAllTimers)
-                }
-                ["timer"] | ["the" | "my", "timer"] => Some(Command::CancelTimer(None)),
-                ["the" | "my", length @ .., "timer"] => {
-                    duration(length).map(|length| Command::CancelTimer(Some(length)))
-                }
-                _ => None,
-            };
+        ["cancel" | "stop" | "delete" | "clear" | "end" | "remove", rest @ ..] => {
+            return cancel(rest);
+        }
+        ["what", "timers" | "alarms" | "reminders", "do", "i", "have"] => {
+            return Some(Command::ShowTimers)
+        }
+        ["what", "are", rest @ ..] | ["show" | "list", rest @ ..] if all_of(rest).is_some() => {
+            return Some(Command::ShowTimers)
         }
         _ => {}
     }
@@ -307,6 +343,65 @@ fn timer(words: &[&str]) -> Option<Command> {
     };
     let length = duration(length)?;
     (length <= LONGEST_TIMER).then_some(Command::StartTimer(length))
+}
+
+/// "my timers", "all the alarms"
+fn all_of(words: &[&str]) -> Option<Kind> {
+    let name = match words {
+        ["all", "the" | "my", name] | ["all" | "the" | "my", name] => name,
+        ["me", "my" | "the", name] | ["me", "all", "my" | "the", name] => name,
+        _ => return None,
+    };
+    match *name {
+        "timers" => Some(Kind::Timer),
+        "alarms" => Some(Kind::Alarm),
+        "reminders" => Some(Kind::Reminder),
+        _ => None,
+    }
+}
+
+fn cancel(words: &[&str]) -> Option<Command> {
+    if let Some(kind) = all_of(words) {
+        return Some(Command::CancelAll(kind));
+    }
+    let words = match words {
+        ["the" | "my", rest @ ..] => rest,
+        _ => words,
+    };
+    let which = match words {
+        ["timer"] => Which::Timer(None),
+        ["alarm"] => Which::Alarm,
+        ["reminder"] => Which::Reminder(None),
+        [length @ .., "timer"] => Which::Timer(Some(duration(length)?)),
+        ["reminder", "to" | "about" | "for", name @ ..] | [name @ .., "reminder"]
+            if !name.is_empty() =>
+        {
+            Which::Reminder(Some(name.join(" ")))
+        }
+        _ => return None,
+    };
+    Some(Command::Cancel(which))
+}
+
+/// "Open the GitHub website": nothing but a website.
+fn site(words: &[&str]) -> Option<Command> {
+    let rest = match words {
+        [word] => return sites::glued(word).map(|it| Command::OpenSite(it.to_string())),
+        ["open" | "launch" | "visit", rest @ ..] | ["go", "to", rest @ ..] => rest,
+        _ => return None,
+    };
+    let rest = match rest {
+        ["the" | "my", rest @ ..] => rest,
+        _ => rest,
+    };
+    let name = match rest {
+        ["website" | "site" | "webpage", "for" | "of" | "called", name @ ..]
+        | ["website" | "site" | "webpage", name @ ..]
+        | [name @ .., "website" | "site" | "webpage"] => name,
+        _ if words[0] == "visit" => rest,
+        _ => return None,
+    };
+    spoken_name(name).map(Command::OpenSite)
 }
 
 fn names(words: &[&str]) -> Option<Command> {
@@ -332,9 +427,9 @@ fn names(words: &[&str]) -> Option<Command> {
         ["open", "up", rest @ ..] | ["open" | "launch" | "start", rest @ ..] => {
             (Command::Open, rest)
         }
+        ["go", "to", rest @ ..] => (Command::GoTo, rest),
         ["switch", "to" | "over", "to", rest @ ..]
         | ["switch", "to", rest @ ..]
-        | ["go", "to", rest @ ..]
         | ["go", "back", "to", rest @ ..] => (Command::SwitchTo, rest),
         _ => return None,
     };
@@ -403,7 +498,7 @@ fn spoken_name(words: &[&str]) -> Option<String> {
     Some(words.join(" "))
 }
 
-fn number_word(word: &str) -> Option<u32> {
+pub(super) fn number_word(word: &str) -> Option<u32> {
     const SMALL: &[&str] = &[
         "zero",
         "one",
@@ -437,7 +532,7 @@ fn number_word(word: &str) -> Option<u32> {
         .map(|index| (index as u32 + 2) * 10)
 }
 
-fn whole(word: &str) -> Option<u32> {
+pub(super) fn whole(word: &str) -> Option<u32> {
     // Four digits are plenty, and never overflow what follows.
     if word.is_empty() || word.len() > 4 || !word.bytes().all(|byte| byte.is_ascii_digit()) {
         return None;
@@ -489,7 +584,7 @@ fn unit(word: &str) -> Option<u32> {
 }
 
 /// "10 minutes", "an hour and a half", "2 hours and 15 minutes", "1.5 hours".
-fn duration(words: &[&str]) -> Option<Duration> {
+pub(super) fn duration(words: &[&str]) -> Option<Duration> {
     let mut seconds = 0u32;
     let mut smallest = u32::MAX;
     let mut rest = words;
@@ -554,7 +649,7 @@ fn one_length(words: &[&str]) -> Option<(u32, u32, usize)> {
 #[cfg(test)]
 mod tests {
     use super::Command::*;
-    use super::{parse, Command};
+    use super::{parse, Command, Kind, Which};
     use std::time::Duration;
 
     fn check(cases: &[(&str, Command)]) {
@@ -655,12 +750,12 @@ mod tests {
             ("Set a timer for 24 hours", timer(86400)),
             ("How long is left?", TimeLeft),
             ("How much time is left on the timer?", TimeLeft),
-            ("Cancel the timer.", CancelTimer(None)),
+            ("Cancel the timer.", Cancel(Which::Timer(None))),
             (
                 "Cancel the ten minute timer",
-                CancelTimer(Some(Duration::from_secs(600))),
+                Cancel(Which::Timer(Some(Duration::from_secs(600)))),
             ),
-            ("Cancel all timers", CancelAllTimers),
+            ("Cancel all timers", CancelAll(Kind::Timer)),
             ("Stop.", Stop),
             ("Stop it!", Stop),
             ("What can I say?", WhatCanISay),
@@ -711,5 +806,14 @@ mod tests {
         ] {
             assert_eq!(parse(heard), None, "{heard}");
         }
+    }
+
+    #[test]
+    fn an_address_heard_as_one_word_still_opens() {
+        let site = |address: &str| Some(Command::OpenSite(address.into()));
+        assert_eq!(parse("Openwikipedia.org"), site("wikipedia.org"));
+        // Not "ai.com".
+        assert_eq!(parse("Openai.com"), None);
+        assert_eq!(parse("Wikipedia.org"), None);
     }
 }

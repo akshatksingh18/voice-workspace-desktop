@@ -160,6 +160,12 @@ runs, so it acts on the real volume. Choices made on purpose:
 - **Files** are listed by a walk, not Windows' search index, which would silently miss a folder it
   does not index. A file stored only in OneDrive downloads when opened, which cannot be prevented.
 - **Timers** are not Windows notifications, which would stay in its notification centre.
+- **Reminders** share the timers' list, file and ring, so there is one clock to get right after a
+  restart or a sleep. Their words are in `timers.json`, never in the log.
+- **Lists are notes,** not a second store: no new table, and Notes already edits, searches, exports and
+  restores them. A command changes the text as it stands in the database, in one transaction.
+- **Websites** open from a fixed list or a plain host name. The app hands the address to the default
+  browser and contacts nothing itself; a page address, user name or port cannot be said.
 - **Approved, not built yet** ([todo.md](todo.md)): a notch, a wake word, a named song, questions
   about the screen and an agent. The rules above stay as they are for spoken commands; the last two
   get their own, narrower ones first. **Not decided, so not built:** closing apps.

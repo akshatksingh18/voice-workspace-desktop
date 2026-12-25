@@ -6,20 +6,21 @@ import {
   formatCountdown,
   formatLength,
   formatTime,
+  formatWhen,
   roundLateness,
 } from "@/utils/dateFormat";
 import { Button } from "../ui/Button";
 import { SettingsGroup } from "../ui/SettingsGroup";
 
 const Row: React.FC<{
-  length: string;
+  name: string;
   note: string;
   left?: string;
   children: React.ReactNode;
-}> = ({ length, note, left, children }) => (
+}> = ({ name, note, left, children }) => (
   <div className="flex items-center gap-4 px-6 py-3.5">
     <div className="min-w-0 flex-1">
-      <p className="text-sm font-medium">{length}</p>
+      <p className="break-words text-sm font-medium">{name}</p>
       <p className="mt-0.5 text-[13px] text-ink-2">{note}</p>
     </div>
     {left && <span className="text-xl tabular-nums">{left}</span>}
@@ -27,28 +28,42 @@ const Row: React.FC<{
   </div>
 );
 
-/** The running timers, and one that rings. Nothing without any. */
+/** The timers, alarms and reminders, and one that rings. Nothing without any. */
 export const TimerRows: React.FC = () => {
   const { t, i18n } = useTranslation();
   const { running, ringing, now } = useTimers();
   if (!ringing && running.length === 0) return null;
   const length = (ms: number) => formatLength(ms, i18n.language);
+  const when = (ms: number) => formatWhen(ms, i18n.language);
+  const name = ({
+    text,
+    length_ms,
+  }: {
+    text: string | null;
+    length_ms: number;
+  }) => (text === null ? length(length_ms) : text || t("overlay.timeUp.alarm"));
 
   return (
     <SettingsGroup title={t("commandsPage.timers.title")}>
       {ringing && (
         <Row
-          length={length(ringing.length_ms)}
+          name={name(ringing)}
           note={
             ringing.late_ms === null
-              ? t("commandsPage.timers.up")
+              ? ringing.text === null
+                ? t("commandsPage.timers.up")
+                : when(ringing.ends_at)
               : t("commandsPage.timers.upLate", {
                   late: length(roundLateness(ringing.late_ms)),
                 })
           }
         >
           <Button variant="ghost" onClick={() => commands.answerTimer(true)}>
-            {t("overlay.timeUp.more")}
+            {t(
+              ringing.text === null
+                ? "overlay.timeUp.more"
+                : "overlay.timeUp.later",
+            )}
           </Button>
           <Button onClick={() => commands.answerTimer(false)}>
             {t("overlay.timeUp.stop")}
@@ -58,11 +73,19 @@ export const TimerRows: React.FC = () => {
       {running.map((timer, place) => (
         <Row
           key={`${timer.ends_at} ${place}`}
-          length={length(timer.length_ms)}
-          note={t("commandsPage.timers.ringsAt", {
-            time: formatTime(timer.ends_at, i18n.language),
-          })}
-          left={formatCountdown(timer.ends_at - now)}
+          name={name(timer)}
+          note={
+            timer.text === null
+              ? t("commandsPage.timers.ringsAt", {
+                  time: formatTime(timer.ends_at, i18n.language),
+                })
+              : when(timer.ends_at)
+          }
+          left={
+            timer.text === null
+              ? formatCountdown(timer.ends_at - now)
+              : undefined
+          }
         >
           <Button
             variant="secondary"

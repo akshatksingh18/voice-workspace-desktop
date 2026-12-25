@@ -15,7 +15,7 @@ import { getLanguageDirection } from "@/lib/utils/rtl";
 import { RestingBar } from "./RestingBar";
 import { ReviewCard } from "./ReviewCard";
 import { TimeUpCard } from "./TimeUpCard";
-import { formatLength, formatShortDate } from "@/utils/dateFormat";
+import { formatLength, formatShortDate, formatWhen } from "@/utils/dateFormat";
 import { SILENCE_WARN_MS, hasSound } from "./silence";
 import { wordDiff } from "./wordDiff";
 
@@ -58,6 +58,7 @@ type OverlayState =
   | "command"
   | "command-choice"
   | "time-up"
+  | "reminder-up"
   | NoticeState;
 
 /** An app, or a file with where it is and when it last changed. */
@@ -74,6 +75,9 @@ type CommandReport = {
   length_ms?: number | null;
   left_ms?: number;
   count?: number;
+  /** Unix milliseconds. */
+  at_ms?: number;
+  list?: string;
 };
 /** Shown with a grey mark instead of a tick. */
 const COMMAND_MARKS: Record<string, string> = {
@@ -82,8 +86,16 @@ const COMMAND_MARKS: Record<string, string> = {
   "nothing-called": "?",
   "no-file": "?",
   "no-timer": "?",
+  "no-reminder": "?",
+  "no-alarm": "?",
+  "needs-time": "?",
+  "no-site": "?",
+  "no-item": "?",
+  "which-item": "?",
+  "no-list": "?",
   opening: "…",
   "opening-file": "…",
+  "opening-site": "…",
 };
 const COMMAND_FAILURES = [
   "volume-failed",
@@ -95,6 +107,8 @@ const COMMAND_FAILURES = [
   "stays-behind",
   "not-running",
   "too-many-timers",
+  "time-passed",
+  "list-failed",
 ];
 
 /** The voice edit's preview: what was said, and the text before and after. */
@@ -469,8 +483,8 @@ const RecordingOverlay: React.FC = () => {
     );
   }
 
-  // ---- A timer rings.
-  if (state === "time-up") {
+  // ---- A timer, an alarm or a reminder rings.
+  if (state === "time-up" || state === "reminder-up") {
     return (
       <div dir={direction} className={`ov-stage on-band ${position}`}>
         <TimeUpCard />
@@ -652,7 +666,7 @@ const RecordingOverlay: React.FC = () => {
 
   // ---- How a spoken command went; the line hides itself.
   if (state === "command" && commandReport) {
-    const { kind, length_ms, left_ms, ...values } = commandReport;
+    const { kind, length_ms, left_ms, at_ms, ...values } = commandReport;
     const words = (ms?: number | null) =>
       ms ? formatLength(ms, i18n.language) : "";
     const label = kind === "no-timer" && length_ms ? "no-timer-length" : kind;
@@ -679,6 +693,7 @@ const RecordingOverlay: React.FC = () => {
                 ...values,
                 length: words(length_ms),
                 left: words(left_ms),
+                at: at_ms ? formatWhen(at_ms, i18n.language) : "",
               })}
             </span>
           </div>
