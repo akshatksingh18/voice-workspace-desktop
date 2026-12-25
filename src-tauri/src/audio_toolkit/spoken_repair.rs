@@ -134,7 +134,7 @@ const MAX_CHANGED_WORDS: usize = 4;
 /// Number words may run together ("five thousand", "twenty-five", and the
 /// recognizer's "eleven: thirty" for a time).
 pub(super) const NUMBER: &str = r"(?:\d[\d:.,]*\d|\d|(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million)\b(?:(?:\s+|-|:\s*)(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million)\b)*)";
-pub(super) const UNIT: &str = r"(?:\s*(?:a\.m\.|p\.m\.|am|pm)|\s+(?:o'clock|percent|minutes?|hours?|days?|weeks?|months?|years?|dollars?|items?|people))?%?";
+pub(super) const UNIT: &str = r"(?:\s*(?:a\.m\.|p\.m\.|am|pm)|\s+(?:o'clock|percent|milliseconds?|seconds?|minutes?|hours?|days?|weeks?|months?|years?|dollars?|rupees?|euros?|cents?|kilometers?|kilometres?|meters?|metres?|miles?|feet|inches|gigabytes?|megabytes?|items?|people))?%?";
 
 /// "7 pm, sorry, 6 pm," or "7 pm—sorry, 6 pm—", and without commas for the
 /// clearer cues: "at 2 actually 3", "four actually make it six".
@@ -230,7 +230,7 @@ pub fn apply_spoken_repairs(text: &str) -> String {
             continue;
         }
         let sentence = repair_inside(&repair_mid_sentence(&repair_inline(&drop_mid_sentence(
-            &drop_false_start(&drop_repeated_phrase(sentence)),
+            &repair_unmarked(&drop_false_start(&drop_repeated_phrase(sentence))),
         ))));
         let more = index + 1 < sentences.len();
         if let Some(repaired) = kept
@@ -463,6 +463,17 @@ fn repair_number_fragment(previous: &str, sentence: &str) -> Option<String> {
     };
 
     let new_unit = &fragment["unit"];
+    // "5 kilos. Sorry, 5 dollars.": the old unit is one not known here, so
+    // the new one would land beside it.
+    let half_a_day = |unit: &str| unit.ends_with(['m', '.', '%']);
+    if !new_unit.trim().is_empty()
+        && !half_a_day(&new_unit.to_lowercase())
+        && last["unit"].trim().is_empty()
+        && !words(after).is_empty()
+        && WHEN_AT_START.find(after).is_none()
+    {
+        return None;
+    }
     let unit = if new_unit.trim().is_empty() {
         &last["unit"]
     } else {
@@ -516,6 +527,17 @@ const SMALL_WORDS: &[&str] = &[
     "you're", "they're", "there's",
 ];
 
+/// Small words nobody means to say twice in a row. "In in", "is is", "that
+/// that" and "had had" can be meant.
+const SAID_ONCE: &[&str] = &[
+    "the", "a", "an", "to", "of", "and", "we", "i", "my", "our", "your", "their", "with", "from",
+];
+
+/// What a question opens with.
+const ASKING: &[&str] = &[
+    "did", "do", "does", "can", "could", "would", "will", "should", "is", "are", "has", "have",
+];
+
 /// Openings people say twice on purpose.
 const SAID_TWICE: &[&str] = &[
     "i know", "let's go", "i do", "i am", "it is", "we are", "you are",
@@ -561,6 +583,10 @@ fn drop_repeated_phrase(sentence: &str) -> String {
             && rest.len() >= 2
             && !SAID_TWICE.contains(&phrase.join(" ").as_str())
     };
+    // "Did the build, did the build pass?": three or more words of a question.
+    let asked_again = |phrase: &[String], rest: &[String]| {
+        phrase.len() >= 3 && ASKING.contains(&phrase[0].as_str()) && !rest.is_empty()
+    };
     let starts_sentence = |before: &[String]| {
         before.iter().all(|word| {
             [LEAD_INS, HESITATIONS]
@@ -569,6 +595,26 @@ fn drop_repeated_phrase(sentence: &str) -> String {
         })
     };
     let mut changed = false;
+    // "we we need to to fix the the bug", "two two thousand": a small word said
+    // twice, or a number before "hundred" or "thousand".
+    let mut index = 0;
+    while index + 1 < tokens.len() {
+        let (one, two) = (bare(tokens[index]), bare(tokens[index + 1]));
+        let plain = tokens[index].ends_with(char::is_alphanumeric);
+        let counts = tokens
+            .get(index + 2)
+            .is_some_and(|next| ["hundred", "thousand", "million"].contains(&bare(next).as_str()));
+        if plain
+            && one == two
+            && (SAID_ONCE.contains(&one.as_str())
+                || (counts && NUMBER_WORDS.contains(&one.as_str())))
+        {
+            tokens.remove(index + 1);
+            changed = true;
+        } else {
+            index += 1;
+        }
+    }
     'search: loop {
         let lowered: Vec<String> = tokens.iter().map(|token| bare(token)).collect();
         for n in [4usize, 3, 2] {
@@ -582,7 +628,8 @@ fn drop_repeated_phrase(sentence: &str) -> String {
                     || first.iter().all(|word| word == &first[0])
                     || !(unfinished(first)
                         || (starts_sentence(&lowered[..i])
-                            && stuttered(first, &lowered[i + 2 * n..])))
+                            && (stuttered(first, &lowered[i + 2 * n..])
+                                || asked_again(first, &lowered[i + 2 * n..]))))
                 {
                     continue;
                 }
@@ -591,9 +638,16 @@ fn drop_repeated_phrase(sentence: &str) -> String {
                     .iter()
                     .any(|token| token.ends_with(|c: char| !c.is_alphanumeric() && c != '\''));
                 let paused = starts_sentence(&lowered[..i])
-                    && CUT_SHORT.contains(&first.join(" ").as_str())
                     && tokens[i + n - 1].ends_with(',')
-                    && tokens.len() > i + 2 * n + 1;
+                    && !tokens[i..i + n - 1]
+                        .iter()
+                        .any(|token| ends_with_mark(token))
+                    && !tokens[i + n..i + 2 * n]
+                        .iter()
+                        .any(|token| ends_with_mark(token))
+                    && ((CUT_SHORT.contains(&first.join(" ").as_str())
+                        && tokens.len() > i + 2 * n + 1)
+                        || asked_again(first, &lowered[i + 2 * n..]));
                 if marked && !paused {
                     continue;
                 }
@@ -902,7 +956,11 @@ fn restates(previous: &str, repair: &str, cue: Cue) -> bool {
         // Only words were added: a repair only if they negate ("do not …").
         return negated;
     }
-    if new_span.is_empty() || shared * 2 < old.len() {
+    if new_span.is_empty() {
+        // "We should not deploy. I mean, we should deploy.": only the "not" went.
+        return negated && old_span.len() == 1;
+    }
+    if shared * 2 < old.len() {
         return false;
     }
     cue == Cue::Strong || negated || old_span.iter().chain(new_span).any(|w| is_number(w))
@@ -995,6 +1053,86 @@ fn repair_mid_sentence(sentence: &str) -> String {
             None => return current,
         }
     }
+}
+
+/// A cue the recognizer wrote with commas around it or no mark at all.
+static UNMARKED_CUE: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"(?i)\s+(?:i mean|sorry|no wait|wait no|or rather)\s*,?\s+").unwrap());
+
+/// Words after which "I mean" or "sorry" belongs to the sentence ("you know
+/// what I mean", "I am sorry").
+const BEFORE_LITERAL_CUE: &[&str] = &[
+    "what", "whatever", "that", "which", "who", "if", "how", "when", "than", "as", "because", "am",
+    "i'm", "are", "is", "was", "were", "be", "been", "feel", "felt", "so", "very", "really", "say",
+    "said", "you're", "we're", "they're", "not", "and", "but", "or",
+];
+
+/// "Send it to John I mean Sarah." and "on Monday no Tuesday.": a name or a
+/// day right before the new one, which ends its clause.
+static UNMARKED_NAME: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(
+        r"(?P<before>\b[a-z][\w']*\s+)[A-Z][a-z]+\s+(?i:i mean|or rather|no wait)\s+(?P<new>[A-Z][a-z]+)(?P<end>[.,!?]|$)",
+    )
+    .unwrap()
+});
+static UNMARKED_DAY: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(&format!(
+        r"(?i)\b(?:{DAY})\s+no\s+(?P<new>{DAY})(?P<end>[.,!?]|$)"
+    ))
+    .unwrap()
+});
+
+/// "I need three copies, actually four.": the number a word or two before the
+/// cue, and nothing but the new number after it.
+static COUNT_AT_END: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(&format!(
+        r"(?i),\s+(?P<cue>(?:actually|sorry|no|i mean|or rather)\s*,?\s+{NUMBER}[.!]?)$"
+    ))
+    .unwrap()
+});
+
+fn repair_count_at_end(sentence: &str) -> Option<String> {
+    let caps = COUNT_AT_END.captures(sentence)?;
+    let before = &sentence[..caps.get(0)?.start()];
+    let old = NUMBER_IN_TEXT.find_iter(before).last()?;
+    let counted = &before[old.end()..];
+    if !(1..=2).contains(&words(counted).len()) || counted.contains(',') {
+        return None;
+    }
+    repair_number_fragment(&format!("{before}."), &caps["cue"])
+}
+
+/// "Deploy to production I mean deploy to staging." → "Deploy to staging.":
+/// with no full stop to go by, the words after the cue must be the words before it
+/// again with only the last one changed.
+fn repair_unmarked(sentence: &str) -> String {
+    let sentence = UNMARKED_NAME.replace_all(sentence, "${before}${new}${end}");
+    let sentence = UNMARKED_DAY.replace_all(&sentence, "${new}${end}");
+    let sentence = sentence.as_ref();
+    if let Some(repaired) = repair_count_at_end(sentence) {
+        return repaired;
+    }
+    for cue in UNMARKED_CUE.find_iter(sentence) {
+        let (before, after) = (&sentence[..cue.start()], &sentence[cue.end()..]);
+        let restated = words(clause(after));
+        // Hesitations are not in `words`, so count from the text's own tokens.
+        let tokens: Vec<&str> = before.split_whitespace().collect();
+        let count = restated.len();
+        if count < 3 || tokens.len() < count {
+            continue;
+        }
+        let first = tokens[tokens.len() - count];
+        let old = words(&tokens[tokens.len() - count..].join(" "));
+        if old.len() == count
+            && old[..count - 1] == restated[..count - 1]
+            && old[count - 1] != restated[count - 1]
+            && !BEFORE_LITERAL_CUE.contains(&old[count - 1].as_str())
+        {
+            let start = first.as_ptr() as usize - sentence.as_ptr() as usize;
+            return replace_from(sentence, start, after);
+        }
+    }
+    sentence.to_string()
 }
 
 /// The restated clause: up to the next comma, so "6 pm, but …" compares "6 pm".
@@ -1430,7 +1568,7 @@ mod tests {
             ),
             (
                 "Can you send me the the report and I want to I want to read it.",
-                "Can you send me the the report and I want to read it.",
+                "Can you send me the report and I want to read it.",
             ),
             (
                 "She said it was one of the one of the best talks.",
@@ -1742,6 +1880,121 @@ mod tests {
             "Hi Sam, thanks for the notes. Sorry, thanks for the slides too.",
             "It's a quarter to 2. Sorry. I'm late.",
             "I work from 9 to 5. Actually, it varies.",
+        ] {
+            assert_eq!(apply_spoken_repairs(prose), prose, "{prose}");
+        }
+    }
+
+    /// Ways of correcting oneself collected after the first spoken test.
+    #[test]
+    fn everyday_corrections() {
+        for (said, expected) in [
+            ("Send it to John I mean Sarah.", "Send it to Sarah."),
+            (
+                "The meeting is on Monday no Tuesday.",
+                "The meeting is on Tuesday.",
+            ),
+            ("I need three copies, actually four.", "I need four copies."),
+            (
+                "Set the timeout to 5 seconds. Sorry, 5 minutes.",
+                "Set the timeout to 5 minutes.",
+            ),
+            (
+                "Set the timeout to 5 seconds, I mean 5 minutes.",
+                "Set the timeout to 5 minutes.",
+            ),
+            (
+                "Please review the design doc. I mean the test plan.",
+                "Please review the test plan.",
+            ),
+            (
+                "Please review the design doc, sorry, the test plan.",
+                "Please review the test plan.",
+            ),
+            (
+                "Meet me at the office. No, at the cafe.",
+                "Meet me at the cafe.",
+            ),
+            (
+                "Meet me at the office, no, the cafe.",
+                "Meet me at the cafe.",
+            ),
+            (
+                "The file is in downloads, or rather in documents.",
+                "The file is in documents.",
+            ),
+            ("Turn left, I mean right.", "Turn right."),
+            (
+                "Turn left at the light, no, right at the light.",
+                "Turn right at the light.",
+            ),
+            (
+                "We should not deploy today. I mean, we should deploy today.",
+                "We should deploy today.",
+            ),
+            (
+                "We we need to to fix the the bug.",
+                "We need to fix the bug.",
+            ),
+            (
+                "The budget is two two thousand rupees.",
+                "The budget is two thousand rupees.",
+            ),
+            ("Did the build, did the build pass?", "Did the build pass?"),
+        ] {
+            assert_eq!(apply_spoken_repairs(said), expected, "{said}");
+        }
+        for prose in [
+            "Check the error logs. Sorry, the test failed.",
+            "Check the error logs, sorry, the test failed.",
+            "It's not in the car. No, in the house.",
+            "Is it at the office? No, at the cafe.",
+            "He said that that is fine.",
+            "I had had enough.",
+            "We ran it two two times.",
+            "I have 5 kilos. Sorry, 5 dollars.",
+            "There are no, I repeat no, exceptions.",
+            "Put it on the table. Wait, the phone.",
+            "I like tea, no, really I do.",
+            "There is no news of Sam, no news of Omar.",
+            "Is it good, is it bad, or neither?",
+            "Turn right. Sorry, left my phone at home.",
+            "She brought two bags, sorry, I dropped four.",
+        ] {
+            assert_eq!(apply_spoken_repairs(prose), prose, "{prose}");
+        }
+    }
+
+    /// The recognizer often writes a short cue with no mark around it.
+    #[test]
+    fn a_restatement_without_marks_replaces_the_first_try() {
+        for (said, expected) in [
+            (
+                "Deploy to production I mean deploy to staging.",
+                "Deploy to staging.",
+            ),
+            (
+                "Deploy to production, I mean, deploy to staging.",
+                "Deploy to staging.",
+            ),
+            (
+                "We should send it to Sam sorry send it to Omar, then close the ticket.",
+                "We should send it to Omar, then close the ticket.",
+            ),
+            (
+                "Open the first tab no wait open the first window.",
+                "Open the first window.",
+            ),
+        ] {
+            assert_eq!(apply_spoken_repairs(said), expected, "{said}");
+        }
+        for prose in [
+            "You know what I mean you know what I say.",
+            "I am sorry I am late.",
+            "Deploy to production I mean it.",
+            "I like the blue one I mean I like the blue one a lot.",
+            "Deploy to production I mean roll out to everyone.",
+            "Tell them I am sorry tell them I am busy.",
         ] {
             assert_eq!(apply_spoken_repairs(prose), prose, "{prose}");
         }

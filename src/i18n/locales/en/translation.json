@@ -1702,6 +1702,10 @@
           "say": "“new line”, “new paragraph”",
           "does": "Starts one."
         },
+        "emoji": {
+          "say": "“thumbs up emoji”, “heart emoji”",
+          "does": "Types the picture 👍."
+        },
         "sorry": {
           "say": "“On Tuesday. Sorry, Wednesday.”",
           "does": "Keeps only Wednesday."

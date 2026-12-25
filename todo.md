@@ -138,12 +138,12 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
       signing needs a paid certificate and an automatic updater a new crate and a signing secret,
       each Akshat's decision. Sustained meeting soak tests and a recovery exercise are open.
 
-## After G1 — Spoken commands
+## Spoken commands (started)
 
-Accepted, not started. Order and gates: [plans/command-mode.md](plans/command-mode.md).
+Order and gates: [plans/command-mode.md](plans/command-mode.md).
 
-- [ ] Once every G1 item needed for acceptance is done and Akshat accepts the build, start with
-      phase 1, the mockups. Nothing before then.
+- [ ] Phase 1: mockups of the settings row, result notice, choice list and running timer; Akshat
+      picks.
 
 ## Deferred / requires another decision
 

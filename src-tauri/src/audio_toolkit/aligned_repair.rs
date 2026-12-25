@@ -12,6 +12,9 @@
 //! - One ordinary word may differ when the words around it agree ("the red one,
 //!   sorry, the blue one") or after the same article ("the report, I mean, the
 //!   invoice,"), and only after a cue that is no plain "no" or "actually".
+//! - A short thing named again after its article or preposition ("the design
+//!   doc, sorry, the test plan", "at the office. No, at the cafe.") when that
+//!   is all the correction says; "left" and "right" stand in for each other.
 //! - As a sentence of its own the correction must be nothing but the new words
 //!   ("Sorry, Wednesday."), with the last matching place replaced. "Sorry,
 //!   Wednesday works better." stays.
@@ -93,6 +96,16 @@ struct Piece<'a> {
 
 const PRONOUNS: &[&str] = &["i", "you", "he", "she", "it", "we", "they"];
 const ARTICLES: &[&str] = &["the", "a", "an", "my", "our", "your", "his", "her", "their"];
+/// Small words that lead to a place or a person.
+const PREPOSITIONS: &[&str] = &["at", "in", "on", "to", "from", "with", "for", "by"];
+/// Opposites that stand in for each other like values.
+const DIRECTIONS: &[&[&str]] = &[&["left", "right"], &["north", "south", "east", "west"]];
+/// Verbs that make "the test …" a clause instead of the thing meant.
+const VERBS: &[&str] = &[
+    "is", "are", "was", "were", "broke", "works", "fails", "went", "came", "left", "ran", "has",
+    "had", "will", "can", "did", "does", "looks", "seems", "said", "again", "too", "now",
+];
+const NEGATIVE: &[&str] = &["not", "no", "never", "cannot"];
 /// Words that may follow a lone new value inside a sentence. Anything else may
 /// start a clause of its own: "I can't today, sorry, tomorrow works".
 const MAY_FOLLOW: &[&str] = &[
@@ -185,6 +198,15 @@ fn compare(old: &Piece, new: &Piece) -> Pair {
     if old.text.eq_ignore_ascii_case(new.text) {
         return Pair::Same;
     }
+    let direction = |piece: &Piece| {
+        let word = piece.text.to_lowercase();
+        DIRECTIONS
+            .iter()
+            .position(|group| group.contains(&word.as_str()))
+    };
+    if direction(old).is_some() && direction(old) == direction(new) {
+        return Pair::Swap;
+    }
     match (old.kind, new.kind) {
         (Value | Noon, Value | Noon) => {
             let clock_time = |piece: &Piece| {
@@ -207,9 +229,68 @@ fn compare(old: &Piece, new: &Piece) -> Pair {
     }
 }
 
+/// What is known about a correction besides its words.
+#[derive(Clone, Copy)]
+struct Setting {
+    /// The cue is more than "no" or "actually".
+    clear: bool,
+    /// A plain "no" or "actually" after a statement without a "not".
+    plain: bool,
+    /// Inside the sentence, right after the words it corrects.
+    inside: bool,
+    /// The cue cannot be an apology ("I mean").
+    names: bool,
+    /// Nothing follows the new words.
+    closed: bool,
+}
+
+/// "the design doc" → "the test plan", "at the office" → "at the cafe", "in
+/// downloads" → "in documents": a thing of one or two words named again after
+/// the same small words.
+fn names_again(pairs: &[Pair], new: &[Piece], how: Setting) -> bool {
+    let is = |index: usize, list: &[&str]| {
+        pairs.get(index) == Some(&Pair::Same)
+            && list.contains(&new[index].text.to_lowercase().as_str())
+    };
+    let placed = is(0, PREPOSITIONS);
+    let start = usize::from(placed);
+    let article = is(start, ARTICLES);
+    let thing = start + usize::from(article);
+    let last = new[new.len() - 1].text.to_lowercase();
+    if !how.closed
+        || thing >= pairs.len()
+        || !pairs[thing..]
+            .iter()
+            .all(|pair| matches!(pair, Pair::Same | Pair::Other))
+        || pairs[pairs.len() - 1] != Pair::Other
+        || VERBS.contains(&last.as_str())
+        || last.ends_with("ed")
+    {
+        return false;
+    }
+    match (placed, article, pairs.len() - thing) {
+        (true, true, 1) => how.clear || how.plain,
+        (false, true, 1) => how.inside && how.plain,
+        (_, true, 2) => how.clear && (how.inside || how.names),
+        (true, false, 1) => how.clear && (how.inside || how.names),
+        _ => false,
+    }
+}
+
+/// Whether the sentence already denies something ("It's not in the car. No, in
+/// the house." answers it).
+fn denies(text: &str) -> bool {
+    text.split_whitespace().any(|word| {
+        let word = word
+            .trim_matches(|c: char| !c.is_alphanumeric())
+            .to_lowercase();
+        NEGATIVE.contains(&word.as_str()) || word.ends_with("n't") || word.ends_with("n’t")
+    })
+}
+
 /// Whether the new pieces may replace the old ones, piece for piece.
-/// `clear`: the cue is more than "no" or "actually". `closed`: nothing follows.
-fn lines_up(old: &[Piece], new: &[Piece], clear: bool, closed: bool) -> bool {
+fn lines_up(old: &[Piece], new: &[Piece], how: Setting) -> bool {
+    let (clear, closed) = (how.clear, how.closed);
     let pairs: Vec<Pair> = old.iter().zip(new).map(|(a, b)| compare(a, b)).collect();
     let count = |kind: Pair| pairs.iter().filter(|pair| **pair == kind).count();
     let (same, swap, weak, other) = (
@@ -228,7 +309,8 @@ fn lines_up(old: &[Piece], new: &[Piece], clear: bool, closed: bool) -> bool {
             && closed
             && pairs[0] == Pair::Same
             && ARTICLES.contains(&new[0].text.to_lowercase().as_str());
-        return clear && other == 1 && swap + weak == 0 && (framed || after_article);
+        return (clear && other == 1 && swap + weak == 0 && (framed || after_article))
+            || names_again(&pairs, new, how);
     }
     weak == 0 || (same > 0 && weak == 1)
 }
@@ -289,14 +371,24 @@ pub(super) fn repair_with_fragment(previous: &str, sentence: &str) -> Option<Str
         if new_text[..new[new.len() - 1].end].contains(", ") {
             return None;
         }
+        let cue = &sentence[..sentence.len() - new_text.len()];
+        let how = |closed: bool| Setting {
+            clear,
+            plain: !clear
+                && !question
+                && !denies(previous)
+                && !cue.to_lowercase().starts_with(['w', 'r']),
+            inside: false,
+            names: NAMES_ANOTHER.is_match(cue),
+            closed,
+        };
         let whole = (0..=old.len().checked_sub(new.len()).unwrap_or(0))
             .rev()
             .filter(|&start| start + new.len() <= old.len())
-            .find(|&start| lines_up(&old[start..start + new.len()], &new, clear, true))
+            .find(|&start| lines_up(&old[start..start + new.len()], &new, how(true)))
             .map(|start| (start, new.len()))
             .or_else(|| {
                 // "Send it to John. I mean Jane."
-                let cue = &sentence[..sentence.len() - new_text.len()];
                 let last = old.last()?;
                 (new.len() == 1
                     && last.kind == Kind::Name
@@ -309,11 +401,18 @@ pub(super) fn repair_with_fragment(previous: &str, sentence: &str) -> Option<Str
             (2..new.len().min(old.len() + 1)).rev().find_map(|len| {
                 let start = old.len() - len;
                 let ends_same = compare(&old[old.len() - 1], &new[len - 1]) == Pair::Same;
-                (ends_same && lines_up(&old[start..], &new[..len], clear, false))
+                (ends_same && lines_up(&old[start..], &new[..len], how(false)))
                     .then_some((start, len))
             })
         })?;
         let (old, matched) = (&old[start..start + len], &new[..len]);
+        // "5 kilos. Sorry, 5 dollars.": the new unit would land beside the old.
+        let (last, meant) = (&old[len - 1], &matched[len - 1]);
+        let word_unit = meant.unit.trim().chars().count() > 2 && !meant.unit.ends_with('.');
+        let next = previous[last.end..].split_whitespace().next();
+        if word_unit && last.unit.trim().is_empty() && next.is_some_and(is_plain_word) {
+            return None;
+        }
         let mut middle = new_words(new_text, old, matched);
         middle.push_str(new_text[matched[len - 1].end..].trim_end_matches(['.', '!', '?', ' ']));
         join(
@@ -327,6 +426,15 @@ pub(super) fn repair_with_fragment(previous: &str, sentence: &str) -> Option<Str
         repaired.push('.');
     }
     Some(repaired)
+}
+
+/// A word that could be a unit: not "today", "at" or a day.
+fn is_plain_word(word: &str) -> bool {
+    let word = word.trim_matches(|c: char| !c.is_alphanumeric());
+    pieces(word)
+        .first()
+        .is_some_and(|piece| piece.kind == Kind::Word)
+        && !MAY_FOLLOW.contains(&word.to_lowercase().as_str())
 }
 
 fn strip_not(text: &str) -> Option<&str> {
@@ -358,7 +466,14 @@ fn replace_denied(previous: &str, old: &[Piece], rest: &str) -> Option<String> {
                 .all(|(a, b)| same(a, b))
         })?;
     let old = &old[start..start + new.len()];
-    if !ends.is_empty() || !lines_up(old, &new, true, true) {
+    let how = Setting {
+        clear: true,
+        plain: false,
+        inside: false,
+        names: false,
+        closed: true,
+    };
+    if !ends.is_empty() || !lines_up(old, &new, how) {
         return None;
     }
     Some(join(
@@ -399,6 +514,12 @@ fn replace_inside(before: &str, after: &str, clear: bool) -> Option<String> {
     (1..=MAX_INLINE.min(old.len()).min(new.len()))
         .rev()
         .find_map(|len| {
+            // "No news of Sam, no news of Omar" lists, it does not correct.
+            let listed = old.len() > len
+                && ["no", "not"].contains(&old[old.len() - len - 1].text.to_lowercase().as_str());
+            if !clear && listed {
+                return None;
+            }
             let (old, matched) = (&old[old.len() - len..], &new[..len]);
             // The old words touch the cue and have no comma among them.
             let adjacent = before[old[len - 1].end..].trim().is_empty();
@@ -413,10 +534,17 @@ fn replace_inside(before: &str, after: &str, clear: bool) -> Option<String> {
             let goes_on = new
                 .get(len)
                 .is_some_and(|next| MAY_FOLLOW.contains(&next.text.to_lowercase().as_str()));
+            let how = Setting {
+                clear,
+                plain: !clear && !denies(before),
+                inside: true,
+                names: false,
+                closed,
+            };
             if !adjacent
                 || comma
                 || (len == 1 && !closed && !goes_on)
-                || !lines_up(old, matched, clear, closed)
+                || !lines_up(old, matched, how)
             {
                 return None;
             }

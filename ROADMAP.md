@@ -80,10 +80,15 @@ installed there. Iteration 123 was released in v0.29.0 (`ca1be74e`) and installe
 Iteration 124 was released in v0.30.0 (`c4efdb9e`) and installed there. Iteration 125 was
 released in v0.31.0 (`d781ad70`) and installed there. Iteration 126, a restarted thought said in
 other words, comes from a live dictation where the abandoned start stayed; it was released in
-v0.32.0 (`5d69f1d1`) and installed there.
+v0.32.0 (`5d69f1d1`) and installed there. Iterations 127 and 128 fix three misses from the first
+spoken pass of the acceptance sentences and a set of edge cases; they are not released.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
-**Candidates for the next batch** (market-research.md, December looks): a headset's
+**Candidates for the next batch** (market-research.md, December looks): `handy-recorder` 0.1.2
+(a larger Windows sound buffer; its author measured half the sound lost over Remote Desktop
+without it), which changes how the microphone is read, so it waits for a live test; a hint to use a
+wired microphone after a dictation over Bluetooth; British spelling; correcting before the paste; a
+marked-up screenshot sent with the words; a headset's
 Play/Pause key as the shortcut (Windows sends no release for it, so it needs a headset to test). Later: a model for each shortcut. Opus files
 in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need Akshat's OK.
 
@@ -586,6 +591,17 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
 126. **Iteration 126** (from a live dictation): a thought started again in other words keeps only the
      restart ("I am" and "I'm" count as the same, and the start may end in more ways or be a
      sentence of its own), and an opening said twice keeps one copy (features.md). In v0.32.0.
+127. **Iteration 127** (from the first spoken pass of the acceptance sentences; lab performance.md):
+     a number cut by a pause is recognized again as one piece, "deploy to production I mean deploy
+     to staging" keeps the second try without a full stop before "I mean", and "the fast API
+     service" beside a Python tool is FastAPI (features.md). On `main`, not released.
+128. **Iteration 128** (edge cases; Akshat: "now we just need some edge cases to figure out"): 70
+     made-up correction phrasings and 16 sentences cut at a pause. Corrected names, days, counts,
+     directions and units without full stops, and small words said twice, now keep one version; a
+     pause inside a sentence no longer leaves a full stop there (features.md). Over 123,208 book
+     and lab sentences the new rules change 5 more, each a real self-correction or a doubled word,
+     and undo 1 wrong change. From the popular GitHub apps (market-research.md, eleventh look):
+     spoken emoji, and "one half cup" no longer comes out as "1 half cup". On `main`, not released.
 
 ## Backlog
 

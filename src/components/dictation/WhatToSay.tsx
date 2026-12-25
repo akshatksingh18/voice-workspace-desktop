@@ -35,6 +35,7 @@ export const WhatToSay: React.FC = () => {
       </summary>
       <ul className={LIST}>
         {PUNCTUATION.map(row)}
+        {getSetting("technical_formatting_enabled") && row("emoji")}
         {corrections && FIXES.map(row)}
         {getSetting("spoken_send_enabled") && row("send")}
       </ul>

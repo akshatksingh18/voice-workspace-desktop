@@ -84,7 +84,7 @@ Voice Workspace is a cross-platform desktop speech-to-text application built wit
   - Text stages. `managers/transcription.rs` runs word replacements and Custom Words, spoken
     marks, spoken corrections, filler removal, technical formatting, the final period, English
     punctuation, email layout, then inline snippets. `text.rs` holds the word, filler, period and
-    snippet steps; `spoken_punctuation.rs` (spoken marks and layout), `spoken_repair.rs` with
+    snippet steps; `spoken_punctuation.rs` (spoken marks and layout), `spoken_emoji.rs`, `spoken_repair.rs` with
     `aligned_repair.rs` (spoken corrections),
     `technical_formatter.rs` (commands, flags, paths, emails, numbers; calls `numbered_list.rs`),
     `punctuation.rs` (question marks and clock times without a model) and `email_layout.rs`

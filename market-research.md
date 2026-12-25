@@ -437,6 +437,18 @@ From their changelogs; vendor claims, not tried here.
   Spokenly's Windows app has offline cleanup; Willow imports a dictionary from rivals. Taken in
   Iteration 117: commands for the last dictation, and a list of what can be said.
 
+- Eleventh look (December 24, issues, releases and READMEs of the popular GitHub dictation apps;
+  FluidVoice, Amical, OpenTypeless, SpeakoFlow, SayIt and HoldSpeak for the first time, besides
+  Handy, OpenWhispr and VoiceInk; read for ideas, no code taken). The same faults come up
+  everywhere: the clipboard's old text pasted, words lost at the start or end, shortcut keys still
+  held during the paste, the microphone on a second channel, a cancelled recording lost. This app
+  already handles those. Also right here, on synthetic clips: money, data speeds and sizes, percent
+  and phone numbers, and no text from silence or noise. New ideas: spoken emoji (FluidVoice), a hint
+  to use a wired microphone after Bluetooth (Amical), British spelling and a marked-up screenshot
+  sent with the words (OpenWhispr), a preview card before typing (HoldSpeak), reminders by voice
+  (SpeakoFlow; belongs to the spoken-commands plan). Handy's recorder library fixed sound lost over
+  Remote Desktop in 0.1.1 and 0.1.2; this app pins 0.1.0. Taken in Iteration 128: emoji.
+
 **Nixi (heynixi.app)**, a free, closed-source Windows voice assistant, from a separate look at its
 public pages only (its licence forbids reverse engineering): it runs spoken commands on a key, which
 became the accepted plan in [plans/command-mode.md](plans/command-mode.md), to be built only after

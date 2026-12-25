@@ -1252,6 +1252,51 @@ pub fn format_technical_terms(text: &str) -> String {
 static FAST_API: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"\b([a-z][a-z']*,?\s+)Fast API\b").unwrap());
 
+/// "the fast API service", all lowercase, is the framework only in a sentence
+/// that also names a Python tool; "a fast API service" always stays.
+static FAST_API_SERVICE: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(
+        r"\b((?:the|this|that|our|your|my|their|run|start|restart|deploy)\s+)fast API(\s+(?:service|app|server|backend|project|container|application|endpoints?)\b)",
+    )
+    .unwrap()
+});
+/// "1 half cup" and "2 thirds": half digits, half words. Words read better.
+/// The word before is read too, so a date or a label keeps its number.
+static MIXED_FRACTION: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"(^|\S+\s|\s)([1-3])\s(half|thirds?|quarters?|fourths?|fifths?)\b").unwrap()
+});
+/// Words whose number is a date or a label: "On July 1 half of us left."
+const NUMBERED: &[&str] = &[
+    "january",
+    "february",
+    "march",
+    "april",
+    "may",
+    "june",
+    "july",
+    "august",
+    "september",
+    "october",
+    "november",
+    "december",
+    "step",
+    "part",
+    "phase",
+    "chapter",
+    "page",
+    "version",
+    "option",
+    "number",
+    "at",
+    "by",
+    "before",
+    "after",
+    "until",
+];
+static PYTHON_TOOL: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"\b(?:Python|PyTorch|NumPy|Docker|Pydantic|Uvicorn|Flask|Django)\b").unwrap()
+});
+
 /// Applies all technical and shortcut normalizations to transcription text.
 pub fn apply_technical_formatting(text: &str) -> String {
     apply_technical_formatting_with(text, false)
@@ -1271,7 +1316,30 @@ pub fn apply_technical_formatting_with(text: &str, keep_layout_commas: bool) -> 
     let text = format_technical_terms(&text);
     let text = format_spoken_emails(&text);
     let text = format_spoken_paths(&text);
-    FAST_API.replace_all(&text, "${1}FastAPI").into_owned()
+    let text = MIXED_FRACTION.replace_all(&text, |found: &regex::Captures| {
+        let number = match &found[2] {
+            "1" => "one",
+            "2" => "two",
+            _ => "three",
+        };
+        let word_before = found[1].trim_end().to_lowercase();
+        if NUMBERED.contains(&word_before.as_str()) {
+            return found[0].to_string();
+        }
+        // One takes the singular; "1 thirds" is something else.
+        if (number == "one") == found[3].ends_with('s') {
+            return found[0].to_string();
+        }
+        format!("{}{number} {}", &found[1], &found[3])
+    });
+    let text = FAST_API.replace_all(&text, "${1}FastAPI");
+    if PYTHON_TOOL.is_match(&text) {
+        FAST_API_SERVICE
+            .replace_all(&text, "${1}FastAPI${2}")
+            .into_owned()
+    } else {
+        text.into_owned()
+    }
 }
 
 #[cfg(test)]
@@ -1284,6 +1352,27 @@ mod tests {
         let expected =
             "Yes I guess, continue with Left Alt + Space using this voice workspace only.";
         assert_eq!(apply_technical_formatting(input), expected);
+    }
+
+    #[test]
+    fn fractions_are_written_in_words() {
+        for (input, expected) in [
+            ("Add 1 half cup of sugar.", "Add one half cup of sugar."),
+            (
+                "2 thirds of the team agreed",
+                "two thirds of the team agreed",
+            ),
+            (
+                "It took 3 quarters of an hour",
+                "It took three quarters of an hour",
+            ),
+            ("The ratio is 2.1 half full", "The ratio is 2.1 half full"),
+            ("He finished 2 third laps", "He finished 2 third laps"),
+            ("On July 1 half of us left", "On July 1 half of us left"),
+            ("Step 1 half works", "Step 1 half works"),
+        ] {
+            assert_eq!(apply_technical_formatting(input), expected);
+        }
     }
 
     #[test]
@@ -1661,7 +1750,15 @@ mod tests {
             ),
             (
                 "Use Python, pytorch, and Number Py, and run the fast api service.",
-                "Use Python, PyTorch, and NumPy, and run the fast API service.",
+                "Use Python, PyTorch, and NumPy, and run the FastAPI service.",
+            ),
+            (
+                "Put the fast API service behind the load balancer.",
+                "Put the fast API service behind the load balancer.",
+            ),
+            (
+                "We want a fast API service in Python.",
+                "We want a fast API service in Python.",
             ),
             (
                 "Open a pull request on GitHub and check the CI slash CD pipeline.",

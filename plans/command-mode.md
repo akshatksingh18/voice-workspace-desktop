@@ -1,7 +1,7 @@
 # Plan: spoken commands (command mode)
 
-**Status:** Accepted plan; nothing is built. Do not start any phase, mockups included, in the
-enhancement loop or elsewhere, until G1 dictation acceptance is done ([todo.md](../todo.md)).
+**Status:** Accepted plan, started: phase 1 (mockups) is under way at Akshat's request, before the
+formal end of G1 dictation acceptance ([todo.md](../todo.md)). No code is built yet.
 
 A separate shortcut that does something instead of typing: hold it, say "open Excel" or "set a
 timer for ten minutes", let go. Windows only at first. As each phase lands, move what is built into
@@ -112,7 +112,7 @@ media commands, are not yet tried.
 
 ## Phases and gates
 
-Nothing here outranks G1 dictation acceptance ([todo.md](../todo.md)). Each phase is usable alone
+A dictation fault found in G1 acceptance ([todo.md](../todo.md)) still comes first. Each phase is usable alone
 and can be the last. Tests run in CI.
 
 1. **Mockups.** The settings row, the result notice, the choice list and a running timer, each in
@@ -156,7 +156,7 @@ words toward app names.
 
 Akshat accepted this plan with these choices:
 
-- **Start:** after G1 is accepted, since dictation accuracy comes first.
+- **Start:** first set for after G1; Akshat then asked to start once Iteration 128 was saved.
 - **Suggested shortcut:** Alt+Shift+C, which the app does not use yet. Nothing is set until the
   user picks a key.
 - **Files:** a single clear match opens at once; the choice list appears only when it is unclear.

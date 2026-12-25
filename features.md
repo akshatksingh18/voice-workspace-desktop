@@ -35,11 +35,18 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   upstream's stream and long-form chunk decoders (`transcription/phrases.rs`). The recorder passes
   only frames its VAD keeps, so frames stopping for 200 ms (after the 450 ms VAD hangover) mark a
   pause. Once at least 3 s is undecoded, that phrase is recognized while the key is still held;
-  release decodes only the rest. Phrases join like long-form chunks. If the frames seen differ
+  release decodes only the rest. Phrases join like long-form chunks, unless the pause fell inside a
+  sentence: the first side ends at a comma or a word that needs another ("moved to … three
+  thirty", "called … dark mode"), or the second starts with a verb or "percent" that belongs to
+  the first, or a number was split ("HTTP four … twenty-nine"). Then both sides, up to 20 s, are
+  recognized as one piece, because the recognizer ends a cut phrase with a full stop. These
+  rules notice 14 of 16 made-up sentences cut at a pause; one of the others needs no joining
+  (Iteration 128; not yet live-tested). If the frames seen differ
   from the recording, or a phrase fails, the whole recording is transcribed instead; Escape
   cancels like the other live decoders (a phrase decoding at that moment is stopped by restarting
   the engine worker, so the next dictation reloads the model). INFO logs `early_chunks` counts and
-  audio/decode milliseconds, no content. Possible side effect: a cut mid-sentence can add a period.
+  audio/decode milliseconds, no content. A pause after a
+  word that could end the sentence ("Post … gres") can still add a period.
 - **Custom Words** reach Parakeet's decoder as vocabulary (`transcribe-cpp` 0.6.0 phrase
   boosting: once the model starts a term, its further pieces gain a fixed bonus; full-recording
   and early-phrase runs, not the live stream), then fuzzy matching after recognition fixes what
@@ -80,7 +87,8 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     → `==`, "logical and" → `&&`), domains and file names ("google dot com", "schema dot json"), and
     developer casing (GitHub, PostgreSQL, REST API, OAuth, JWT, ARM64, NumPy, PyTorch, CI/CD,
     FastAPI), including names written as two words ("type script", "java script", "git hub";
-    "which type script" stays; `073074a0`).
+    "which type script" stays; `073074a0`). "The fast API service" is FastAPI only when the
+    sentence also names a Python tool.
   - Email addresses and web paths (`aceafb57` and later): "priya dot sharma at gmail dot com" →
     priya.sharma@gmail.com, Indian English "at the rate" and "at sign" → @, "ananya underscore k"
     → ananya_k, "example dot com slash docs" → example.com/docs. A plain "at" becomes @ only when
@@ -146,6 +154,11 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   also check" start a sentence too. "I'm sick, can we", "I wonder how can we", "will you not?",
   "Thanks for the help I got" and "a chance to talk" stay; with their commas removed, no sentence
   of the eight books changes.
+- **Spoken emoji** (`audio_toolkit/spoken_emoji.rs`, with technical formatting on, English;
+  Iteration 128): one of about 60 names straight before "emoji", at the end of a sentence or before
+  a mark, types the picture ("Sounds good, thumbs up emoji." → "Sounds good 👍"). Talk about one
+  stays as words ("add a thumbs up emoji", "the heart emoji is broken"). On synthetic voices the
+  recognizer sometimes misheard the name itself ("party popper"), which then stays as words.
 - **Spoken punctuation** (`audio_toolkit/spoken_punctuation.rs`, before Spoken Corrections;
   English, always on; since v0.13.0, CI-tested only):
   - _Marks:_ "comma", "period" or "full stop", "question mark", "exclamation point" or "exclamation
@@ -342,6 +355,17 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     condition it changed none of them (two book sentences without it). When the recognizer
     capitalizes the restart ("Let's meet at the Let's Meet in the lobby"), the repeated words keep
     the abandoned start's lowercase spelling (`97deb434`; messy clip M05, both voices).
+  - _A correction without a full stop_ (Iteration 127): "Deploy to production I mean deploy to
+    staging" → "Deploy to staging", with "I mean", "sorry", "no wait" or "or rather", when the
+    words after it repeat the ones before it (three or more) and change only the last.
+  - _Everyday corrections_ (Iteration 128): a name, a day or a count changed with no marks at all
+    ("Send it to John I mean Sarah.", "Monday no Tuesday.", "three copies, actually four."), a
+    second noun phrase with the same opening word ("the design doc, sorry, the test plan"), a
+    direction ("turn left, sorry, right"), a dropped or added "not", and amounts with seconds,
+    currencies, lengths and file sizes. A question begun twice ("Did the build, did the build
+    pass?") and a small word said twice ("send me the the report", "two two thousand") keep one
+    copy. "5 kilos. Sorry, 5 dollars." stays as spoken: the units do not match. "The blue one,
+    scratch that, the red one" also stays, because "scratch that" is a command of its own.
   - _A thought started again in other words_ (Iteration 126): "So I am looking for something like
     So I'm looking for a pattern where …" keeps only the restart. "I am" and "I'm" count as the
     same words, and "So" may be said only once. When the restart says three or more of the

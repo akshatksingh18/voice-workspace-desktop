@@ -1872,6 +1872,12 @@ fn post_process_transcription_text(
             .language()
             .is_some_and(|language| language.starts_with("en"))
         {
+            // "Thumbs up emoji." types the picture.
+            let formatted = if settings.technical_formatting_enabled {
+                crate::audio_toolkit::apply_spoken_emoji(&formatted)
+            } else {
+                formatted
+            };
             // Questions get "?" and decimal clock times a colon ("3.30" → "3:30").
             let ended = crate::audio_toolkit::ensure_final_period(&formatted);
             let punctuated = if spoke_period {
