@@ -52,6 +52,9 @@ mod undo_cancel;
 mod unfinished_audio;
 mod update_check;
 mod utils;
+// Not reachable yet: no shortcut starts a command (plans/command-mode.md).
+#[allow(dead_code)]
+mod voice_command;
 mod voice_edit;
 mod voice_write;
 

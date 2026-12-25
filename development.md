@@ -117,6 +117,8 @@ Voice Workspace is a cross-platform desktop speech-to-text application built wit
   wrote, and saved edits said by name (`SavedEdits.tsx`)
 - `screen_lock.rs` - Whether the screen is locked: ends a recording and keeps a paste on the
   clipboard
+- `voice_command/parse.rs` - Turns heard words into one spoken command or none; not wired up yet
+  ([plans/command-mode.md](plans/command-mode.md))
 - `voice_edit.rs` - Selected-text voice edit (the `voice_edit` binding, a `TranscribeAction`
   mode in `actions.rs`): the prompt, the request to the edit server and checks on the answer,
   the preview (Enter/Esc registered only while it shows) and the opt-in download of Granite 4.0
