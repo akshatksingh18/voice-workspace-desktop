@@ -92,7 +92,7 @@ fn supports_soundex(key: &str) -> bool {
 /// "Kubernetes". A first vowel counts as any vowel, since an unstressed one is
 /// heard loosely ("Alama" for "Ollama", "Ukshut" for "Akshat"). Keys are
 /// lowercase.
-fn sounds_alike(a: &str, b: &str) -> bool {
+pub(crate) fn sounds_alike(a: &str, b: &str) -> bool {
     fn canonical(key: &str) -> String {
         let mut chars = key.chars();
         let first = match chars.next() {

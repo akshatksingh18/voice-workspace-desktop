@@ -2,7 +2,9 @@
 
 **Status:** Accepted plan, started: phase 1 (mockups) is under way at Akshat's request, before the
 formal end of G1 dictation acceptance ([todo.md](../todo.md)). Built meanwhile, because every design
-needs them: the `Purpose` change and `parse.rs`. Nothing in the app starts a command yet.
+needs them: the `Purpose` change, `parse.rs`, `names.rs`, and the working parts of `volume.rs`,
+`media.rs` and `timers.rs`. Nothing in the app starts a command yet, and no volume or media call has
+been tried on a real player.
 
 A separate shortcut that does something instead of typing: hold it, say "open Excel" or "set a
 timer for ten minutes", let go. Windows only at first. As each phase lands, move what is built into
@@ -135,7 +137,9 @@ and can be the last. Tests run in CI.
 
 **The parser on ordinary text** (phase 2): over 123,208 book and lab sentences, 9 read as a volume,
 media or help command, all close to literal ones ("Volume five", a chapter heading; "Help!"). Another 140, such as "Where is
-the child?", have the shape of a name request and rely on the name lookup to refuse them.
+the child?", have the shape of a name request and rely on the name lookup to refuse them. Against the ARM64 laptop's 157 app names the lookup refused
+every one, and 26 of 35 typed-out requests found an app, each the right one. Of the other nine,
+eight named no installed app and one was a mishearing it missed ("clod" for Claude).
 
 **Lab check (phases 2–5).** Synthetic clips, voiced like the lab's others: each command in several
 wordings, app names that sound alike, and ordinary sentences that must do nothing ("I'll open with

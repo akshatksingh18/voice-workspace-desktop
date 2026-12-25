@@ -302,6 +302,17 @@ fn timer(words: &[&str]) -> Option<Command> {
 }
 
 fn names(words: &[&str]) -> Option<Command> {
+    // An app that starts with "file", not a file.
+    if let ["open" | "launch" | "start", rest @ ..] | ["switch" | "go", "to", rest @ ..] = words {
+        if let ["file", "explorer" | "manager"] | ["the", "file", "explorer" | "manager"] = rest {
+            let name = rest[rest.len() - 2..].join(" ");
+            return Some(if matches!(words[0], "switch" | "go") {
+                Command::SwitchTo(name)
+            } else {
+                Command::Open(name)
+            });
+        }
+    }
     let (make, name): (fn(String) -> Command, &[&str]) = match words {
         ["open" | "launch" | "start", "the" | "my", "file", rest @ ..]
         | ["open", "file", rest @ ..]
@@ -569,6 +580,8 @@ mod tests {
                 "Open the file called schema.json.",
                 FindFile("schema.json".into()),
             ),
+            ("Open the File Explorer.", Open("file explorer".into())),
+            ("Switch to File Explorer.", SwitchTo("file explorer".into())),
             ("Open Notepad++.", Open("notepad++".into())),
         ]);
     }
