@@ -229,15 +229,31 @@ pub trait ShortcutAction: Send + Sync {
     fn stop(&self, app: &AppHandle, binding_id: &str, shortcut_str: &str);
 }
 
+/// What a recording is for.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Purpose {
+    /// Typed into the app in front.
+    Dictation,
+    /// The same without text cleanup, whatever the settings say.
+    WordForWord,
+    /// The text goes into a note instead of the focused app.
+    Note,
+    /// The speech is an instruction for the voice edit of the selected text.
+    VoiceEdit,
+}
+
+impl Purpose {
+    /// The words are typed into the app in front, so its name, its text and
+    /// its window matter.
+    fn goes_to_app(self) -> bool {
+        matches!(self, Self::Dictation | Self::WordForWord)
+    }
+}
+
 // Transcribe Action
 struct TranscribeAction {
     post_process: bool,
-    /// The text goes into a note instead of the focused app.
-    to_note: bool,
-    /// The speech is an instruction for the voice edit of the selected text.
-    voice_edit: bool,
-    /// No text cleanup, whatever the settings say.
-    word_for_word: bool,
+    purpose: Purpose,
 }
 
 /// Field name for structured output JSON schema
@@ -666,7 +682,7 @@ impl ShortcutAction for TranscribeAction {
         // original), so Enter and Esc are not held during it.
         crate::voice_edit::reject(app);
 
-        if self.to_note {
+        if self.purpose == Purpose::Note {
             let target = if binding_id == QUICK_NOTE_BINDING {
                 quick_note_id(app)
             } else {
@@ -678,7 +694,7 @@ impl ShortcutAction for TranscribeAction {
             };
             set_note_target(note_id);
         }
-        if self.voice_edit && !crate::voice_edit::ready(app) {
+        if self.purpose == Purpose::VoiceEdit && !crate::voice_edit::ready(app) {
             warn!("Not starting a voice edit without its model");
             utils::show_notice_overlay(app, OverlayNotice::EditUnavailable);
             return;
@@ -724,8 +740,8 @@ impl ShortcutAction for TranscribeAction {
         let plan_started = Instant::now();
         let settings = get_settings(app);
         let is_always_on = settings.always_on_microphone;
-        crate::box_names::read_for_recording(&settings, !self.to_note && !self.voice_edit);
-        if !self.to_note && !self.voice_edit {
+        crate::box_names::read_for_recording(&settings, self.purpose.goes_to_app());
+        if self.purpose.goes_to_app() {
             crate::cursor_text::warm_up(&settings);
             set_start_window(
                 settings
@@ -922,46 +938,40 @@ impl ShortcutAction for TranscribeAction {
 
         let binding_id = binding_id.to_string(); // Clone binding_id for the async task
         let post_process = self.post_process;
-        let to_note = self.to_note;
-        let voice_edit = self.voice_edit;
-        let word_for_word = self.word_for_word;
+        let to_app = self.purpose.goes_to_app();
+        let to_note = self.purpose == Purpose::Note;
+        let voice_edit = self.purpose == Purpose::VoiceEdit;
+        let word_for_word = self.purpose == Purpose::WordForWord;
         let box_names = crate::box_names::take();
         let note_id = if to_note { take_note_target() } else { None };
-        let start_window = if to_note || voice_edit {
-            None
-        } else {
-            take_start_window()
-        };
+        let start_window = if !to_app { None } else { take_start_window() };
         // The app in front now is the one the text will be pasted into, unless
         // it goes back to the window the dictation started in.
         // Read once: History records the program, and Styles (when on) sort it.
         let style_settings = get_settings(app);
-        let foreground = if to_note || voice_edit {
+        let foreground = if !to_app {
             None
         } else if let Some(window) = start_window {
             crate::app_style::app_of(window)
         } else {
             crate::app_style::foreground_app()
         };
-        let spoken_send = !to_note && !voice_edit && style_settings.spoken_send_enabled;
+        let spoken_send = to_app && style_settings.spoken_send_enabled;
         let app_name = foreground
             .as_ref()
             .and_then(|(executable, _)| crate::app_style::app_display_name(executable));
-        let app_kind =
-            (!to_note && !voice_edit && !word_for_word && style_settings.app_styles_enabled).then(
-                || {
-                    foreground
-                        .as_ref()
-                        .map(|(executable, title)| {
-                            crate::app_style::app_kind_with(
-                                executable,
-                                title,
-                                &style_settings.app_style_apps,
-                            )
-                        })
-                        .unwrap_or(crate::app_style::AppKind::Other)
-                },
-            );
+        let app_kind = (to_app && !word_for_word && style_settings.app_styles_enabled).then(|| {
+            foreground
+                .as_ref()
+                .map(|(executable, title)| {
+                    crate::app_style::app_kind_with(
+                        executable,
+                        title,
+                        &style_settings.app_style_apps,
+                    )
+                })
+                .unwrap_or(crate::app_style::AppKind::Other)
+        });
         let cancel_generation = rm.cancel_generation();
 
         tauri::async_runtime::spawn(async move {
@@ -1884,54 +1894,42 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
         "transcribe".to_string(),
         Arc::new(TranscribeAction {
             post_process: false,
-            to_note: false,
-            voice_edit: false,
-            word_for_word: false,
+            purpose: Purpose::Dictation,
         }) as Arc<dyn ShortcutAction>,
     );
     map.insert(
         "transcribe_with_post_process".to_string(),
         Arc::new(TranscribeAction {
             post_process: true,
-            to_note: false,
-            voice_edit: false,
-            word_for_word: false,
+            purpose: Purpose::Dictation,
         }) as Arc<dyn ShortcutAction>,
     );
     map.insert(
         NOTE_BINDING.to_string(),
         Arc::new(TranscribeAction {
             post_process: false,
-            to_note: true,
-            voice_edit: false,
-            word_for_word: false,
+            purpose: Purpose::Note,
         }) as Arc<dyn ShortcutAction>,
     );
     map.insert(
         QUICK_NOTE_BINDING.to_string(),
         Arc::new(TranscribeAction {
             post_process: false,
-            to_note: true,
-            voice_edit: false,
-            word_for_word: false,
+            purpose: Purpose::Note,
         }) as Arc<dyn ShortcutAction>,
     );
     map.insert(
         VOICE_EDIT_BINDING.to_string(),
         Arc::new(TranscribeAction {
             post_process: false,
-            to_note: false,
-            voice_edit: true,
-            word_for_word: false,
+            purpose: Purpose::VoiceEdit,
         }) as Arc<dyn ShortcutAction>,
     );
     map.insert(
         WORD_FOR_WORD_BINDING.to_string(),
         Arc::new(TranscribeAction {
             post_process: false,
-            to_note: false,
-            voice_edit: false,
-            word_for_word: true,
+            purpose: Purpose::WordForWord,
         }) as Arc<dyn ShortcutAction>,
     );
     map.insert(
@@ -1977,7 +1975,7 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
 mod tests {
     use super::{
         complete_unless_cancelled, is_blank_transcription, note_source, parse_note_source,
-        should_use_streaming_overlay, strip_think_block,
+        should_use_streaming_overlay, strip_think_block, Purpose,
     };
     use crate::settings::OverlayStyle;
     use std::future;
@@ -1985,6 +1983,14 @@ mod tests {
     use std::sync::Arc;
     use std::thread;
     use std::time::Duration;
+
+    #[test]
+    fn only_dictations_go_to_the_app_in_front() {
+        assert!(Purpose::Dictation.goes_to_app());
+        assert!(Purpose::WordForWord.goes_to_app());
+        assert!(!Purpose::Note.goes_to_app());
+        assert!(!Purpose::VoiceEdit.goes_to_app());
+    }
 
     #[test]
     fn a_note_id_survives_the_trip_through_the_coordinator() {
