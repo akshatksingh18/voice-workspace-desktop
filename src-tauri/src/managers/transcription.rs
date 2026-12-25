@@ -1142,6 +1142,13 @@ impl TranscriptionManager {
         Ok(final_result)
     }
 
+    /// Reads a short clip for the wake phrase: the model's own words, with no
+    /// cleanup and nothing in the log. Loads the model first when it is not.
+    pub fn read_quietly(&self, audio: Vec<f32>) -> Result<String> {
+        self.initiate_model_load();
+        self.decode_batch(audio, &[]).map(|outcome| outcome.text)
+    }
+
     /// Decode a whole clip with the loaded model, loading it first if a load
     /// is under way.
     fn decode_batch(&self, audio: Vec<f32>, names: &[String]) -> Result<RunOutcome> {

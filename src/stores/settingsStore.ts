@@ -195,6 +195,8 @@ const settingUpdaters: {
     ),
   shortcut_excluded_apps: (value) =>
     commands.updateShortcutExcludedApps(value as string[]),
+  wake_phrase_enabled: (value) =>
+    commands.changeWakePhraseSetting(value as boolean),
   learn_fixes_enabled: (value) =>
     commands.changeLearnFixesSetting(value as boolean),
   box_names_enabled: (value) =>

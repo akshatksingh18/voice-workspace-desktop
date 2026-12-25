@@ -921,6 +921,12 @@ async cancelTimer(endsAt: number) : Promise<void> {
 async answerTimer(later: boolean) : Promise<void> {
     await TAURI_INVOKE("answer_timer", { later });
 },
+async wakeState() : Promise<WakeState> {
+    return await TAURI_INVOKE("wake_state");
+},
+async changeWakePhraseSetting(enabled: boolean) : Promise<void> {
+    await TAURI_INVOKE("change_wake_phrase_setting", { enabled });
+},
 /**
  * The card's answer: the text as it stands there, or nothing.
  */
@@ -2311,6 +2317,11 @@ shortcut_excluded_apps?: string[];
  */
 command_folders?: string[] | null; 
 /**
+ * Opt-in: "Hey Bhoji" starts a spoken command without a key. The
+ * microphone stays open for it (Windows only).
+ */
+wake_phrase_enabled?: boolean; 
+/**
  * Opt-in: look at the pasted text again for a while and suggest names
  * the user corrected in it (Windows only).
  */
@@ -2394,7 +2405,11 @@ overlay_style?: OverlayStyle }
 export type AudioDevice = { index: string; name: string; is_default: boolean }
 export type AutoSubmitKey = "enter" | "ctrl_enter" | "cmd_enter"
 export type AvailableAccelerators = { transcribe: string[]; gpu_devices: GpuDeviceOption[] }
-export type BarAction = "paste_last" | "quick_note" | "hide_for_hour" | "open_app"
+export type BarAction = "paste_last" | "quick_note" | "hide_for_hour" | "open_app" | 
+/**
+ * For the wake phrase.
+ */
+"stop_listening"
 /**
  * What the bar shows between dictations.
  */
@@ -3039,6 +3054,11 @@ export type WindowsMicrophonePermissionStatus = { supported: boolean; overall_ac
  * A spoken phrase the recognizer gets wrong, and the text to write instead.
  */
 export type WordReplacement = { from: string; to: string }
+
+/**
+ * What the bar shows of it.
+ */
+export type WakeState = { on: boolean; listening: boolean }
 
 /** tauri-specta globals **/
 

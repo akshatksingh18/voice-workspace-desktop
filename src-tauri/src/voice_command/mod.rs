@@ -10,8 +10,10 @@ pub mod parse;
 pub mod reminders;
 pub mod run;
 pub mod sites;
+pub mod songs;
 pub mod timers;
 pub mod volume;
+pub mod wake;
 
 /// The shortcut's binding ID. It has no keys until the user picks some.
 pub const BINDING: &str = "voice_command";

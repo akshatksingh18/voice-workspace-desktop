@@ -12,6 +12,7 @@ use crate::voice_command::media::{self, Control, Outcome};
 use crate::voice_command::reminders::When;
 use crate::voice_command::run::{open_app, open_file, run, Computer, List, Reminded, Report};
 use crate::voice_command::sites::Site;
+use crate::voice_command::songs::Player;
 use crate::voice_command::timers::{Cancelled, Kind, Which};
 use crate::voice_command::volume::{self, Change, Level};
 use log::info;
@@ -116,6 +117,20 @@ impl Computer for ThisComputer<'_> {
         self.0.opener().open_url(address, None::<&str>).is_ok()
     }
 
+    fn search_song(&self, words: &str, player: Option<Player>) -> Option<Player> {
+        use tauri_plugin_opener::OpenerExt;
+        let in_app = takes_spotify_links();
+        let player = player.unwrap_or(if in_app {
+            Player::Spotify
+        } else {
+            Player::YouTubeMusic
+        });
+        // The error can hold the words, so it is not logged.
+        let address = player.search(words, in_app);
+        let opened = self.0.opener().open_url(address, None::<&str>);
+        opened.is_ok().then_some(player)
+    }
+
     fn lists(&self) -> Result<Vec<List>, String> {
         let notes = self.0.state::<Arc<NotesStore>>();
         let lists = notes.titled(lists::is_list).map_err(|e| e.to_string())?;
@@ -162,6 +177,19 @@ impl Computer for ThisComputer<'_> {
     fn open_file(&self, _file: &File) -> bool {
         false
     }
+}
+
+/// Whether Spotify's own app is installed: Windows then knows its links.
+#[cfg(target_os = "windows")]
+fn takes_spotify_links() -> bool {
+    winreg::RegKey::predef(winreg::enums::HKEY_CLASSES_ROOT)
+        .open_subkey("spotify")
+        .is_ok_and(|links| links.get_raw_value("URL Protocol").is_ok())
+}
+
+#[cfg(not(target_os = "windows"))]
+fn takes_spotify_links() -> bool {
+    false
 }
 
 /// Where files are looked for: the folders the user picked, or to start with

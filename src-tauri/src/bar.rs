@@ -59,6 +59,8 @@ pub enum BarAction {
     QuickNote,
     HideForHour,
     OpenApp,
+    /// For the wake phrase.
+    StopListening,
 }
 
 fn now() -> u64 {
@@ -241,6 +243,7 @@ pub fn bar_action(app: AppHandle, action: BarAction) {
             }
         }
         BarAction::OpenApp => crate::show_main_window(&app),
+        BarAction::StopListening => crate::wake_listener::set(&app, false),
     }
 }
 

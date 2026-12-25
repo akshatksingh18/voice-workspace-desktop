@@ -154,14 +154,14 @@ Rules: [architecture.md](architecture.md#spoken-commands). Open:
 Akshat approved eight additions, built in this order. Each new screen is a mockup for Akshat's pick
 first; a new crate, network host, sign-in or online AI needs Akshat's OK:
 
-- [ ] Websites by name, reminders and alarms at a clock time, and to-do lists: built (Iteration 130),
-      to be released and tried by voice.
+- [ ] Websites by name, reminders and alarms at a clock time, and to-do lists (Iteration 130), and a named
+      song (Iteration 131): built, to be released and tried by voice. Playing the exact song needs a sign-in, a
+      separate question for Akshat.
 - [ ] The notch (three designs drawn, waiting for a pick): a status area at the top of the screen (what is playing, timers, lists). Titles of
       what is playing may be shown, never stored or logged.
-- [ ] A wake word: off by default, a visible listening state, one click turns it off; sound before it
-      is never stored or logged, and only a command follows it, never dictation. Akshat chose "Hey Bhoji": always the whole phrase, never "Bhoji" alone. The present speech model writes it "Boji", "Poji" or "Hoji" and tells it from "hey buddy" and "hey Bobby" on synthetic clips in quiet, so no model is added yet; with voices close by it misses a quarter to half (lab performance.md). Still to do: build it, try real voices, measure battery and CPU on the ARM64 laptop.
-- [ ] A named song: opens a search in the player, with no sign-in. Playing the exact song is a
-      separate question for Akshat.
+- [ ] "Hey Bhoji" (Akshat's phrase): built (Iteration 131), off by default. Open: Akshat's own voice (five
+      readings asked for), a real room with talk or a video in it, and battery use over an hour. If it misses
+      or wakes too often, bring Akshat the numbers; the phrase stays theirs to choose.
 - [ ] Questions about the screen: only when asked, on a region the user marks, the picture in memory
       only, with a local model that is an optional download.
 - [ ] The step-by-step agent, last: a short list of allowed actions, every step shown, Escape stops

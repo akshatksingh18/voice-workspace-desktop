@@ -8,6 +8,7 @@ use super::names::{find, is_name, Found};
 use super::parse::{parse, Command};
 use super::reminders::{Reminder, When};
 use super::sites::{self, Site};
+use super::songs::{Player, Song};
 use super::timers::{Cancelled, Kind, Which};
 use super::volume::{Change, Level};
 use serde::Serialize;
@@ -18,6 +19,8 @@ use std::time::Duration;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum Report {
+    /// The wake phrase was heard, and the command is awaited.
+    Listening,
     Volume {
         percent: u8,
     },
@@ -97,6 +100,8 @@ pub enum Report {
         left_ms: u64,
         count: usize,
     },
+    /// The bar fills in the time and the date.
+    TheTime,
     TimerCancelled {
         length_ms: u64,
     },
@@ -135,6 +140,11 @@ pub enum Report {
     },
     NoSite {
         name: String,
+    },
+    /// The player or the browser has the search; the user picks there.
+    SearchingSong {
+        name: String,
+        player: &'static str,
     },
     ItemAdded {
         name: String,
@@ -190,6 +200,9 @@ pub trait Computer {
     fn stop_ringing(&self, kind: Option<Kind>) -> bool;
     /// False when no browser took it.
     fn open_site(&self, site: &Site) -> bool;
+    /// Searches for the words in the player, or in Spotify's own app or
+    /// YouTube Music without one. `None` when nothing took it.
+    fn search_song(&self, words: &str, player: Option<Player>) -> Option<Player>;
     /// The notes that are to-do lists, the last changed first.
     fn lists(&self) -> Result<Vec<List>, String>;
     /// Changes the list's text, or starts the list with it.
@@ -252,6 +265,7 @@ pub fn run(heard: &str, computer: &impl Computer) -> Report {
             },
             None => Report::NoTimer { length_ms: None },
         },
+        Some(WhatTime) => Report::TheTime,
         Some(Remind(reminder)) => remind(reminder, computer),
         Some(Stop) if computer.stop_ringing(None) => Report::TimerStopped,
         Some(Cancel(which)) => cancel(which, computer),
@@ -265,6 +279,13 @@ pub fn run(heard: &str, computer: &impl Computer) -> Report {
             computer.open_commands_page();
             Report::PageOpened
         }
+        Some(PlaySong(Song { words, player })) => match computer.search_song(&words, player) {
+            Some(player) => Report::SearchingSong {
+                name: words,
+                player: player.name(),
+            },
+            None => Report::NotOpened { name: words },
+        },
         Some(List(command)) => list(command, computer).unwrap_or_else(|error| {
             log::warn!("The to-do list could not be read or changed: {error}");
             Report::ListFailed
@@ -498,6 +519,7 @@ pub fn open_app(app: &App, computer: &impl Computer, only_switch: bool) -> Repor
 impl Report {
     pub fn kind(&self) -> &'static str {
         match self {
+            Self::Listening => "listening",
             Self::Volume { .. } => "volume changed",
             Self::Muted => "muted",
             Self::Unmuted { .. } => "unmuted",
@@ -526,6 +548,7 @@ impl Report {
             Self::TimerSet { .. } => "timer set",
             Self::TooManyTimers => "too many timers",
             Self::TimeLeft { .. } => "time left",
+            Self::TheTime => "time shown",
             Self::TimerCancelled { .. } => "timer cancelled",
             Self::TimersCancelled { .. } => "timers cancelled",
             Self::TimerStopped => "timer stopped",
@@ -541,6 +564,7 @@ impl Report {
             Self::NoAlarm => "no such alarm",
             Self::OpeningSite { .. } => "opening a website",
             Self::NoSite { .. } => "no such website",
+            Self::SearchingSong { .. } => "searching for a song",
             Self::ItemAdded { .. } => "added to a list",
             Self::ItemDone { .. } => "ticked on a list",
             Self::NoItem { .. } => "not on a list",
@@ -717,6 +741,12 @@ mod tests {
                 .push(format!("site {}", site.address));
             true
         }
+        fn search_song(&self, words: &str, player: Option<Player>) -> Option<Player> {
+            let player = player.unwrap_or(Player::YouTubeMusic);
+            let address = player.search(words, false);
+            self.asked.borrow_mut().push(address);
+            Some(player)
+        }
         fn lists(&self) -> Result<Vec<List>, String> {
             Ok(self.lists.borrow().clone())
         }
@@ -738,6 +768,17 @@ mod tests {
         fn open_list(&self, list: &List) {
             self.asked.borrow_mut().push(format!("list {}", list.title));
         }
+    }
+
+    #[test]
+    fn a_named_song_opens_a_search() {
+        let heard = StandIn::default().hears("Play Yellow on YouTube.");
+        let report = Report::SearchingSong {
+            name: "Yellow".into(),
+            player: "YouTube",
+        };
+        let address = "https://www.youtube.com/results?search_query=Yellow";
+        assert_eq!(heard, (report, vec![address.to_string()]));
     }
 
     #[test]

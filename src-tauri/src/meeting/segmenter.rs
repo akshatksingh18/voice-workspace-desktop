@@ -50,6 +50,7 @@ pub struct Segmenter {
     silent_run: usize,
     open: Option<Open>,
     next_id: u64,
+    provisional_every: usize,
 }
 
 #[derive(Debug)]
@@ -72,7 +73,14 @@ impl Segmenter {
             silent_run: 0,
             open: None,
             next_id: 0,
+            provisional_every: ms_to_samples(PROVISIONAL_EVERY_MS),
         }
+    }
+
+    /// Sends a provisional version this often instead.
+    pub fn with_provisional_every(mut self, ms: u64) -> Self {
+        self.provisional_every = ms_to_samples(ms);
+        self
     }
 
     /// Takes 16 kHz mono audio; `is_voice` judges one detector frame. Returns
@@ -155,7 +163,7 @@ impl Segmenter {
             out.push(self.emit_final(open));
             return;
         }
-        if voiced && open.samples.len() - open.last_sent >= ms_to_samples(PROVISIONAL_EVERY_MS) {
+        if voiced && open.samples.len() - open.last_sent >= self.provisional_every {
             open.last_sent = open.samples.len();
             out.push(UtteranceAudio {
                 id: open.id,

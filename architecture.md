@@ -138,8 +138,8 @@ Built ([features.md](features.md#spoken-commands)). Rules for changes and additi
 
 - **Never guess.** Fixed rules decide, with no language model. Words that match no command do
   nothing, and the bar shows what was heard. A wrong action is worse than a refusal.
-- **Commands and dictation stay apart.** Only their own shortcut runs commands, so a dictated "open
-  Excel" is always typed. A command never pastes and never reaches History, Insights or learning.
+- **Commands and dictation stay apart.** Only their own shortcut or the wake phrase runs commands, so a
+  dictated "open Excel" is always typed. A command never pastes and never reaches History, Insights or learning.
 - **Nothing hard to undo:** no deleting, sending, buying, shutting down or closing apps, no typing or
   clicking in other apps, and no running of programs or scripts found by a file search.
 - **On this computer only,** with no new host in `egress_check.rs`. App names, file names and spoken
@@ -166,8 +166,16 @@ runs, so it acts on the real volume. Choices made on purpose:
   restores them. A command changes the text as it stands in the database, in one transaction.
 - **Websites** open from a fixed list or a plain host name. The app hands the address to the default
   browser and contacts nothing itself; a page address, user name or port cannot be said.
-- **Approved, not built yet** ([todo.md](todo.md)): a notch, a wake word, a named song, questions
-  about the screen and an agent. The rules above stay as they are for spoken commands; the last two
+- **A named song** opens a search, in the Spotify app through its own link or on the player's page in the
+  browser. The app contacts nothing and signs in nowhere, but the song's words reach that player. Playing the exact
+  song would need an account, which is Akshat's decision.
+- **The wake phrase "Hey Bhoji"** (`wake_listener.rs`) is off by default. While it is on, the voice detector
+  runs on the open microphone, and the dictation model reads the first 1.9 s of whatever is said. Text that does not start with
+  the whole phrase is dropped with its sound: never logged, saved or shown. The bar shows a dot while
+  it listens, and one click there or in the tray turns it off. It closes the microphone during a meeting and
+  on the lock screen. No extra model: the present one tells the phrase from its look-alikes, except "Hey Joji"
+  (the lab's performance.md). The phrase is fixed, because each name needs its own measured spellings.
+- **Approved, not built yet** ([todo.md](todo.md)): a notch, questions about the screen and an agent. The rules above stay as they are for spoken commands; the last two
   get their own, narrower ones first. **Not decided, so not built:** closing apps.
 
 ## Proposed data contracts

@@ -9,6 +9,7 @@ import { formatKeyCombination } from "../../lib/utils/keyboard";
 import { CapturedKeys, Keycaps, captureHintKey } from "../shared/Keycaps";
 import { Button } from "../ui/Button";
 import { SettingsGroup } from "../ui/SettingsGroup";
+import { ToggleSwitch } from "../ui/ToggleSwitch";
 import { CommandFolders } from "./CommandFolders";
 import { TimerRows } from "./TimerRows";
 
@@ -24,6 +25,8 @@ const PHRASES = [
   "timers",
   "volume",
   "media",
+  "songs",
+  "time",
   "help",
 ];
 
@@ -99,7 +102,8 @@ const CommandKeys: React.FC = () => {
 /** Spoken commands: their keys, and what can be said. */
 export const CommandsPage: React.FC = () => {
   const { t } = useTranslation();
-  const { getSetting } = useSettings();
+  const { getSetting, updateSetting, isUpdating } = useSettings();
+  const osType = useOsType();
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
@@ -112,6 +116,20 @@ export const CommandsPage: React.FC = () => {
         </h2>
         <CommandKeys />
       </section>
+
+      {osType === "windows" && (
+        <SettingsGroup>
+          <ToggleSwitch
+            checked={getSetting("wake_phrase_enabled") ?? false}
+            onChange={(on) => updateSetting("wake_phrase_enabled", on)}
+            isUpdating={isUpdating("wake_phrase_enabled")}
+            label={t("commandsPage.wake.label")}
+            description={t("commandsPage.wake.about")}
+            descriptionMode="inline"
+            grouped
+          />
+        </SettingsGroup>
+      )}
 
       <TimerRows />
 

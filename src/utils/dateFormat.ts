@@ -59,6 +59,17 @@ export const formatWhen = (
   return `${day}, ${time}`;
 };
 
+/** "7:35 AM, Friday, December 25" */
+export const formatNow = (locale: string, now = new Date()): string => {
+  const time = new Intl.DateTimeFormat(locale, { timeStyle: "short" });
+  const day = new Intl.DateTimeFormat(locale, {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  });
+  return `${time.format(now)}, ${day.format(now)}`;
+};
+
 /** "Aug 3, 2026" */
 export const formatShortDate = (timestampMs: number, locale: string): string =>
   new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(timestampMs);

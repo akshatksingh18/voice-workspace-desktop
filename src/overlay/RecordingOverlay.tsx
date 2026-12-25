@@ -15,7 +15,12 @@ import { getLanguageDirection } from "@/lib/utils/rtl";
 import { RestingBar } from "./RestingBar";
 import { ReviewCard } from "./ReviewCard";
 import { TimeUpCard } from "./TimeUpCard";
-import { formatLength, formatShortDate, formatWhen } from "@/utils/dateFormat";
+import {
+  formatLength,
+  formatNow,
+  formatShortDate,
+  formatWhen,
+} from "@/utils/dateFormat";
 import { SILENCE_WARN_MS, hasSound } from "./silence";
 import { wordDiff } from "./wordDiff";
 
@@ -78,6 +83,7 @@ type CommandReport = {
   /** Unix milliseconds. */
   at_ms?: number;
   list?: string;
+  player?: string;
 };
 /** Shown with a grey mark instead of a tick. */
 const COMMAND_MARKS: Record<string, string> = {
@@ -93,9 +99,11 @@ const COMMAND_MARKS: Record<string, string> = {
   "no-item": "?",
   "which-item": "?",
   "no-list": "?",
+  listening: "…",
   opening: "…",
   "opening-file": "…",
   "opening-site": "…",
+  "searching-song": "…",
 };
 const COMMAND_FAILURES = [
   "volume-failed",
@@ -694,6 +702,7 @@ const RecordingOverlay: React.FC = () => {
                 length: words(length_ms),
                 left: words(left_ms),
                 at: at_ms ? formatWhen(at_ms, i18n.language) : "",
+                now: formatNow(i18n.language),
               })}
             </span>
           </div>

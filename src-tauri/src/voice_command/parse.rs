@@ -7,6 +7,7 @@
 use super::lists::{self, ListCommand};
 use super::reminders::{self, Reminder};
 use super::sites;
+use super::songs::{self, Song};
 use super::timers::{Kind, Which};
 use std::time::Duration;
 
@@ -42,6 +43,9 @@ pub enum Command {
     /// The timers, alarms and reminders.
     ShowTimers,
     List(ListCommand),
+    PlaySong(Song),
+    /// The time and the date.
+    WhatTime,
     WhatCanISay,
 }
 
@@ -73,6 +77,7 @@ pub fn parse(heard: &str) -> Option<Command> {
     help(&words)
         .or_else(|| volume(&words))
         .or_else(|| media(&words))
+        .or_else(|| songs::parse(&spoken).map(Command::PlaySong))
         .or_else(|| timer(&words))
         .or_else(|| reminders::parse(&spoken).map(Command::Remind))
         .or_else(|| lists::parse(&spoken).map(Command::List))
@@ -315,6 +320,13 @@ fn timer(words: &[&str]) -> Option<Command> {
             .then_some(Command::TimeLeft);
         }
         ["time", "left"] => return Some(Command::TimeLeft),
+        ["what", "time" | "day", "is", "it"]
+        | ["what", "time" | "day", "is", "it", "now" | "today"]
+        | ["what's" | "whats", "the", "time" | "date"]
+        | ["what", "is", "the", "time" | "date"]
+        | ["what's" | "whats", "today's", "date"]
+        | ["what", "is", "today's", "date"]
+        | ["tell", "me", "the", "time" | "date"] => return Some(Command::WhatTime),
         ["stop"] | ["stop", "it" | "ringing"] => return Some(Command::Stop),
         ["cancel" | "stop" | "delete" | "clear" | "end" | "remove", rest @ ..] => {
             return cancel(rest);
@@ -750,6 +762,9 @@ mod tests {
             ("Set a timer for 24 hours", timer(86400)),
             ("How long is left?", TimeLeft),
             ("How much time is left on the timer?", TimeLeft),
+            ("What time is it?", WhatTime),
+            ("What's the date?", WhatTime),
+            ("What is today's date?", WhatTime),
             ("Cancel the timer.", Cancel(Which::Timer(None))),
             (
                 "Cancel the ten minute timer",
@@ -779,7 +794,6 @@ mod tests {
             "Mute the microphone.",
             "Set the table for 10.",
             "Raise the price by 10 percent.",
-            "Play Bohemian Rhapsody.",
             "Next week.",
             "Next, we need the budget.",
             "Pause before the last slide.",

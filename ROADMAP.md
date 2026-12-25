@@ -618,6 +618,11 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
      matches were one real "remind me to" sentence and one "visit" sentence that names no site, so
      neither did anything. Also fixed: with the bar along the top edge, cards with several rows
      were upside down. A test copy rang a late reminder with its words, kept them over **+10 min**, rang an alarm 0.2 s after its minute and opened a list in Notes. On `main`, not released.
+131. **Iteration 131** (the next two approved additions): "play …" with a song's name opens a search in the player, and
+     "Hey Bhoji" starts a command without the keys, off by default (features.md). Over 123,208 ordinary
+     sentences the song rule matches 2, both near-literal. Tried with synthetic voices through the
+     laptop's speakers and microphone in a test copy; the lab's performance.md has the misses, false wakes and processor use.
+     Also "what time is it?". On `main`, not released.
 
 ## Backlog
 

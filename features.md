@@ -785,15 +785,14 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
 
 ## Spoken commands
 
-Windows only, and not tried with a real voice yet. Websites, reminders, alarms and to-do lists are on
-`main`, not released. A separate shortcut does what you say
+Windows only, and not tried with a real voice yet. Websites, reminders, alarms, to-do lists, named songs and "Hey Bhoji" are on `main`, not released. A separate shortcut does what you say
 instead of typing it. It has no keys until some are picked on the **Commands** page (design C,
 Akshat's pick), which suggests Alt+Shift+C; without them nothing is registered.
 
 - **What it understands** (`voice_command/parse.rs`; fixed rules, no language model): apps ("open
   Excel", "switch to Chrome"), the volume ("volume 30", "turn it down", "mute"), the current player
   ("pause", "play", "next song"), files ("find my resume"), websites ("go to YouTube"), timers ("set a timer for 10 minutes", "how long is left?", "cancel
-  the timer"), reminders and alarms ("remind me to call Dad at 5"), to-do lists ("add milk to my shopping list") and "what can I say?", which opens the page. The page lists only what works now.
+  the timer"), reminders and alarms ("remind me to call Dad at 5"), to-do lists ("add milk to my shopping list"), the time and date ("what time is it?") and "what can I say?", which opens the page. The page lists only what works now.
 - **Apps** come from the Start menu, read again while each command is spoken; web links, documents,
   scripts and uninstallers in it are left out. "Open" brings an open window forward or starts the
   app; "switch to" never starts one. The bar says "Opening Excel…", and "Excel opened" only once the
@@ -833,6 +832,17 @@ Akshat's pick), which suggests Alt+Shift+C; without them nothing is registered.
 - **Websites** (`voice_command/sites.rs`): about 50 well-known names and any plain address ("open
   wikipedia dot org") open in the default browser over https. "Go to" and "open" prefer an app with exactly that
   name. An unknown name opens nothing; there is no web search.
+- **Songs** (`voice_command/songs.rs`): "play Blinding Lights", "play Believer on YouTube" or "play some jazz on Spotify" opens a
+  search for those words; the song is started by hand. Without a player's name it is the Spotify app when that is
+  installed, otherwise YouTube Music in the browser. The words go to that player, as if typed there; the app sends
+  nothing itself. "Play" alone still resumes what was playing.
+- **"Hey Bhoji"** (`wake_listener.rs`; off until switched on at the top of the Commands page): starts a
+  command without the keys. "Hey Bhoji, open Excel" works in one breath; after "Hey Bhoji" alone the bar says it is
+  listening and waits 8 seconds for the command. It counts only at the start of what is said, and only as the
+  whole phrase. While it listens the microphone is open, Windows shows its microphone sign and the bar's pill has a dot;
+  right-click the bar or open the tray menu to stop it. It pauses during a dictation, a draft, a
+  meeting and on the lock screen. Anyone in the room, or a video, can say it. "Hey Joji" wakes it too.
+
 - **Anything else does nothing**, and the bar shows what was heard for three seconds. A player that
   cannot skip, a player that does not answer and nothing playing each have their own line. With the
   overlay off there is no line, and the page says so.
@@ -856,7 +866,10 @@ Akshat's pick), which suggests Alt+Shift+C; without them nothing is registered.
   app on the ARM64 laptop two timers survived a restart, the one that had ended meanwhile rang with its
   card, and with the overlay off the other showed its card 0.15 s after its end and chimed within
   0.4 s; +1 min, Stop, Cancel and the folder list worked. The page, the bar's lines and clock and both
-  cards are Playwright-tested; the number keys, a ring after a sleep, and one during a dictation or a
+  cards are Playwright-tested. "Hey Bhoji" was tried in a test copy with synthetic voices played through the laptop's own speakers
+  into its microphone: "Hey Bhoji, set a timer for ten minutes" set the timer, the phrase alone waited,
+  two look-alikes did nothing, no words reached the log, a meeting closed the microphone within half a second and reopened it after,
+  and the bar's menu switched it off. Not yet tried: a real voice saying it, a song search in the real players, the number keys, a ring after a sleep, and one during a dictation or a
   meeting are not yet tried.
 
 ## Notes

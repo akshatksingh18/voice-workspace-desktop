@@ -93,7 +93,7 @@ const OVERLAY_REST_HEIGHT: f64 = 22.0;
 
 /// The resting bar's menu: five rows and its padding.
 const OVERLAY_MENU_WIDTH: f64 = 256.0;
-const OVERLAY_MENU_HEIGHT: f64 = 176.0;
+const OVERLAY_MENU_HEIGHT: f64 = 208.0;
 
 /// Its list of microphones: six rows; more of them scroll.
 const OVERLAY_MICROPHONES_WIDTH: f64 = 320.0;
@@ -960,6 +960,7 @@ pub fn show_command_report(app_handle: &AppHandle, report: Report) {
     }
     let duration = match report {
         Report::Opening { .. } => crate::command_runner::OPENS_WITHIN,
+        Report::Listening => crate::wake_listener::COMMAND_WITHIN,
         _ => NOTICE_DURATION,
     };
     let handle = app_handle.clone();
@@ -1020,6 +1021,11 @@ fn waits_for_answer(state: &str) -> bool {
         state,
         REVIEW_STATE | VOICE_EDIT_STATE | CHOICE_STATE | TIME_UP_STATE | REMINDER_STATE
     )
+}
+
+/// Whether the bar shows text the user is still deciding about.
+pub fn holds_a_draft() -> bool {
+    matches!(shown_state().as_str(), REVIEW_STATE | VOICE_EDIT_STATE)
 }
 
 fn keeps_overlay(app_handle: &AppHandle) -> bool {

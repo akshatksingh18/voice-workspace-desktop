@@ -68,6 +68,8 @@ struct MenuInputs {
     /// `(id, label)` of the last dictations, newest first; empty while busy,
     /// when the menu has no place for them.
     recent: Vec<(i64, String)>,
+    /// The wake phrase is on.
+    listens: bool,
 }
 
 /// How many dictations the menu offers to copy, and how much of each it shows.
@@ -361,6 +363,7 @@ fn compute_desired(app: &AppHandle, icon_state: TrayIconState) -> TrayDesired {
             downloaded_models,
             locale: settings.app_language,
             recent,
+            listens: settings.wake_phrase_enabled,
         },
     }
 }
@@ -615,6 +618,19 @@ fn build_menu(app: &AppHandle, inputs: &MenuInputs) -> tauri::Result<(Menu<tauri
         tooltip = format!("{} — {}", tooltip, warning_item.text().unwrap_or_default());
     }
 
+    // Always at hand while the microphone stays open.
+    if inputs.listens {
+        let stop_i = MenuItem::with_id(
+            app,
+            "stop_listening",
+            &strings.stop_listening,
+            true,
+            None::<&str>,
+        )?;
+        menu.insert(&stop_i, 2)?;
+        menu.insert(&separator()?, 3)?;
+    }
+
     Ok((menu, tooltip))
 }
 
@@ -786,6 +802,7 @@ mod tests {
             downloaded_models: vec![("small".to_string(), "Small".to_string())],
             locale: "en".to_string(),
             recent: vec![(1, "Send the report".to_string())],
+            listens: false,
         }
     }
 

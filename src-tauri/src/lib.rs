@@ -57,6 +57,7 @@ mod utils;
 mod voice_command;
 mod voice_edit;
 mod voice_write;
+mod wake_listener;
 
 pub use cli::CliArgs;
 #[cfg(debug_assertions)]
@@ -373,6 +374,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
                 transcription_manager.request_unload();
                 log::info!("Model unloaded via tray.");
             }
+            "stop_listening" => wake_listener::set(app, false),
             "cancel" => {
                 use crate::utils::cancel_current_operation;
 
@@ -435,6 +437,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     utils::create_recording_overlay(app_handle);
     bar::watch(app_handle);
     command_timers::watch(app_handle);
+    wake_listener::sync(app_handle);
 
     // Start Local Cleanup's server when the setting is on and it is installed.
     local_cleanup_server::sync(app_handle);
@@ -879,6 +882,8 @@ pub fn run(cli_args: CliArgs) {
             command_timers::timers,
             command_timers::cancel_timer,
             command_timers::answer_timer,
+            wake_listener::wake_state,
+            wake_listener::change_wake_phrase_setting,
             review::answer_review,
             review::keep_review_draft,
             undo_cancel::undo_cancelled_dictation,

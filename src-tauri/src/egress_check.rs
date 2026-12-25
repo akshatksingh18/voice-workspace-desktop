@@ -4,7 +4,7 @@
 //! here on purpose. Speech, notes, meetings and history stay on this computer:
 //! the only outside hosts are downloads and the update check the user clicks
 //! for, and the opt-in AI cleanup providers, which are off by default and need
-//! the user's own key.
+//! the user's own key. A spoken command can also open a page in the browser.
 
 use regex::Regex;
 use std::path::{Path, PathBuf};
@@ -38,6 +38,11 @@ const ALLOWED: &[(&str, &str)] = &[
         "bedrock-mantle.us-east-1.api.aws",
         "AI cleanup provider (opt-in)",
     ),
+    // Opened in the user's browser, only by "Play Yellow by Coldplay": the
+    // address holds the song's words. The app itself never contacts them.
+    ("open.spotify.com", "song search, in the browser"),
+    ("www.youtube.com", "song search, in the browser"),
+    ("music.youtube.com", "song search, in the browser"),
     // Never contacted: documentation links, XML names and test addresses.
     ("api-docs.deepseek.com", "a comment's documentation link"),
     ("schema.tauri.app", "the config file's schema name"),

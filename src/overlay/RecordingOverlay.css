@@ -461,6 +461,22 @@
 .rpill:hover i {
   opacity: 1;
 }
+/* The microphone is open for the wake phrase. */
+.rpill i.ear {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  opacity: 1;
+}
+.rpill i.ear::before {
+  content: "";
+  flex: none;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--s-accent);
+}
 
 /* Under the mouse: what a click does, and the menu. */
 .scard.rhint {

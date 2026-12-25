@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { useTranslation } from "react-i18next";
 import { commands } from "@/bindings";
-import type { AudioDevice, BarAction, BarView } from "@/bindings";
+import type { AudioDevice, BarAction, BarView, WakeState } from "@/bindings";
 import { useOsType } from "@/hooks/useOsType";
 import { useTimers } from "@/hooks/useTimers";
 import { formatKeyCombination } from "@/lib/utils/keyboard";
@@ -24,12 +24,32 @@ const MENU: { action: BarAction; label: string }[] = [
 const micId = (name: string) =>
   name.toLowerCase() === "default" ? "default" : name;
 
-/** The pill itself; it shows what is left of the next timer. */
-const PillFace: React.FC = () => {
+/** Whether "Hey Bhoji" is on, and whether the microphone is open for it. */
+const useWake = () => {
+  const [wake, setWake] = useState<WakeState>({ on: false, listening: false });
+  useEffect(() => {
+    const read = () =>
+      commands
+        .wakeState()
+        .then(setWake)
+        .catch((error) => console.error("Could not read the state:", error));
+    const unlisten = listen("wake-changed", read);
+    void unlisten.then(read);
+    return () => void unlisten.then((stop) => stop());
+  }, []);
+  return wake;
+};
+
+/**
+ * The pill itself; it shows what is left of the next timer, and a dot while
+ * the microphone is open for the wake phrase.
+ */
+const PillFace: React.FC<{ listening: boolean }> = ({ listening }) => {
   const { running, now } = useTimers();
   const next = running.find((one) => one.text === null);
-  if (!next) return <i />;
-  return <i className="time">{formatCountdown(next.ends_at - now)}</i>;
+  const ear = listening ? "ear" : "";
+  if (!next) return <i className={ear} />;
+  return <i className={`time ${ear}`}>{formatCountdown(next.ends_at - now)}</i>;
 };
 
 /**
@@ -44,6 +64,7 @@ export const RestingBar: React.FC<{ keys: string; microphone: string }> = ({
 }) => {
   const { t } = useTranslation();
   const osType = useOsType();
+  const wake = useWake();
   const [view, setView] = useState<BarView>("small");
   const [devices, setDevices] = useState<AudioDevice[]>([]);
   const [chosen, setChosen] = useState(micId(microphone));
@@ -173,6 +194,11 @@ export const RestingBar: React.FC<{ keys: string; microphone: string }> = ({
             {t(label)}
           </button>
         ))}
+        {wake.on && (
+          <button role="menuitem" onClick={() => choose("stop_listening")}>
+            {t("overlay.bar.stopListening")}
+          </button>
+        )}
         <button role="menuitem" onClick={() => void openMicrophones()}>
           <span>{t("overlay.bar.microphone")}</span>
           <span className="rname rnow">
@@ -210,7 +236,9 @@ export const RestingBar: React.FC<{ keys: string; microphone: string }> = ({
     <div className="rgrip" {...drag}>
       <button
         className="rpill"
-        aria-label={t("overlay.bar.click")}
+        aria-label={t(
+          wake.listening ? "overlay.bar.listening" : "overlay.bar.click",
+        )}
         onMouseMove={() => {
           clearTimeout(hover.current);
           if (pressed.current) return;
@@ -219,7 +247,7 @@ export const RestingBar: React.FC<{ keys: string; microphone: string }> = ({
         onClick={() => void commands.barDictate()}
         onContextMenu={openMenu}
       >
-        <PillFace />
+        <PillFace listening={wake.listening} />
       </button>
     </div>
   );

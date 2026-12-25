@@ -612,6 +612,10 @@ pub struct AppSettings {
     /// the downloads until the user changes them.
     #[serde(default)]
     pub command_folders: Option<Vec<std::path::PathBuf>>,
+    /// Opt-in: "Hey Bhoji" starts a spoken command without a key. The
+    /// microphone stays open for it (Windows only).
+    #[serde(default)]
+    pub wake_phrase_enabled: bool,
     /// Opt-in: look at the pasted text again for a while and suggest names
     /// the user corrected in it (Windows only).
     #[serde(default)]
@@ -1365,6 +1369,7 @@ pub fn get_default_settings() -> AppSettings {
         cursor_text_excluded_apps: Vec::new(),
         shortcut_excluded_apps: Vec::new(),
         command_folders: None,
+        wake_phrase_enabled: false,
         learn_fixes_enabled: false,
         box_names_enabled: false,
         suggested_words: Vec::new(),

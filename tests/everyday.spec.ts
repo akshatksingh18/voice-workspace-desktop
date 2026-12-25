@@ -138,6 +138,7 @@ const installBackend = (options: { spoken: string[] }) => {
   backend.barAsked = [] as string[];
   backend.folders = ["C:\\Users\\Me\\Documents", "C:\\Users\\Me\\Downloads"];
   backend.timers = { running: [], ringing: null };
+  backend.wake = { on: false, listening: false };
   backend.barViews = [] as string[];
   const barDid = (what: string) => {
     backend.barAsked.push(what);
@@ -360,6 +361,11 @@ const installBackend = (options: { spoken: string[] }) => {
       return null;
     },
     timers: () => backend.timers,
+    wake_state: () => backend.wake,
+    change_wake_phrase_setting: ({ enabled }) => {
+      settings.wake_phrase_enabled = enabled;
+      return null;
+    },
     cancel_timer: ({ endsAt }) => barDid(`cancel timer ${endsAt}`),
     answer_timer: ({ later }) =>
       barDid(later ? "a little later" : "stop the timer"),
@@ -1563,6 +1569,13 @@ test.describe("Everyday screens", () => {
     await expect(page.getByText("Open Excel")).toBeVisible();
     await expect(page.getByText("Volume 30")).toBeVisible();
 
+    // Off until the user wants it: the microphone stays open for it.
+    const wake = page.getByRole("checkbox", { name: /Hey Bhoji/ });
+    await expect(wake).not.toBeChecked();
+    await wake.dispatchEvent("click");
+    await expect(wake).toBeChecked();
+    await shot(page, "commands wake phrase");
+
     // The folders files are looked for in.
     const folders = page
       .locator("div")
@@ -1736,6 +1749,11 @@ test.describe("Everyday screens", () => {
       /Tomorrow, 12:00\sPM: Call the dentist/,
     );
     await shot(page, "command reminder");
+    await report({ kind: "the-time" });
+    await expect(page.getByRole("status")).toContainText(
+      /^✓?\d+:\d\d\s[AP]M, \w+day, \w+ \d+$/,
+    );
+    await shot(page, "command time");
     await report({ kind: "item-added", name: "Milk", list: "Shopping list" });
     await expect(page.getByRole("status")).toContainText(
       "Shopping list: Milk added",
@@ -1937,6 +1955,40 @@ test.describe("Everyday screens", () => {
     expect(await page.evaluate(() => (window as any).backend.barViews)).toEqual(
       ["hint", "menu", "small"],
     );
+  });
+
+  test("the resting bar shows that it listens, and stops it", async ({
+    page,
+  }) => {
+    const bar = await openBar(page, 256, 208);
+    const setWake = (on: boolean) =>
+      page.evaluate((on) => {
+        (window as any).backend.wake = { on, listening: on };
+        (window as any).backend.emit("wake-changed", null);
+      }, on);
+    await bar.show("resting");
+    const plain = page.getByRole("button", { name: "Click to dictate" });
+    await expect(plain).toBeVisible();
+    await setWake(true);
+    const pill = page.getByRole("button", {
+      name: /Listening for “Hey Bhoji”/,
+    });
+    await expect(pill).toBeVisible();
+    await shot(page, "bar listens");
+    await bar.show("command");
+    await page.evaluate(() =>
+      (window as any).backend.emit("command-report", { kind: "listening" }),
+    );
+    await expect(page.getByText("Listening for a command")).toBeVisible();
+    await shot(page, "bar heard the phrase");
+    await bar.show("resting");
+    await pill.click({ button: "right" });
+    await expect(page.getByRole("menuitem")).toHaveCount(6);
+    await shot(page, "bar menu listens");
+    await page.getByRole("menuitem", { name: "Stop listening" }).click();
+    await expect.poll(bar.asked).toContain("stop_listening");
+    await setWake(false);
+    await expect(plain).toBeVisible();
   });
 
   test("the resting bar can be dragged, which is not a click", async ({
