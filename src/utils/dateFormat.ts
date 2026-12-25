@@ -35,6 +35,10 @@ export const formatTime = (timestampMs: number, locale: string): string =>
     minute: "2-digit",
   }).format(timestampMs);
 
+/** "Aug 3, 2026" */
+export const formatShortDate = (timestampMs: number, locale: string): string =>
+  new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(timestampMs);
+
 /** What is left of a timer: "9:42" or "1:24:08". */
 export const formatCountdown = (ms: number): string => {
   const seconds = Math.max(0, Math.ceil(ms / 1000));

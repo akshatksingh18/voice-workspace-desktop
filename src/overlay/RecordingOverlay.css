@@ -688,6 +688,20 @@
 .cchoice-row:focus-visible {
   background: color-mix(in srgb, var(--color-text) 14%, transparent);
 }
+.cchoice-row span {
+  flex: 0 1 auto;
+}
+/* Which of the files with that name. */
+.cchoice-row small {
+  flex: none;
+  max-width: 55%;
+  margin-inline-start: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--s-muted);
+}
 .cchoice-row kbd {
   font: inherit;
   font-weight: 600;

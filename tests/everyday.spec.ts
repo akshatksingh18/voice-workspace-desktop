@@ -136,6 +136,7 @@ const installBackend = (options: { spoken: string[] }) => {
   backend.transcribed = [];
   // What the bar asked for, and the views its window was made to fit.
   backend.barAsked = [] as string[];
+  backend.folders = ["C:\\Users\\Me\\Documents", "C:\\Users\\Me\\Downloads"];
   backend.timers = { running: [], ringing: null };
   backend.barViews = [] as string[];
   const barDid = (what: string) => {
@@ -287,7 +288,8 @@ const installBackend = (options: { spoken: string[] }) => {
       backend.transcribed.push(path);
       return entry(9, "");
     },
-    "plugin:dialog|open": () => Object.keys(backend.fileSeconds),
+    "plugin:dialog|open": ({ options }) =>
+      options.directory ? backend.picked : Object.keys(backend.fileSeconds),
     // The dialog plugin asks through one of these, depending on its version.
     "plugin:dialog|message": ({ message }) => {
       backend.questions.push(message);
@@ -352,6 +354,11 @@ const installBackend = (options: { spoken: string[] }) => {
     bar_dictate: () => barDid("dictate"),
     bar_action: ({ action }) => barDid(action),
     answer_command_choice: ({ place }) => barDid(`choice ${place}`),
+    command_folders: () => backend.folders,
+    set_command_folders: ({ folders }) => {
+      backend.folders = folders;
+      return null;
+    },
     timers: () => backend.timers,
     cancel_timer: ({ endsAt }) => barDid(`cancel timer ${endsAt}`),
     answer_timer: ({ oneMoreMinute }) =>
@@ -1554,9 +1561,23 @@ test.describe("Everyday screens", () => {
     await button("Turn off").click();
     await expect(button("Use Alt + Shift + C")).toBeVisible();
     await expect(page.getByText("Open Excel")).toBeVisible();
-    // Phrases that do nothing yet are not offered.
     await expect(page.getByText("Volume 30")).toBeVisible();
-    await expect(page.getByText(/Find /)).toHaveCount(0);
+
+    // The folders files are looked for in.
+    const folders = page
+      .locator("div")
+      .filter({ hasText: /^[CD]:\\[^ ]*Remove$/ });
+    await expect(folders).toHaveCount(2);
+    await button("Remove C:\\Users\\Me\\Downloads").click();
+    await expect(folders).toHaveCount(1);
+    await button("Remove C:\\Users\\Me\\Documents").click();
+    await expect(page.getByText("Without a folder, no file")).toBeVisible();
+    await page.evaluate(() => {
+      (window as any).backend.picked = "D:\\Papers";
+    });
+    await button("Add a folder").click();
+    await expect(folders).toHaveText([/^D:.Papers/]);
+    await shot(page, "commands folders");
 
     // Timers are listed only while there are some.
     const timers = page.getByRole("heading", { name: "Timers" });
@@ -1711,6 +1732,30 @@ test.describe("Everyday screens", () => {
     await page.getByRole("button", { name: "Close" }).click();
     await expect.poll(bar.asked).toContain("choice 1");
     await expect.poll(bar.asked).toContain("choice null");
+
+    // Files say where they are and how old, and a long name keeps that in view.
+    const changed = new Date(2026, 7, 3, 12).getTime();
+    await page.evaluate((changed) => {
+      const file = (name: string, folder: string) => ({
+        name,
+        folder,
+        changed,
+      });
+      (window as any).backend.emit("command-report", {
+        kind: "choose-file",
+        name: "resume",
+        files: [
+          file("Resume.pdf", "Documents"),
+          file("Resume of everything done so far, final.docx", "Downloads"),
+        ],
+      });
+    }, changed);
+    await expect(list).toContainText("Which “resume”?");
+    await expect(list).toContainText("Documents, Aug 3, 2026");
+    const second = page.getByText("Downloads, Aug 3, 2026");
+    const at = (await second.boundingBox())!;
+    expect(at.x + at.width).toBeLessThanOrEqual(332);
+    await shot(page, "command choice of files");
   });
 
   const setTimers = (page: Page, timers: unknown) =>

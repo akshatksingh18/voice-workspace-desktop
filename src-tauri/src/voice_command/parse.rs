@@ -325,6 +325,7 @@ fn names(words: &[&str]) -> Option<Command> {
         ["open" | "launch" | "start", "the" | "my", "file", rest @ ..]
         | ["open", "file", rest @ ..]
         | ["find" | "locate", "the" | "my", "file", rest @ ..]
+        | ["find", "me", rest @ ..]
         | ["find" | "locate", rest @ ..]
         | ["look", "for", rest @ ..]
         | ["where", "is", rest @ ..] => (Command::FindFile, rest),
@@ -355,8 +356,46 @@ fn spoken_name(words: &[&str]) -> Option<String> {
         _ => words,
     };
     const NOT_A_NAME: &[&str] = &[
-        "it", "this", "that", "them", "these", "those", "with", "to", "for", "by", "at", "in",
-        "on", "of", "and", "or", "from", "about", "if", "when", "out", "up", "down",
+        "it",
+        "this",
+        "that",
+        "them",
+        "these",
+        "those",
+        "with",
+        "to",
+        "for",
+        "by",
+        "at",
+        "in",
+        "on",
+        "of",
+        "and",
+        "or",
+        "from",
+        "about",
+        "if",
+        "when",
+        "out",
+        "up",
+        "down",
+        "i",
+        "me",
+        "you",
+        "he",
+        "him",
+        "she",
+        "her",
+        "we",
+        "us",
+        "they",
+        "here",
+        "there",
+        "everyone",
+        "everybody",
+        "everything",
+        "someone",
+        "something",
     ];
     if words.is_empty() || words.len() > MAX_NAME_WORDS || NOT_A_NAME.contains(&words[0]) {
         return None;
@@ -585,6 +624,7 @@ mod tests {
             ("Switch over to Word", SwitchTo("word".into())),
             ("Go back to Outlook.", SwitchTo("outlook".into())),
             ("Find my resume.", FindFile("resume".into())),
+            ("Find me the tax return.", FindFile("tax return".into())),
             (
                 "Open the file called schema.json.",
                 FindFile("schema.json".into()),
@@ -665,6 +705,7 @@ mod tests {
             "Close Excel.",
             "Delete my resume.",
             "Shut down the computer.",
+            "Where is he?",
             "Open the door and then tell them we are coming in a minute.",
             "Can you?",
         ] {

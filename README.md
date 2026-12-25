@@ -37,7 +37,7 @@ longer tracks Handy's code or downloads anything from Handy's servers.
   only fixes spelling and grammar.
 - **Spoken commands** (Windows): a separate shortcut that does what you say
   instead of typing it, such as "open Excel", "switch to Chrome",
-  "volume 30", "next song" or "set a timer for 10 minutes". It has no keys until you pick them.
+  "find my resume", "volume 30", "next song" or "set a timer for 10 minutes". It has no keys until you pick them.
 - **Notes** with tags and search, and **meetings** transcribed live from your
   microphone ("You") and what the computer plays ("Others"), started by hand
   with no bot joining the call. An optional speaker model, downloaded only when

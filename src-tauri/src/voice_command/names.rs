@@ -63,6 +63,16 @@ pub fn find(spoken: &str, names: &[String]) -> Found {
     by_sound(&heard, &names)
 }
 
+/// Whether `spoken` is the whole of `name`, give or take a maker or a number.
+pub fn is_name(spoken: &str, name: &str) -> bool {
+    let (heard, name) = (name_words(spoken).concat(), name_words(name));
+    !heard.is_empty() && (name.concat() == heard || core(&name).concat() == heard)
+}
+
+pub fn word_count(spoken: &str) -> usize {
+    name_words(spoken).len()
+}
+
 fn several(mut matches: Vec<usize>) -> Found {
     matches.truncate(MAX_CHOICES);
     Found::Several(matches)

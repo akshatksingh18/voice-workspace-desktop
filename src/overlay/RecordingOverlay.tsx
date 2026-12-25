@@ -15,7 +15,7 @@ import { getLanguageDirection } from "@/lib/utils/rtl";
 import { RestingBar } from "./RestingBar";
 import { ReviewCard } from "./ReviewCard";
 import { TimeUpCard } from "./TimeUpCard";
-import { formatLength } from "@/utils/dateFormat";
+import { formatLength, formatShortDate } from "@/utils/dateFormat";
 import { SILENCE_WARN_MS, hasSound } from "./silence";
 import { wordDiff } from "./wordDiff";
 
@@ -60,13 +60,17 @@ type OverlayState =
   | "time-up"
   | NoticeState;
 
+/** An app, or a file with where it is and when it last changed. */
+type Choice = { name: string; folder?: string; changed?: number };
+
 /** How a spoken command went (`voice_command/run.rs`). */
 type CommandReport = {
   kind: string;
   percent?: number;
   heard?: string;
   name?: string;
-  apps?: { name: string }[];
+  apps?: Choice[];
+  files?: Choice[];
   length_ms?: number | null;
   left_ms?: number;
   count?: number;
@@ -75,8 +79,11 @@ type CommandReport = {
 const COMMAND_MARKS: Record<string, string> = {
   "not-understood": "?",
   "no-app": "?",
+  "nothing-called": "?",
+  "no-file": "?",
   "no-timer": "?",
   opening: "…",
+  "opening-file": "…",
 };
 const COMMAND_FAILURES = [
   "volume-failed",
@@ -600,13 +607,17 @@ const RecordingOverlay: React.FC = () => {
   }
 
   // ---- Several apps fit a spoken command: a number key or a click picks one.
-  if (state === "command-choice" && commandReport?.apps) {
+  const choices = commandReport?.apps ?? commandReport?.files;
+  if (state === "command-choice" && choices) {
     return (
       <div dir={direction} className={`ov-stage on-band ${position}`}>
         <div className="scard cchoice" role="dialog" aria-live="polite">
           <div className="cchoice-head">
             <span>
-              {t("overlay.command.which", { name: commandReport.name })}
+              {t("overlay.command.which", {
+                name: commandReport?.name,
+                count: choices.length,
+              })}
             </span>
             <button
               className="ekey"
@@ -616,14 +627,22 @@ const RecordingOverlay: React.FC = () => {
               {t("overlay.command.close")}
             </button>
           </div>
-          {commandReport.apps.map((app, place) => (
+          {choices.map((choice, place) => (
             <button
               key={place}
               className="cchoice-row"
               onClick={() => commands.answerCommandChoice(place)}
             >
               <kbd>{place + 1}</kbd>
-              <span>{app.name}</span>
+              <span>{choice.name}</span>
+              {choice.folder && choice.changed && (
+                <small>
+                  {t("overlay.command.fileFrom", {
+                    folder: choice.folder,
+                    date: formatShortDate(choice.changed, i18n.language),
+                  })}
+                </small>
+              )}
             </button>
           ))}
         </div>

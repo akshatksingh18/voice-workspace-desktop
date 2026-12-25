@@ -874,6 +874,8 @@ pub fn run(cli_args: CliArgs) {
             bar::finish_dictation,
             bar::bar_action,
             command_runner::answer_command_choice,
+            command_runner::command_folders,
+            command_runner::set_command_folders,
             command_timers::timers,
             command_timers::cancel_timer,
             command_timers::answer_timer,

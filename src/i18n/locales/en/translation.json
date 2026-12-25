@@ -1541,6 +1541,11 @@
       "stays-behind": "Windows kept {{name}} behind",
       "not-running": "{{name}} isn't open",
       "no-app": "No app called “{{name}}”",
+      "nothing-called": "No app or file called “{{name}}”",
+      "no-file": "No file called “{{name}}”",
+      "opening-file": "Opening {{name}}",
+      "shown-in-folder": "Shown in its folder: {{name}}",
+      "fileFrom": "{{folder}}, {{date}}",
       "timer-set": "Timer set: {{length}}",
       "too-many-timers": "Too many timers are running",
       "time-left_one": "{{left}} left",
@@ -1552,7 +1557,8 @@
       "no-timer": "No timer is running",
       "no-timer-length": "No timer set for {{length}}",
       "close": "Close",
-      "which": "Which “{{name}}”?",
+      "which_one": "Open this one?",
+      "which_other": "Which “{{name}}”?",
       "not-understood": "Heard “{{heard}}”"
     },
     "bar": {
@@ -1716,6 +1722,14 @@
     "removeKeys": "Turn off",
     "notUnderstood": "When a command isn’t clear, nothing happens and the bar shows what was heard.",
     "barOff": "When a command isn’t clear, nothing happens. The overlay is off, so the app can’t show you what it heard.",
+    "folders": {
+      "title": "Folders to search",
+      "about": "“Find my resume” looks at the file names in these folders, never inside the files. Programs and scripts are shown in their folder, not opened.",
+      "none": "Without a folder, no file is found.",
+      "add": "Add a folder",
+      "remove": "Remove",
+      "removeOne": "Remove {{folder}}"
+    },
     "timers": {
       "title": "Timers",
       "ringsAt": "Rings at {{time}}",
@@ -1725,6 +1739,10 @@
     },
     "say": {
       "title": "What you can say",
+      "files": {
+        "say": "“Find my resume”, “open the budget spreadsheet”",
+        "does": "Opens the file, or asks which one"
+      },
       "timers": {
         "say": "“Set a timer for 10 minutes”, “how long is left?”",
         "does": "Rings for a minute, or until you stop it"

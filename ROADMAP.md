@@ -606,8 +606,9 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
      commands, the Commands page and the bar's result line (features.md). 68 of 68 synthetic
      command clips right, 24 ordinary sentences left alone, none wrong. Then opening and
      switching apps, with a card to choose from when several fit: 57 of 62 app clips right,
-     none wrong. Then timers: 44 of 44 clips right, none wrong. Files follow
-     (plans/command-mode.md). On `main`, not released.
+     none wrong. Then timers: 44 of 44 clips right, none wrong. Then finding and
+     opening files: 54 of 54 clips right, none wrong. The plan is retired into architecture.md; the
+     open checks are in todo.md. On `main`, not released.
 
 ## Backlog
 

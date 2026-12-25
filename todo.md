@@ -138,14 +138,18 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
       signing needs a paid certificate and an automatic updater a new crate and a signing secret,
       each Akshat's decision. Sustained meeting soak tests and a recovery exercise are open.
 
-## Spoken commands (started)
+## Spoken commands (built, not tried by voice)
 
-Order and gates: [plans/command-mode.md](plans/command-mode.md).
+Rules: [architecture.md](architecture.md#spoken-commands). Open, in the next release:
 
-- [ ] Phases 2 to 4 (shortcut, volume, media, apps with the choice list, timers) are built; open:
-      Akshat's test by voice, in the next release, with a timer that ends during a dictation, during
-      a meeting and while the laptop sleeps.
-- [ ] Phase 5: files.
+- [ ] Akshat's test by voice on both laptops: every example on the Commands page, a file opened and a
+      program only shown in its folder, and the card answered with a number key.
+- [ ] A timer that ends with the overlay off, after a restart, during a dictation, during a meeting
+      and while the laptop sleeps.
+- [ ] A dictated "open Excel" is typed; the same words with the command keys open Excel.
+- [ ] Unknown words do nothing and show what was heard; Escape before the action stops it.
+- [ ] No spoken words, app names or file names in the log, and no recording left behind.
+- [ ] From letting go of the keys to the action is no slower than from letting go to a paste.
 
 ## Deferred / requires another decision
 

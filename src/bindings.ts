@@ -900,6 +900,12 @@ async barAction(action: BarAction) : Promise<void> {
 async answerCommandChoice(place: number | null) : Promise<void> {
     await TAURI_INVOKE("answer_command_choice", { place });
 },
+async commandFolders() : Promise<string[]> {
+    return await TAURI_INVOKE("command_folders");
+},
+async setCommandFolders(folders: string[]) : Promise<void> {
+    await TAURI_INVOKE("set_command_folders", { folders });
+},
 async timers() : Promise<TimerList> {
     return await TAURI_INVOKE("timers");
 },
@@ -2299,6 +2305,11 @@ cursor_text_excluded_apps?: string[];
  * name: no shortcut starts anything while one is in front.
  */
 shortcut_excluded_apps?: string[]; 
+/**
+ * Where a spoken command looks for files; the desktop, the documents and
+ * the downloads until the user changes them.
+ */
+command_folders?: string[] | null; 
 /**
  * Opt-in: look at the pasted text again for a while and suggest names
  * the user corrected in it (Windows only).

@@ -1,6 +1,7 @@
 //! Does what a command says, and says how it went.
 
 use super::apps::App;
+use super::files::{self, File};
 use super::media::{Control, Outcome};
 use super::names::{find, Found};
 use super::parse::{parse, Command};
@@ -57,6 +58,26 @@ pub enum Report {
     NoApp {
         name: String,
     },
+    /// "Open" with a name that no app and no file has.
+    NothingCalled {
+        name: String,
+    },
+    NoFile {
+        name: String,
+    },
+    /// Handed to its program, which shows it when it can.
+    OpeningFile {
+        name: String,
+    },
+    /// Of a kind that is never opened by voice.
+    ShownInFolder {
+        name: String,
+    },
+    /// Which file is not clear, and the user picks it.
+    ChooseFile {
+        name: String,
+        files: Vec<File>,
+    },
     /// Several fit, and the user picks one.
     Choose {
         name: String,
@@ -102,6 +123,11 @@ pub trait Computer {
     fn bring_front(&self, app: &App) -> bool;
     /// Starts the app without waiting for it.
     fn start(&self, app: &App);
+    /// The files in the user's folders, the last changed first.
+    fn files(&self) -> Vec<File>;
+    /// False when Windows could not open it.
+    fn open_file(&self, file: &File) -> bool;
+    fn show_in_folder(&self, file: &File) -> bool;
     /// False when too many are running already.
     fn start_timer(&self, length: Duration) -> bool;
     /// What is left of the next to end, and how many run.
@@ -130,7 +156,11 @@ pub fn run(heard: &str, computer: &impl Computer) -> Report {
             computer.open_commands_page();
             Report::PageOpened
         }
-        Some(Open(name)) => find_app(&name, computer, false),
+        Some(Open(name)) => match find_app(&name, computer, false) {
+            Report::NoApp { name } => find_file(name, computer, false),
+            report => report,
+        },
+        Some(FindFile(name)) => find_file(name, computer, true),
         Some(SwitchTo(name)) => find_app(&name, computer, true),
         Some(StartTimer(length)) if computer.start_timer(length) => Report::TimerSet {
             length_ms: millis(length),
@@ -149,8 +179,7 @@ pub fn run(heard: &str, computer: &impl Computer) -> Report {
             0 => Report::NoTimer { length_ms: None },
             count => Report::TimersCancelled { count },
         },
-        // Files are the next phase of plans/command-mode.md.
-        Some(FindFile(_) | Stop) | None => Report::NotUnderstood {
+        Some(Stop) | None => Report::NotUnderstood {
             heard: heard.trim().to_string(),
         },
     };
@@ -207,6 +236,31 @@ fn find_app(spoken: &str, computer: &impl Computer, only_switch: bool) -> Report
     }
 }
 
+/// `a_file` when the words asked for one; else the name alone must say so.
+fn find_file(name: String, computer: &impl Computer, a_file: bool) -> Report {
+    let files::Fitting { files, clear } = files::fitting(&name, &computer.files());
+    match files.as_slice() {
+        [] if a_file => Report::NoFile { name },
+        [] => Report::NothingCalled { name },
+        [file] if a_file || clear => open_file(file, computer),
+        _ => Report::ChooseFile { name, files },
+    }
+}
+
+/// Opens a document, picture, sound or video. Any other file, such as a
+/// program or a script, is only shown where it is.
+pub fn open_file(file: &File, computer: &impl Computer) -> Report {
+    let name = file.name.clone();
+    if file.opens() {
+        if computer.open_file(file) {
+            return Report::OpeningFile { name };
+        }
+    } else if computer.show_in_folder(file) {
+        return Report::ShownInFolder { name };
+    }
+    Report::NotOpened { name }
+}
+
 /// Brings the app's window forward, or starts the app when it has none.
 pub fn open_app(app: &App, computer: &impl Computer, only_switch: bool) -> Report {
     let name = app.name.clone();
@@ -241,12 +295,17 @@ impl Report {
             Self::Opening { .. } => "opening an app",
             Self::Opened { .. } => "app opened",
             Self::Started { .. } => "app started without a window",
-            Self::NotOpened { .. } => "app could not be started",
+            Self::NotOpened { .. } => "could not be opened",
             Self::InFront { .. } => "app brought forward",
             Self::StaysBehind { .. } => "app stays behind",
             Self::NotRunning { .. } => "app is not running",
             Self::NoApp { .. } => "no such app",
             Self::Choose { .. } => "several apps fit",
+            Self::NothingCalled { .. } => "no such app or file",
+            Self::NoFile { .. } => "no such file",
+            Self::OpeningFile { .. } => "opening a file",
+            Self::ShownInFolder { .. } => "file shown in its folder",
+            Self::ChooseFile { .. } => "asking which file",
             Self::TimerSet { .. } => "timer set",
             Self::TooManyTimers => "too many timers",
             Self::TimeLeft { .. } => "time left",
@@ -287,6 +346,7 @@ fn play(computer: &impl Computer, control: Control) -> Report {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::voice_command::files::tests::file;
     use crate::voice_command::timers::Timers;
     use std::cell::{Cell, RefCell};
 
@@ -298,6 +358,7 @@ mod tests {
         /// The apps with a window.
         open: Vec<&'static str>,
         comes_front: bool,
+        files: Vec<&'static str>,
         timers: RefCell<Timers>,
         rings: Cell<bool>,
     }
@@ -321,6 +382,12 @@ mod tests {
                 player: Outcome::Done,
                 open: vec![],
                 comes_front: true,
+                files: vec![
+                    "Excel tips.pdf",
+                    "Resume.pdf",
+                    "Setup.exe",
+                    "Window sizes.txt",
+                ],
                 timers: RefCell::default(),
                 rings: Cell::new(false),
             }
@@ -366,6 +433,17 @@ mod tests {
         fn start(&self, app: &App) {
             self.asked.borrow_mut().push(format!("start {}", app.name));
         }
+        fn files(&self) -> Vec<File> {
+            self.files.iter().map(|name| file(name)).collect()
+        }
+        fn open_file(&self, file: &File) -> bool {
+            self.asked.borrow_mut().push(format!("open {}", file.name));
+            true
+        }
+        fn show_in_folder(&self, file: &File) -> bool {
+            self.asked.borrow_mut().push(format!("show {}", file.name));
+            true
+        }
         fn start_timer(&self, length: Duration) -> bool {
             self.timers.borrow_mut().start(length, 0).is_some()
         }
@@ -406,7 +484,7 @@ mod tests {
     #[test]
     fn anything_else_does_nothing_and_shows_what_was_heard() {
         let computer = StandIn::default();
-        for words in ["the volume was low", "find the door", "send it"] {
+        for words in ["the volume was low", "fetch the door", "send it"] {
             let report = Report::NotUnderstood {
                 heard: words.to_string(),
             };
@@ -452,7 +530,7 @@ mod tests {
                 },
             ),
             (
-                "Open the window",
+                "Switch to the window",
                 vec![],
                 Report::NoApp {
                     name: named("window"),
@@ -488,6 +566,76 @@ mod tests {
                 name: named("outlook")
             }
         );
+    }
+
+    #[test]
+    fn a_file_opens_and_a_program_is_only_shown() {
+        let name = |name: &str| name.to_string();
+        for (words, report, asked) in [
+            (
+                "Find my resume",
+                Report::OpeningFile {
+                    name: name("Resume.pdf"),
+                },
+                &["open Resume.pdf"][..],
+            ),
+            (
+                "Open my resume",
+                Report::OpeningFile {
+                    name: name("Resume.pdf"),
+                },
+                &["open Resume.pdf"],
+            ),
+            (
+                "Find setup",
+                Report::ShownInFolder {
+                    name: name("Setup.exe"),
+                },
+                &["show Setup.exe"],
+            ),
+            // An app comes before a file, and one word of a name is asked about.
+            (
+                "Open Excel",
+                Report::Opening {
+                    name: name("Excel"),
+                },
+                &["start Excel"],
+            ),
+            (
+                "Open the window",
+                Report::ChooseFile {
+                    name: name("window"),
+                    files: vec![file("Window sizes.txt")],
+                },
+                &[],
+            ),
+            (
+                "Open the front door",
+                Report::NothingCalled {
+                    name: name("front door"),
+                },
+                &[],
+            ),
+            (
+                "Where is the child?",
+                Report::NoFile {
+                    name: name("child"),
+                },
+                &[],
+            ),
+            (
+                "Switch to resume",
+                Report::NoApp {
+                    name: name("resume"),
+                },
+                &[],
+            ),
+        ] {
+            let computer = StandIn::default();
+            let (got, did) = computer.hears(words);
+            assert_eq!(got, report, "{words}");
+            assert_eq!(did, asked, "{words}");
+        }
     }
 
     #[test]

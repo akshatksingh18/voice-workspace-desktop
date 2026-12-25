@@ -451,7 +451,7 @@ From their changelogs; vendor claims, not tried here.
 
 **Nixi (heynixi.app)**, a free, closed-source Windows voice assistant, from a separate look at its
 public pages only (its licence forbids reverse engineering): it runs spoken commands on a key, which
-became the accepted plan in [plans/command-mode.md](plans/command-mode.md), to be built only after
+became the accepted plan in [architecture.md](architecture.md#spoken-commands), to be built only after
 G1. Its licences page lists Parakeet TDT 0.6B v3, optional Whisper, Silero VAD and small Qwen models
 on llama.cpp, so its dictation is close to this app's. Not accepted: a notch-style status area, a
 wake word, questions about something circled on screen, and a step-by-step agent.

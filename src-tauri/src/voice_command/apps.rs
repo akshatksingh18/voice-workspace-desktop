@@ -112,7 +112,7 @@ fn window_of(app: &App, apps: &[App], windows: &[OpenWindow]) -> Option<usize> {
 #[cfg(target_os = "windows")]
 use windows_impl::list;
 #[cfg(target_os = "windows")]
-pub use windows_impl::{start, window};
+pub use windows_impl::{open, start, window};
 
 #[cfg(target_os = "windows")]
 mod windows_impl {
@@ -208,7 +208,12 @@ mod windows_impl {
 
     /// Starts the app as the Start menu does. Its window comes later.
     pub fn start(app: &App) -> std::result::Result<(), String> {
-        let file = HSTRING::from(format!(r"shell:AppsFolder\{}", app.id));
+        open(format!(r"shell:AppsFolder\{}", app.id).as_ref())
+    }
+
+    /// Opens `file` as a double click does.
+    pub fn open(file: &std::ffi::OsStr) -> std::result::Result<(), String> {
+        let file = HSTRING::from(file);
         // Not the folder this app runs from.
         let home = HSTRING::from(std::env::var("USERPROFILE").unwrap_or_default());
         with_shell(|| {

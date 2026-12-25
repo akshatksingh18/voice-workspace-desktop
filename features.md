@@ -791,16 +791,25 @@ Akshat's pick), which suggests Alt+Shift+C; without them nothing is registered.
 
 - **What it understands** (`voice_command/parse.rs`; fixed rules, no language model): apps ("open
   Excel", "switch to Chrome"), the volume ("volume 30", "turn it down", "mute"), the current player
-  ("pause", "play", "next song"), timers ("set a timer for 10 minutes", "how long is left?", "cancel
+  ("pause", "play", "next song"), files ("find my resume"), timers ("set a timer for 10 minutes", "how long is left?", "cancel
   the timer") and "what can I say?", which opens the page. The page lists only what works now.
 - **Apps** come from the Start menu, read again while each command is spoken; web links, documents,
   scripts and uninstallers in it are left out. "Open" brings an open window forward or starts the
   app; "switch to" never starts one. The bar says "Opening Excel…", and "Excel opened" only once the
   window is there (it stops waiting after 15 seconds). Someone who moves to another window meanwhile
   stays there. An app that only sits in the tray has no window, so it is started again.
-- **When several apps fit** ("outlook"), a card lists up to five: a number key or a click picks,
+- **When several apps or files fit** ("outlook"), a card lists up to five: a number key or a click picks,
   Escape or 15 seconds closes it. The keys are taken only while the card shows. With the overlay
   off there is no card, so nothing opens.
+- **Files** are looked for by name, never by contents, in the Desktop, Documents and Downloads folders
+  and the folders in them; the Commands page adds and removes folders (kept on this computer, not in
+  the settings file). The list is read while the command is spoken and dropped after it: up to
+  50,000 files or 3 seconds, without hidden and system ones, links and folders it may not read. "Find"
+  looks only for files; "open" tries apps first. A kind can be said too ("budget spreadsheet",
+  "resume PDF", "schema dot json"). One match opens; several give the card, the last changed first,
+  each with its folder and date. "Open" with a single word that is only part of a file's name shows
+  the card even for one match. Only documents, pictures, sound and video open. Programs, scripts,
+  installers, shortcuts, web pages and documents with macros are shown in their folder instead.
 - **Timers** run from 1 second to 24 hours, up to 20 at once, and a restart keeps them
   (`timers.json` in the data folder holds end times and lengths only). The bar between dictations
   shows what is left of the next one, and the Commands page lists them all, each with its Cancel. At
@@ -821,9 +830,14 @@ Akshat's pick), which suggests Alt+Shift+C; without them nothing is registered.
   and came back, and a silent test player paused, played, and was reported as unable to skip,
   each within 10 ms. Apps: in 62 clips of 31 phrases, 57 found the right app, 2 offered it on the
   card, 3 were misheard and refused, none wrong, and all 18 ordinary sentences were left alone.
-  Timers: 44 of 44 clips right, 16 of 16 ordinary sentences left alone. Six
+  Timers: 44 of 44 clips right, 16 of 16 ordinary sentences left alone. Files: 54 of 54 clips right
+  against 30 made-up files, 16 of 16 ordinary sentences left alone. A real list of 33,920 files took
+  0.4 to 1.3 s to read and at most 0.6 s to search; of 297 asked for by their own names, none gave
+  a single wrong file. Of 123,208 book and lab sentences, 9 read as a volume, media or help command,
+  all close to literal ones, and 2 ("Where is the …?") found a file there. Six
   Windows apps really opened there, each window within 1.1 seconds, and switching away and back
-  worked for all six. The page, the bar's lines and clock and both cards are Playwright-tested; the
+  worked for all six. A made-up picture opened the same way,
+  its window there after 1.9 seconds. The page, the bar's lines and clock and both cards are Playwright-tested; the
   number keys, a ring after a sleep, and one during a dictation or a meeting are not yet tried.
 
 ## Notes

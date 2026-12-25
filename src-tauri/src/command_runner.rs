@@ -1,19 +1,21 @@
 //! Runs spoken commands in the app: the real computer behind them
 //! (`voice_command/run.rs`), the line the bar shows, and the list to choose
-//! from when several apps fit.
+//! from when several apps or files fit.
 
 use crate::command_timers;
 use crate::overlay;
 use crate::voice_command::apps::{self, App};
+use crate::voice_command::files::{self, File};
 use crate::voice_command::media::{self, Control, Outcome};
-use crate::voice_command::run::{open_app, run, Computer, Report};
+use crate::voice_command::run::{open_app, open_file, run, Computer, Report};
 use crate::voice_command::timers::Cancelled;
 use crate::voice_command::volume::{self, Change, Level};
 use log::info;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 
 /// How long the bar says "Opening" before it stops waiting for a window.
 pub const OPENS_WITHIN: Duration = Duration::from_secs(15);
@@ -61,6 +63,23 @@ impl Computer for ThisComputer<'_> {
         });
     }
 
+    fn files(&self) -> Vec<File> {
+        files::known()
+    }
+
+    #[cfg(target_os = "windows")]
+    fn open_file(&self, file: &File) -> bool {
+        apps::open(file.path.as_os_str())
+            .inspect_err(|error| log::warn!("A file could not be opened: {error}"))
+            .is_ok()
+    }
+
+    fn show_in_folder(&self, file: &File) -> bool {
+        use tauri_plugin_opener::OpenerExt;
+        // The error can name the file, so it is not logged.
+        self.0.opener().reveal_item_in_dir(&file.path).is_ok()
+    }
+
     fn start_timer(&self, length: Duration) -> bool {
         command_timers::start(self.0, length)
     }
@@ -94,6 +113,44 @@ impl Computer for ThisComputer<'_> {
 
     #[cfg(not(target_os = "windows"))]
     fn start(&self, _app: &App) {}
+
+    #[cfg(not(target_os = "windows"))]
+    fn open_file(&self, _file: &File) -> bool {
+        false
+    }
+}
+
+/// Where files are looked for: the folders the user picked, or to start with
+/// the desktop, the documents and the downloads.
+pub fn folders(app: &AppHandle) -> Vec<PathBuf> {
+    let picked = crate::settings::get_settings(app).command_folders;
+    picked.unwrap_or_else(|| {
+        let path = app.path();
+        [path.desktop_dir(), path.document_dir(), path.download_dir()]
+            .into_iter()
+            .flatten()
+            .collect()
+    })
+}
+
+/// Those folders, for the interface.
+#[tauri::command]
+#[specta::specta]
+pub fn command_folders(app: AppHandle) -> Vec<String> {
+    folders(&app)
+        .iter()
+        .map(|folder| folder.to_string_lossy().into_owned())
+        .collect()
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn set_command_folders(app: AppHandle, folders: Vec<String>) {
+    let mut picked: Vec<PathBuf> = folders.into_iter().map(PathBuf::from).collect();
+    picked.retain(|folder| folder.is_absolute());
+    let mut settings = crate::settings::get_settings(&app);
+    settings.command_folders = Some(picked);
+    crate::settings::write_settings(&app, settings);
 }
 
 /// "Opened" only once the window is there.
@@ -135,14 +192,8 @@ fn show(app: &AppHandle, report: Report) {
             ref apps,
             only_switch,
             ..
-        } => {
-            let choice = Choice {
-                id: CHOICE_ID.fetch_add(1, Ordering::SeqCst) + 1,
-                apps: apps.clone(),
-                only_switch,
-            };
-            ask(app, choice, report);
-        }
+        } => ask(app, Offered::Apps(apps.clone(), only_switch), report),
+        Report::ChooseFile { ref files, .. } => ask(app, Offered::Files(files.clone()), report),
         report => overlay::show_command_report(app, report),
     }
 }
@@ -160,11 +211,25 @@ pub const CHOICE_KEYS: [(&str, &str); 6] = [
     (CANCEL_CHOICE, "escape"),
 ];
 
+enum Offered {
+    /// With whether a picked one is only switched to, never started.
+    Apps(Vec<App>, bool),
+    Files(Vec<File>),
+}
+
+impl Offered {
+    fn count(&self) -> usize {
+        match self {
+            Self::Apps(apps, _) => apps.len(),
+            Self::Files(files) => files.len(),
+        }
+    }
+}
+
 struct Choice {
     /// Which list it is (a time limit ends only its own).
     id: u64,
-    apps: Vec<App>,
-    only_switch: bool,
+    offered: Offered,
 }
 
 static CHOICE: Mutex<Option<Choice>> = Mutex::new(None);
@@ -175,13 +240,13 @@ fn choice() -> std::sync::MutexGuard<'static, Option<Choice>> {
     CHOICE.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn ask(app: &AppHandle, asked: Choice, report: Report) {
+fn ask(app: &AppHandle, offered: Offered, report: Report) {
     // Without the bar there is nothing to choose from, so nothing opens.
     if !overlay::show_command_choice(app, report) {
         return;
     }
-    let id = asked.id;
-    *choice() = Some(asked);
+    let id = CHOICE_ID.fetch_add(1, Ordering::SeqCst) + 1;
+    *choice() = Some(Choice { id, offered });
     reconcile_keys(app);
     let app = app.clone();
     std::thread::spawn(move || {
@@ -206,12 +271,12 @@ fn take(app: &AppHandle) -> Option<Choice> {
     taken
 }
 
-/// The app at `place` (from 0), when the list has that many. Any other number
+/// Opens the one at `place` (from 0), when the list has that many. Any other number
 /// leaves the list open.
 fn pick(app: &AppHandle, place: usize) {
     if choice()
         .as_ref()
-        .is_none_or(|shown| place >= shown.apps.len())
+        .is_none_or(|shown| place >= shown.offered.count())
     {
         return;
     }
@@ -219,11 +284,13 @@ fn pick(app: &AppHandle, place: usize) {
     let app = app.clone();
     // Off the shortcut thread: finding a window takes a moment.
     std::thread::spawn(move || {
-        if let Some(picked) = chosen.apps.get(place) {
-            let report = open_app(picked, &ThisComputer(&app), chosen.only_switch);
-            info!("Spoken command: {}", report.kind());
-            show(&app, report);
-        }
+        let computer = ThisComputer(&app);
+        let report = match &chosen.offered {
+            Offered::Apps(apps, only_switch) => open_app(&apps[place], &computer, *only_switch),
+            Offered::Files(files) => open_file(&files[place], &computer),
+        };
+        info!("Spoken command: {}", report.kind());
+        show(&app, report);
     });
 }
 

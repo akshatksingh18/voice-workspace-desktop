@@ -132,6 +132,37 @@ failed, cancelled and stopped; renderer applies idempotent updates keyed by ID, 
 Finalization is bounded and durable. Retractions target stable IDs, and stale results cannot modify
 a newer recording or note. The UI shows provisional text; final ASR is not automatic ground truth.
 
+## Spoken commands
+
+Built ([features.md](features.md#spoken-commands)). Rules for changes and additions:
+
+- **Never guess.** Fixed rules decide, with no language model. Words that match no command do
+  nothing, and the bar shows what was heard. A wrong action is worse than a refusal.
+- **Commands and dictation stay apart.** Only their own shortcut runs commands, so a dictated "open
+  Excel" is always typed. A command never pastes and never reaches History, Insights or learning.
+- **Nothing hard to undo:** no deleting, sending, buying, shutting down or closing apps, no typing or
+  clicking in other apps, and no running of programs or scripts found by a file search.
+- **On this computer only,** with no new host in `egress_check.rs`. App names, file names and spoken
+  words are never logged.
+- **Clean-room.** The idea was prompted by Nixi (heynixi.app), whose licence forbids reverse
+  engineering: never unpack or decompile it, or copy its text, art or sounds.
+
+Flow: shortcut → recorder → speech model → `parse` (text to one `Command`) → `run` behind a trait,
+so tests use a stand-in → the bar. The recording's lowering of other sound ends before a command
+runs, so it acts on the real volume. Choices made on purpose:
+
+- **Media** uses Windows' session manager
+  ([docs](https://learn.microsoft.com/en-us/uwp/api/windows.media.control.globalsystemmediatransportcontrolssessionmanager)),
+  not a media key press, which can act on a different app. Titles are not read.
+- **Apps** come from Windows' Applications folder, which holds desktop and Store apps (157 entries in
+  0.5 to 1.2 s on the ARM64 laptop). The recognizer gets no app names: without them no clip opened a
+  wrong app, and a long list may pull ordinary words toward them.
+- **Files** are listed by a walk, not Windows' search index, which would silently miss a folder it
+  does not index. A file stored only in OneDrive downloads when opened, which cannot be prevented.
+- **Timers** are not Windows notifications, which would stay in its notification centre.
+- **Not decided, so not built:** websites by name and reminders at a clock time (the suggested
+  next two), playing a named song, closing apps, a wake word, a notch, screen questions, any AI agent.
+
 ## Proposed data contracts
 
 - Session: id, mode, created time, language policy, capture sources, state, consent acknowledgement,

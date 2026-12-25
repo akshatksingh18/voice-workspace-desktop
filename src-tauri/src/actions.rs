@@ -689,6 +689,7 @@ impl ShortcutAction for TranscribeAction {
 
         if self.purpose == Purpose::Command {
             crate::voice_command::apps::read_soon();
+            crate::voice_command::files::read_soon(crate::command_runner::folders(app));
         }
         if self.purpose == Purpose::Note {
             let target = if binding_id == QUICK_NOTE_BINDING {

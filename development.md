@@ -118,10 +118,11 @@ Voice Workspace is a cross-platform desktop speech-to-text application built wit
 - `screen_lock.rs` - Whether the screen is locked: ends a recording and keeps a paste on the
   clipboard
 - `voice_command/` - Spoken commands (the `voice_command` binding, `Purpose::Command` in
-  `actions.rs`; [plans/command-mode.md](plans/command-mode.md)): `parse.rs` turns heard words into
+  `actions.rs`; rules in [architecture.md](architecture.md#spoken-commands)): `parse.rs` turns heard words into
   one command or none, `run.rs` does it through the `Computer` trait (tests use a stand-in) and
   reports how it went, `volume.rs`, `media.rs` and `apps.rs` act through Windows, `names.rs`
-  picks the app a spoken name means and `timers.rs` keeps the running timers. Nothing in there
+  picks the app or file a spoken name means, `files.rs` lists files and decides which kinds may
+  open (`OPENS`, an allowlist) and `timers.rs` keeps the running timers. Nothing in there
   needs Tauri
 - `command_runner.rs` - Runs those commands in the app: the real `Computer`, the wait for a started
   app's window, and the list to choose from (number keys registered only while it shows); the

@@ -608,6 +608,10 @@ pub struct AppSettings {
     /// name: no shortcut starts anything while one is in front.
     #[serde(default)]
     pub shortcut_excluded_apps: Vec<String>,
+    /// Where a spoken command looks for files; the desktop, the documents and
+    /// the downloads until the user changes them.
+    #[serde(default)]
+    pub command_folders: Option<Vec<std::path::PathBuf>>,
     /// Opt-in: look at the pasted text again for a while and suggest names
     /// the user corrected in it (Windows only).
     #[serde(default)]
@@ -1360,6 +1364,7 @@ pub fn get_default_settings() -> AppSettings {
         fit_cursor_text_enabled: default_fit_cursor_text(),
         cursor_text_excluded_apps: Vec::new(),
         shortcut_excluded_apps: Vec::new(),
+        command_folders: None,
         learn_fixes_enabled: false,
         box_names_enabled: false,
         suggested_words: Vec::new(),
