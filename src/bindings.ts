@@ -873,6 +873,18 @@ async stepHelperAnswer(yes: boolean) : Promise<void> {
     await TAURI_INVOKE("step_helper_answer", { yes });
 },
 /**
+ * The card's "Say more": the same as the shortcut.
+ */
+async stepHelperMore() : Promise<void> {
+    await TAURI_INVOKE("step_helper_more");
+},
+/**
+ * Puts back what it changed.
+ */
+async stepHelperPutBack() : Promise<void> {
+    await TAURI_INVOKE("step_helper_put_back");
+},
+/**
  * The card's Stop and Close.
  */
 async stepHelperClose() : Promise<void> {
@@ -2988,7 +3000,7 @@ export type Step = { kind: StepKind;
  */
 name: string; 
 /**
- * What is written, or the option that is picked.
+ * What is written, the option that is picked or where a slider goes.
  */
 text: string; 
 /**
@@ -3015,7 +3027,23 @@ export type StepHelperEnd =
 /**
  * It was not said in a way that needs no model, and there is none.
  */
-"needs-model" | "nothing-heard" | "no-microphone"
+"needs-model" | "nothing-heard" | "no-microphone" | 
+/**
+ * A box or slider stayed as it was, so nothing was pressed after it.
+ */
+"not-taken" | 
+/**
+ * The request names a date or time box of a web page.
+ */
+"date-box" | 
+/**
+ * What it had changed.
+ */
+"put-back" | 
+/**
+ * Some of that is gone, or was changed again since.
+ */
+"not-all-put-back"
 export type StepHelperStage = { stage: "listening" } | { stage: "thinking" } | { stage: "doing"; step: Step } | { stage: "asking"; step: Step } | { stage: "finished"; end: StepHelperEnd }
 /**
  * What the page shows.
@@ -3036,8 +3064,16 @@ place: AreaShare | null;
 /**
  * The control in use.
  */
-frame: AreaShare | null }
-export type StepKind = "write" | "pick" | "on" | "off" | "press" | "scroll"
+frame: AreaShare | null; 
+/**
+ * What it changed can be put back.
+ */
+can_put_back: boolean; 
+/**
+ * What it could use here, when nothing fitted.
+ */
+names: string[] }
+export type StepKind = "write" | "pick" | "slide" | "on" | "off" | "press" | "scroll"
 export type SecretMap = Partial<{ [key in string]: string }>
 export type SecureInputStatus = {
 /**

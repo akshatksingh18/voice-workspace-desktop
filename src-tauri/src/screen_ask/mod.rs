@@ -14,8 +14,9 @@ mod screen;
 use crate::local_model;
 use crate::managers::audio::create_detector;
 use crate::managers::transcription::TranscriptionManager;
-use crate::meeting::segmenter::{Segmenter, UtteranceAudio};
+use crate::meeting::segmenter::UtteranceAudio;
 use crate::meeting::system_audio::CaptureEvent;
+use crate::near_voice::NearVoice;
 use crate::screen_question::{self, LOCAL};
 use crate::settings::{get_settings, VadBackend};
 use crate::voice_command::run::Report;
@@ -46,6 +47,8 @@ const LONGEST: Duration = Duration::from_secs(40);
 /// People stop to think in the middle of a question: this much silence, after
 /// the 0.7 s that ends an utterance, ends the question.
 const ENDS_AFTER: Duration = Duration::from_millis(700);
+/// The same for a voice over other sound in the room.
+const NEAR_ENDS_AFTER: Duration = Duration::from_millis(1_500);
 const LEVEL_EVERY: Duration = Duration::from_millis(80);
 
 /// A part of the screen or of the window, in physical pixels.
@@ -531,8 +534,10 @@ pub fn hear(
         .map_err(|e| format!("no voice detector: {e:#}"))?;
     let (sender, events) = mpsc::channel();
     let capture = wake_listener::open_microphone(get_settings(app).wanted_microphones(), sender)?;
-    let mut segmenter = Segmenter::new(detector.frame_samples()).with_provisional_every(200);
+    let mut voice = NearVoice::new(detector.frame_samples(), 200);
     let mut said = Said::default();
+    // With other sound in the room, `said` may never be over.
+    let mut near = Said::default();
     let started = Instant::now();
     let mut level_sent = started;
     loop {
@@ -540,6 +545,12 @@ pub fn hear(
             return Ok(None);
         };
         if !listening || said.is_over(Instant::now(), started) {
+            break;
+        }
+        if near.went_quiet(Instant::now()) {
+            info!("Heard one voice over the room");
+            said = near;
+            voice.skip();
             break;
         }
         let chunk = match events.recv_timeout(Duration::from_millis(100)) {
@@ -552,12 +563,16 @@ pub fn hear(
             level_sent = Instant::now();
             let _ = app.emit_to(window, LEVEL, loudness(&chunk));
         }
-        for utterance in segmenter.push(&chunk, |frame| detector.is_voice(frame).unwrap_or(false)) {
+        let heard = voice.push(&chunk, |frame| detector.is_voice(frame).unwrap_or(false));
+        for utterance in heard.near {
+            near.take(utterance, Instant::now());
+        }
+        for utterance in heard.all {
             said.take(utterance, Instant::now());
         }
     }
     drop(capture);
-    if let Some(rest) = segmenter.finish() {
+    if let Some(rest) = voice.finish() {
         said.take(rest, Instant::now());
     }
     if said.samples.is_empty() {
@@ -592,6 +607,15 @@ impl Said {
             self.samples.extend(utterance.samples);
             self.quiet_since = Some(now);
         }
+    }
+
+    /// Nothing more from a voice that is louder than the room. It waits longer
+    /// than for silence, as a softer word may not have been heard.
+    fn went_quiet(&self, now: Instant) -> bool {
+        !self.speaking
+            && self
+                .quiet_since
+                .is_some_and(|since| now >= since + NEAR_ENDS_AFTER)
     }
 
     fn is_over(&self, now: Instant, started: Instant) -> bool {
@@ -669,6 +693,8 @@ mod tests {
         assert!(!question.is_over(at(16_000), start), "it went on");
         question.take(said(true), at(17_000));
         assert!(question.is_over(at(17_700), start));
+        assert!(!question.went_quiet(at(18_000)));
+        assert!(question.went_quiet(at(18_500)));
         assert_eq!(question.samples.len(), 20);
     }
 

@@ -575,6 +575,12 @@ const installBackend = (options: { spoken: string[] }) => {
     step_helper_answer: ({ yes }) => {
       backend.helperDone.push(yes);
     },
+    step_helper_more: () => {
+      backend.helperDone.push("more");
+    },
+    step_helper_put_back: () => {
+      backend.helperDone.push("put back");
+    },
     step_helper_close: () => {
       backend.helperDone.push("close");
     },
@@ -1904,6 +1910,8 @@ test.describe("Everyday screens", () => {
           steps: [] as object[],
           place: { x: 0.1, y: 0.1, width: 0.6, height: 0.8 },
           frame: null,
+          can_put_back: false,
+          names: [],
           ...more,
         },
       );
@@ -1957,8 +1965,39 @@ test.describe("Everyday screens", () => {
       "Pressed “Save”, after you said yes",
     ]);
     await shot(page, "step helper finished");
+    await expect(button("Put it back")).toHaveCount(0);
     await button("Close").click();
-    expect(await backend("helperDone")).toEqual([true, "close", "close"]);
+
+    const slid = step("slide", "Text size", { text: "18" });
+    await show(
+      { stage: "finished", end: "as-far-as-i-got" },
+      { steps: [typed, slid], can_put_back: true, names: ["Title"] },
+    );
+    await expect(page.getByRole("listitem").last()).toHaveText(
+      "Moved “Text size” to 18",
+    );
+    await expect(page.getByText("Here I can use")).toHaveCount(0);
+    await shot(page, "step helper put back");
+    await button("Put it back").click();
+    await show(
+      { stage: "finished", end: "nothing-found" },
+      { names: ["Title", "Place", "All day", "Save"] },
+    );
+    await expect(
+      page.getByText("Here I can use: Title, Place, All day, Save."),
+    ).toBeVisible();
+    await shot(page, "step helper names");
+    await button("Say more").click();
+    await show({ stage: "finished", end: "off-limits" });
+    await expect(button("Close")).toBeVisible();
+    await expect(button("Say more")).toHaveCount(0);
+    expect(await backend("helperDone")).toEqual([
+      true,
+      "close",
+      "close",
+      "put back",
+      "more",
+    ]);
   });
 
   test("the small overlay shows how long it has recorded", async ({ page }) => {

@@ -1785,9 +1785,13 @@
     "stop": "Stop",
     "stopKey": "Stop, Esc",
     "close": "Close",
+    "more": "Say more",
+    "putBack": "Put it back",
+    "names": "Here I can use: {{names}}.",
     "doing": {
       "write": "Typing “{{text}}”",
       "pick": "Choosing “{{text}}”",
+      "slide": "Moving “{{name}}” to {{text}}",
       "on": "Turning on “{{name}}”",
       "off": "Turning off “{{name}}”",
       "press": "Pressing “{{name}}”",
@@ -1797,6 +1801,7 @@
       "write": "Type “{{text}}” into “{{name}}”?",
       "unnamed": "Type “{{text}}” into the marked box?",
       "pick": "Choose “{{text}}” in “{{name}}”?",
+      "slide": "Move “{{name}}” to {{text}}?",
       "on": "Turn on “{{name}}”?",
       "off": "Turn off “{{name}}”?",
       "press": "Press “{{name}}”?"
@@ -1805,6 +1810,7 @@
     "yes": {
       "write": "Type it",
       "pick": "Choose it",
+      "slide": "Move it",
       "on": "Turn it on",
       "off": "Turn it off",
       "press": "Press {{name}}"
@@ -1812,6 +1818,7 @@
     "did": {
       "write": "Typed “{{text}}”",
       "pick": "Chose “{{text}}”",
+      "slide": "Moved “{{name}}” to {{text}}",
       "on": "Turned on “{{name}}”",
       "off": "Turned off “{{name}}”",
       "press": "Pressed “{{name}}”"
@@ -1828,7 +1835,11 @@
       "already-so": "It is like that already.",
       "needs-model": "For that I need my model, from the Commands page. Without it, name what is in the window: “Set the title to lunch and press Save.”",
       "nothing-heard": "I didn’t hear anything.",
-      "no-microphone": "The microphone couldn’t be opened."
+      "no-microphone": "The microphone couldn’t be opened.",
+      "not-taken": "Something here didn’t take what I filled in, so I stopped. Please fill it in yourself.",
+      "date-box": "I can’t fill in date and time boxes on web pages. Please do that yourself.",
+      "put-back": "I put this back. Please check it.",
+      "not-all-put-back": "I couldn’t put everything back. Please check it."
     }
   },
   "commandsPage": {

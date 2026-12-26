@@ -130,6 +130,8 @@ Voice Workspace is a cross-platform desktop speech-to-text application built wit
   overlay's `command` and `command-choice` states show them
 - `wake_listener.rs` - "Hey Bhoji": the open microphone while the setting is on, cut into utterances by the meeting
   `Segmenter`, and what it hands to `command_runner.rs`
+- `near_voice.rs` - Two `Segmenter`s over one microphone: any voice, and one clearly louder than the room was; also used by
+  `screen_ask::hear`, which listens for screen questions and the step-by-step helper
 - `command_timers.rs` - Saves the timers and rings them from its own thread; the overlay's `time-up` and
   `reminder-up` states show one that ended when the notch is off, and `useTimers.ts` reads them for the notch, the bar and the Commands page
 - `voice_edit.rs` - Selected-text voice edit (the `voice_edit` binding, a `TranscribeAction`

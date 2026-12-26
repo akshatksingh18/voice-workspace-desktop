@@ -477,8 +477,16 @@ OpenBlob send screenshots to a model server the user sets up. Aqua Voice's Scree
   and Windows only lets it run in test-signing mode, which nobody should have to switch on. Guessing words ahead (speculative decoding)
   made short answers slower in Tandem. A tiny model such as FunctionGemma 270M would need its own training on made-up windows first.
 
+**Helpers that work in windows, second look** (web search only, December 26, not tried): Windows-Use (open source) reads windows through the
+same accessibility interface, but with a language model for every step. ZEHEN is a voice agent that works offline. Reviews of Skydive like the
+speed and fear for privacy, cost and a click on the wrong thing. None of the pages found offers to put back what the helper changed.
+Windows Voice Access now lets people set how long it waits before acting; Wispr Flow added folders for meetings. Taken in Iteration 141: putting changes back,
+sliders and number boxes, another request from the last card, and naming what can be used when nothing fits.
+
 ## Sources
 
+Second look at helpers: pypi.org/project/windows-use, sourceforge.net/projects/zehen, support.microsoft.com (what is new in voice access),
+wisprflow.ai/whats-new, computerworld.com and pcworld.com (Voice Access), stork.ai and theoutpost.ai (Skydive).
 Speed look: learn.chatgpt.com/docs/features/skydive, macstories.net (Skydive), arxiv.org/html/2611.20772 (DroidPrefill),
 arxiv.org/html/2610.26660 (Tandem), github.com/ggml-org/llama.cpp docs/backend/snapdragon, pkowalski.com/local-llms-snapdragon-x-elite,
 ai.google.dev/gemma/docs/functiongemma.

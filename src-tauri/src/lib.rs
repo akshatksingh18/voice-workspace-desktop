@@ -35,6 +35,7 @@ mod lower_audio;
 mod managers;
 mod meeting;
 mod memory;
+mod near_voice;
 mod notch;
 mod overlay;
 mod paste_tx;
@@ -887,6 +888,8 @@ pub fn run(cli_args: CliArgs) {
             step_helper::step_helper_view,
             step_helper::step_helper_card,
             step_helper::step_helper_answer,
+            step_helper::step_helper_more,
+            step_helper::step_helper_put_back,
             step_helper::step_helper_close,
             step_helper::step_helper_model_status,
             step_helper::download_step_helper_model,

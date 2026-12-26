@@ -18,6 +18,11 @@ pub enum Role {
     Radio,
     /// A drop-down list.
     List,
+    /// And the numbers it goes from and to.
+    Slider {
+        low: i32,
+        high: i32,
+    },
     TextBox,
 }
 
@@ -25,12 +30,14 @@ pub enum Role {
 pub struct Control {
     pub role: Role,
     pub name: String,
-    /// The text of a box, or the option a list shows.
+    /// The text of a box, the option a list shows or where a slider is.
     pub value: String,
     /// Of a list, when the app tells them.
     pub options: Vec<String>,
     /// Of a check box or a radio button.
     pub on: bool,
+    /// A text box that takes a number only.
+    pub number: bool,
 }
 
 /// The window the helper works in.
@@ -49,6 +56,8 @@ pub enum Act {
     Pick(String),
     /// Puts this text into a box.
     Write(String),
+    /// Moves a slider there.
+    Slide(i32),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -406,7 +415,7 @@ pub fn judge(place: &Place, control: &Control, act: &Act, own_text: bool) -> Ver
         }
         Role::Tab => true,
         // Picking one can already be the change.
-        Role::Item | Role::Check | Role::Radio | Role::List => !in_settings,
+        Role::Item | Role::Check | Role::Radio | Role::List | Role::Slider { .. } => !in_settings,
         Role::TextBox => false,
     };
     if goes {
@@ -434,6 +443,7 @@ mod tests {
             value: String::new(),
             options: Vec::new(),
             on: false,
+            number: false,
         }
     }
 

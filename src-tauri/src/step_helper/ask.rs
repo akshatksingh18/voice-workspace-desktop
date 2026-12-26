@@ -7,7 +7,7 @@
 //! options, only words of the request.
 
 use super::rules::{same_words, was_said, Act, Control, Role};
-use super::said::says_not_to;
+use super::said::{is_number, only_number, says_not_to, stems};
 use super::steps::Seen;
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -60,7 +60,10 @@ impl Body {
 }
 
 fn is_filled(control: &Control) -> bool {
-    matches!(control.role, Role::TextBox | Role::Check | Role::List)
+    matches!(
+        control.role,
+        Role::TextBox | Role::Check | Role::List | Role::Slider { .. }
+    )
 }
 
 /// One line per control, numbered from 1.
@@ -79,6 +82,7 @@ fn listed(seen: &Seen) -> String {
                 Role::Check => "check box",
                 Role::Radio => "radio button",
                 Role::List => "list",
+                Role::Slider { .. } => "slider",
                 Role::TextBox => "text box",
             };
             let state = match control.role {
@@ -97,6 +101,9 @@ fn listed(seen: &Seen) -> String {
                     } else {
                         format!(", {picked} picked, options: {options}")
                     }
+                }
+                Role::Slider { low, high } => {
+                    format!(", at {}, from {low} to {high}", control.value)
                 }
                 _ => String::new(),
             };
@@ -128,6 +135,33 @@ fn pieces(request: &str) -> Vec<String> {
     let mut known = std::collections::HashSet::new();
     pieces.retain(|piece| known.insert(piece.clone()));
     pieces
+}
+
+/// The numbers in the request that a slider can go to.
+fn places(request: &str, low: i32, high: i32) -> Vec<String> {
+    let numbers = stems(request);
+    let numbers = numbers
+        .iter()
+        .filter_map(|number| number.parse::<i32>().ok());
+    let mut places: Vec<i32> = numbers
+        .filter(|number| (low..=high).contains(number))
+        .collect();
+    places.sort_unstable();
+    places.dedup();
+    places.iter().map(i32::to_string).collect()
+}
+
+/// A small number belongs in a box that is asked for by name, not in the first
+/// one that takes text: that is a guess.
+fn strays(control: &Control, text: &str, request: &str) -> bool {
+    let small = only_number(text).is_some_and(|number| number.len() < 4);
+    let request = stems(request);
+    small
+        && control.role == Role::TextBox
+        && !control.number
+        && !stems(&control.name)
+            .iter()
+            .any(|word| request.contains(word))
 }
 
 /// Words from outside cannot end a turn of the conversation: the server reads
@@ -182,6 +216,10 @@ pub fn body(request: &str, seen: &Seen, settled: &[bool], done: &[String]) -> Bo
         let texts = match control.role {
             Role::Check => "(\"on\" | \"off\")".to_string(),
             Role::List if !control.options.is_empty() => either(&control.options),
+            Role::Slider { low, high } => match places(request, low, high) {
+                places if places.is_empty() => continue,
+                places => either(&places),
+            },
             // Some lists only tell their options once they are open.
             _ if pieces.is_empty() => continue,
             _ => "said".to_string(),
@@ -228,12 +266,21 @@ pub fn body(request: &str, seen: &Seen, settled: &[bool], done: &[String]) -> Bo
     }
 }
 
-/// What makes a control hold `text`; nothing when it does already.
+/// What makes a control hold `text`; nothing when it does already, or when a
+/// box for a number would get something else.
 pub fn act_for(control: &Control, text: &str) -> Option<Act> {
+    let holds_number = !control.value.is_empty() && is_number(&control.value);
+    let digits = (control.number || holds_number).then(|| only_number(text));
+    let text = match &digits {
+        Some(Some(number)) => number,
+        Some(None) if control.number => return None,
+        _ => text,
+    };
     let differs = !same_words(text, &control.value);
     match control.role {
         Role::TextBox => differs.then(|| Act::Write(text.into())),
         Role::List => differs.then(|| Act::Pick(text.into())),
+        Role::Slider { .. } => text.parse().ok().filter(|_| differs).map(Act::Slide),
         _ => ((text == "on") != control.on).then_some(Act::Press),
     }
 }
@@ -244,6 +291,7 @@ pub fn plan(reply: &Value, request: &str, seen: &Seen) -> Option<Plan> {
     let text = reply["content"].as_str()?.trim();
     let (fills, press) = text.rsplit_once('\n').unwrap_or(("", text));
     let mut fill: Vec<(usize, Act)> = Vec::new();
+    let mut strayed = false;
     for one in fills.lines() {
         let (number, text) = one.strip_prefix("fill ")?.split_once(" with ")?;
         let index = number.parse::<usize>().ok()?.checked_sub(1)?;
@@ -256,10 +304,17 @@ pub fn plan(reply: &Value, request: &str, seen: &Seen) -> Option<Plan> {
                 control.options.iter().any(|option| option == text)
             }
             Role::TextBox | Role::List => was_said(text, request),
+            Role::Slider { low, high } => {
+                places(request, low, high).iter().any(|place| place == text)
+            }
             _ => true,
         };
         if !known {
             return None;
+        }
+        if strays(control, text, request) {
+            strayed = true;
+            continue;
         }
         fill.extend(act_for(control, text).map(|act| (index, act)));
     }
@@ -268,7 +323,8 @@ pub fn plan(reply: &Value, request: &str, seen: &Seen) -> Option<Plan> {
         fill,
         ..Plan::default()
     };
-    if press > 0 && !says_not_to(request) {
+    // What it pressed would follow from the guess.
+    if press > 0 && !strayed && !says_not_to(request) {
         let index = press as usize - 1;
         match seen.controls.get(index) {
             Some(control) if !is_filled(control) => plan.press = Some((index, Act::Press)),
@@ -290,6 +346,7 @@ mod tests {
             value: String::new(),
             options: Vec::new(),
             on: false,
+            number: false,
         }
     }
 
@@ -315,6 +372,26 @@ mod tests {
     }
 
     const REQUEST: &str = "Add lunch with Sam, every week.";
+
+    #[test]
+    fn a_number_goes_where_a_number_belongs() {
+        let mut guests = control(Role::TextBox, "Guests");
+        guests.number = true;
+        assert_eq!(act_for(&guests, "five"), Some(Act::Write("5".into())));
+        assert_eq!(act_for(&guests, "Nora"), None);
+        let name = control(Role::TextBox, "Full name");
+        assert_eq!(act_for(&name, "five"), Some(Act::Write("five".into())));
+        let seen = Seen {
+            controls: vec![name, guests, control(Role::Button, "Book")],
+            ..Seen::default()
+        };
+        let plan = |answer: &str| plan(&json!({ "content": answer }), "make it 40 for five", &seen);
+        let number = plan("fill 1 with 40\nfill 2 with five\npress 3").unwrap();
+        assert_eq!(number.fill, [(1, Act::Write("5".into()))]);
+        assert_eq!(number.press, None);
+        let number = plan("fill 2 with five\npress 3").unwrap();
+        assert_eq!(number.press, Some((2, Act::Press)));
+    }
 
     #[test]
     fn the_window_is_told_as_the_lab_told_it() {

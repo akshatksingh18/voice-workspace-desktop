@@ -5,6 +5,7 @@ import {
   commands,
   type AreaShare,
   type Step,
+  type StepHelperEnd,
   type StepHelperView,
 } from "@/bindings";
 import { placeInWindow, type Box } from "../screen-ask/place";
@@ -17,6 +18,19 @@ const box = (area: AreaShare): Box => ({
   width: area.width * innerWidth,
   height: area.height * innerHeight,
 });
+
+/** Nothing fitted, so the card names what is there. */
+const NOTHING_FITTED: StepHelperEnd[] = [
+  "nothing-found",
+  "needs-model",
+  "no-answer",
+];
+/** Saying more would end the same way. */
+const NO_MORE: StepHelperEnd[] = [
+  "off-limits",
+  "nothing-to-use",
+  "no-microphone",
+];
 
 /** The step-by-step helper's card at the bottom of the window it works in, and
  *  a frame around the control in use. It never has the keyboard: Escape
@@ -160,7 +174,32 @@ export const StepHelper: React.FC = () => {
                 ))}
               </ul>
             )}
-            <div className="sa-buttons">{stop(t("stepHelper.close"))}</div>
+            {NOTHING_FITTED.includes(stage.end) && view.names.length > 0 && (
+              <p className="sh-note">
+                {t("stepHelper.names", { names: view.names.join(", ") })}
+              </p>
+            )}
+            <div className="sa-buttons">
+              {view.can_put_back && (
+                <button
+                  type="button"
+                  className="sa-button"
+                  onClick={() => commands.stepHelperPutBack()}
+                >
+                  {t("stepHelper.putBack")}
+                </button>
+              )}
+              {!NO_MORE.includes(stage.end) && (
+                <button
+                  type="button"
+                  className="sa-button"
+                  onClick={() => commands.stepHelperMore()}
+                >
+                  {t("stepHelper.more")}
+                </button>
+              )}
+              {stop(t("stepHelper.close"))}
+            </div>
           </>
         )}
       </div>

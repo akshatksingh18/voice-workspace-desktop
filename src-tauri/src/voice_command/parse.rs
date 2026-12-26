@@ -585,7 +585,7 @@ pub(super) fn number_word(word: &str) -> Option<u32> {
         .map(|index| (index as u32 + 2) * 10)
 }
 
-pub(super) fn whole(word: &str) -> Option<u32> {
+pub fn whole(word: &str) -> Option<u32> {
     // Four digits are plenty, and never overflow what follows.
     if word.is_empty() || word.len() > 4 || !word.bytes().all(|byte| byte.is_ascii_digit()) {
         return None;
@@ -594,7 +594,7 @@ pub(super) fn whole(word: &str) -> Option<u32> {
 }
 
 /// A whole number at the start, and how many words it took.
-fn count(words: &[&str]) -> Option<(u32, usize)> {
+pub fn count(words: &[&str]) -> Option<(u32, usize)> {
     let first = *words.first()?;
     if let Some(value) = whole(first) {
         return Some((value, 1));

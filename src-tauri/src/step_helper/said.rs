@@ -5,8 +5,9 @@
 //! fit. Anything else is for the model.
 
 use super::ask::{act_for, Plan};
-use super::rules::{plain, same_words, Act, Role};
+use super::rules::{plain, same_words, was_said, Act, Role};
 use super::steps::Seen;
+use crate::voice_command::parse::{count, whole};
 
 /// Longer ones are a story, not a list of steps.
 const MAX_WORDS: usize = 80;
@@ -84,6 +85,45 @@ const TO_START: &[&str] = &["make", "create", "start", "do", "write", "add"];
 const QUIET: &[&str] = &[
     "the", "a", "an", "my", "your", "this", "of", "and", "turn", "switch",
 ];
+const TO_RAISE: &[&str] = &[
+    "up", "raise", "increase", "higher", "more", "bigger", "larger", "brighter", "louder",
+];
+const TO_LOWER: &[&str] = &[
+    "down", "lower", "decrease", "reduce", "less", "smaller", "darker", "dim", "quieter",
+];
+const HIGHEST: &[&str] = &["max", "maximum", "full", "highest", "top"];
+const LOWEST: &[&str] = &["min", "minimum", "lowest"];
+/// Said around a slider's name.
+const TO_SLIDE: &[&str] = &[
+    "turn", "bring", "move", "drag", "slide", "percent", "slider", "level", "bit", "little", "all",
+    "way", "much",
+];
+
+/// It is about a date or time box, which the helper cannot fill in.
+pub fn names_a_date(request: &str, seen: &Seen) -> bool {
+    seen.dates.iter().any(|name| was_said(bare(name), request))
+}
+
+/// "Undo that", said while the card shows what the helper changed.
+pub fn asks_to_put_back(request: &str) -> bool {
+    let request = plain(request);
+    let request = request.strip_prefix("please ").unwrap_or(&request);
+    [
+        "undo",
+        "undo it",
+        "undo that",
+        "undo this",
+        "undo everything",
+        "put it back",
+        "put that back",
+        "put everything back",
+        "put it all back",
+        "change it back",
+        "take it back",
+    ]
+    .contains(&request.strip_suffix(" please").unwrap_or(request))
+}
+
 /// How something begins that is no request.
 const QUESTIONS: &[&str] = &[
     "is", "are", "was", "were", "does", "did", "has", "why", "how", "what", "who", "when", "where",
@@ -125,6 +165,9 @@ const SAME: &[(&str, &str)] = &[
     ("color", "colour"),
     ("picture", "photo"),
 ];
+const ORDINALS: &[&str] = &[
+    "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth",
+];
 const NUMBERS: &[&str] = &[
     "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
     "eleven", "twelve",
@@ -147,7 +190,7 @@ fn stem(word: &str) -> String {
     short.unwrap_or(word).to_string()
 }
 
-fn stems(text: &str) -> Vec<String> {
+pub fn stems(text: &str) -> Vec<String> {
     let text = plain(text).replace("e mail", "email");
     text.split(' ')
         .filter(|word| !word.is_empty())
@@ -166,8 +209,61 @@ fn among(word: &str, lists: &[&[&str]]) -> bool {
         .any(|list| list.iter().any(|one| stem(one) == word))
 }
 
-fn is_number(word: &str) -> bool {
+pub fn is_number(word: &str) -> bool {
     word.chars().all(|c| c.is_ascii_digit())
+}
+
+/// The one number in a few words, in digits: "five", "20 people".
+pub fn only_number(text: &str) -> Option<String> {
+    let mut numbers = stems(text).into_iter().filter(|word| is_number(word));
+    numbers.next().filter(|_| numbers.next().is_none())
+}
+
+/// Numbers from thirteen on in digits, as people write them: the speech model
+/// writes "40" in a long sentence and "forty" in a short one. A name keeps its
+/// words ("Twenty One Pilots"), and so does a day ("the twenty fifth").
+pub fn in_digits(request: &str) -> String {
+    let words: Vec<&str> = request.split_whitespace().collect();
+    let named = |word: &str| word.starts_with(char::is_uppercase);
+    let bare_end = |word: &str| word.trim_end_matches(|c: char| !c.is_alphanumeric()).len();
+    let mut text: Vec<String> = Vec::new();
+    let mut at = 0;
+    while at < words.len() {
+        // Up to a comma: "forty, five" are two numbers.
+        let ahead = &words[at..];
+        let stop = ahead.iter().position(|word| bare_end(word) < word.len());
+        let ahead = &ahead[..stop.map_or(ahead.len(), |stop| stop + 1)];
+        let parts: Vec<(String, usize)> = ahead
+            .iter()
+            .enumerate()
+            .flat_map(|(at, word)| {
+                let parts = plain(word);
+                let parts = parts.split(' ').map(|part| (part.to_string(), at));
+                parts.collect::<Vec<_>>()
+            })
+            .collect();
+        let keys: Vec<&str> = parts.iter().map(|(part, _)| part.as_str()).collect();
+        let number = count(&keys).filter(|(value, _)| *value > 12 && whole(keys[0]).is_none());
+        let number = number.and_then(|(value, used)| {
+            let last = parts[used - 1].1;
+            let is_day = parts
+                .get(used)
+                .is_some_and(|(next, at)| *at == last || ORDINALS.contains(&next.as_str()));
+            let is_name = ahead[1..=last].iter().any(|word| named(word))
+                || (!text.is_empty() && named(ahead[0]));
+            (!is_day && !is_name).then_some((value, last))
+        });
+        let (piece, last) = match number {
+            Some((value, last)) => (
+                format!("{value}{}", &ahead[last][bare_end(ahead[last])..]),
+                last,
+            ),
+            None => (ahead[0].to_string(), 0),
+        };
+        text.push(piece);
+        at += last + 1;
+    }
+    text.join(" ")
 }
 
 /// "Is dark mode on" asks for nothing to be done, whatever the model thinks.
@@ -382,8 +478,6 @@ impl Said<'_> {
                     .filter(|option| same_words(option, &text));
                 same.next().filter(|_| same.next().is_none())?.clone()
             }
-            // "Three" for a box that holds a number.
-            _ if is_number(&control.value) && !control.value.is_empty() => stem(&text),
             _ => text,
         };
         Some(Found::Fill(index, text))
@@ -474,6 +568,9 @@ impl Said<'_> {
     /// the control, by its window or by how people speak.
     fn loose_step(&self, at: usize, after_set: bool) -> Option<(Found, usize)> {
         let end = self.end(at);
+        if let Some(found) = self.slide(at, end) {
+            return Some((found, end));
+        }
         if self.is(at, "add") {
             if let Some(found) = self.search(at, end) {
                 return Some((found, end));
@@ -496,6 +593,62 @@ impl Said<'_> {
                 .or_else(|| self.search(at, end))
                 .map(|found| (found, end)),
         }
+    }
+
+    /// "Set the brightness to 40", "volume up", "turn the size down by 5".
+    fn slide(&self, at: usize, end: usize) -> Option<Found> {
+        let said = stems(&self.keys[at..end].join(" "));
+        let mut meant = self.seen.controls.iter().enumerate().filter(|(_, one)| {
+            let name = stems(bare(&one.name));
+            matches!(one.role, Role::Slider { .. })
+                && !name.is_empty()
+                && name
+                    .iter()
+                    .all(|word| said.contains(word) || among(word, &[QUIET]))
+        });
+        let (index, control) = meant.next().filter(|_| meant.next().is_none())?;
+        let Role::Slider { low, high } = control.role else {
+            return None;
+        };
+        let name = stems(bare(&control.name));
+        let mut numbers = Vec::new();
+        let (mut up, mut down, mut ends) = (false, false, Vec::new());
+        for word in said.iter().filter(|word| !name.contains(word)) {
+            if is_number(word) {
+                numbers.push(word.parse::<i32>().ok()?);
+            } else if among(word, &[TO_RAISE]) {
+                up = true;
+            } else if among(word, &[TO_LOWER]) {
+                down = true;
+            } else if among(word, &[HIGHEST]) {
+                ends.push(high);
+            } else if among(word, &[LOWEST]) {
+                ends.push(low);
+            } else if !among(word, &[AROUND, TO_PICK, TO_SLIDE]) {
+                return None;
+            }
+        }
+        let now = control.value.parse::<i32>().ok()?;
+        let by = (at..end).any(|word| self.is(word, "by"));
+        // A share of a slider that counts something else: "80 percent".
+        let share = (low, high) != (0, 100)
+            && self.words[at..end]
+                .iter()
+                .any(|word| word.contains('%') || plain(word) == "percent");
+        let place = match (numbers.as_slice(), ends.as_slice(), up, down) {
+            ([], [place], ..) => *place,
+            ([_], [], ..) if share => return None,
+            ([step], [], true, false) if by => now.saturating_add(*step).min(high),
+            ([step], [], false, true) if by => now.saturating_sub(*step).max(low),
+            ([place], [], ..) if !by && !(up && down) => *place,
+            // Nothing says how far.
+            ([], [], true, false) => now.saturating_add(((high - low) / 10).max(1)).min(high),
+            ([], [], false, true) => now.saturating_sub(((high - low) / 10).max(1)).max(low),
+            _ => return None,
+        };
+        (low..=high)
+            .contains(&place)
+            .then(|| Found::Fill(index, place.to_string()))
     }
 
     /// The only text box that can be meant by these words.
@@ -793,6 +946,7 @@ mod tests {
             value: value.into(),
             options: options.iter().map(|option| option.to_string()).collect(),
             on: false,
+            number: false,
         };
         Seen {
             controls: vec![
@@ -937,6 +1091,7 @@ mod tests {
                     },
                     options: options.map(|option| option.replace('*', "")).collect(),
                     on: value == "on",
+                    number: false,
                 });
             }
         }
@@ -1030,6 +1185,111 @@ mod tests {
         }
         println!("closed lists: {right} of {all}");
         assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
+
+    #[test]
+    fn a_slider_goes_where_it_is_told() {
+        let slider = |name: &str, low, high, value: &str| Control {
+            role: Role::Slider { low, high },
+            name: name.into(),
+            value: value.into(),
+            options: Vec::new(),
+            on: false,
+            number: false,
+        };
+        let seen = Seen {
+            controls: vec![
+                slider("Brightness", 0, 100, "70"),
+                slider("Text size", 8, 32, "12"),
+                slider("System volume", 0, 100, "95"),
+            ],
+            ..Seen::default()
+        };
+        for (request, index, place) in [
+            ("Set the brightness to 40.", 0, 40),
+            ("brightness 40%", 0, 40),
+            ("Turn the brightness down to 25 percent", 0, 25),
+            ("turn down the brightness", 0, 60),
+            ("Lower the brightness by 5", 0, 65),
+            ("make the text size bigger", 1, 14),
+            ("text size to maximum", 1, 32),
+            ("Turn the system volume up", 2, 100),
+            ("Can you set the system volume to three?", 2, 3),
+        ] {
+            let (plan, rest) = read(request, &seen).unwrap_or_else(|| panic!("{request}"));
+            assert_eq!(plan.fill, [(index, Act::Slide(place))], "{request}");
+            assert!(plan.last && rest.is_empty(), "{request}");
+        }
+        for request in [
+            "Set the brightness to 140",
+            "text size to 50 percent",
+            "brightness up and down",
+            "set the brightness to 40 or 50",
+            "don't turn the brightness up",
+            "what is the brightness",
+            "volume in the kitchen up",
+        ] {
+            assert_eq!(read(request, &seen), None, "{request}");
+        }
+        let (plan, _) = read("brightness to 30 and text size to 20", &seen).unwrap();
+        assert_eq!(plan.fill, [(0, Act::Slide(30)), (1, Act::Slide(20))]);
+    }
+
+    #[test]
+    fn numbers_are_written_in_digits() {
+        for (said, written) in [
+            (
+                "Set the brightness to forty and the guests to five.",
+                "Set the brightness to 40 and the guests to five.",
+            ),
+            ("volume forty-five, please", "volume 45, please"),
+            ("Twenty five", "25"),
+            ("forty, five", "40, five"),
+            ("a hundred and ten percent", "110 percent"),
+            ("call it Twenty One Pilots", "call it Twenty One Pilots"),
+            ("the twenty fifth of May", "the twenty fifth of May"),
+            ("the twenty-fifth", "the twenty-fifth"),
+            ("40 five", "40 five"),
+            ("half past three", "half past three"),
+            ("", ""),
+        ] {
+            assert_eq!(in_digits(said), written);
+        }
+        assert_eq!(only_number("five people"), Some("5".into()));
+        assert_eq!(only_number("5 or 6"), None);
+    }
+
+    #[test]
+    fn a_date_box_is_never_guessed_at() {
+        let mut seen = window();
+        seen.dates = vec!["Date".into(), "Start time (optional)".into()];
+        for request in [
+            "Set the date to January 5",
+            "date January 5, and the start time to half past 3",
+            "make the start time 3",
+        ] {
+            assert_eq!(read(request, &seen), None, "{request}");
+            assert!(names_a_date(request, &seen), "{request}");
+        }
+        assert!(!names_a_date("update the title", &seen));
+        // What comes before it is still filled in.
+        let (plan, rest) =
+            read("Set the title to lunch, set the date to January 5", &seen).unwrap_or_default();
+        assert!(plan.press.is_none() && (rest.is_empty() || names_a_date(&rest, &seen)));
+    }
+
+    #[test]
+    fn putting_it_back_is_said_in_a_few_ways() {
+        for request in [
+            "Undo that.",
+            "Please put it back",
+            "undo everything, please",
+        ] {
+            assert!(asks_to_put_back(request), "{request}");
+        }
+        for request in ["undo the bold", "put the title back to lunch", "back", ""] {
+            assert!(!asks_to_put_back(request), "{request}");
+        }
     }
 
     #[test]

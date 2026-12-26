@@ -88,6 +88,7 @@ computer) were released in v0.34.0 (`84a9e314`) and installed there.
 Iterations 137 and 138 (questions about the screen, the notch) were released in v0.35.0 (`628dd49c`) and installed there.
 Iteration 139 (faster screen answers) was released in v0.36.0 (`6865f4f6`) and installed there.
 Iteration 140 (the step-by-step helper) was released in v0.37.0 (`fabd424a`) and installed there.
+Iteration 141 (the helper in more windows, and hearing a voice over other sound in the room) is built, not released.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
 **Candidates for the next batch** (market-research.md, December looks): a hint to use a
@@ -665,6 +666,10 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
      as fast, and what it reads at every start is kept in a file. Spoken on a web page and a settings window, all seven requests led to the right
      steps: 1.6 to 4.1 s from the last word to the end, or to the first question, without the model; 5.5 s with it, 19 s when it has to start.
      Not tried with a real voice or real apps (performance.md).
+141. **Iteration 141** (Akshat: more than examples, as fast as it can be): the helper moves sliders and fills number boxes; puts back what it changed,
+     by a button or "undo that"; takes a further request on the same card ("Say more"); says what it can use when nothing fits; and checks that a
+     box took what it was given. It leaves out the date and time boxes of web pages, which take nothing, and reads "forty" as 40 however the
+     speech model wrote it. Try-outs by voice on the made-up windows found the last three (performance.md).
 
 ## Backlog
 

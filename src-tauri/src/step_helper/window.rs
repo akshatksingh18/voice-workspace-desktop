@@ -3,7 +3,7 @@
 //! presses keys or moves the mouse, and nothing it reads is logged.
 
 use super::rules::{same_words, Act, Control, Place, Role};
-use super::steps::{Blocked, Seen};
+use super::steps::{Blocked, Seen, NOT_TAKEN};
 use crate::screen_ask::Area;
 use crate::target_window::TargetWindow;
 use std::time::{Duration, Instant};
@@ -31,6 +31,8 @@ const MAX_READ: usize = 300;
 const MAX_CHARS: usize = 80;
 /// A list that opens shows its options a moment later.
 const OPENS_WITHIN: Duration = Duration::from_millis(600);
+/// A box shows what was put into it a moment later, in a browser after 40 ms.
+const TAKEN_WITHIN: Duration = Duration::from_millis(600);
 
 /// These hold other programs' windows, so only the window itself and its own
 /// dialogs count as the same program.
@@ -159,20 +161,49 @@ impl Window {
             .FindAllBuildCache(TreeScope_Descendants, &usable, &self.cache)
             .map_err(nothing)?;
         let mut controls = Vec::new();
+        let mut dates = Vec::new();
         let mut list: Option<RECT> = None;
         for index in 0..elements.Length().unwrap_or(0) {
             let Ok(element) = elements.GetElement(index) else {
                 continue;
             };
-            // The arrow and the box inside a list are parts of it.
+            // The arrow and the box inside a list or a slider are parts of it.
             let sides = element.CachedBoundingRectangle().unwrap_or_default();
             if list.is_some_and(|list| holds(list, sides)) {
+                continue;
+            }
+            if let Some(date) = date_of(&element) {
+                // The box itself comes just before its parts.
+                if controls
+                    .last()
+                    .is_some_and(|one: &Control| one.role == Role::TextBox && one.name == date)
+                {
+                    controls.pop();
+                    self.found.pop();
+                }
+                if !dates.contains(&date) {
+                    dates.push(date);
+                }
                 continue;
             }
             let Some(control) = self.describe(&element) else {
                 continue;
             };
-            if element.CachedControlType() == Ok(UIA_ComboBoxControlTypeId) {
+            // "Show date picker Start date", which comes after the parts.
+            let opens = |date: &String| {
+                control
+                    .name
+                    .strip_suffix(date.as_str())
+                    .is_some_and(|start| start.ends_with("picker "))
+            };
+            if control.role == Role::Button && dates.iter().any(opens) {
+                continue;
+            }
+            #[allow(non_upper_case_globals)]
+            if matches!(
+                element.CachedControlType(),
+                Ok(UIA_ComboBoxControlTypeId | UIA_SliderControlTypeId | UIA_SpinnerControlTypeId)
+            ) {
                 list = Some(sides);
             }
             controls.push(control);
@@ -191,6 +222,7 @@ impl Window {
                 title: title_of(window),
             },
             controls,
+            dates,
             can_scroll: self.scrolls.is_some(),
         })
     }
@@ -221,6 +253,8 @@ impl Window {
             UIA_CheckBoxControlTypeId,
             UIA_RadioButtonControlTypeId,
             UIA_ComboBoxControlTypeId,
+            UIA_SliderControlTypeId,
+            UIA_SpinnerControlTypeId,
             UIA_EditControlTypeId,
             UIA_DocumentControlTypeId,
         ] {
@@ -263,7 +297,12 @@ impl Window {
                     Role::List
                 }
             }
-            UIA_EditControlTypeId | UIA_DocumentControlTypeId if writable => Role::TextBox,
+            UIA_EditControlTypeId | UIA_DocumentControlTypeId | UIA_SpinnerControlTypeId
+                if writable =>
+            {
+                Role::TextBox
+            }
+            UIA_SliderControlTypeId | UIA_SpinnerControlTypeId => slider(element)?,
             UIA_EditControlTypeId | UIA_DocumentControlTypeId => return None,
             _ => Role::Item,
         };
@@ -274,6 +313,7 @@ impl Window {
                     .map(|value| line(&value.to_string()))
                     .unwrap_or_default()
             }
+            Role::Slider { .. } => place(element)?.to_string(),
             _ => String::new(),
         };
         let on = match role {
@@ -296,6 +336,8 @@ impl Window {
             value,
             options,
             on,
+            number: role == Role::TextBox
+                && element.CachedControlType() == Ok(UIA_SpinnerControlTypeId),
         })
     }
 
@@ -417,8 +459,14 @@ impl Window {
         }
     }
 
-    /// Uses the control, if it is still the one that was judged.
-    pub fn act(&mut self, index: usize, control: &Control, act: &Act) -> Result<(), String> {
+    /// Uses the control, if it is still the one that was judged, and tells what
+    /// puts it back; nothing does that for a press.
+    pub fn act(
+        &mut self,
+        index: usize,
+        control: &Control,
+        act: &Act,
+    ) -> Result<Option<Act>, String> {
         let element = self.found.get(index).ok_or("no such control")?.clone();
         self.in_front()
             .map_err(|_| "another window came to the front")?;
@@ -435,15 +483,43 @@ impl Window {
                     if element.CurrentIsPassword().map_err(code)?.as_bool() {
                         return Err("a password box".into());
                     }
-                    pattern::<IUIAutomationValuePattern>(&element, UIA_ValuePatternId)
-                        .ok_or("it takes no text")?
-                        .SetValue(&BSTR::from(text.as_str()))
-                        .map_err(code)?;
+                    let value = pattern::<IUIAutomationValuePattern>(&element, UIA_ValuePatternId)
+                        .ok_or("it takes no text")?;
+                    // All of it: `control` has only its beginning.
+                    let before = value.CurrentValue().map_err(code)?.to_string();
+                    value.SetValue(&BSTR::from(text.as_str())).map_err(code)?;
+                    let shown = taken(|| {
+                        let now = value.CurrentValue();
+                        now.is_ok_and(|now| {
+                            now == text.as_str() || (now != before.as_str() && !now.is_empty())
+                        })
+                    });
+                    if shown.is_err() {
+                        // It may have thrown away what was there.
+                        let _ = value.SetValue(&BSTR::from(before.as_str()));
+                    }
+                    shown?;
                     self.written.push(element);
-                    Ok(())
+                    Ok(Some(Act::Write(before)))
                 }
-                Act::Pick(option) => self.pick(&element, option),
-                Act::Press => press(&element, control.role),
+                Act::Slide(to) => {
+                    let before = place(&element).ok_or("it cannot be moved")?;
+                    pattern::<IUIAutomationRangeValuePattern>(&element, UIA_RangeValuePatternId)
+                        .ok_or("it cannot be moved")?
+                        .SetValue(f64::from(*to))
+                        .map_err(code)?;
+                    taken(|| place(&element).is_some_and(|now| now != before || now == *to))?;
+                    Ok(Some(Act::Slide(before)))
+                }
+                Act::Pick(option) => {
+                    self.pick(&element, option)?;
+                    let before = control.value.clone();
+                    Ok((!before.is_empty()).then_some(Act::Pick(before)))
+                }
+                Act::Press => {
+                    press(&element, control.role)?;
+                    Ok((control.role == Role::Check).then_some(Act::Press))
+                }
             }
         }
     }
@@ -501,6 +577,54 @@ unsafe fn pick_by_name(list: &IUIAutomationElement, option: &str) -> Result<(), 
     Err("no such option".into())
 }
 
+/// Waits until a box or slider shows what it was given: some say yes and stay as
+/// they were.
+fn taken(shows: impl Fn() -> bool) -> Result<(), String> {
+    let until = Instant::now() + TAKEN_WITHIN;
+    while !shows() {
+        if Instant::now() > until {
+            return Err(NOT_TAKEN.into());
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    Ok(())
+}
+
+/// The parts of a date or time box of a web page, called "Month Start date".
+const DATE_PARTS: &[&str] = &[
+    "Day", "Week", "Month", "Year", "Hours", "Minutes", "Seconds", "AM/PM",
+];
+
+/// The box's name, when this is one of its parts. Browsers say yes to a date
+/// for the box or its parts, and change nothing.
+unsafe fn date_of(element: &IUIAutomationElement) -> Option<String> {
+    if element.CachedControlType() != Ok(UIA_SpinnerControlTypeId) {
+        return None;
+    }
+    let name = element.CachedName().ok()?.to_string();
+    let (part, name) = name.split_once(' ')?;
+    // A number box called "Day rate" can be moved by a step, a part cannot.
+    let range = pattern::<IUIAutomationRangeValuePattern>(element, UIA_RangeValuePatternId)?;
+    (DATE_PARTS.contains(&part) && range.CurrentSmallChange() == Ok(0.0)).then(|| line(name))
+}
+
+/// Of a slider that can be moved. One from 0 to 1 has no numbers to say.
+unsafe fn slider(element: &IUIAutomationElement) -> Option<Role> {
+    let range = pattern::<IUIAutomationRangeValuePattern>(element, UIA_RangeValuePatternId)?;
+    if range.CurrentIsReadOnly().ok()?.as_bool() {
+        return None;
+    }
+    let low = range.CurrentMinimum().ok()?.round() as i32;
+    let high = range.CurrentMaximum().ok()?.round() as i32;
+    (high.saturating_sub(low) > 1).then_some(Role::Slider { low, high })
+}
+
+/// Where a slider is.
+unsafe fn place(element: &IUIAutomationElement) -> Option<i32> {
+    let range = pattern::<IUIAutomationRangeValuePattern>(element, UIA_RangeValuePatternId)?;
+    Some(range.CurrentValue().ok()?.round() as i32)
+}
+
 unsafe fn press(element: &IUIAutomationElement, role: Role) -> Result<(), String> {
     let invoke = || {
         pattern::<IUIAutomationInvokePattern>(element, UIA_InvokePatternId).map(|it| it.Invoke())
@@ -524,7 +648,7 @@ unsafe fn press(element: &IUIAutomationElement, role: Role) -> Result<(), String
         Role::Tab => select().or_else(invoke),
         Role::Button | Role::Link | Role::MenuItem => invoke().or_else(expand),
         // Written into and picked from.
-        Role::TextBox | Role::List => None,
+        Role::TextBox | Role::List | Role::Slider { .. } => None,
     };
     match done {
         // A button that opens a dialog may answer only when that closes.

@@ -160,14 +160,14 @@ first; a new crate, network host, sign-in or online AI needs Akshat's OK:
 - [ ] The notch (design B: on top, the bar stays at the bottom; Iteration 138): in v0.35.0. Open: Akshat's own
       players, two screens, and whether it is in the way over browser tabs.
 - [ ] "Hey Bhoji" (Akshat's phrase): in v0.34.0, off by default. Open: Akshat's own voice (five
-      readings asked for), a real room with talk or a video in it, and battery use over an hour. If it misses
+      readings asked for), a room with talk or a video in it (missed 4 of 4 in the test copy: next batch), and battery use over an hour. If it misses
       or wakes too often, bring Akshat the numbers; the phrase stays theirs to choose.
 - [ ] Questions about the screen (design A: the answer beside the box; Iteration 137; rules in
       [architecture.md](architecture.md#questions-about-the-screen)): in v0.35.0, the smaller, faster
       model (Iteration 139) in v0.36.0. Open: a real voice, real windows, the
       x64 laptop, and a screen with another scale.
 - [ ] The step-by-step helper (design A in its smaller version, Akshat's picks; Iteration 140; rules in
-      [architecture.md](architecture.md#the-step-by-step-helper)): in v0.37.0; quick, tried on this laptop with made-up windows only (a form, a web page and a settings window). Open:
+      [architecture.md](architecture.md#the-step-by-step-helper)): in v0.37.0; sliders, number boxes, putting back and "Say more" (Iteration 141) not released; quick, tried on this laptop with made-up windows only (a form, a web page and a settings window). Open:
       a real voice, real apps, Escape and the mouse as a stop, the x64
       laptop, and a screen with another scale.
 

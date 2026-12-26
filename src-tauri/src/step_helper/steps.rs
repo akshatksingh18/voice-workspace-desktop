@@ -4,7 +4,7 @@
 //! stand-in. It never claims that the request is done: it cannot tell.
 
 use super::ask::Plan;
-use super::rules::{judge, off_limits, same_words, Act, Control, Place, Role, Verdict};
+use super::rules::{judge, off_limits, plain, same_words, Act, Control, Place, Role, Verdict};
 use serde::Serialize;
 use specta::Type;
 
@@ -15,6 +15,8 @@ pub const MAX_STEPS: usize = 15;
 pub struct Seen {
     pub place: Place,
     pub controls: Vec<Control>,
+    /// Names of date and time boxes, which take nothing.
+    pub dates: Vec<String>,
     pub can_scroll: bool,
 }
 
@@ -33,6 +35,7 @@ pub enum Blocked {
 pub enum StepKind {
     Write,
     Pick,
+    Slide,
     On,
     Off,
     Press,
@@ -45,7 +48,7 @@ pub struct Step {
     pub kind: StepKind,
     /// The control's.
     pub name: String,
-    /// What is written, or the option that is picked.
+    /// What is written, the option that is picked or where a slider goes.
     pub text: String,
     /// What a box held before.
     pub over: String,
@@ -58,6 +61,7 @@ impl Step {
         let (kind, text) = match act {
             Act::Write(text) => (StepKind::Write, text.clone()),
             Act::Pick(option) => (StepKind::Pick, option.clone()),
+            Act::Slide(place) => (StepKind::Slide, place.to_string()),
             Act::Press if control.role == Role::Check && control.on => {
                 (StepKind::Off, String::new())
             }
@@ -93,6 +97,7 @@ impl Step {
         match self.kind {
             StepKind::Write => format!("typed \"{text}\" into '{name}'"),
             StepKind::Pick => format!("chose '{text}' in '{name}'"),
+            StepKind::Slide => format!("moved '{name}' to {text}"),
             StepKind::On => format!("switched '{name}' on"),
             StepKind::Off => format!("switched '{name}' off"),
             StepKind::Press => format!("pressed '{name}'"),
@@ -106,6 +111,9 @@ impl Step {
             && match self.kind {
                 StepKind::Pick => {
                     control.role == Role::List && same_words(&control.value, &self.text)
+                }
+                StepKind::Slide => {
+                    matches!(control.role, Role::Slider { .. }) && control.value == self.text
                 }
                 StepKind::On => control.role == Role::Check && control.on,
                 StepKind::Off => control.role == Role::Check && !control.on,
@@ -133,6 +141,14 @@ pub enum End {
     NeedsModel,
     NothingHeard,
     NoMicrophone,
+    /// A box or slider stayed as it was, so nothing was pressed after it.
+    NotTaken,
+    /// The request names a date or time box of a web page.
+    DateBox,
+    /// What it had changed.
+    PutBack,
+    /// Some of that is gone, or was changed again since.
+    NotAllPutBack,
 }
 
 impl From<Blocked> for End {
@@ -143,6 +159,125 @@ impl From<Blocked> for End {
             Blocked::NothingToUse => Self::NothingToUse,
         }
     }
+}
+
+/// `Desk::act`'s error for a box that says yes and stays as it was.
+pub const NOT_TAKEN: &str = "it did not take it";
+
+/// Something the helper changed, which can be put back.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Change {
+    /// As it was before.
+    control: Control,
+    act: Act,
+    back: Act,
+}
+
+impl Change {
+    /// The control still is as the helper left it.
+    fn holds(&self, now: &Control) -> bool {
+        let same = now.role == self.control.role && now.name == self.control.name;
+        same && match &self.act {
+            Act::Write(text) => {
+                // Long text is cut short when it is read.
+                let shown = plain(now.value.trim_end_matches('…'));
+                plain(text).starts_with(&shown) && shown.is_empty() == plain(text).is_empty()
+            }
+            Act::Pick(option) => same_words(&now.value, option),
+            Act::Slide(place) => now.value == place.to_string(),
+            Act::Press => now.on != self.control.on,
+        }
+    }
+}
+
+/// Keeps what puts the last act back. `back`: none when nothing does, as after
+/// a button; what came before that may be saved or sent by now.
+pub fn remember(changes: &mut Vec<Change>, control: &Control, act: &Act, back: Option<Act>) {
+    let Some(back) = back else {
+        changes.clear();
+        return;
+    };
+    let same = |one: &Change| one.control.role == control.role && one.control.name == control.name;
+    match changes.iter().position(same) {
+        // Switched there and back.
+        Some(index) if *act == Act::Press => {
+            changes.remove(index);
+        }
+        Some(index) => changes[index].act = act.clone(),
+        None => changes.push(Change {
+            control: control.clone(),
+            act: act.clone(),
+            back,
+        }),
+    }
+}
+
+/// Puts back what the helper changed, the last one first. The user asked for
+/// it, so it does not ask again; what changed since stays as it is.
+pub fn put_back(desk: &mut impl Desk, changes: &[Change]) -> End {
+    let seen = match desk.look() {
+        Ok(seen) => seen,
+        Err(blocked) => return blocked.into(),
+    };
+    if off_limits(&seen.place, &seen.controls) {
+        return End::OffLimits;
+    }
+    let mut all = true;
+    for change in changes.iter().rev() {
+        let mut same = seen.controls.iter().enumerate();
+        let mut same = same.by_ref().filter(|(_, control)| change.holds(control));
+        let found = same.next().filter(|_| same.next().is_none());
+        let Some((index, control)) = found.filter(|(index, control)| {
+            judge(&seen.place, control, &change.back, desk.is_own_text(*index)) != Verdict::Never
+        }) else {
+            all = false;
+            continue;
+        };
+        let step = Step::of(control, &change.back, false);
+        desk.show(Some(index), &step);
+        if desk.stopped() {
+            return End::Stopped;
+        }
+        match desk.act(index, control, &change.back) {
+            Ok(()) => desk.did(step),
+            Err(_) => all = false,
+        }
+    }
+    if all {
+        End::PutBack
+    } else {
+        End::NotAllPutBack
+    }
+}
+
+/// How many names the card has room for.
+const MOST_NAMES: usize = 6;
+
+/// Names of what can be used in the window, for when nothing fitted: what can
+/// be filled in or switched goes first.
+pub fn names(seen: &Seen) -> Vec<String> {
+    let last = |control: &Control| {
+        matches!(
+            control.role,
+            Role::Button | Role::MenuItem | Role::Tab | Role::Radio
+        )
+    };
+    let usable = |control: &&Control| {
+        !matches!(control.role, Role::Item | Role::Link)
+            && !plain(&control.name).is_empty()
+            && judge(&seen.place, control, &Act::Press, false) != Verdict::Never
+    };
+    let mut controls: Vec<&Control> = seen.controls.iter().filter(usable).collect();
+    controls.sort_by_key(|control| last(control));
+    let mut names: Vec<String> = Vec::new();
+    for control in controls {
+        let name = control.name.trim_end_matches([':', ' ', '*']);
+        if !names.iter().any(|known| same_words(known, name)) {
+            names.push(name.into());
+        }
+    }
+    names.truncate(MOST_NAMES);
+    names
 }
 
 pub trait Desk {
@@ -199,7 +334,12 @@ pub fn run(desk: &mut impl Desk) -> End {
         };
         let nothing_next = plan.last || (plan.press.is_none() && !plan.scroll);
         let mut failed = false;
-        for (index, act) in plan.fill.into_iter().chain(plan.press) {
+        let mut not_taken = false;
+        let fills = plan.fill.len();
+        for (nth, (index, act)) in plan.fill.into_iter().chain(plan.press).enumerate() {
+            if not_taken && nth == fills {
+                break;
+            }
             if done.len() == MAX_STEPS {
                 return End::AsFarAsIGot;
             }
@@ -219,6 +359,10 @@ pub fn run(desk: &mut impl Desk) -> End {
             }
             if let Err(error) = desk.act(index, control, &act) {
                 log::info!("Step helper: a step did not work ({error})");
+                if error == NOT_TAKEN {
+                    not_taken = true;
+                    continue;
+                }
                 told.push(format!("control {} did not work", index + 1));
                 // The rest was planned for a window that is not there any more.
                 failed = true;
@@ -227,6 +371,9 @@ pub fn run(desk: &mut impl Desk) -> End {
             told.push(step.words());
             desk.did(step.clone());
             done.push(step);
+        }
+        if not_taken {
+            return End::NotTaken;
         }
         if !failed && plan.scroll {
             let step = Step::scroll();
@@ -265,6 +412,7 @@ mod tests {
             value: String::new(),
             options: Vec::new(),
             on: false,
+            number: false,
         }
     }
 
@@ -279,6 +427,7 @@ mod tests {
         stops_at: Option<&'static str>,
         stopped: bool,
         breaks: bool,
+        refuses: bool,
         log: Vec<String>,
         told: Vec<String>,
         settled: Vec<bool>,
@@ -301,7 +450,7 @@ mod tests {
                         control(Role::Button, "Sign in"),
                     ]
                 },
-                can_scroll: false,
+                ..Seen::default()
             })
         }
         fn is_own_text(&self, index: usize) -> bool {
@@ -328,6 +477,9 @@ mod tests {
             self.stopped
         }
         fn act(&mut self, _: usize, control: &Control, act: &Act) -> Result<(), String> {
+            if self.refuses && matches!(act, Act::Write(_)) {
+                return Err(NOT_TAKEN.into());
+            }
             if self.breaks {
                 return Err("it changed meanwhile".into());
             }
@@ -501,5 +653,122 @@ mod tests {
         assert!(!step.holds(&dark));
         dark.on = true;
         assert!(step.holds(&dark));
+    }
+
+    #[test]
+    fn nothing_is_saved_after_a_box_that_stayed_as_it_was() {
+        let mut desk = StandIn {
+            form: true,
+            refuses: true,
+            says_yes: true,
+            plans: vec![Plan {
+                fill: vec![(0, Act::Write("January 5".into()))],
+                press: Some((1, Act::Press)),
+                ..Plan::default()
+            }],
+            ..StandIn::default()
+        };
+        assert_eq!(run(&mut desk), End::NotTaken);
+        assert!(!desk.log.iter().any(|line| line.starts_with("do ")));
+    }
+
+    /// Boxes, a switch and a slider that take what they are given.
+    struct Form(Vec<Control>, Vec<Step>);
+
+    impl Desk for Form {
+        fn look(&mut self) -> Result<Seen, Blocked> {
+            Ok(Seen {
+                controls: self.0.clone(),
+                ..Seen::default()
+            })
+        }
+        fn is_own_text(&self, _: usize) -> bool {
+            true
+        }
+        fn think(&mut self, _: &Seen, _: &[bool], _: &[String]) -> Result<Plan, End> {
+            Err(End::NoAnswer)
+        }
+        fn show(&mut self, _: Option<usize>, _: &Step) {}
+        fn may(&mut self, _: usize, _: &Step) -> bool {
+            false
+        }
+        fn stopped(&self) -> bool {
+            false
+        }
+        fn act(&mut self, index: usize, _: &Control, act: &Act) -> Result<(), String> {
+            let control = &mut self.0[index];
+            match act {
+                Act::Write(text) | Act::Pick(text) => control.value = text.clone(),
+                Act::Slide(place) => control.value = place.to_string(),
+                Act::Press => control.on = !control.on,
+            }
+            Ok(())
+        }
+        fn scroll(&mut self) -> Result<(), String> {
+            Ok(())
+        }
+        fn did(&mut self, step: Step) {
+            self.1.push(step);
+        }
+    }
+
+    #[test]
+    fn what_it_changed_is_put_back() {
+        let mut place = control(Role::TextBox, "Place");
+        place.value = "Office".into();
+        let mut size = control(Role::Slider { low: 0, high: 100 }, "Size");
+        size.value = "70".into();
+        let before = vec![place, size, control(Role::Check, "All day")];
+        let mut desk = Form(before.clone(), Vec::new());
+        let mut changes = Vec::new();
+        for (index, act, back) in [
+            (0, Act::Write("Cafe".into()), Act::Write("Office".into())),
+            (1, Act::Slide(40), Act::Slide(70)),
+            (2, Act::Press, Act::Press),
+            // Twice: it goes back to what was there first.
+            (0, Act::Write("Park".into()), Act::Write("Cafe".into())),
+        ] {
+            let control = desk.0[index].clone();
+            desk.act(index, &control, &act).unwrap();
+            remember(&mut changes, &control, &act, Some(back));
+        }
+        let changed = desk.0.clone();
+        assert_eq!(put_back(&mut desk, &changes), End::PutBack);
+        assert_eq!(desk.0, before);
+        assert_eq!(desk.1.len(), 3);
+        assert_eq!(desk.1[0].kind, StepKind::Off);
+
+        // The user wrote something else there since.
+        let mut desk = Form(changed, Vec::new());
+        desk.0[0].value = "Home".into();
+        assert_eq!(put_back(&mut desk, &changes), End::NotAllPutBack);
+        assert_eq!(desk.0[0].value, "Home");
+        assert_eq!(desk.0[1].value, "70");
+
+        // Nothing puts a press back, nor what it may have saved.
+        remember(
+            &mut changes,
+            &control(Role::Button, "Save"),
+            &Act::Press,
+            None,
+        );
+        assert!(changes.is_empty());
+    }
+
+    #[test]
+    fn it_names_what_can_be_filled_in_first() {
+        let seen = Seen {
+            controls: vec![
+                control(Role::Button, "Save"),
+                control(Role::Button, "Sign in"),
+                control(Role::Link, "Privacy"),
+                control(Role::TextBox, "Title:"),
+                control(Role::TextBox, ""),
+                control(Role::Check, "All day"),
+                control(Role::Button, "Save"),
+            ],
+            ..Seen::default()
+        };
+        assert_eq!(names(&seen), ["Title", "All day", "Save"]);
     }
 }

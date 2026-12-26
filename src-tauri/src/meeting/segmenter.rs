@@ -115,6 +115,18 @@ impl Segmenter {
         out
     }
 
+    /// What was heard so far was not the start: drops the open utterance, but
+    /// keeps the last of its sound for the next one.
+    pub fn start_again(&mut self) {
+        if let Some(open) = self.open.take() {
+            let keep = ms_to_samples(PREROLL_MS) + ms_to_samples(ONSET_MS) + self.frame;
+            let from = open.samples.len().saturating_sub(keep);
+            self.preroll = open.samples[from..].to_vec();
+            self.voiced_run = 0;
+            self.silent_run = 0;
+        }
+    }
+
     /// Ends the session: the open utterance, if any, as final.
     pub fn finish(&mut self) -> Option<UtteranceAudio> {
         self.pending.clear();

@@ -35,7 +35,7 @@ use specta::Type;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
-use steps::{End, Step};
+use steps::{Change, End, Step};
 use tauri::{AppHandle, Emitter, Manager};
 
 /// The model's folder under the app's data folder.
@@ -111,13 +111,21 @@ pub struct StepHelperView {
     place: Option<AreaShare>,
     /// The control in use.
     frame: Option<AreaShare>,
+    /// What it changed can be put back.
+    can_put_back: bool,
+    /// What it could use here, when nothing fitted.
+    names: Vec<String>,
 }
 
 struct Session {
     id: u64,
+    target: Option<TargetWindow>,
     stage: StepHelperStage,
     request: String,
     steps: Vec<Step>,
+    /// What it changed; until a request is known, what the one before did.
+    changes: Vec<Change>,
+    names: Vec<String>,
     /// The screen it is on.
     screen: Option<Area>,
     /// These three within that screen.
@@ -245,14 +253,24 @@ pub fn start(app: &AppHandle, request: Option<String>) -> bool {
     let target = TargetWindow::front();
     screen_ask::close(app);
     let id = IDS.fetch_add(1, Ordering::SeqCst) + 1;
-    let before = session().replace(Session {
+    let mut open = session();
+    let before = open.take();
+    // "Undo that" can only be about the same window.
+    let changes = match &before {
+        Some(before) if before.target == target => before.changes.clone(),
+        _ => Vec::new(),
+    };
+    *open = Some(Session {
         id,
+        target,
         stage: match request {
             Some(_) => StepHelperStage::Thinking,
             None => StepHelperStage::Listening,
         },
         request: request.clone().unwrap_or_default(),
         steps: Vec::new(),
+        changes,
+        names: Vec::new(),
         screen: None,
         place: None,
         frame: None,
@@ -262,6 +280,7 @@ pub fn start(app: &AppHandle, request: Option<String>) -> bool {
         stopped: false,
         finished: None,
     });
+    drop(open);
     if before.is_some() {
         LOCAL.forget_soon(app);
     }
@@ -416,13 +435,7 @@ mod work {
         target: Option<TargetWindow>,
         request: Option<String>,
     ) -> Result<End, End> {
-        let target = target.ok_or(End::NothingToUse)?;
-        if target.process() == std::process::id()
-            || crate::target_window::front_blocks_input()
-            || off_limits(&window::place_of(target), &[])
-        {
-            return Err(End::OffLimits);
-        }
+        let target = allowed(target)?;
         let request = match request {
             Some(request) => request,
             None => {
@@ -431,24 +444,41 @@ mod work {
                 listen(app, id)?
             }
         };
-        // `watch` only looks while there are hands to compare with.
-        std::thread::spawn(move || watch(id));
-        if !take_hands_off(id) {
-            return Err(End::Stopped);
+        let before = take_changes(id);
+        let request = said::in_digits(&request);
+        let mut helper = Helper::new(app, id, target, request)?;
+        if !before.is_empty() && said::asks_to_put_back(&helper.request) {
+            return Ok(steps::put_back(&mut helper, &before));
         }
-        let window = Window::new(target).map_err(|error| {
-            warn!("Step helper: no access to windows ({:?})", error.code());
-            End::NothingToUse
-        })?;
-        Ok(steps::run(&mut Helper {
-            app,
-            id,
-            unread: Some(request.clone()),
-            request,
-            target,
-            window,
-            acted: false,
-        }))
+        Ok(steps::run(&mut helper))
+    }
+
+    /// Puts back what the session's request had changed.
+    pub fn put_back(app: &AppHandle, id: u64, target: Option<TargetWindow>) {
+        let changes = take_changes(id);
+        let end = allowed(target)
+            .and_then(|target| Helper::new(app, id, target, String::new()))
+            .map(|mut helper| steps::put_back(&mut helper, &changes));
+        let (Ok(end) | Err(end)) = end;
+        finish(app, id, end);
+    }
+
+    fn take_changes(id: u64) -> Vec<steps::Change> {
+        let mut open = session();
+        let open = open.as_mut().filter(|open| open.id == id);
+        open.map(|open| std::mem::take(&mut open.changes))
+            .unwrap_or_default()
+    }
+
+    fn allowed(target: Option<TargetWindow>) -> Result<TargetWindow, End> {
+        let target = target.ok_or(End::NothingToUse)?;
+        if target.process() == std::process::id()
+            || crate::target_window::front_blocks_input()
+            || off_limits(&window::place_of(target), &[])
+        {
+            return Err(End::OffLimits);
+        }
+        Ok(target)
     }
 
     /// The model reads the window while the user still speaks, so that only
@@ -590,7 +620,34 @@ mod work {
         acted: bool,
     }
 
-    impl Helper<'_> {
+    impl<'a> Helper<'a> {
+        /// From here on the user's hands stop it.
+        fn new(
+            app: &'a AppHandle,
+            id: u64,
+            target: TargetWindow,
+            request: String,
+        ) -> Result<Self, End> {
+            // `watch` only looks while there are hands to compare with.
+            std::thread::spawn(move || watch(id));
+            if !take_hands_off(id) {
+                return Err(End::Stopped);
+            }
+            let window = Window::new(target).map_err(|error| {
+                warn!("Step helper: no access to windows ({:?})", error.code());
+                End::NothingToUse
+            })?;
+            Ok(Self {
+                app,
+                id,
+                unread: Some(request.clone()),
+                request,
+                target,
+                window,
+                acted: false,
+            })
+        }
+
         fn stage(&self, stage: StepHelperStage, index: Option<usize>) {
             let frame = index.and_then(|index| self.window.area(index));
             change(self.app, self.id, |open| {
@@ -702,6 +759,8 @@ mod work {
         }
 
         fn think(&mut self, seen: &Seen, settled: &[bool], done: &[String]) -> Result<Plan, End> {
+            let names = steps::names(seen);
+            change(self.app, self.id, |open| open.names = names);
             let mut seen = seen.clone();
             let unread = self.unread.take();
             let mut read = unread.as_ref().and_then(|unread| said::read(unread, &seen));
@@ -726,6 +785,10 @@ mod work {
                 );
                 self.unread = Some(rest);
                 return Ok(plan);
+            }
+            // The model would only guess at other boxes for it.
+            if said::names_a_date(&self.request, &seen) {
+                return Err(End::DateBox);
             }
             if !LOCAL.ready(self.app) {
                 return Err(End::NeedsModel);
@@ -770,10 +833,18 @@ mod work {
         fn act(&mut self, index: usize, control: &Control, act: &Act) -> Result<(), String> {
             self.acted = true;
             let done = self.window.act(index, control, act);
-            if done.is_err() {
-                self.unread = None;
+            match done {
+                Ok(back) => {
+                    change(self.app, self.id, |open| {
+                        steps::remember(&mut open.changes, control, act, back);
+                    });
+                    Ok(())
+                }
+                Err(error) => {
+                    self.unread = None;
+                    Err(error)
+                }
             }
-            done
         }
 
         fn scroll(&mut self) -> Result<(), String> {
@@ -805,6 +876,8 @@ pub fn step_helper_view(app: AppHandle) -> Option<StepHelperView> {
             steps: open.steps.clone(),
             place: share(open.place),
             frame: share(open.frame),
+            can_put_back: open.finished.is_some() && !open.changes.is_empty(),
+            names: open.names.clone(),
         }
     };
     if let Some(window) = app.get_webview_window(WINDOW) {
@@ -839,6 +912,39 @@ pub fn step_helper_answer(yes: bool) {
             open.yes = Some(yes);
         }
     }
+}
+
+/// The card's "Say more": the same as the shortcut.
+#[tauri::command]
+#[specta::specta]
+pub fn step_helper_more(app: AppHandle) {
+    shortcut(&app);
+}
+
+/// Puts back what it changed.
+#[tauri::command]
+#[specta::specta]
+pub fn step_helper_put_back(app: AppHandle) {
+    let (id, target) = {
+        let mut open = session();
+        let changed = open
+            .as_mut()
+            .filter(|open| open.finished.is_some() && !open.changes.is_empty());
+        let Some(open) = changed else { return };
+        // Another number, or the end of the work before would close the card.
+        open.id = IDS.fetch_add(1, Ordering::SeqCst) + 1;
+        open.stage = StepHelperStage::Thinking;
+        open.request.clear();
+        open.steps.clear();
+        open.stopped = false;
+        open.finished = None;
+        (open.id, open.target)
+    };
+    change(&app, id, |_| {});
+    #[cfg(windows)]
+    std::thread::spawn(move || work::put_back(&app, id, target));
+    #[cfg(not(windows))]
+    let _ = target;
 }
 
 /// The card's Stop and Close.

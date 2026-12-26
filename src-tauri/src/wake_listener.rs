@@ -10,8 +10,9 @@
 use crate::managers::audio::create_detector;
 use crate::managers::transcription::TranscriptionManager;
 use crate::meeting::runtime::MeetingManager;
-use crate::meeting::segmenter::{Segmenter, UtteranceAudio};
+use crate::meeting::segmenter::UtteranceAudio;
 use crate::meeting::system_audio::CaptureEvent;
+use crate::near_voice::{same_sound, NearVoice};
 use crate::settings::{get_settings, write_settings, VadBackend};
 use crate::voice_command::run::Report;
 use crate::voice_command::wake;
@@ -169,8 +170,7 @@ fn listen(app: &AppHandle) -> Result<(), String> {
     let _capture = open_microphone(microphones.clone(), sender)?;
     set_listening(app, true);
 
-    let mut segmenter =
-        Segmenter::new(detector.frame_samples()).with_provisional_every(FIRST_PIECE_MS);
+    let mut voice = NearVoice::new(detector.frame_samples(), FIRST_PIECE_MS);
     let mut ear = Ear::default();
     let mut checked = Instant::now();
     while ON.load(Ordering::Acquire) {
@@ -184,7 +184,7 @@ fn listen(app: &AppHandle) -> Result<(), String> {
             Ok(CaptureEvent::Audio(chunk)) => chunk,
             Ok(CaptureEvent::Glitch) | Err(RecvTimeoutError::Timeout) => continue,
             Ok(CaptureEvent::Rerouted) => {
-                segmenter.skip(0);
+                voice.skip();
                 continue;
             }
             Ok(CaptureEvent::Failed(reason)) => return Err(reason),
@@ -197,13 +197,15 @@ fn listen(app: &AppHandle) -> Result<(), String> {
             || crate::screen_ask::is_asking()
             || crate::step_helper::is_busy()
         {
-            segmenter.skip(0);
+            voice.skip();
             ear = Ear::default();
             continue;
         }
-        let heard = segmenter.push(&chunk, |frame| detector.is_voice(frame).unwrap_or(false));
-        for utterance in heard {
-            let done = ear.take(&utterance, |samples| read(app, samples));
+        let heard = voice.push(&chunk, |frame| detector.is_voice(frame).unwrap_or(false));
+        let near = heard.near.into_iter().map(|one| (Of::Near, one));
+        let all = heard.all.into_iter().map(|one| (Of::Any, one));
+        for (of, utterance) in near.chain(all) {
+            let done = ear.take(of, &utterance, |samples| read(app, samples));
             match done {
                 Heard::Nothing => {}
                 Heard::Phrase => {
@@ -217,7 +219,7 @@ fn listen(app: &AppHandle) -> Result<(), String> {
                     command_runner::hear(app, &words);
                     // What was said while it ran is old by now.
                     while events.try_recv().is_ok() {}
-                    segmenter.skip(0);
+                    voice.skip();
                     break;
                 }
             }
@@ -244,46 +246,64 @@ enum Heard {
     Command(String),
 }
 
+/// Whose utterance it is; with other sound in the room only the near voice is
+/// cut where the user starts and stops.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Of {
+    Near,
+    Any,
+}
+
 /// Follows what is said, one utterance after another.
 #[derive(Default)]
 struct Ear {
-    /// The utterance that did not start with the phrase.
-    ignored: u64,
+    /// The utterance that did not start with the phrase, of each voice.
+    ignored: [u64; 2],
     /// The utterance that did, and still goes on.
-    called: u64,
-    /// The phrase was said alone: a command may start until then, on the
-    /// segmenter's clock.
-    command_until: Option<u64>,
+    called: [u64; 2],
+    /// The last of the near voice. In a quiet room the other brings the same
+    /// sound, which is read only once.
+    near: Option<UtteranceAudio>,
+    /// The phrase was said alone: a command may start from its end until then,
+    /// on the segmenter's clock.
+    command_within: Option<(u64, u64)>,
 }
 
 impl Ear {
     fn take(
         &mut self,
+        of: Of,
         utterance: &UtteranceAudio,
         read: impl FnOnce(&[f32]) -> Option<String>,
     ) -> Heard {
-        if utterance.id == self.ignored {
+        let at = of as usize;
+        if of == Of::Near {
+            self.near = Some(utterance.clone());
+        } else if (self.near.as_ref()).is_some_and(|near| same_sound(near, utterance)) {
+            return Heard::Nothing;
+        }
+        if utterance.id == self.ignored[at] {
             return Heard::Nothing;
         }
         let expected = self
-            .command_until
-            .is_some_and(|until| utterance.start_ms <= until);
+            .command_within
+            .is_some_and(|(from, until)| (from..=until).contains(&utterance.start_ms));
         // Known to be for this app: only the whole of it matters now.
-        if !utterance.is_final && (expected || utterance.id == self.called) {
+        if !utterance.is_final && (expected || utterance.id == self.called[at]) {
             return Heard::Nothing;
         }
         let text = read(&utterance.samples).unwrap_or_default();
         let rest = wake::after(&text);
         if !utterance.is_final {
             return if rest.is_some() {
-                self.called = utterance.id;
+                self.called[at] = utterance.id;
                 Heard::Phrase
             } else {
-                self.ignored = utterance.id;
+                self.ignored[at] = utterance.id;
                 Heard::Nothing
             };
         }
-        self.command_until = None;
+        self.command_within = None;
         let words = match rest {
             Some(rest) => rest,
             None if expected => text.trim(),
@@ -293,7 +313,8 @@ impl Ear {
             if rest.is_none() {
                 return Heard::Nothing;
             }
-            self.command_until = Some(utterance.end_ms + COMMAND_WITHIN.as_millis() as u64);
+            let until = utterance.end_ms + COMMAND_WITHIN.as_millis() as u64;
+            self.command_within = Some((utterance.end_ms, until));
             return Heard::Phrase;
         }
         Heard::Command(words.to_string())
@@ -323,15 +344,43 @@ mod tests {
     }
 
     #[test]
+    fn talk_in_the_room_hides_neither_the_phrase_nor_the_command() {
+        let mut ear = Ear::default();
+        let sound = |id, start_ms, is_final, length| UtteranceAudio {
+            samples: vec![0.1; length],
+            ..said(id, start_ms, is_final)
+        };
+        let talk = sound(1, 0, false, 30_000);
+        assert_eq!(ear.take(Of::Any, &talk, reads("and then")), Heard::Nothing);
+        let phrase = sound(1, 5_000, true, 16_000);
+        assert_eq!(
+            ear.take(Of::Near, &phrase, reads("Hey Boji.")),
+            Heard::Phrase
+        );
+        let talk = sound(1, 0, true, 90_000);
+        assert_eq!(ear.take(Of::Any, &talk, reads("they left")), Heard::Nothing);
+        let command = sound(2, 7_000, true, 16_000);
+        assert_eq!(
+            ear.take(Of::Near, &command, reads("Pause.")),
+            Heard::Command("Pause.".into())
+        );
+        // A quiet room: the same sound twice, read once.
+        let words = sound(3, 20_000, true, 16_000);
+        assert_eq!(ear.take(Of::Near, &words, reads("So")), Heard::Nothing);
+        let same = sound(2, 20_000, true, 16_500);
+        assert_eq!(ear.take(Of::Any, &same, never), Heard::Nothing);
+    }
+
+    #[test]
     fn a_command_in_one_breath_runs_once_it_is_whole() {
         let mut ear = Ear::default();
         assert_eq!(
-            ear.take(&said(1, 0, false), reads("Hey Boji, set a")),
+            ear.take(Of::Any, &said(1, 0, false), reads("Hey Boji, set a")),
             Heard::Phrase
         );
-        assert_eq!(ear.take(&said(1, 0, false), never), Heard::Nothing);
+        assert_eq!(ear.take(Of::Any, &said(1, 0, false), never), Heard::Nothing);
         assert_eq!(
-            ear.take(&said(1, 0, true), reads("Hey Boji, set a timer.")),
+            ear.take(Of::Any, &said(1, 0, true), reads("Hey Boji, set a timer.")),
             Heard::Command("set a timer.".into())
         );
     }
@@ -340,17 +389,20 @@ mod tests {
     fn the_phrase_alone_waits_for_a_command() {
         let mut ear = Ear::default();
         assert_eq!(
-            ear.take(&said(1, 0, true), reads("Hey Boji.")),
+            ear.take(Of::Any, &said(1, 0, true), reads("Hey Boji.")),
             Heard::Phrase
         );
-        assert_eq!(ear.take(&said(2, 3_000, false), never), Heard::Nothing);
         assert_eq!(
-            ear.take(&said(2, 3_000, true), reads("Pause.")),
+            ear.take(Of::Any, &said(2, 3_000, false), never),
+            Heard::Nothing
+        );
+        assert_eq!(
+            ear.take(Of::Any, &said(2, 3_000, true), reads("Pause.")),
             Heard::Command("Pause.".into())
         );
         // Only the next thing said, not all that follow.
         assert_eq!(
-            ear.take(&said(3, 5_000, true), reads("Pause.")),
+            ear.take(Of::Any, &said(3, 5_000, true), reads("Pause.")),
             Heard::Nothing
         );
     }
@@ -358,9 +410,9 @@ mod tests {
     #[test]
     fn it_does_not_wait_forever() {
         let mut ear = Ear::default();
-        ear.take(&said(1, 0, true), reads("Hey Boji."));
+        ear.take(Of::Any, &said(1, 0, true), reads("Hey Boji."));
         assert_eq!(
-            ear.take(&said(2, 9_500, true), reads("Pause.")),
+            ear.take(Of::Any, &said(2, 9_500, true), reads("Pause.")),
             Heard::Nothing
         );
     }
@@ -369,10 +421,10 @@ mod tests {
     fn other_talk_is_read_once_and_forgotten() {
         let mut ear = Ear::default();
         assert_eq!(
-            ear.take(&said(1, 0, false), reads("So I told them")),
+            ear.take(Of::Any, &said(1, 0, false), reads("So I told them")),
             Heard::Nothing
         );
-        assert_eq!(ear.take(&said(1, 0, false), never), Heard::Nothing);
-        assert_eq!(ear.take(&said(1, 0, true), never), Heard::Nothing);
+        assert_eq!(ear.take(Of::Any, &said(1, 0, false), never), Heard::Nothing);
+        assert_eq!(ear.take(Of::Any, &said(1, 0, true), never), Heard::Nothing);
     }
 }

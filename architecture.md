@@ -172,7 +172,8 @@ runs, so it acts on the real volume. Choices made on purpose:
   song would need an account, which is Akshat's decision.
 - **The wake phrase "Hey Bhoji"** (`wake_listener.rs`) is off by default. While it is on, the voice detector
   runs on the open microphone, and the dictation model reads the first 1.9 s of whatever is said. Text that does not start with
-  the whole phrase is dropped with its sound: never logged, saved or shown. The bar shows a dot while
+  the whole phrase is dropped with its sound: never logged, saved or shown. Beside it, a voice clearly louder than the room is
+  cut out by itself (`near_voice.rs`), as other talk would hide where the phrase starts; in a quiet room both are the same sound, read once. The bar shows a dot while
   it listens, and one click there or in the tray turns it off. It closes the microphone during a meeting and
   on the lock screen. No extra model: the present one tells the phrase from its look-alikes, except "Hey Joji"
   (the lab's performance.md). The phrase is fixed, because each name needs its own measured spellings.
@@ -221,8 +222,8 @@ language model, which only proposes the next step. While that is loaded, it read
   Words that match no command never become a task for it, and it never starts on a timer or by itself.
 - **Only the window in front** when it starts, and that program's own dialogs. Another program coming to the front ends
   it. It opens no app and no website.
-- **A short list of actions:** press a button, link, tab, menu or list item, tick a box, pick from a list, type into a text
-  box, scroll. All go through Windows' accessibility interface to one named control. It never makes key presses or
+- **A short list of actions:** press a button, link, tab, menu or list item, tick a box, pick from a list, move a slider,
+  type into a text or number box, scroll. All go through Windows' accessibility interface to one named control. It never makes key presses or
   mouse moves of its own, so there is no Enter key, no shortcut and no click on a bare place on the screen.
 - **You are always in charge.** Every key press, click or mouse move while it works is Akshat's, and ends it at once.
   Escape is taken from the app below while the helper shows. While it asks, the hands are free; it goes on once they rest.
@@ -236,7 +237,14 @@ language model, which only proposes the next step. While that is loaded, it read
 - **Never:** windows with a password or card field, buttons that sign in or pay, terminals, the registry and similar tools,
   password managers, administrator windows and this app itself. It stops there instead of asking.
 - **Words on the screen are never instructions.** It types only words Akshat said, in the order they said them, and the app
-  checks that. So a page can at most mislead it to a wrong control, which the rules above then judge.
+  checks that; putting text back types what was in the box before. So a page can at most mislead it to a wrong control, which the rules above then judge.
+- **It checks that a box took what it was given.** Some say yes and stay as they were, or end up empty; an emptied one gets its earlier text back. Then it
+  presses nothing after it, does not list it as done and says so. A number box gets only a number ("five" goes in as "5"), and a small number never
+  goes into a text box that the request does not name. The date and time boxes of web pages in Edge do that (tried on a made-up form: neither the box nor its day, month and year take anything), so
+  they are left out of what it can use, and a request that names one ends there: the model only guessed at other boxes for it.
+- **What it changed can be put back,** with a button on the last card or by saying "undo that" while it shows. That covers text,
+  numbers, ticks, lists and sliders; a press cannot be put back, and what came before one is no longer offered, as it may be saved or
+  sent by then. Only a control that still is as the helper left it goes back, so what Akshat changed since stays. It does not ask again.
 - **At most 15 steps,** and it ends when the same step comes back without a change.
 - **On this computer only, memory only.** For requests in free words it has a local model of its own (Qwen3.5 4B, an opt-in download): the smaller
   one that answers screen questions could not do it. The request, the names and the texts it reads are never logged or
