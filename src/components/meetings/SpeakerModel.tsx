@@ -5,6 +5,7 @@ import { Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { listen } from "@tauri-apps/api/event";
 import { commands, type SpeakerModelStatus } from "@/bindings";
+import { useRecheck } from "../../hooks/useRecheck";
 import { useSettings } from "../../hooks/useSettings";
 import { Button } from "../ui/Button";
 import { Switch } from "../ui/Switch";
@@ -41,6 +42,7 @@ export const SpeakerModel: React.FC = () => {
       unlisten.then((stop) => stop());
     };
   }, [refresh]);
+  useRecheck(status?.downloading ?? false, refresh);
 
   if (!status) return null;
 

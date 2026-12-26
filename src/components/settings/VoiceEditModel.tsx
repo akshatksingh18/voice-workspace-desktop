@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { listen } from "@tauri-apps/api/event";
 import { SettingContainer } from "../ui/SettingContainer";
 import { Button } from "../ui/Button";
+import { useRecheck } from "../../hooks/useRecheck";
 import { commands, type VoiceEditModelStatus } from "@/bindings";
 
 interface VoiceEditModelProps {
@@ -39,6 +40,11 @@ export const VoiceEditModel: React.FC<VoiceEditModelProps> = React.memo(
         unlisten.then((stop) => stop());
       };
     }, [refresh]);
+    // Also while Local Cleanup Files, the row above, are still missing.
+    useRecheck(
+      status !== null && (status.downloading || !status.llama_installed),
+      refresh,
+    );
 
     const download = async () => {
       setError(null);
