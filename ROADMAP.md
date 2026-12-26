@@ -623,6 +623,10 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
      sentences the song rule matches 2, both near-literal. Tried with synthetic voices through the
      laptop's speakers and microphone in a test copy; the lab's performance.md has the misses, false wakes and processor use.
      Also "what time is it?". On `main`, not released.
+132. **Iteration 132** (approved item 5, the groundwork): the rules for questions about the screen (architecture.md), six local
+     vision models and Windows' text recognition compared in the lab (performance.md), and three designs drawn for Akshat's pick.
+     Qwen3.5-4B is the most dependable and Qwen3.5-2B the one for computers short of memory; both run on the
+     engine Local Cleanup already downloads. No app code yet.
 
 ## Backlog
 

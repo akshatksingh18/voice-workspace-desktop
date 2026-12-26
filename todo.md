@@ -162,7 +162,8 @@ first; a new crate, network host, sign-in or online AI needs Akshat's OK:
 - [ ] "Hey Bhoji" (Akshat's phrase): built (Iteration 131), off by default. Open: Akshat's own voice (five
       readings asked for), a real room with talk or a video in it, and battery use over an hour. If it misses
       or wakes too often, bring Akshat the numbers; the phrase stays theirs to choose.
-- [ ] Questions about the screen: only when asked, on a region the user marks, the picture in memory
+- [ ] Questions about the screen (rules in [architecture.md](architecture.md#questions-about-the-screen-rules-not-built-yet); models compared in the
+      lab's performance.md; three designs drawn, waiting for a pick): only when asked, on a region the user marks, the picture in memory
       only, with a local model that is an optional download.
 - [ ] The step-by-step agent, last: a short list of allowed actions, every step shown, Escape stops
       it, and it asks before anything that sends, deletes, buys, submits or changes settings. Text on

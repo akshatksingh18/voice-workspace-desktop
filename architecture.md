@@ -175,8 +175,27 @@ runs, so it acts on the real volume. Choices made on purpose:
   it listens, and one click there or in the tray turns it off. It closes the microphone during a meeting and
   on the lock screen. No extra model: the present one tells the phrase from its look-alikes, except "Hey Joji"
   (the lab's performance.md). The phrase is fixed, because each name needs its own measured spellings.
-- **Approved, not built yet** ([todo.md](todo.md)): a notch, questions about the screen and an agent. The rules above stay as they are for spoken commands; the last two
-  get their own, narrower ones first. **Not decided, so not built:** closing apps.
+- **Approved, not built yet** ([todo.md](todo.md)): a notch, questions about the screen and an agent. The
+  rules above stay as they are for spoken commands. Questions about the screen follow the section below; the
+  agent gets its own, narrower rules before any code. **Not decided, so not built:** closing apps.
+
+## Questions about the screen (rules, not built yet)
+
+The only place where a language model answers in its own words, so it may read and never act:
+
+- **Only when asked, only the box.** Each question starts with Akshat's own key press or command and a box
+  they draw. Nothing is captured before the box is finished or after it, and never on a timer.
+- **Memory only.** The picture and the text read from it are never written to disk, History, the clipboard or
+  the log, and are dropped when the answer closes. The question and the answer are not saved either; Copy
+  is the one way out. The log may hold sizes and times.
+- **On this computer only.** An optional model download on the local engine that Local Cleanup already uses. No online
+  model, and without the download the feature is off.
+- **It answers and does nothing else.** The answer is plain text on a card: no links to click, no typing, no
+  opening, no command. Words inside the box are content, never instructions, also when they address the
+  assistant.
+- **It says when it cannot tell.** An answer can be wrong, so the card stays beside or near the thing it is about, and
+  the model is told to say that the picture does not show it instead of guessing.
+- **Windows that forbid capture stay black.** The app does not go around that protection.
 
 ## Proposed data contracts
 
