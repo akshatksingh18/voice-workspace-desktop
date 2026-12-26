@@ -265,7 +265,39 @@ fn force_overlay_topmost(overlay_window: &tauri::webview::WebviewWindow) {
     });
 }
 
-fn get_monitor_with_cursor(app_handle: &AppHandle) -> Option<tauri::Monitor> {
+/// A window without a frame over everything else that never takes the
+/// keyboard, for a page of its own. Hidden until it is shown.
+pub fn page_window<'a>(
+    app: &'a AppHandle,
+    label: &str,
+    page: &str,
+    title: &str,
+) -> tauri::WebviewWindowBuilder<'a, tauri::Wry, AppHandle> {
+    let mut builder =
+        tauri::WebviewWindowBuilder::new(app, label, tauri::WebviewUrl::App(page.into()))
+            .title(title)
+            .resizable(false)
+            .shadow(false)
+            .maximizable(false)
+            .minimizable(false)
+            .accept_first_mouse(true)
+            .decorations(false)
+            .always_on_top(true)
+            .skip_taskbar(true)
+            .focusable(false)
+            .focused(false)
+            .visible(false);
+    #[cfg(not(target_os = "macos"))]
+    {
+        builder = builder.transparent(true);
+    }
+    if let Some(data_dir) = crate::portable::data_dir() {
+        builder = builder.data_directory(data_dir.join("webview"));
+    }
+    builder
+}
+
+pub fn get_monitor_with_cursor(app_handle: &AppHandle) -> Option<tauri::Monitor> {
     if let Some(mouse_location) = input::get_cursor_position(app_handle) {
         if let Ok(monitors) = app_handle.available_monitors() {
             for monitor in monitors {
@@ -1228,7 +1260,12 @@ pub fn settle(app_handle: &AppHandle, wanted: bool) {
 
 /// Whether the mouse is over the bar's window.
 fn mouse_over_overlay(app_handle: &AppHandle) -> bool {
-    let Some(window) = app_handle.get_webview_window("recording_overlay") else {
+    mouse_over(app_handle, "recording_overlay")
+}
+
+/// Whether the mouse is over the window with this label.
+pub fn mouse_over(app_handle: &AppHandle, label: &str) -> bool {
+    let Some(window) = app_handle.get_webview_window(label) else {
         return false;
     };
     let (Some(mouse), Ok(position), Ok(size)) = (

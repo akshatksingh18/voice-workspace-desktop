@@ -153,7 +153,8 @@ runs, so it acts on the real volume. Choices made on purpose:
 
 - **Media** uses Windows' session manager
   ([docs](https://learn.microsoft.com/en-us/uwp/api/windows.media.control.globalsystemmediatransportcontrolssessionmanager)),
-  not a media key press, which can act on a different app. Titles are not read.
+  not a media key press, which can act on a different app. The title and artist are read for the notch alone:
+  kept in memory while they show, never logged, saved or sent.
 - **Apps** come from Windows' Applications folder, which holds desktop and Store apps (157 entries in
   0.5 to 1.2 s on the ARM64 laptop). The recognizer gets no app names: without them no clip opened a
   wrong app, and a long list may pull ordinary words toward them.
@@ -175,11 +176,13 @@ runs, so it acts on the real volume. Choices made on purpose:
   it listens, and one click there or in the tray turns it off. It closes the microphone during a meeting and
   on the lock screen. No extra model: the present one tells the phrase from its look-alikes, except "Hey Joji"
   (the lab's performance.md). The phrase is fixed, because each name needs its own measured spellings.
-- **Approved, not finished** ([todo.md](todo.md)): a notch, questions about the screen (engine only) and an agent. The
-  rules above stay as they are for spoken commands. Questions about the screen follow the section below; the
-  agent gets its own, narrower rules before any code. **Not decided, so not built:** closing apps.
+- **The notch** (`notch.rs`) has a window of its own, never larger than what it shows, so clicks beside it reach the app
+  below. The window exists only while there is something to show. The players are asked every 1.5 s, and not again while one
+  has yet to answer.
+- **Approved, not built** ([todo.md](todo.md)): an agent. The rules above stay as they are for spoken commands. Questions
+  about the screen follow the section below; the agent gets its own, narrower rules before any code. **Not decided, so not built:** closing apps.
 
-## Questions about the screen (rules; only the engine is built)
+## Questions about the screen
 
 The only place where a language model answers in its own words, so it may read and never act:
 
@@ -198,7 +201,10 @@ The only place where a language model answers in its own words, so it may read a
   assistant.
 - **It says when it cannot tell.** An answer can be wrong, so the card stays beside or near the thing it is about, and
   the model is told to say that the picture does not show it instead of guessing.
-- **Windows that forbid capture stay black.** The app does not go around that protection.
+- **Windows that forbid capture stay black.** The app does not go around that protection. Its own window over the screen
+  asks for the same, which keeps the dimming and the frame out of the picture.
+- **The rest of the screen stays usable.** Once the box is drawn, the window is cut down to its frame and the card
+  (`screen_ask/`). Escape is taken only while a question or its answer shows, and a dictation takes it back.
 
 ## Proposed data contracts
 

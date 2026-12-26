@@ -121,7 +121,9 @@ fn look(app: &AppHandle, sounding: &mut Option<(Ringing, Instant)>) {
     if crate::tray::dictation_in_progress(app) {
         return std::thread::sleep(PAUSE / 4);
     }
-    overlay::show_time_up(app, ringing.kind() == Kind::Reminder);
+    if !crate::notch::shows_ringing(app) {
+        overlay::show_time_up(app, ringing.kind() == Kind::Reminder);
+    }
     // Each one sounds for its own minute.
     let began = match sounding {
         Some((rung, began)) if *rung == ringing => *began,
@@ -181,6 +183,13 @@ pub fn left() -> Option<(Duration, usize)> {
     let state = state();
     let next = state.timers.of(Kind::Timer).next()?;
     Some((next.left(now()), state.timers.of(Kind::Timer).count()))
+}
+
+/// Whether a timer runs, and whether anything rings.
+pub fn at_work() -> (bool, bool) {
+    let state = state();
+    let runs = state.timers.of(Kind::Timer).next().is_some();
+    (runs, !state.ringing.is_empty())
 }
 
 pub fn cancel(app: &AppHandle, which: &Which) -> Cancelled {

@@ -118,7 +118,7 @@ fn covers(window: (i32, i32, i32, i32), screen: (i32, i32, i32, i32)) -> bool {
 /// A maximised window has a title bar, so it does not count even where the
 /// taskbar hides itself.
 #[cfg(target_os = "windows")]
-fn full_screen_in_front() -> bool {
+pub fn full_screen_in_front() -> bool {
     use windows::Win32::Foundation::{POINT, RECT};
     use windows::Win32::Graphics::Gdi::{
         GetMonitorInfoW, MonitorFromPoint, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
@@ -169,7 +169,7 @@ fn full_screen_in_front() -> bool {
 }
 
 #[cfg(not(target_os = "windows"))]
-fn full_screen_in_front() -> bool {
+pub fn full_screen_in_front() -> bool {
     false
 }
 

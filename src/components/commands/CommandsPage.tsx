@@ -1,20 +1,15 @@
-import React, { useRef } from "react";
+import React from "react";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
 import { useOsType } from "../../hooks/useOsType";
-import { usePressAway } from "../../hooks/usePressAway";
 import { useSettings } from "../../hooks/useSettings";
-import { useShortcutCapture } from "../../hooks/useShortcutCapture";
-import { formatKeyCombination } from "../../lib/utils/keyboard";
-import { CapturedKeys, Keycaps, captureHintKey } from "../shared/Keycaps";
-import { Button } from "../ui/Button";
 import { SettingsGroup } from "../ui/SettingsGroup";
 import { ToggleSwitch } from "../ui/ToggleSwitch";
 import { CommandFolders } from "./CommandFolders";
+import { ScreenQuestions } from "./ScreenQuestions";
+import { ShortcutKeys } from "./ShortcutKeys";
 import { TimerRows } from "./TimerRows";
 
 const BINDING = "voice_command";
-const SUGGESTED_KEYS = "alt+shift+c";
 
 const PHRASES = [
   "apps",
@@ -30,80 +25,12 @@ const PHRASES = [
   "help",
 ];
 
-/** The keys that start a spoken command: none until the user picks some. */
-const CommandKeys: React.FC = () => {
-  const { t } = useTranslation();
-  const { getSetting, updateBinding, resetBinding } = useSettings();
-  const osType = useOsType();
-  const { capturing, partial, start, cancel } = useShortcutCapture(
-    BINDING,
-    osType,
-    { escapeCancels: true },
-  );
-  const area = useRef<HTMLDivElement>(null);
-  usePressAway(capturing, area, cancel);
-
-  const keys = getSetting("bindings")?.[BINDING]?.current_binding ?? "";
-  const toggles = getSetting("shortcut_activation") === "toggle";
-
-  return (
-    <div
-      ref={area}
-      className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3"
-    >
-      {capturing ? (
-        <CapturedKeys partial={partial} osType={osType} />
-      ) : (
-        keys && <Keycaps binding={keys} osType={osType} />
-      )}
-      <p
-        role={capturing ? "status" : undefined}
-        className="min-w-40 max-w-[44ch] flex-1 text-[13px] leading-snug text-ink-2"
-      >
-        {capturing
-          ? t(captureHintKey(partial))
-          : !keys
-            ? t("commandsPage.noKeys")
-            : t(toggles ? "commandsPage.press" : "commandsPage.hold")}
-      </p>
-      {!capturing && (
-        <div className="flex w-full gap-2">
-          {!keys && (
-            <Button
-              onClick={() =>
-                updateBinding(BINDING, SUGGESTED_KEYS).catch((error) =>
-                  toast.error(
-                    t("settings.general.shortcut.errors.set", {
-                      error: String(error),
-                    }),
-                  ),
-                )
-              }
-            >
-              {t("commandsPage.useKeys", {
-                keys: formatKeyCombination(SUGGESTED_KEYS, osType),
-              })}
-            </Button>
-          )}
-          <Button variant="secondary" onClick={start}>
-            {t(keys ? "commandsPage.changeKeys" : "commandsPage.otherKeys")}
-          </Button>
-          {keys && (
-            <Button variant="ghost" onClick={() => resetBinding(BINDING)}>
-              {t("commandsPage.removeKeys")}
-            </Button>
-          )}
-        </div>
-      )}
-    </div>
-  );
-};
-
 /** Spoken commands: their keys, and what can be said. */
 export const CommandsPage: React.FC = () => {
   const { t } = useTranslation();
   const { getSetting, updateSetting, isUpdating } = useSettings();
   const osType = useOsType();
+  const toggles = getSetting("shortcut_activation") === "toggle";
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
@@ -114,7 +41,19 @@ export const CommandsPage: React.FC = () => {
         <h2 className="font-title text-[25px] leading-tight text-balance">
           {t("commandsPage.headline")}
         </h2>
-        <CommandKeys />
+        <ShortcutKeys
+          binding={BINDING}
+          suggested="alt+shift+c"
+          hint={(picked) =>
+            t(
+              !picked
+                ? "commandsPage.noKeys"
+                : toggles
+                  ? "commandsPage.press"
+                  : "commandsPage.hold",
+            )
+          }
+        />
       </section>
 
       {osType === "windows" && (
@@ -125,6 +64,15 @@ export const CommandsPage: React.FC = () => {
             isUpdating={isUpdating("wake_phrase_enabled")}
             label={t("commandsPage.wake.label")}
             description={t("commandsPage.wake.about")}
+            descriptionMode="inline"
+            grouped
+          />
+          <ToggleSwitch
+            checked={getSetting("notch_enabled") ?? true}
+            onChange={(on) => updateSetting("notch_enabled", on)}
+            isUpdating={isUpdating("notch_enabled")}
+            label={t("commandsPage.notch.label")}
+            description={t("commandsPage.notch.about")}
             descriptionMode="inline"
             grouped
           />
@@ -152,6 +100,8 @@ export const CommandsPage: React.FC = () => {
           )}
         </p>
       </SettingsGroup>
+
+      <ScreenQuestions />
 
       <CommandFolders />
     </div>

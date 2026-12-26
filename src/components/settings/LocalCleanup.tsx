@@ -1,21 +1,24 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React from "react";
 import { useTranslation } from "react-i18next";
-import { listen } from "@tauri-apps/api/event";
 import { ToggleSwitch } from "../ui/ToggleSwitch";
 import { SettingContainer } from "../ui/SettingContainer";
 import { Button } from "../ui/Button";
-import { useRecheck } from "../../hooks/useRecheck";
+import { megabytes, useModelDownload } from "../../hooks/useModelDownload";
 import { useSettings } from "../../hooks/useSettings";
-import { commands, type LocalCleanupStatus } from "@/bindings";
+import { commands } from "@/bindings";
 
 interface LocalCleanupProps {
   descriptionMode?: "inline" | "tooltip";
   grouped?: boolean;
 }
 
-type Progress = { downloaded: number; total: number };
-
-const megabytes = (bytes: number) => `${Math.round(bytes / 1_000_000)} MB`;
+const FILES = {
+  progressEvent: "local-cleanup-download-progress",
+  status: commands.localCleanupStatus,
+  download: commands.downloadLocalCleanup,
+  cancel: commands.cancelLocalCleanupDownload,
+  remove: commands.removeLocalCleanup,
+};
 
 /** Cleans up messy dictation with a small model on this computer. */
 export const LocalCleanup: React.FC<LocalCleanupProps> = React.memo(
@@ -23,52 +26,8 @@ export const LocalCleanup: React.FC<LocalCleanupProps> = React.memo(
     const { t } = useTranslation();
     const { getSetting, updateSetting, isUpdating } = useSettings();
     const enabled = getSetting("local_cleanup_enabled") ?? false;
-    const [status, setStatus] = useState<LocalCleanupStatus | null>(null);
-    const [progress, setProgress] = useState<Progress | null>(null);
-    const [error, setError] = useState<string | null>(null);
-    // A download the user cancelled ends quietly, not as an error.
-    const cancelled = useRef(false);
-
-    const refresh = useCallback(async () => {
-      setStatus((await commands.localCleanupStatus()) ?? null);
-    }, []);
-
-    useEffect(() => {
-      refresh();
-      const unlisten = listen<Progress>(
-        "local-cleanup-download-progress",
-        ({ payload }) => setProgress(payload),
-      );
-      return () => {
-        unlisten.then((stop) => stop());
-      };
-    }, [refresh]);
-    useRecheck(status?.downloading ?? false, refresh);
-
-    const download = async () => {
-      setError(null);
-      cancelled.current = false;
-      setProgress({ downloaded: 0, total: status?.download_bytes ?? 0 });
-      setStatus((current) => current && { ...current, downloading: true });
-      const result = await commands.downloadLocalCleanup();
-      if (result?.status === "error" && !cancelled.current) {
-        setError(result.error);
-      }
-      setProgress(null);
-      await refresh();
-    };
-
-    const remove = async () => {
-      setError(null);
-      const result = await commands.removeLocalCleanup();
-      if (result?.status === "error") setError(result.error);
-      await refresh();
-    };
-
-    const percent =
-      progress && progress.total > 0
-        ? Math.floor((progress.downloaded / progress.total) * 100)
-        : 0;
+    const { status, percent, error, download, cancel, remove } =
+      useModelDownload(FILES);
 
     let files: React.ReactNode = null;
     if (status?.downloading) {
@@ -79,14 +38,7 @@ export const LocalCleanup: React.FC<LocalCleanupProps> = React.memo(
               percent,
             })}
           </span>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              cancelled.current = true;
-              commands.cancelLocalCleanupDownload();
-            }}
-          >
+          <Button variant="secondary" size="sm" onClick={cancel}>
             {t("settings.advanced.localCleanup.files.cancel")}
           </Button>
         </div>

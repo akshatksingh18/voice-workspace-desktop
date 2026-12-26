@@ -686,6 +686,7 @@ impl ShortcutAction for TranscribeAction {
         // original), so Enter and Esc are not held during it.
         crate::voice_edit::reject(app);
         crate::command_runner::close_choice(app);
+        crate::screen_ask::step_aside(app);
 
         if self.purpose == Purpose::Command {
             crate::voice_command::apps::read_soon();
@@ -1673,6 +1674,28 @@ impl ShortcutAction for CommandChoiceKey {
     fn stop(&self, _app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {}
 }
 
+/// "Ask About the Screen": starts a question, or ends the one being spoken.
+struct AskScreenAction;
+
+impl ShortcutAction for AskScreenAction {
+    fn start(&self, app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {
+        crate::screen_ask::shortcut(app);
+    }
+
+    fn stop(&self, _app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {}
+}
+
+/// Escape while a question about the screen shows.
+struct CloseScreenAskAction;
+
+impl ShortcutAction for CloseScreenAskAction {
+    fn start(&self, app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {
+        crate::screen_ask::close(app);
+    }
+
+    fn stop(&self, _app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {}
+}
+
 // Cancel Action
 struct CancelAction;
 
@@ -2007,6 +2030,16 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
         map.insert(
             id.to_string(),
             Arc::new(CommandChoiceKey) as Arc<dyn ShortcutAction>,
+        );
+    }
+    map.insert(
+        crate::screen_ask::BINDING.to_string(),
+        Arc::new(AskScreenAction) as Arc<dyn ShortcutAction>,
+    );
+    for (id, _) in crate::screen_ask::CLOSE_KEYS {
+        map.insert(
+            id.to_string(),
+            Arc::new(CloseScreenAskAction) as Arc<dyn ShortcutAction>,
         );
     }
     map.insert(

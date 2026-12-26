@@ -117,6 +117,7 @@ const COMMAND_FAILURES = [
   "too-many-timers",
   "time-passed",
   "list-failed",
+  "no-screen-model",
 ];
 
 /** The voice edit's preview: what was said, and the text before and after. */

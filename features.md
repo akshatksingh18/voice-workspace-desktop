@@ -815,7 +815,7 @@ Akshat's pick), which suggests Alt+Shift+C; without them nothing is registered.
   each with its folder and date. "Open" with a single word that is only part of a file's name shows
   the card even for one match. Only documents, pictures, sound and video open. Programs, scripts,
   installers, shortcuts, web pages and documents with macros are shown in their folder instead.
-- **Timers** run from 1 second to 24 hours, and a restart keeps them (`timers.json` in the data folder). The bar between dictations
+- **Timers** run from 1 second to 24 hours, and a restart keeps them (`timers.json` in the data folder). The notch (or, with it off, the bar)
   shows what is left of the next one, and the Commands page lists them all, each with its Cancel. At
   the end a chime sounds for up to a minute and a card stays until **Stop** or **+1 min** is clicked,
   or "stop" is said with the command keys. It rings with the overlay and the feedback sounds off, at
@@ -848,6 +848,17 @@ Akshat's pick), which suggests Alt+Shift+C; without them nothing is registered.
   right-click the bar or open the tray menu to stop it. It pauses during a dictation, a draft, a
   meeting and on the lock screen. Anyone in the room, or a video, can say it. "Hey Joji" wakes it too.
 
+- **Questions about the screen** (`screen_ask/`, `screen_question.rs`; built after v0.34.0): pick keys on the Commands page
+  (it suggests Alt+Shift+A) or say "ask about my screen". The screen dims, you draw a box, say the question and stop talking; the answer
+  shows on a card beside the box, with **Ask again**, **Copy** and **Close** (or Escape). It needs an optional download on
+  that page: 3.4 GB on computers with 16 GB of memory or more, else 1.6 GB, removable there. Everything stays on this computer; the
+  picture, question and answer are forgotten when the card closes. The first answer takes a while (26 s
+  on battery, as the model loads); for the next three minutes they are quick. An answer can be wrong, and it only answers: it never clicks or types.
+- **The notch** (`notch.rs`; Commands page → _Music and timers on top_, on by default; built after v0.34.0): a small tab at the top of the screen
+  while something plays or a timer runs, with the title and the time left. The mouse over it opens the player's buttons,
+  all timers and reminders, the first five open lines of the "To-do" note with boxes to tick, and _Hide for 1 hour_.
+  A timer that ends rings there, also over a full-screen app; otherwise it stays away from those. It goes
+  a minute after a pause. With it off, the bar shows the time left and the ring, as before.
 - **Anything else does nothing**, and the bar shows what was heard for three seconds. A player that
   cannot skip, a player that does not answer and nothing playing each have their own line. With the
   overlay off there is no line, and the page says so.

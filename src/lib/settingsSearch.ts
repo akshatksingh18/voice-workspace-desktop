@@ -63,6 +63,18 @@ export const SETTING_ROWS: SettingRow[] = [
     section: "commands",
     when: ({ settings }) => !!settings.bindings?.voice_command,
   }),
+  row("commands", "commandsPage.wake.label", {
+    description: "commandsPage.wake.about",
+    when: ({ os }) => os === "windows",
+  }),
+  row("commands", "commandsPage.notch.label", {
+    description: "commandsPage.notch.about",
+    when: ({ os }) => os === "windows",
+  }),
+  shortcut("ask_screen", {
+    section: "commands",
+    when: ({ settings }) => !!settings.bindings?.ask_screen,
+  }),
   row("general", "settings.general.shortcutExcluded.label", {
     description: "settings.general.shortcutExcluded.hint",
     words: "shortcut",

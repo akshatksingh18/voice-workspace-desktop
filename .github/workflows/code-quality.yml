@@ -104,6 +104,9 @@ jobs:
       - name: Test putting back a removed entry
         run: bun src/lib/utils/putBack.test.ts
 
+      - name: Test where the screen question's card goes
+        run: bun src/screen-ask/place.test.ts
+
       - name: Run ESLint
         run: bun run lint
 

@@ -712,6 +712,10 @@
           "voice_command": {
             "name": "Voice Command",
             "description": "Does what you say instead of typing it: changes the volume, pauses or skips the music."
+          },
+          "ask_screen": {
+            "name": "Ask About the Screen",
+            "description": "Draw a box around a part of the screen and ask about it by voice."
           }
         },
         "errors": {
@@ -1587,6 +1591,7 @@
       "which-item": "Several items say “{{name}}”",
       "no-list": "No list called “{{name}}”",
       "list-failed": "Couldn’t save the list",
+      "no-screen-model": "Set this up on the Commands page",
       "no-timer": "No timer is running",
       "no-timer-length": "No timer set for {{length}}",
       "close": "Close",
@@ -1746,6 +1751,29 @@
     "debug": "Debug",
     "about": "About"
   },
+  "notch": {
+    "play": "Play",
+    "pause": "Pause",
+    "next": "Next",
+    "previous": "Previous",
+    "timer": "Timer, {{length}}",
+    "done": "Done: {{item}}"
+  },
+  "screenAsk": {
+    "mark": "Draw a box around what you want to ask about. Esc closes.",
+    "listening": "Ask your question",
+    "thinking": "Looking…",
+    "copy": "Copy",
+    "copied": "Copied",
+    "again": "Ask again",
+    "retry": "Try again",
+    "close": "Close",
+    "problem": {
+      "nothing-heard": "I didn’t hear a question.",
+      "no-microphone": "The microphone couldn’t be opened.",
+      "no-answer": "No answer this time."
+    }
+  },
   "commandsPage": {
     "headline": "Say it, and it’s done.",
     "hold": "Hold, say one command, let go.",
@@ -1760,6 +1788,22 @@
     "wake": {
       "label": "Start with “Hey Bhoji”",
       "about": "Say “Hey Bhoji, set a timer for five minutes” without touching a key. While this is on, the microphone stays open and this computer checks what is said for those words. Anything else is forgotten at once, never saved or typed. It uses more battery, and music in a Bluetooth headset can sound worse."
+    },
+    "notch": {
+      "label": "Music and timers on top",
+      "about": "While something plays or a timer runs, a small tab at the top of the screen shows it. Move the mouse over it for the player’s buttons, your reminders and your to-do list. It stays away from full-screen apps."
+    },
+    "screen": {
+      "title": "Ask about your screen",
+      "headline": "Draw a box and ask.",
+      "about": "“When is this due?” The answer shows beside the box. The picture is taken once, stays on this computer and is forgotten when you close the answer. It can be wrong, so check anything that matters.",
+      "keys": "Press them, draw a box, ask. Or say “look at my screen” as a command.",
+      "noKeys": "Pick keys for it, or say “look at my screen” as a command.",
+      "needsModel": "It needs a model that can look at pictures: Qwen 3.5 by Alibaba (Apache-2.0, from Hugging Face), checked against its published checksum.",
+      "download": "Download ({{size}})",
+      "downloading": "Downloading… {{percent}}%",
+      "cancel": "Cancel",
+      "remove": "Remove model"
     },
     "folders": {
       "title": "Folders to search",

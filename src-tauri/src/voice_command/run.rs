@@ -167,6 +167,10 @@ pub enum Report {
     ListFailed,
     /// A page of the app opened, so the bar shows nothing.
     PageOpened,
+    /// The window to draw a box in opened, so the bar shows nothing.
+    ScreenAsked,
+    /// Questions about the screen need their model first.
+    NoScreenModel,
     /// Nothing was done.
     NotUnderstood {
         heard: String,
@@ -178,6 +182,8 @@ pub trait Computer {
     fn volume(&self, change: Change) -> Result<Level, String>;
     fn media(&self, control: Control) -> Outcome;
     fn open_commands_page(&self);
+    /// False without the model.
+    fn ask_screen(&self) -> bool;
     fn apps(&self) -> Vec<App>;
     fn has_window(&self, app: &App) -> bool;
     fn bring_front(&self, app: &App) -> bool;
@@ -243,6 +249,8 @@ pub fn run(heard: &str, computer: &impl Computer) -> Report {
             computer.open_commands_page();
             Report::PageOpened
         }
+        Some(AskScreen) if computer.ask_screen() => Report::ScreenAsked,
+        Some(AskScreen) => Report::NoScreenModel,
         Some(Open(name)) => open(name, computer),
         Some(FindFile(name)) => find_file(name, computer, true),
         Some(SwitchTo(name)) => find_app(&name, computer, true),
@@ -572,6 +580,8 @@ impl Report {
             Self::NoList { .. } => "no such list",
             Self::ListFailed => "a list could not be changed",
             Self::PageOpened => "a page of the app opened",
+            Self::ScreenAsked => "asking about the screen",
+            Self::NoScreenModel => "no model for the screen",
             Self::NotUnderstood { .. } => "not understood",
         }
     }
@@ -672,6 +682,10 @@ mod tests {
         }
         fn open_commands_page(&self) {
             self.asked.borrow_mut().push("page".to_string());
+        }
+        fn ask_screen(&self) -> bool {
+            self.asked.borrow_mut().push("screen".to_string());
+            true
         }
         fn apps(&self) -> Vec<App> {
             [
@@ -793,6 +807,7 @@ mod tests {
             ("Next song", "Next", Report::Next),
             ("Previous track", "Previous", Report::Previous),
             ("What can I say?", "page", Report::PageOpened),
+            ("Look at my screen", "screen", Report::ScreenAsked),
         ] {
             let heard = computer.hears(words);
             assert_eq!(heard, (report, vec![asked.to_string()]), "{words}");

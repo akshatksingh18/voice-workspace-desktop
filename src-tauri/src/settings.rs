@@ -661,6 +661,10 @@ pub struct AppSettings {
     /// Windows only.
     #[serde(default = "default_resting_bar")]
     pub resting_bar: bool,
+    /// Music and timers at the top of the screen, while there are any.
+    /// Windows only.
+    #[serde(default = "default_notch_enabled")]
+    pub notch_enabled: bool,
     /// How far along its edge the bar sits: 0 is the left end, 1 the right.
     /// Windows only.
     #[serde(default = "default_bar_along")]
@@ -822,6 +826,10 @@ fn default_autostart_enabled() -> bool {
 
 fn default_selected_language() -> String {
     "auto".to_string()
+}
+
+fn default_notch_enabled() -> bool {
+    cfg!(target_os = "windows")
 }
 
 fn default_resting_bar() -> bool {
@@ -1278,6 +1286,18 @@ pub fn get_default_settings() -> AppSettings {
             current_binding: String::new(),
         },
     );
+    // Taking the picture is a Windows call too.
+    #[cfg(target_os = "windows")]
+    bindings.insert(
+        crate::screen_ask::BINDING.to_string(),
+        ShortcutBinding {
+            id: crate::screen_ask::BINDING.to_string(),
+            name: "Ask About the Screen".to_string(),
+            description: "Answers a question about a part of the screen.".to_string(),
+            default_binding: String::new(),
+            current_binding: String::new(),
+        },
+    );
     bindings.insert(
         crate::add_word::BINDING.to_string(),
         ShortcutBinding {
@@ -1386,6 +1406,7 @@ pub fn get_default_settings() -> AppSettings {
         paste_to_start_enabled: false,
         silence_stop_seconds: 0,
         resting_bar: default_resting_bar(),
+        notch_enabled: default_notch_enabled(),
         bar_along: default_bar_along(),
         review_before_paste: false,
         post_process_enabled: default_post_process_enabled(),

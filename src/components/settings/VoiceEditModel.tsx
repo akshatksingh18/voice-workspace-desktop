@@ -1,9 +1,8 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React from "react";
 import { useTranslation } from "react-i18next";
-import { listen } from "@tauri-apps/api/event";
 import { SettingContainer } from "../ui/SettingContainer";
 import { Button } from "../ui/Button";
-import { useRecheck } from "../../hooks/useRecheck";
+import { megabytes, useModelDownload } from "../../hooks/useModelDownload";
 import { commands, type VoiceEditModelStatus } from "@/bindings";
 
 interface VoiceEditModelProps {
@@ -11,65 +10,23 @@ interface VoiceEditModelProps {
   grouped?: boolean;
 }
 
-type Progress = { downloaded: number; total: number };
-
-const megabytes = (bytes: number) => `${Math.round(bytes / 1_000_000)} MB`;
+const MODEL = {
+  progressEvent: "voice-edit-download-progress",
+  status: commands.voiceEditModelStatus,
+  download: commands.downloadVoiceEditModel,
+  cancel: commands.cancelVoiceEditDownload,
+  remove: commands.removeVoiceEditModel,
+  // Also while Local Cleanup Files, the row above, are still missing.
+  waits: (status: VoiceEditModelStatus) => !status.llama_installed,
+};
 
 /** The voice edit's model: downloaded only on a click, then removable. It
  *  runs on the llama.cpp that Local Cleanup Files installs. */
 export const VoiceEditModel: React.FC<VoiceEditModelProps> = React.memo(
   ({ descriptionMode = "tooltip", grouped = false }) => {
     const { t } = useTranslation();
-    const [status, setStatus] = useState<VoiceEditModelStatus | null>(null);
-    const [progress, setProgress] = useState<Progress | null>(null);
-    const [error, setError] = useState<string | null>(null);
-    // A download the user cancelled ends quietly, not as an error.
-    const cancelled = useRef(false);
-
-    const refresh = useCallback(async () => {
-      setStatus((await commands.voiceEditModelStatus()) ?? null);
-    }, []);
-
-    useEffect(() => {
-      refresh();
-      const unlisten = listen<Progress>(
-        "voice-edit-download-progress",
-        ({ payload }) => setProgress(payload),
-      );
-      return () => {
-        unlisten.then((stop) => stop());
-      };
-    }, [refresh]);
-    // Also while Local Cleanup Files, the row above, are still missing.
-    useRecheck(
-      status !== null && (status.downloading || !status.llama_installed),
-      refresh,
-    );
-
-    const download = async () => {
-      setError(null);
-      cancelled.current = false;
-      setProgress({ downloaded: 0, total: status?.download_bytes ?? 0 });
-      setStatus((current) => current && { ...current, downloading: true });
-      const result = await commands.downloadVoiceEditModel();
-      if (result?.status === "error" && !cancelled.current) {
-        setError(result.error);
-      }
-      setProgress(null);
-      await refresh();
-    };
-
-    const remove = async () => {
-      setError(null);
-      const result = await commands.removeVoiceEditModel();
-      if (result?.status === "error") setError(result.error);
-      await refresh();
-    };
-
-    const percent =
-      progress && progress.total > 0
-        ? Math.floor((progress.downloaded / progress.total) * 100)
-        : 0;
+    const { status, percent, error, download, cancel, remove } =
+      useModelDownload(MODEL);
 
     let control: React.ReactNode = null;
     if (status?.downloading) {
@@ -78,14 +35,7 @@ export const VoiceEditModel: React.FC<VoiceEditModelProps> = React.memo(
           <span className="text-sm tabular-nums">
             {t("settings.advanced.voiceEdit.downloading", { percent })}
           </span>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              cancelled.current = true;
-              commands.cancelVoiceEditDownload();
-            }}
-          >
+          <Button variant="secondary" size="sm" onClick={cancel}>
             {t("settings.advanced.voiceEdit.cancel")}
           </Button>
         </div>

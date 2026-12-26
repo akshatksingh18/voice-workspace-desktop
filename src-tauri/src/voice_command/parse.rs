@@ -47,6 +47,8 @@ pub enum Command {
     /// The time and the date.
     WhatTime,
     WhatCanISay,
+    /// A question about a part of the screen; it is asked after the box.
+    AskScreen,
 }
 
 /// What "up" and "down" move without a number.
@@ -75,6 +77,7 @@ pub fn parse(heard: &str) -> Option<Command> {
         return None;
     }
     help(&words)
+        .or_else(|| screen(&words))
         .or_else(|| volume(&words))
         .or_else(|| media(&words))
         .or_else(|| songs::parse(&spoken).map(Command::PlaySong))
@@ -169,6 +172,18 @@ fn help(words: &[&str]) -> Option<Command> {
             | ["show", "me", "the", "commands"]
     )
     .then_some(Command::WhatCanISay)
+}
+
+fn screen(words: &[&str]) -> Option<Command> {
+    let rest = match words {
+        ["look", "at", rest @ ..]
+        | ["ask", "about", rest @ ..]
+        | ["ask", "a", "question", "about", rest @ ..]
+        | ["what's", "on", rest @ ..]
+        | ["what", "is", "on", rest @ ..] => rest,
+        _ => return None,
+    };
+    matches!(rest, ["my" | "the" | "this", "screen"]).then_some(Command::AskScreen)
 }
 
 fn volume(words: &[&str]) -> Option<Command> {
@@ -774,6 +789,9 @@ mod tests {
             ("Stop.", Stop),
             ("Stop it!", Stop),
             ("What can I say?", WhatCanISay),
+            ("Look at my screen.", AskScreen),
+            ("What’s on the screen?", AskScreen),
+            ("Ask a question about my screen", AskScreen),
         ]);
     }
 

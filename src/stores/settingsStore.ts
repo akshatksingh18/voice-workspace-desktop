@@ -195,6 +195,7 @@ const settingUpdaters: {
     ),
   shortcut_excluded_apps: (value) =>
     commands.updateShortcutExcludedApps(value as string[]),
+  notch_enabled: (value) => commands.changeNotchSetting(value as boolean),
   wake_phrase_enabled: (value) =>
     commands.changeWakePhraseSetting(value as boolean),
   learn_fixes_enabled: (value) =>

@@ -160,6 +160,23 @@ fn to_do(line: &str) -> Option<&str> {
     (!item.is_empty()).then_some(item)
 }
 
+/// The things still to do, in their order. Beside lines with a box, those
+/// without one are headings.
+pub fn open_items(body: &str) -> Vec<String> {
+    let has_box = |line: &str| {
+        let line = line.trim_start().to_lowercase();
+        [OPEN, DONE, "- [ ]", "- [x]"]
+            .iter()
+            .any(|mark| line.starts_with(mark))
+    };
+    let boxes = body.lines().any(has_box);
+    body.lines()
+        .filter(|line| !boxes || has_box(line))
+        .filter_map(to_do)
+        .map(str::to_string)
+        .collect()
+}
+
 /// The things still to do that `spoken` can mean: the one called that, or
 /// those with its words in them.
 pub fn matching(body: &str, spoken: &str) -> Vec<String> {
@@ -274,6 +291,8 @@ mod tests {
         let body = ticked(&body, "Milk");
         assert_eq!(body, "Weekend\n☑ Milk\n☐ Oat milk");
         assert_eq!(matching(&body, "milk"), ["Oat milk"]);
+        assert_eq!(open_items(&body), ["Oat milk"]);
+        assert_eq!(open_items("Eggs\nMilk"), ["Eggs", "Milk"]);
         // Written by hand, and with Windows line ends.
         assert_eq!(
             ticked("- [ ] Call Sam\r\nEggs\r\n", "Eggs"),

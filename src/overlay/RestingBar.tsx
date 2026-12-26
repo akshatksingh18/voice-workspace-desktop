@@ -40,15 +40,33 @@ const useWake = () => {
   return wake;
 };
 
+/** Whether the notch at the top of the screen already shows the timers. */
+const useNotch = () => {
+  const [on, setOn] = useState(true);
+  useEffect(() => {
+    const read = () =>
+      commands.getAppSettings().then((settings) => {
+        if (settings.status === "ok") {
+          setOn(settings.data.notch_enabled ?? true);
+        }
+      });
+    const unlisten = listen("settings-changed", read);
+    void unlisten.then(read);
+    return () => void unlisten.then((stop) => stop());
+  }, []);
+  return on;
+};
+
 /**
- * The pill itself; it shows what is left of the next timer, and a dot while
- * the microphone is open for the wake phrase.
+ * The pill itself; it shows what is left of the next timer when the notch does
+ * not, and a dot while the microphone is open for the wake phrase.
  */
 const PillFace: React.FC<{ listening: boolean }> = ({ listening }) => {
   const { running, now } = useTimers();
+  const notch = useNotch();
   const next = running.find((one) => one.text === null);
   const ear = listening ? "ear" : "";
-  if (!next) return <i className={ear} />;
+  if (!next || notch) return <i className={ear} />;
   return <i className={`time ${ear}`}>{formatCountdown(next.ends_at - now)}</i>;
 };
 

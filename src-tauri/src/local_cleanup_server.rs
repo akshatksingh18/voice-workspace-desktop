@@ -325,6 +325,26 @@ impl Server {
         });
     }
 
+    /// Starts the server and waits until its model is loaded, without a
+    /// request: that would take the place of the last one it remembers.
+    pub async fn load(&'static self, data_dir: &Path) -> Result<(), String> {
+        self.uses.fetch_add(1, Ordering::SeqCst);
+        let loaded = self.ready(data_dir).await;
+        self.stop_when_idle();
+        loaded.map(|_| ())
+    }
+
+    /// `Ok(false)` means it is not installed.
+    async fn ready(&self, data_dir: &Path) -> Result<bool, String> {
+        if !self.start(data_dir)? {
+            return Ok(false);
+        }
+        if !self.wait_ready(LOAD_LIMIT).await {
+            return Err("it did not load".into());
+        }
+        Ok(true)
+    }
+
     /// Sends a `/v1/chat/completions` request, starting the server first if
     /// it is not running. `Ok(None)` means it is not installed.
     pub async fn chat(
@@ -346,11 +366,8 @@ impl Server {
         body: &serde_json::Value,
         limit: Duration,
     ) -> Result<Option<serde_json::Value>, String> {
-        if !self.start(data_dir)? {
+        if !self.ready(data_dir).await? {
             return Ok(None);
-        }
-        if !self.wait_ready(LOAD_LIMIT).await {
-            return Err("it did not load".into());
         }
         let Endpoint { port, key } = self.endpoint().ok_or("it stopped")?;
         let client = reqwest::Client::builder()

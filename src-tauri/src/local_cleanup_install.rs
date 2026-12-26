@@ -200,8 +200,39 @@ async fn download_all(app: &AppHandle) -> Result<(), String> {
             },
         );
     }
+    place_llama(&dir)
+}
+
+/// Bytes [`install_llama`] fetches.
+pub fn llama_bytes() -> u64 {
+    LLAMA_LICENSE.size + LLAMA_ZIP.as_ref().map_or(0, |zip| zip.size)
+}
+
+/// llama.cpp alone, for a model that runs on it without Local Cleanup.
+pub async fn install_llama(
+    data_dir: &Path,
+    client: &reqwest::Client,
+    cancelled: &AtomicBool,
+    progress: impl FnMut(u64),
+) -> Result<(), String> {
+    let zip = LLAMA_ZIP
+        .as_ref()
+        .ok_or("llama.cpp has no download for this platform")?;
+    if DOWNLOADING.load(Ordering::SeqCst) {
+        return Err("Local Cleanup Files are downloading; try again after that".into());
+    }
+    let dir = data_dir.join(FOLDER);
+    std::fs::create_dir_all(&dir).map_err(|e| format!("could not create {FOLDER}: {e}"))?;
+    let license = dir.join(LLAMA_LICENSE.file);
+    pinned_download::fetch(client, &LLAMA_LICENSE, &license, cancelled, |_| ()).await?;
+    pinned_download::fetch(client, zip, &dir.join(zip.file), cancelled, progress).await?;
+    place_llama(&dir)
+}
+
+/// Unpacks the downloaded zip and puts llama.cpp's license beside it.
+fn place_llama(dir: &Path) -> Result<(), String> {
     let zip = dir.join("llama.zip");
-    let unpacked = unpack(&zip, &dir);
+    let unpacked = unpack(&zip, dir);
     let _ = std::fs::remove_file(&zip);
     unpacked?;
     let license = dir.join(LLAMA_LICENSE.file);

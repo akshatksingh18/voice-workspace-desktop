@@ -40,6 +40,9 @@ longer tracks Handy's code or downloads anything from Handy's servers.
   "find my resume", "volume 30", "next song", "set a timer for 10 minutes", "remind me to call Dad at 5", "add milk to my
   shopping list", "play Believer on YouTube" or "go to YouTube". It has no keys until you pick them. You can also
   let it listen for "Hey Bhoji" (off by default).
+- **Questions about the screen** (Windows, optional download): draw a box, ask aloud, and a model on this computer
+  answers beside it. The picture is never saved.
+- **Music and timers on top** (Windows): a small tab at the top of the screen while something plays or a timer runs.
 - **Notes** with tags and search, and **meetings** transcribed live from your
   microphone ("You") and what the computer plays ("Others"), started by hand
   with no bot joining the call. An optional speaker model, downloaded only when

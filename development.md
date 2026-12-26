@@ -131,15 +131,18 @@ Voice Workspace is a cross-platform desktop speech-to-text application built wit
 - `wake_listener.rs` - "Hey Bhoji": the open microphone while the setting is on, cut into utterances by the meeting
   `Segmenter`, and what it hands to `command_runner.rs`
 - `command_timers.rs` - Saves the timers and rings them from its own thread; the overlay's `time-up` and
-  `reminder-up` states show one that ended, and `useTimers.ts` reads them for the bar and the Commands page
+  `reminder-up` states show one that ended when the notch is off, and `useTimers.ts` reads them for the notch, the bar and the Commands page
 - `voice_edit.rs` - Selected-text voice edit (the `voice_edit` binding, a `TranscribeAction`
   mode in `actions.rs`): the prompt, the request to the edit server and checks on the answer,
   the preview (Enter/Esc registered only while it shows) and the opt-in download of Granite 4.0
   H Micro (pinned) into `Data/voice-edit/`; `clipboard::copy_selection` reads the selection and
   keeps the clipboard; the overlay's `voice-edit` state draws the card with `wordDiff.ts`
 - `screen_question.rs` - Questions about a box on the screen: reads a picture ahead, answers from it, and the
-  opt-in download of the vision model (pinned) into `Data/screen-questions/`. No screen uses it yet; the lab
-  runs it with `--ask-picture <PNG> --question <text>`. Its two servers are in `local_cleanup_server.rs`
+  opt-in download of the vision model (pinned) into `Data/screen-questions/`. The lab runs it with `--ask-picture <PNG> --question <text>`. Its two servers are in `local_cleanup_server.rs`
+- `screen_ask/` - The window for such a question: `mod.rs` runs the steps (box, spoken question, answer) and forgets
+  everything at the end, `screen.rs` takes the picture and lets clicks through; the page is `src/screen-ask/`
+- `notch.rs` - The tab at the top of the screen (Windows): when it shows, its size and its clicks; the page is
+  `src/notch/`. `overlay::page_window` makes this window and the one above
 - `commands/` - Tauri command handlers for frontend communication
 - `cli.rs` - CLI argument definitions (clap derive)
 - `shortcut.rs` - Global keyboard shortcut handling
@@ -172,7 +175,8 @@ Voice Workspace is a cross-platform desktop speech-to-text application built wit
 - `stores/settingsStore.ts` - Zustand store for settings
 - `stores/noteDictationStore.ts` - The dictation into a note, followed while the Notes page is closed
 - `bindings.ts` - Auto-generated Tauri type bindings (via tauri-specta)
-- `overlay/` - Recording overlay window entry point
+- `overlay/` - Recording overlay window entry point; `screen-ask/` and `notch/` are windows of their own too
+- `hooks/useModelDownload.ts` - The state of an optional model's download row
 - `lib/types.ts` - Shared TypeScript type definitions
 - `lib/settingsSearch.ts` - The settings the search box knows; a new setting needs a row here
 - `lib/utils/undoToast.ts` - The message with an Undo; `stores/removeFromList.ts` uses it for lists kept in the settings

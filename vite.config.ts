@@ -17,12 +17,14 @@ export default defineConfig(async () => ({
     },
   },
 
-  // Multiple entry points: the main app and the overlay
+  // Multiple entry points: the main app, the overlay, the notch and the screen question
   build: {
     rollupOptions: {
       input: {
         main: resolve(__dirname, "index.html"),
         overlay: resolve(__dirname, "src/overlay/index.html"),
+        notch: resolve(__dirname, "src/notch/index.html"),
+        screenAsk: resolve(__dirname, "src/screen-ask/index.html"),
       },
     },
   },

@@ -644,6 +644,13 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
      reopened during its download stayed at "Downloading… 99%" after the end; now it notices (`useRecheck.ts`; Voice Edit Model, Local
      Cleanup Files, the meeting speakers model), and the voice edit row notices by itself when Local Cleanup Files arrive. Fine in the copy:
      both microphone tests, every page, cancelling, and the 1.9 GB download, checksum included, in 89 s. In v0.34.0.
+137. **Iteration 137** (approved item 5; design A, picked on the agent's judgment at Akshat's request): questions about the screen,
+     from the box to the answer card beside it, with keys, a spoken command and the model's download row on the Commands page. In a
+     test copy, asked through the speaker about a made-up invoice on battery, both answers were right: the first after 26 s with the model
+     not loaded yet, the next after 2.8 s (performance.md).
+138. **Iteration 138** (approved item 6; design B, picked the same way): the notch, with what is playing, timers, reminders and the
+     to-do list; it takes over the time left and the ring from the bar. In the test copy it showed, opened, closed, paused and
+     resumed a made-up song and rang 0.5 s after a timer's end.
 
 ## Backlog
 

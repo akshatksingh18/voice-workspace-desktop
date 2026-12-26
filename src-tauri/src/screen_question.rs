@@ -3,8 +3,8 @@
 //! sentence or two. It only answers; nothing here opens, types or saves
 //! anything, and neither the picture, the question nor the answer is logged.
 //!
-//! The model is an opt-in download into `Data/screen-questions/` and runs on
-//! the llama.cpp that Local Cleanup Files installs, as a server of its own:
+//! The model is an opt-in download into `Data/screen-questions/` and runs, as a
+//! server of its own, on Local Cleanup's llama.cpp, which comes with it if missing:
 //! Qwen3.5 4B, or Qwen3.5 2B on a computer with little memory (both
 //! Apache-2.0). In the lab's comparison they were right on 33 and 31 of 34
 //! questions about made-up windows, and said so each time the answer was not
@@ -14,6 +14,7 @@
 //! sends the picture ahead while the question is still being spoken; the
 //! server keeps it and [`ask`] then only pays for the answer.
 
+use crate::local_cleanup_install::{install_llama, llama_bytes};
 use crate::local_cleanup_server::{llama_server, Server, SCREEN, SCREEN_LIGHT};
 use crate::pinned_download::{self, Pin};
 use base64::{engine::general_purpose::STANDARD, Engine};
@@ -187,7 +188,7 @@ async fn send(data_dir: &Path, body: Value) -> Result<Value, String> {
     let choice = downloaded(data_dir).ok_or("The screen question model is not downloaded")?;
     match choice.server.chat(data_dir, &body, LIMIT).await {
         Ok(Some(reply)) => Ok(reply),
-        Ok(None) => Err("Local Cleanup Files are not downloaded".into()),
+        Ok(None) => Err("llama.cpp is not downloaded".into()),
         Err(why) => Err(format!("The screen question model did not answer ({why})")),
     }
 }
@@ -214,6 +215,55 @@ pub async fn ask(data_dir: &Path, picture: &[u8], question: &str) -> Result<Stri
         started.elapsed().as_millis()
     );
     answer_from(&reply).ok_or_else(|| "The screen question model gave no answer".into())
+}
+
+/// The model and its llama.cpp are in place.
+pub fn ready(app: &AppHandle) -> bool {
+    data_dir(app).is_ok_and(|dir| {
+        downloaded(&dir).is_some_and(|choice| choice.server.installed(&dir).is_some())
+    })
+}
+
+/// A request without a picture: it takes the place of the last picture and
+/// question the server still holds.
+fn without_picture() -> Value {
+    json!({
+        "messages": [{ "role": "user", "content": "." }],
+        "temperature": 0,
+        "max_tokens": 1,
+        "chat_template_kwargs": { "enable_thinking": false },
+    })
+}
+
+/// Loads the model ahead of a picture.
+pub fn load_soon(app: &AppHandle) {
+    let Ok(dir) = data_dir(app) else { return };
+    let Some(choice) = downloaded(&dir) else {
+        return;
+    };
+    tauri::async_runtime::spawn(async move {
+        if let Err(error) = choice.server.load(&dir).await {
+            warn!("The screen question model did not load ({error})");
+        }
+    });
+}
+
+/// Makes a running server forget its last picture and question.
+pub fn forget_soon(app: &AppHandle) {
+    if SCREEN.endpoint().is_none() && SCREEN_LIGHT.endpoint().is_none() {
+        return;
+    }
+    let Ok(dir) = data_dir(app) else { return };
+    tauri::async_runtime::spawn(async move {
+        match send(&dir, without_picture()).await {
+            Ok(_) => info!("Screen question: forgotten"),
+            // It must not go on holding the picture.
+            Err(error) => {
+                warn!("{error}");
+                stop();
+            }
+        }
+    });
 }
 
 /// The lab's `--ask-picture`: the answers and times as JSON, from the model
@@ -266,11 +316,10 @@ static CANCELLED: AtomicBool = AtomicBool::new(false);
 
 #[derive(Debug, Clone, Serialize, Type)]
 pub struct ScreenQuestionStatus {
-    /// llama.cpp is in place (from Local Cleanup Files); the model needs it.
-    pub llama_installed: bool,
+    /// The model and its llama.cpp.
     pub installed: bool,
     pub downloading: bool,
-    /// Bytes the download fetches for this computer.
+    /// Bytes still to fetch for this computer.
     pub download_bytes: u64,
 }
 
@@ -280,7 +329,7 @@ pub struct ScreenQuestionProgress {
     pub total: u64,
 }
 
-fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
+pub fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
     crate::portable::app_data_dir(app).map_err(|e| format!("no data folder: {e}"))
 }
 
@@ -293,11 +342,13 @@ fn stop() {
 #[specta::specta]
 pub fn screen_question_status(app: AppHandle) -> ScreenQuestionStatus {
     let dir = data_dir(&app).ok();
+    let llama = dir.as_deref().and_then(llama_server).is_some();
+    let model = dir.as_deref().and_then(downloaded).is_some();
     ScreenQuestionStatus {
-        llama_installed: dir.as_deref().and_then(llama_server).is_some(),
-        installed: dir.as_deref().and_then(downloaded).is_some(),
+        installed: llama && model,
         downloading: DOWNLOADING.load(Ordering::SeqCst),
-        download_bytes: fitting(memory()).bytes(),
+        download_bytes: if llama { 0 } else { llama_bytes() }
+            + if model { 0 } else { fitting(memory()).bytes() },
     }
 }
 
@@ -318,27 +369,28 @@ pub async fn download_screen_question_model(app: AppHandle) -> Result<(), String
 }
 
 async fn download(app: &AppHandle) -> Result<(), String> {
-    let dir = data_dir(app)?.join(FOLDER);
+    let data_dir = data_dir(app)?;
+    let dir = data_dir.join(FOLDER);
     std::fs::create_dir_all(&dir).map_err(|e| format!("could not create {FOLDER}: {e}"))?;
     // A running server holds its files open.
     stop();
     let client = pinned_download::client()?;
-    let choice = fitting(memory());
-    let total = choice.bytes();
+    let choice = downloaded(&data_dir).unwrap_or_else(|| fitting(memory()));
+    let llama = llama_server(&data_dir).map_or_else(llama_bytes, |_| 0);
+    let total = choice.bytes() + llama;
+    let report = |downloaded: u64| {
+        let _ = app.emit(PROGRESS_EVENT, ScreenQuestionProgress { downloaded, total });
+    };
     let mut done = 0;
+    if llama > 0 {
+        install_llama(&data_dir, &client, &CANCELLED, report).await?;
+        done = llama;
+    }
     for pin in choice.pins() {
         let target = dir.join(pin.file);
         if !pinned_download::matches(&target, pin) {
-            pinned_download::fetch(&client, pin, &target, &CANCELLED, |got| {
-                let _ = app.emit(
-                    PROGRESS_EVENT,
-                    ScreenQuestionProgress {
-                        downloaded: done + got,
-                        total,
-                    },
-                );
-            })
-            .await?;
+            pinned_download::fetch(&client, pin, &target, &CANCELLED, |got| report(done + got))
+                .await?;
         }
         done += pin.size;
     }
@@ -383,6 +435,11 @@ mod tests {
         let ahead = request_body(b"\x89PNG", ".", 1);
         assert_eq!(ahead["messages"][0], body["messages"][0]);
         assert_eq!(ahead["messages"][1], body["messages"][1]);
+    }
+
+    #[test]
+    fn forgetting_sends_no_picture() {
+        assert!(!without_picture().to_string().contains("image"));
     }
 
     #[test]

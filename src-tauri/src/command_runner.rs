@@ -44,6 +44,10 @@ impl Computer for ThisComputer<'_> {
         let _ = self.0.emit("show-commands", ());
     }
 
+    fn ask_screen(&self) -> bool {
+        crate::screen_ask::start(self.0)
+    }
+
     fn apps(&self) -> Vec<App> {
         apps::known()
     }
@@ -143,15 +147,7 @@ impl Computer for ThisComputer<'_> {
     }
 
     fn write_list(&self, title: &str, change: &dyn Fn(&str) -> String) -> Result<(), String> {
-        let notes = self.0.state::<Arc<NotesStore>>();
-        let note = notes
-            .find_or_create(title)
-            .and_then(|note| notes.change_body(note.id, change))
-            .map_err(|e| e.to_string())?;
-        if let Err(e) = (crate::actions::NoteDictatedEvent { note }).emit(self.0) {
-            log::warn!("Failed to tell that a list changed: {e}");
-        }
-        Ok(())
+        change_list(self.0, title, change)
     }
 
     fn open_list(&self, list: &List) {
@@ -177,6 +173,23 @@ impl Computer for ThisComputer<'_> {
     fn open_file(&self, _file: &File) -> bool {
         false
     }
+}
+
+/// Changes the list with this title, a note, and tells the Notes page.
+pub fn change_list(
+    app: &AppHandle,
+    title: &str,
+    change: &dyn Fn(&str) -> String,
+) -> Result<(), String> {
+    let notes = app.state::<Arc<NotesStore>>();
+    let note = notes
+        .find_or_create(title)
+        .and_then(|note| notes.change_body(note.id, change))
+        .map_err(|e| e.to_string())?;
+    if let Err(e) = (crate::actions::NoteDictatedEvent { note }).emit(app) {
+        log::warn!("Failed to tell that a list changed: {e}");
+    }
+    Ok(())
 }
 
 /// Whether Spotify's own app is installed: Windows then knows its links.
@@ -259,7 +272,7 @@ pub fn hear(app: &AppHandle, heard: &str) {
 
 fn show(app: &AppHandle, report: Report) {
     match report {
-        Report::PageOpened => overlay::hide_recording_overlay(app),
+        Report::PageOpened | Report::ScreenAsked => overlay::hide_recording_overlay(app),
         Report::Choose {
             ref apps,
             only_switch,

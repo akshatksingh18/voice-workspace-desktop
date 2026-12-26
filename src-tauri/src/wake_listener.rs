@@ -143,7 +143,7 @@ fn away(app: &AppHandle) -> bool {
 }
 
 #[cfg(windows)]
-fn open_microphone(
+pub fn open_microphone(
     microphones: Vec<String>,
     events: mpsc::Sender<CaptureEvent>,
 ) -> Result<crate::meeting::system_audio::SystemAudio, String> {
@@ -152,7 +152,7 @@ fn open_microphone(
 }
 
 #[cfg(not(windows))]
-fn open_microphone(
+pub fn open_microphone(
     _microphones: Vec<String>,
     _events: mpsc::Sender<CaptureEvent>,
 ) -> Result<(), String> {
@@ -190,8 +190,12 @@ fn listen(app: &AppHandle) -> Result<(), String> {
             Ok(CaptureEvent::Failed(reason)) => return Err(reason),
             Err(RecvTimeoutError::Disconnected) => return Err("capture stopped".to_string()),
         };
-        // A draft or an edit on the bar is waiting for its own answer.
-        if tray::dictation_in_progress(app) || overlay::holds_a_draft() {
+        // A draft or an edit on the bar is waiting for its own answer, and a
+        // question about the screen is not a command.
+        if tray::dictation_in_progress(app)
+            || overlay::holds_a_draft()
+            || crate::screen_ask::is_asking()
+        {
             segmenter.skip(0);
             ear = Ear::default();
             continue;
@@ -221,12 +225,13 @@ fn listen(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-fn read(app: &AppHandle, samples: &[f32]) -> Option<String> {
+/// The words in a short clip, neither logged nor kept.
+pub fn read(app: &AppHandle, samples: &[f32]) -> Option<String> {
     let mut audio = samples.to_vec();
     audio.resize(audio.len() + TAIL_SAMPLES, 0.0);
     app.state::<Arc<TranscriptionManager>>()
         .read_quietly(audio)
-        .inspect_err(|e| warn!("The wake phrase could not be looked for: {e:#}"))
+        .inspect_err(|e| warn!("A short clip could not be read: {e:#}"))
         .ok()
 }
 

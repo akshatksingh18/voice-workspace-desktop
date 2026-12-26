@@ -743,6 +743,92 @@ async removeVoiceEditModel() : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * What is playing, for the page.
+ */
+async notchPlaying() : Promise<Playing | null> {
+    return await TAURI_INVOKE("notch_playing");
+},
+/**
+ * The page's size in physical pixels. The window is never larger, so clicks
+ * beside it reach what is there.
+ */
+async notchFit(width: number, height: number) : Promise<void> {
+    await TAURI_INVOKE("notch_fit", { width, height });
+},
+/**
+ * A button of the player.
+ */
+async notchControl(control: Control) : Promise<void> {
+    await TAURI_INVOKE("notch_control", { control });
+},
+/**
+ * What is still on the to-do list, the first few.
+ */
+async notchItems() : Promise<string[]> {
+    return await TAURI_INVOKE("notch_items");
+},
+/**
+ * Ticks one of them.
+ */
+async notchDone(item: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("notch_done", { item }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async notchHide() : Promise<void> {
+    await TAURI_INVOKE("notch_hide");
+},
+async changeNotchSetting(enabled: boolean) : Promise<void> {
+    await TAURI_INVOKE("change_notch_setting", { enabled });
+},
+/**
+ * What to show; the first call also shows the window.
+ */
+async screenAskView() : Promise<ScreenAskView | null> {
+    return await TAURI_INVOKE("screen_ask_view");
+},
+/**
+ * The box is drawn: takes the picture, and listens to the question while the
+ * model looks at it.
+ */
+async screenAskBox(area: AreaShare) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("screen_ask_box", { area }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Where the card is, so that clicks beside it reach what is there.
+ */
+async screenAskCard(card: AreaShare) : Promise<void> {
+    await TAURI_INVOKE("screen_ask_card", { card });
+},
+/**
+ * Another question about the same box.
+ */
+async screenAskAgain() : Promise<void> {
+    await TAURI_INVOKE("screen_ask_again");
+},
+/**
+ * The answer on the clipboard: the one way out of the card.
+ */
+async screenAskCopy() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("screen_ask_copy") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async screenAskClose() : Promise<void> {
+    await TAURI_INVOKE("screen_ask_close");
+},
 async screenQuestionStatus() : Promise<ScreenQuestionStatus> {
     return await TAURI_INVOKE("screen_question_status");
 },
@@ -2381,6 +2467,11 @@ silence_stop_seconds?: number;
  */
 resting_bar?: boolean; 
 /**
+ * Music and timers at the top of the screen, while there are any.
+ * Windows only.
+ */
+notch_enabled?: boolean; 
+/**
  * How far along its edge the bar sits: 0 is the left end, 1 the right.
  * Windows only.
  */
@@ -2427,6 +2518,11 @@ long_form_chunking?: boolean;
  * `overlay_position` (position `none` → style `None`).
  */
 overlay_style?: OverlayStyle }
+/**
+ * The same as shares of the window's width and height: what the page knows,
+ * whatever the display's scale and the text size are.
+ */
+export type AreaShare = { x: number; y: number; width: number; height: number }
 export type AudioDevice = { index: string; name: string; is_default: boolean }
 export type AutoSubmitKey = "enter" | "ctrl_enter" | "cmd_enter"
 export type AvailableAccelerators = { transcribe: string[]; gpu_devices: GpuDeviceOption[] }
@@ -2470,6 +2566,7 @@ export type ChineseScript =
  */
 "traditional_hk"
 export type ClipboardHandling = "dont_modify" | "copy_to_clipboard"
+export type Control = "play" | "pause" | "next" | "previous"
 export type CustomSounds = { start: boolean; stop: boolean }
 export type GpuDeviceOption = { id: string; name: string; total_vram_mb: number }
 export type HistoryEntry = { id: number; file_name: string; timestamp: number; saved: boolean; title: string; transcription_text: string; post_processed_text: string | null; post_process_prompt: string | null; post_process_requested: boolean;
@@ -2488,6 +2585,14 @@ uncorrected_text: string | null;
  * read when it stopped (Windows only; `None` for files and notes).
  */
 app_name: string | null }
+/**
+ * What a player shows in Windows' own media controls.
+ */
+export type Playing = { title: string; 
+/**
+ * Empty when the player does not say.
+ */
+artist: string; paused: boolean; can_next: boolean; can_previous: boolean }
 /**
  * The kind a program from History is sorted into now (the user's own
  * apps first), and whether it is a browser, whose kind follows the site.
@@ -2806,13 +2911,26 @@ ends_at: number; length_ms: number;
  */
 text: string | null }
 export type RetiredModel = { id: string; name: string; size_mb: number; replacement_repo: string }
+export type ScreenAskProblem = "nothing-heard" | "no-microphone" | "no-answer"
+/**
+ * What the page shows.
+ */
+export type ScreenAskView = 
+/**
+ * Waiting for a box.
+ */
+{ step: "mark" } | { step: "listening" } | 
+/**
+ * Empty while the words are still being read.
+ */
+{ step: "thinking"; question: string } | { step: "answer"; question: string; answer: string } | { step: "problem"; problem: ScreenAskProblem }
 export type ScreenQuestionStatus = { 
 /**
- * llama.cpp is in place (from Local Cleanup Files); the model needs it.
+ * The model and its llama.cpp.
  */
-llama_installed: boolean; installed: boolean; downloading: boolean; 
+installed: boolean; downloading: boolean; 
 /**
- * Bytes the download fetches for this computer.
+ * Bytes still to fetch for this computer.
  */
 download_bytes: number }
 export type SecretMap = Partial<{ [key in string]: string }>

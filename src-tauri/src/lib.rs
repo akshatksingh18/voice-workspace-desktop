@@ -34,11 +34,13 @@ mod lower_audio;
 mod managers;
 mod meeting;
 mod memory;
+mod notch;
 mod overlay;
 mod paste_tx;
 mod pinned_download;
 pub mod portable;
 mod review;
+mod screen_ask;
 mod screen_lock;
 mod screen_question;
 mod secure_input;
@@ -438,6 +440,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     utils::create_recording_overlay(app_handle);
     bar::watch(app_handle);
     command_timers::watch(app_handle);
+    notch::watch(app_handle);
     wake_listener::sync(app_handle);
 
     // Start Local Cleanup's server when the setting is on and it is installed.
@@ -862,6 +865,19 @@ pub fn run(cli_args: CliArgs) {
             voice_edit::download_voice_edit_model,
             voice_edit::cancel_voice_edit_download,
             voice_edit::remove_voice_edit_model,
+            notch::notch_playing,
+            notch::notch_fit,
+            notch::notch_control,
+            notch::notch_items,
+            notch::notch_done,
+            notch::notch_hide,
+            notch::change_notch_setting,
+            screen_ask::screen_ask_view,
+            screen_ask::screen_ask_box,
+            screen_ask::screen_ask_card,
+            screen_ask::screen_ask_again,
+            screen_ask::screen_ask_copy,
+            screen_ask::screen_ask_close,
             screen_question::screen_question_status,
             screen_question::download_screen_question_model,
             screen_question::cancel_screen_question_download,

@@ -1,9 +1,13 @@
-//! Play, pause and skip in the player Windows treats as current. The title of
-//! what is playing is never read.
+//! Play, pause and skip in the player Windows treats as current, and what it
+//! plays, for the notch (`crate::notch`) alone: never logged or kept.
 
+use serde::{Deserialize, Serialize};
+use specta::Type;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Type)]
+#[serde(rename_all = "lowercase")]
 pub enum Control {
     Play,
     Pause,
@@ -23,22 +27,52 @@ pub enum Outcome {
     NoAnswer,
 }
 
+/// What a player shows in Windows' own media controls.
+#[derive(Clone, PartialEq, Eq, Serialize, Type)]
+pub struct Playing {
+    pub title: String,
+    /// Empty when the player does not say.
+    pub artist: String,
+    pub paused: bool,
+    pub can_next: bool,
+    pub can_previous: bool,
+}
+
 /// A player that has hung must not hold the command up.
 const ANSWERS_WITHIN: Duration = Duration::from_secs(3);
 
 /// Waits for the player's answer, so never call it on the main thread.
 pub fn control(control: Control) -> Outcome {
-    in_time(ANSWERS_WITHIN, move || {
-        system::control(control).unwrap_or(Outcome::NoAnswer)
-    })
+    in_time(ANSWERS_WITHIN, move || system::control(control).ok())
+        .flatten()
+        .unwrap_or(Outcome::NoAnswer)
 }
 
-fn in_time(limit: Duration, work: impl FnOnce() -> Outcome + Send + 'static) -> Outcome {
+/// What plays, or is paused, in the player "pause" is for. Not for the main
+/// thread either. Nothing while a player has yet to answer the last time, or
+/// a hung one would collect a thread with every look.
+pub fn now_playing() -> Option<Playing> {
+    static ASKING: AtomicBool = AtomicBool::new(false);
+    if ASKING.swap(true, Ordering::AcqRel) {
+        return None;
+    }
+    in_time(ANSWERS_WITHIN, || {
+        let playing = system::now_playing().ok().flatten();
+        ASKING.store(false, Ordering::Release);
+        playing
+    })
+    .flatten()
+}
+
+fn in_time<T: Send + 'static>(
+    limit: Duration,
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Option<T> {
     let (done, answer) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         let _ = done.send(work());
     });
-    answer.recv_timeout(limit).unwrap_or(Outcome::NoAnswer)
+    answer.recv_timeout(limit).ok()
 }
 
 /// Which player a control is for: the current one, except that "pause" goes to
@@ -53,7 +87,7 @@ fn pick(control: Control, current: Option<usize>, playing: &[bool]) -> Option<us
 
 #[cfg(target_os = "windows")]
 mod system {
-    use super::{pick, Control, Outcome};
+    use super::{pick, Control, Outcome, Playing};
     use windows::Media::Control::{
         GlobalSystemMediaTransportControlsSession as Player,
         GlobalSystemMediaTransportControlsSessionManager as Players,
@@ -78,7 +112,8 @@ mod system {
             .unwrap_or(true)
     }
 
-    pub fn control(control: Control) -> windows::core::Result<Outcome> {
+    /// The player a control is for, and whether it is playing.
+    fn player_for(control: Control) -> windows::core::Result<Option<(Player, bool)>> {
         let manager = Players::RequestAsync()?.get()?;
         let sessions = manager.GetSessions()?;
         let mut players = Vec::new();
@@ -89,17 +124,42 @@ mod system {
         // rather than looked up: the list holds other objects for the same one.
         let current = manager.GetCurrentSession().ok();
         let has_current = current.is_some();
-        let players: Vec<Player> = current.into_iter().chain(players).collect();
+        let mut players: Vec<Player> = current.into_iter().chain(players).collect();
         let playing: Vec<bool> = players.iter().map(is_playing).collect();
-        let Some(index) = pick(control, has_current.then_some(0), &playing) else {
+        let index = pick(control, has_current.then_some(0), &playing);
+        Ok(index.map(|index| (players.swap_remove(index), playing[index])))
+    }
+
+    pub fn now_playing() -> windows::core::Result<Option<Playing>> {
+        let Some((player, playing)) = player_for(Control::Pause)? else {
+            return Ok(None);
+        };
+        let about = player.TryGetMediaPropertiesAsync()?.get()?;
+        let title = about.Title()?.to_string_lossy();
+        if title.trim().is_empty() {
+            return Ok(None);
+        }
+        Ok(Some(Playing {
+            title,
+            artist: about
+                .Artist()
+                .map(|artist| artist.to_string_lossy())
+                .unwrap_or_default(),
+            paused: !playing,
+            can_next: can_skip(&player, Control::Next),
+            can_previous: can_skip(&player, Control::Previous),
+        }))
+    }
+
+    pub fn control(control: Control) -> windows::core::Result<Outcome> {
+        let Some((player, playing)) = player_for(control)? else {
             return Ok(Outcome::NothingPlaying);
         };
-        let player = &players[index];
         let done = match control {
             // Asking again could start it over or be refused.
-            Control::Play if playing[index] => true,
-            Control::Pause if !playing[index] => return Ok(Outcome::NothingPlaying),
-            Control::Next | Control::Previous if !can_skip(player, control) => {
+            Control::Play if playing => true,
+            Control::Pause if !playing => return Ok(Outcome::NothingPlaying),
+            Control::Next | Control::Previous if !can_skip(&player, control) => {
                 return Ok(Outcome::CannotSkip)
             }
             Control::Play => player.TryPlayAsync()?.get()?,
@@ -117,7 +177,11 @@ mod system {
 
 #[cfg(not(target_os = "windows"))]
 mod system {
-    use super::{Control, Outcome};
+    use super::{Control, Outcome, Playing};
+
+    pub fn now_playing() -> Result<Option<Playing>, ()> {
+        Ok(None)
+    }
 
     pub fn control(_control: Control) -> Result<Outcome, ()> {
         Ok(Outcome::NothingPlaying)
@@ -143,11 +207,11 @@ mod tests {
     #[test]
     fn a_hung_player_is_given_up_on() {
         let limit = Duration::from_millis(20);
-        assert_eq!(in_time(limit, || Outcome::Done), Outcome::Done);
+        assert_eq!(in_time(limit, || Outcome::Done), Some(Outcome::Done));
         let hung = in_time(limit, || {
             std::thread::sleep(Duration::from_secs(1));
             Outcome::Done
         });
-        assert_eq!(hung, Outcome::NoAnswer);
+        assert_eq!(hung, None);
     }
 }

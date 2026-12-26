@@ -93,6 +93,7 @@ const installBackend = (options: { spoken: string[] }) => {
       fix_text: binding("fix_text", "alt+shift+g"),
       word_for_word: binding("word_for_word", "alt+shift+x"),
       voice_command: binding("voice_command", ""),
+      ask_screen: binding("ask_screen", ""),
     },
   };
   const backend = {
@@ -125,6 +126,13 @@ const installBackend = (options: { spoken: string[] }) => {
     download_bytes: 666_000_000,
   };
   backend.localCleanupDownloads = 0;
+  backend.screenModel = {
+    installed: false,
+    downloading: false,
+    download_bytes: 3_100_000_000,
+  };
+  backend.screenView = { step: "mark" };
+  backend.screenDone = [];
   backend.voiceEdit = {
     installed: false,
     downloading: false,
@@ -361,6 +369,22 @@ const installBackend = (options: { spoken: string[] }) => {
       return null;
     },
     timers: () => backend.timers,
+    change_notch_setting: ({ enabled }) => {
+      settings.notch_enabled = enabled;
+      return null;
+    },
+    notch_playing: () => backend.playing ?? null,
+    notch_fit: ({ width, height }) => {
+      backend.notchSize = { width, height };
+      return null;
+    },
+    notch_control: ({ control }) => barDid(control),
+    notch_items: () => backend.items ?? [],
+    notch_done: ({ item }) => {
+      backend.items = backend.items.filter((one: string) => one !== item);
+      return null;
+    },
+    notch_hide: () => barDid("hide the notch"),
     wake_state: () => backend.wake,
     change_wake_phrase_setting: ({ enabled }) => {
       settings.wake_phrase_enabled = enabled;
@@ -516,6 +540,38 @@ const installBackend = (options: { spoken: string[] }) => {
     remove_voice_edit_model: () => {
       backend.voiceEdit = { ...backend.voiceEdit, installed: false };
       return null;
+    },
+    screen_question_status: () => backend.screenModel,
+    download_screen_question_model: () => {
+      emit("screen-question-download-progress", { downloaded: 1, total: 2 });
+      return new Promise((resolve) => {
+        backend.finishScreenModel = () => {
+          backend.screenModel = { ...backend.screenModel, installed: true };
+          resolve(null);
+        };
+      });
+    },
+    remove_screen_question_model: () => {
+      backend.screenModel = { ...backend.screenModel, installed: false };
+      return null;
+    },
+    screen_ask_view: () => backend.screenView,
+    screen_ask_box: ({ area }) => {
+      backend.screenBox = area;
+      return null;
+    },
+    screen_ask_card: ({ card }) => {
+      backend.screenCard = card;
+    },
+    screen_ask_again: () => {
+      backend.screenDone.push("again");
+    },
+    screen_ask_copy: () => {
+      backend.screenDone.push("copy");
+      return null;
+    },
+    screen_ask_close: () => {
+      backend.screenDone.push("close");
     },
     "plugin:event|listen": ({ event, handler }) => {
       listeners.set(event, [...(listeners.get(event) ?? []), handler]);
@@ -1589,6 +1645,10 @@ test.describe("Everyday screens", () => {
     await expect(wake).not.toBeChecked();
     await wake.dispatchEvent("click");
     await expect(wake).toBeChecked();
+    const notch = page.getByRole("checkbox", { name: /Music and timers/ });
+    await expect(notch).toBeChecked();
+    await notch.dispatchEvent("click");
+    await expect(notch).not.toBeChecked();
     await shot(page, "commands wake phrase");
 
     // The folders files are looked for in.
@@ -1608,7 +1668,10 @@ test.describe("Everyday screens", () => {
     await shot(page, "commands folders");
 
     // Timers are listed only while there are some.
-    const timers = page.getByRole("heading", { name: "Timers" });
+    const timers = page.getByRole("heading", {
+      name: "Timers and reminders",
+      exact: true,
+    });
     await expect(timers).toHaveCount(0);
     const endsAt = await page.evaluate(() => {
       const endsAt = Date.now() + 9.7 * 60_000;
@@ -1676,6 +1739,93 @@ test.describe("Everyday screens", () => {
     await expect(
       pages.getByRole("button", { name: "Dictionary" }),
     ).toHaveAttribute("aria-current", "page");
+  });
+
+  test("questions about the screen get their model, then their keys", async ({
+    page,
+  }) => {
+    await page.addInitScript(installBackend, { spoken: ["en"] });
+    await page.goto("/");
+    await page
+      .getByRole("navigation", { name: "Pages" })
+      .getByRole("button", { name: "Commands" })
+      .click();
+    const button = (name: string) => page.getByRole("button", { name });
+    await expect(button("Use Alt + Shift + A")).toHaveCount(0);
+    await button("Download (3100 MB)").click();
+    await expect(page.getByText("Downloading… 50%")).toBeVisible();
+    await page.evaluate(() => (window as any).backend.finishScreenModel());
+    await button("Use Alt + Shift + A").click();
+    await expect(
+      page.getByRole("img", { name: /Alt.*Shift.*A/ }),
+    ).toBeVisible();
+    await button("Remove model").scrollIntoViewIfNeeded();
+    await shot(page, "screen questions ready");
+    await button("Remove model").click();
+    await expect(button("Download (3100 MB)")).toBeVisible();
+  });
+
+  test("a box on the screen is asked about and answered beside it", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1000, height: 600 });
+    await page.addInitScript(installBackend, { spoken: ["en"] });
+    await page.goto("/src/screen-ask/index.html");
+    const backend = (name: string) =>
+      page.evaluate((key) => (window as any).backend[key], name);
+    const show = (view: unknown) =>
+      page.evaluate((next) => {
+        const { backend } = window as any;
+        backend.screenView = next;
+        backend.emit("screen-ask-changed");
+      }, view);
+    await expect(page.getByText("Draw a box around")).toBeVisible();
+
+    // A click is not a box.
+    await page.mouse.click(500, 300);
+    expect(await backend("screenBox")).toBeUndefined();
+    await expect(page.getByText("Draw a box around")).toBeVisible();
+
+    await page.mouse.move(300, 250);
+    await page.mouse.down();
+    await page.mouse.move(100, 100);
+    await shot(page, "screen question box");
+    await page.mouse.up();
+    expect(await backend("screenBox")).toEqual({
+      x: 0.1,
+      y: 100 / 600,
+      width: 0.2,
+      height: 0.25,
+    });
+
+    await show({ step: "listening" });
+    await expect(page.getByText("Ask your question")).toBeVisible();
+    await page.evaluate(() =>
+      (window as any).backend.emit("screen-ask-level", 0.8),
+    );
+    await shot(page, "screen question listening");
+    await show({ step: "thinking", question: "When is it due?" });
+    await expect(page.getByText("When is it due?")).toBeVisible();
+    await show({
+      step: "answer",
+      question: "When is it due?",
+      answer: "On Friday, March 6.",
+    });
+    const answer = page.getByText("On Friday, March 6.");
+    await expect(answer).toBeVisible();
+    await shot(page, "screen question answer");
+    // The app is told where the card is, right of the box.
+    const card = await backend("screenCard");
+    expect(card.x).toBeCloseTo(0.31, 2);
+    expect(card.width).toBeCloseTo(0.34, 2);
+
+    await page.getByRole("button", { name: "Copy" }).click();
+    await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+    await page.getByRole("button", { name: "Ask again" }).click();
+    await show({ step: "problem", problem: "nothing-heard" });
+    await expect(page.getByText("I didn’t hear a question.")).toBeVisible();
+    await page.getByRole("button", { name: "Close" }).click();
+    expect(await backend("screenDone")).toEqual(["copy", "again", "close"]);
   });
 
   test("the small overlay shows how long it has recorded", async ({ page }) => {
@@ -1925,6 +2075,12 @@ test.describe("Everyday screens", () => {
     page,
   }) => {
     const bar = await openBar(page, 72, 22);
+    // The notch shows it instead, unless it is off.
+    await page.evaluate(async () => {
+      const { backend, __TAURI_INTERNALS__: tauri } = window as any;
+      await tauri.invoke("change_notch_setting", { enabled: false });
+      backend.emit("settings-changed", {});
+    });
     await setTimers(page, {
       running: [
         // A reminder comes first, but only a timer counts down here.
@@ -1944,6 +2100,86 @@ test.describe("Everyday screens", () => {
     await shot(page, "bar with a timer");
     await setTimers(page, { running: [], ringing: null });
     await expect(clock).toHaveCount(0);
+  });
+
+  test("the notch shows music, timers and the to-do list", async ({ page }) => {
+    await page.setViewportSize({ width: 380, height: 320 });
+    await page.addInitScript(installBackend, { spoken: ["en"] });
+    await page.goto("/src/notch/index.html");
+    const backend = (name: string) =>
+      page.evaluate((key) => (window as any).backend[key], name);
+    const play = (playing: unknown) =>
+      page.evaluate((value) => {
+        const { backend } = window as any;
+        backend.playing = value;
+        backend.items = ["Buy milk", "Call the bank"];
+        backend.emit("notch-changed");
+      }, playing);
+    const song = {
+      title: "A Quiet Afternoon",
+      artist: "The Made-Up Band",
+      paused: false,
+      can_next: true,
+      can_previous: false,
+    };
+    const timer = { ends_at: Date.now() + 754_000, length_ms: 900_000 };
+    // Nothing to show, so no window.
+    await expect
+      .poll(() => backend("notchSize"))
+      .toEqual({
+        width: 0,
+        height: 0,
+      });
+    await play(song);
+    await setTimers(page, {
+      running: [
+        { ...timer, text: null },
+        { ...timer, ends_at: Date.now() + 9_000_000, text: "Water the plants" },
+      ],
+      ringing: null,
+    });
+    await expect(page.getByText(song.title)).toBeVisible();
+    await expect(page.getByText(/^12:3\d$/)).toBeVisible();
+    await expect(page.getByText("Water the plants")).toHaveCount(0);
+    await shot(page, "notch small");
+    // Clicks beside the tab reach the app below it.
+    const small = await backend("notchSize");
+    expect(small.height).toBeLessThanOrEqual(30);
+
+    await page.getByText(song.title).hover();
+    await expect(page.getByText(song.artist)).toBeVisible();
+    await expect(page.getByText("Water the plants")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Previous" })).toBeDisabled();
+    await page.getByRole("button", { name: "Pause" }).click();
+    expect(await backend("barAsked")).toContain("pause");
+    await shot(page, "notch open");
+    expect((await backend("notchSize")).height).toBeGreaterThan(100);
+    await page.getByRole("button", { name: "Done: Buy milk" }).click();
+    await expect(page.getByText("Buy milk")).toHaveCount(0);
+    await expect(page.getByText("Call the bank")).toBeVisible();
+    await page.getByRole("button", { name: "Hide for 1 hour" }).click();
+    expect(await backend("barAsked")).toContain("hide the notch");
+
+    // The app says so when the page missed the mouse leaving.
+    await page.evaluate(() => (window as any).backend.emit("notch-close"));
+    await expect(page.getByText(song.artist)).toHaveCount(0);
+
+    await setTimers(page, {
+      running: [],
+      ringing: { ...timer, late_ms: null, text: null },
+    });
+    await expect(page.getByRole("alert")).toContainText("Time’s up");
+    await shot(page, "notch rings");
+    await page.getByRole("button", { name: "Stop" }).click();
+    expect(await backend("barAsked")).toContain("stop the timer");
+    await setTimers(page, { running: [], ringing: null });
+    await play(null);
+    await expect
+      .poll(() => backend("notchSize"))
+      .toEqual({
+        width: 0,
+        height: 0,
+      });
   });
 
   test("the resting bar dictates on a click and opens its menu", async ({
