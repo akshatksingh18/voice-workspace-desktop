@@ -129,8 +129,6 @@ windows = { version = "0.61.3", features = [
   "Win32_System_Ole",
   # Whether the screen is locked (screen_lock.rs).
   "Win32_System_StationsAndDesktops",
-  # How much memory there is, to pick a model (screen_question.rs).
-  "Win32_System_SystemInformation",
   "Win32_System_Memory",
   "Win32_System_Threading",
   "Win32_System_Variant",

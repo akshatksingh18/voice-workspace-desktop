@@ -85,6 +85,7 @@ spoken pass of the acceptance sentences), 128 (edge cases) and 129 (spoken comma
 in v0.33.0 (`d5b07273`) and installed there.
 Iterations 130 to 136 (more spoken commands, "Hey Bhoji", the engine for questions about the screen, and no sound lost on a busy
 computer) were released in v0.34.0 (`84a9e314`) and installed there.
+Iterations 137 and 138 (questions about the screen, the notch) were released in v0.35.0 (`628dd49c`) and installed there.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
 **Candidates for the next batch** (market-research.md, December looks): a hint to use a
@@ -651,6 +652,9 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
 138. **Iteration 138** (approved item 6; design B, picked the same way): the notch, with what is playing, timers, reminders and the
      to-do list; it takes over the time left and the ring from the bar. In the test copy it showed, opened, closed, paused and
      resumed a made-up song and rang 0.5 s after a timer's end.
+139. **Iteration 139** (Akshat asked for quicker screen answers): Qwen3.5-2B on every computer instead of the 4B where memory allows. It
+     loads in 3 to 5 s instead of 10 to 13 and reads in 5 s instead of 9 to 12, and the download is 1.6 GB instead of 3.4; it gets 31 of the lab's
+     34 questions right instead of 33. In the voice test the first answer came after 2.8 s instead of 26. The graphics chip was tried and starts too slowly (performance.md).
 
 ## Backlog
 

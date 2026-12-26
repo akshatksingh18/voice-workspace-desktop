@@ -192,8 +192,8 @@ The only place where a language model answers in its own words, so it may read a
   the log, and are dropped when the answer closes. The question and the answer are not saved either; Copy
   is the one way out. The log may hold sizes and times.
 - **On this computer only.** An optional model download on the local engine that Local Cleanup already uses. No online
-  model, and without the download the feature is off. `screen_question.rs` picks Qwen3.5-4B on computers with 16 GB
-  of memory or more, else Qwen3.5-2B, and stops it three minutes after the last question. The
+  model, and without the download the feature is off. `screen_question.rs` runs Qwen3.5-2B (chosen over the slower
+  4B for speed) and stops it three minutes after the last question. The
   servers run with `--cache-ram 0`: llama.cpp otherwise keeps earlier pictures and texts in memory. A closed box also needs
   one short request without the picture, so the server's last one is overwritten.
 - **It answers and does nothing else.** The answer is plain text on a card: no links to click, no typing, no

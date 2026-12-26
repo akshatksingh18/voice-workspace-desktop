@@ -463,7 +463,7 @@ wake word, questions about something circled on screen, and a step-by-step agent
 **Asking about the screen on the computer itself** (project pages, December 25, not tried): Ambient (LukeSutor/ambient) draws
 a snipping-style box and gives its text to a local Qwen3-VL 2B, so charts and colours are lost; Focus (AidenAI-IO/focus) and
 OpenBlob send screenshots to a model server the user sets up. Aqua Voice's Screenshot pen does it in the cloud. In the lab
-([performance.md](https://github.com/akshatksingh18/voice-workspace/blob/main/performance.md)) a model that sees the picture beat text alone, and Qwen3.5-4B was the most dependable.
+([performance.md](https://github.com/akshatksingh18/voice-workspace/blob/main/performance.md)) a model that sees the picture beat text alone, and Qwen3.5-4B was the most dependable; the app runs the 2B, which answers in half the time.
 
 ## Sources
 

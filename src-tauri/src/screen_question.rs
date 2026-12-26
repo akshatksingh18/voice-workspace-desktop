@@ -15,7 +15,7 @@
 //! server keeps it and [`ask`] then only pays for the answer.
 
 use crate::local_cleanup_install::{install_llama, llama_bytes};
-use crate::local_cleanup_server::{llama_server, Server, SCREEN, SCREEN_LIGHT};
+use crate::local_cleanup_server::{llama_server, SCREEN};
 use crate::pinned_download::{self, Pin};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use log::{info, warn};
@@ -32,113 +32,42 @@ pub const FOLDER: &str = "screen-questions";
 /// The event that carries download progress.
 pub const PROGRESS_EVENT: &str = "screen-question-download-progress";
 
-/// A model and its projector (the part that turns a picture into tokens).
-struct Choice {
-    server: &'static Server,
-    model: Pin,
-    projector: Pin,
+pub const MODEL_FILE: &str = "Qwen3.5-2B-Q4_0.gguf";
+pub const PROJECTOR_FILE: &str = "Qwen3.5-2B.mmproj-Q8_0.gguf";
+
+/// Up to 3.0 GB of memory while it runs. The 4B model got 33 of the lab's 34
+/// questions right instead of 31, but took more than twice as long.
+const MODEL: Pin = Pin {
+    url: concat!(
+        "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/",
+        "f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_0.gguf"
+    ),
+    file: MODEL_FILE,
+    size: 1_214_873_856,
+    sha256: "cd70221bebaee0503e0f6717e174250cd7825aa88438b3aabec9ad55731d9bb1",
+};
+/// The part that turns a picture into tokens.
+const PROJECTOR: Pin = Pin {
+    url: concat!(
+        "https://huggingface.co/mradermacher/Qwen3.5-2B-GGUF/resolve/",
+        "064259e76b8b1f0ab1b0f5d948f58cf911507933/Qwen3.5-2B.mmproj-Q8_0.gguf"
+    ),
+    file: PROJECTOR_FILE,
+    size: 364_664_384,
+    sha256: "526dbf85f350baf3a5107b1f14e629e94571c7cbab4277476fbdaaa8c4a31a64",
+};
+const PINS: [&Pin; 2] = [&PROJECTOR, &MODEL];
+
+fn model_bytes() -> u64 {
+    PINS.iter().map(|pin| pin.size).sum()
 }
 
-pub const MODEL_FILE: &str = "Qwen3.5-4B-Q4_K_M.gguf";
-pub const PROJECTOR_FILE: &str = "mmproj-Qwen3.5-4B-Q8_0.gguf";
-pub const LIGHT_MODEL_FILE: &str = "Qwen3.5-2B-Q4_0.gguf";
-pub const LIGHT_PROJECTOR_FILE: &str = "Qwen3.5-2B.mmproj-Q8_0.gguf";
-
-/// Up to 5.6 GB of memory while it runs.
-static FULL: Choice = Choice {
-    server: &SCREEN,
-    model: Pin {
-        url: concat!(
-            "https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF/resolve/",
-            "8d43d974efc48399cb58957ad49c8b26bf5a109c/Qwen3.5-4B-Q4_K_M.gguf"
-        ),
-        file: MODEL_FILE,
-        size: 3_032_091_584,
-        sha256: "217002fa8008ef4fc6d548353a3aebef055a96e6ff8e0e2c0953ef8254a89c14",
-    },
-    projector: Pin {
-        url: concat!(
-            "https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF/resolve/",
-            "8d43d974efc48399cb58957ad49c8b26bf5a109c/mmproj-Qwen3.5-4B-Q8_0.gguf"
-        ),
-        file: PROJECTOR_FILE,
-        size: 366_894_560,
-        sha256: "5a5ba634d46f9888599963bfc52194eadf099e1efdbee46d71957d911cf62654",
-    },
-};
-
-/// Up to 3.0 GB of memory while it runs.
-static LIGHT: Choice = Choice {
-    server: &SCREEN_LIGHT,
-    model: Pin {
-        url: concat!(
-            "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/",
-            "f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_0.gguf"
-        ),
-        file: LIGHT_MODEL_FILE,
-        size: 1_214_873_856,
-        sha256: "cd70221bebaee0503e0f6717e174250cd7825aa88438b3aabec9ad55731d9bb1",
-    },
-    projector: Pin {
-        url: concat!(
-            "https://huggingface.co/mradermacher/Qwen3.5-2B-GGUF/resolve/",
-            "064259e76b8b1f0ab1b0f5d948f58cf911507933/Qwen3.5-2B.mmproj-Q8_0.gguf"
-        ),
-        file: LIGHT_PROJECTOR_FILE,
-        size: 364_664_384,
-        sha256: "526dbf85f350baf3a5107b1f14e629e94571c7cbab4277476fbdaaa8c4a31a64",
-    },
-};
-
-impl Choice {
-    fn pins(&self) -> [&Pin; 2] {
-        [&self.projector, &self.model]
-    }
-
-    fn bytes(&self) -> u64 {
-        self.pins().iter().map(|pin| pin.size).sum()
-    }
-
-    /// Both files are in place (by size; the download checked their hashes).
-    fn downloaded(&self, folder: &Path) -> bool {
-        self.pins().iter().all(|pin| {
-            std::fs::metadata(folder.join(pin.file)).is_ok_and(|meta| meta.len() == pin.size)
-        })
-    }
-}
-
-/// The downloaded model, the better one first.
-fn downloaded(data_dir: &Path) -> Option<&'static Choice> {
+/// Both files are in place (by size; the download checked their hashes).
+fn downloaded(data_dir: &Path) -> bool {
     let folder = data_dir.join(FOLDER);
-    [&FULL, &LIGHT]
-        .into_iter()
-        .find(|choice| choice.downloaded(&folder))
-}
-
-/// The model this computer has the memory for ("16 GB" reads as a little
-/// less, because the graphics part keeps some).
-fn fitting(memory: Option<u64>) -> &'static Choice {
-    if memory.is_some_and(|bytes| bytes >= 15 << 30) {
-        &FULL
-    } else {
-        &LIGHT
-    }
-}
-
-#[cfg(windows)]
-fn memory() -> Option<u64> {
-    use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
-    let mut status = MEMORYSTATUSEX {
-        dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
-        ..Default::default()
-    };
-    unsafe { GlobalMemoryStatusEx(&mut status) }.ok()?;
-    Some(status.ullTotalPhys)
-}
-
-#[cfg(not(windows))]
-fn memory() -> Option<u64> {
-    None
+    PINS.iter().all(|pin| {
+        std::fs::metadata(folder.join(pin.file)).is_ok_and(|meta| meta.len() == pin.size)
+    })
 }
 
 /// The system prompt the lab measured (`scripts/screen-questions/run_screen.py`).
@@ -185,8 +114,10 @@ fn answer_from(reply: &Value) -> Option<String> {
 }
 
 async fn send(data_dir: &Path, body: Value) -> Result<Value, String> {
-    let choice = downloaded(data_dir).ok_or("The screen question model is not downloaded")?;
-    match choice.server.chat(data_dir, &body, LIMIT).await {
+    if !downloaded(data_dir) {
+        return Err("The screen question model is not downloaded".into());
+    }
+    match SCREEN.chat(data_dir, &body, LIMIT).await {
         Ok(Some(reply)) => Ok(reply),
         Ok(None) => Err("llama.cpp is not downloaded".into()),
         Err(why) => Err(format!("The screen question model did not answer ({why})")),
@@ -219,9 +150,7 @@ pub async fn ask(data_dir: &Path, picture: &[u8], question: &str) -> Result<Stri
 
 /// The model and its llama.cpp are in place.
 pub fn ready(app: &AppHandle) -> bool {
-    data_dir(app).is_ok_and(|dir| {
-        downloaded(&dir).is_some_and(|choice| choice.server.installed(&dir).is_some())
-    })
+    data_dir(app).is_ok_and(|dir| downloaded(&dir) && SCREEN.installed(&dir).is_some())
 }
 
 /// A request without a picture: it takes the place of the last picture and
@@ -238,11 +167,11 @@ fn without_picture() -> Value {
 /// Loads the model ahead of a picture.
 pub fn load_soon(app: &AppHandle) {
     let Ok(dir) = data_dir(app) else { return };
-    let Some(choice) = downloaded(&dir) else {
+    if !downloaded(&dir) {
         return;
-    };
+    }
     tauri::async_runtime::spawn(async move {
-        if let Err(error) = choice.server.load(&dir).await {
+        if let Err(error) = SCREEN.load(&dir).await {
             warn!("The screen question model did not load ({error})");
         }
     });
@@ -250,7 +179,7 @@ pub fn load_soon(app: &AppHandle) {
 
 /// Makes a running server forget its last picture and question.
 pub fn forget_soon(app: &AppHandle) {
-    if SCREEN.endpoint().is_none() && SCREEN_LIGHT.endpoint().is_none() {
+    if SCREEN.endpoint().is_none() {
         return;
     }
     let Ok(dir) = data_dir(app) else { return };
@@ -260,7 +189,7 @@ pub fn forget_soon(app: &AppHandle) {
             // It must not go on holding the picture.
             Err(error) => {
                 warn!("{error}");
-                stop();
+                SCREEN.stop();
             }
         }
     });
@@ -333,22 +262,17 @@ pub fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
     crate::portable::app_data_dir(app).map_err(|e| format!("no data folder: {e}"))
 }
 
-fn stop() {
-    SCREEN.stop();
-    SCREEN_LIGHT.stop();
-}
-
 #[tauri::command]
 #[specta::specta]
 pub fn screen_question_status(app: AppHandle) -> ScreenQuestionStatus {
     let dir = data_dir(&app).ok();
     let llama = dir.as_deref().and_then(llama_server).is_some();
-    let model = dir.as_deref().and_then(downloaded).is_some();
+    let model = dir.as_deref().is_some_and(downloaded);
     ScreenQuestionStatus {
         installed: llama && model,
         downloading: DOWNLOADING.load(Ordering::SeqCst),
         download_bytes: if llama { 0 } else { llama_bytes() }
-            + if model { 0 } else { fitting(memory()).bytes() },
+            + if model { 0 } else { model_bytes() },
     }
 }
 
@@ -373,11 +297,10 @@ async fn download(app: &AppHandle) -> Result<(), String> {
     let dir = data_dir.join(FOLDER);
     std::fs::create_dir_all(&dir).map_err(|e| format!("could not create {FOLDER}: {e}"))?;
     // A running server holds its files open.
-    stop();
+    SCREEN.stop();
     let client = pinned_download::client()?;
-    let choice = downloaded(&data_dir).unwrap_or_else(|| fitting(memory()));
     let llama = llama_server(&data_dir).map_or_else(llama_bytes, |_| 0);
-    let total = choice.bytes() + llama;
+    let total = model_bytes() + llama;
     let report = |downloaded: u64| {
         let _ = app.emit(PROGRESS_EVENT, ScreenQuestionProgress { downloaded, total });
     };
@@ -386,7 +309,7 @@ async fn download(app: &AppHandle) -> Result<(), String> {
         install_llama(&data_dir, &client, &CANCELLED, report).await?;
         done = llama;
     }
-    for pin in choice.pins() {
+    for pin in PINS {
         let target = dir.join(pin.file);
         if !pinned_download::matches(&target, pin) {
             pinned_download::fetch(&client, pin, &target, &CANCELLED, |got| report(done + got))
@@ -410,7 +333,7 @@ pub fn remove_screen_question_model(app: AppHandle) -> Result<(), String> {
     if DOWNLOADING.load(Ordering::SeqCst) {
         return Err("Cancel the download first".into());
     }
-    stop();
+    SCREEN.stop();
     let dir = data_dir(&app)?.join(FOLDER);
     if dir.exists() {
         std::fs::remove_dir_all(&dir).map_err(|e| format!("could not delete {FOLDER}: {e}"))?;
@@ -458,18 +381,8 @@ mod tests {
     }
 
     #[test]
-    fn the_smaller_model_goes_to_computers_with_less_memory() {
-        assert_eq!(fitting(Some(16_760_000_000)).model.file, MODEL_FILE);
-        assert_eq!(fitting(Some(8 << 30)).model.file, LIGHT_MODEL_FILE);
-        assert_eq!(fitting(None).model.file, LIGHT_MODEL_FILE);
-    }
-
-    #[test]
     fn every_pin_is_a_sha256_and_a_size() {
-        for choice in [&FULL, &LIGHT] {
-            pinned_download::assert_well_formed(&choice.pins());
-        }
-        assert!(LIGHT.bytes() < FULL.bytes());
+        pinned_download::assert_well_formed(&PINS);
     }
 
     #[test]
@@ -484,9 +397,9 @@ mod tests {
                 .set_len(pin.size)
                 .unwrap()
         };
-        place(&LIGHT.model);
-        assert!(downloaded(dir.path()).is_none());
-        place(&LIGHT.projector);
-        assert_eq!(downloaded(dir.path()).unwrap().model.file, LIGHT_MODEL_FILE);
+        place(&MODEL);
+        assert!(!downloaded(dir.path()));
+        place(&PROJECTOR);
+        assert!(downloaded(dir.path()));
     }
 }

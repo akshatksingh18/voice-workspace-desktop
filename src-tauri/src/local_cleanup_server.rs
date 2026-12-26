@@ -128,19 +128,6 @@ pub static SCREEN: Server = Server {
     running: Mutex::new(None),
 };
 
-/// The same with the smaller model, for computers with little memory.
-pub static SCREEN_LIGHT: Server = Server {
-    name: "Screen question",
-    folder: crate::screen_question::FOLDER,
-    model_file: crate::screen_question::LIGHT_MODEL_FILE,
-    projector_file: Some(crate::screen_question::LIGHT_PROJECTOR_FILE),
-    context: 4096,
-    extra: SCREEN_EXTRA,
-    idle: Duration::from_secs(180),
-    uses: AtomicU64::new(0),
-    running: Mutex::new(None),
-};
-
 /// How long a request waits for its model: seconds, up to 16 for the largest
 /// one the first time.
 const LOAD_LIMIT: Duration = Duration::from_secs(60);
@@ -186,7 +173,6 @@ pub fn stop_all() {
     CLEANUP.stop();
     EDIT.stop();
     SCREEN.stop();
-    SCREEN_LIGHT.stop();
 }
 
 impl Server {
