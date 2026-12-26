@@ -377,6 +377,11 @@ From their changelogs; vendor claims, not tried here.
   a one-key fix (Wispr Flow), recent dictations in the tray, snippets from highlighted text, and
   meeting export with subtitles.
 
+- Seventeenth look (December 25, [Wispr Flow](https://wisprflow.ai/whats-new),
+  [Willow](https://willowvoice.com/changelog) and Handy's commits since 0.10.3): no new feature to take. Wispr's switching apps while
+  dictating is for iPhone only. New there but not wanted here: slides taken from a shared screen, a year in words, joining connected
+  AI apps. Willow fixed a dictation cancelled after unlocking the PC; locking is handled here already (`screen_lock.rs`). Handy's fix for a
+  freeze when Windows Explorer restarts was already in; its recorder update was taken in Iteration 135.
 - Second look (December 23): Aqua's Avalon 2.0 also turns spoken numbers into digits; Superwhisper
   made Cohere Transcribe 2 its Mac default; Willow keeps a dictation out of the running meeting's
   recording and allows 20-minute dictations on Windows; Spokenly transcribes files in the
@@ -447,7 +452,7 @@ From their changelogs; vendor claims, not tried here.
   to use a wired microphone after Bluetooth (Amical), British spelling and a marked-up screenshot
   sent with the words (OpenWhispr), a preview card before typing (HoldSpeak), reminders by voice
   (SpeakoFlow; belongs to the spoken-commands plan). Handy's recorder library fixed sound lost over
-  Remote Desktop in 0.1.1 and 0.1.2; this app pins 0.1.0. Taken in Iteration 128: emoji.
+  Remote Desktop in 0.1.1 and 0.1.2; Iteration 135 moved this app to 0.1.2. Taken in Iteration 128: emoji.
 
 **Nixi (heynixi.app)**, a free, closed-source Windows voice assistant, from a separate look at its
 public pages only (its licence forbids reverse engineering): it runs spoken commands on a key, which

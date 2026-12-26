@@ -283,7 +283,7 @@ Nothing updates them automatically; change a pin only on purpose.
 
 - `transcribe-cpp` (crates.io) and the `handy-computer/*` Hugging Face model
   repositories: the speech engine and the GGUF model files.
-- `handy-recorder` (crates.io): microphone capture.
+- `handy-recorder` (crates.io, 0.1.2 at least: earlier versions lose sound on a busy Windows computer): microphone capture.
 - Git pins in `src-tauri/Cargo.toml`: `cjpais/hf-hub` (cancellable
   downloads) and a `cjpais/tao` patch for a tray fix not yet released in tao.
 - The model catalog code in `src/lib/model-catalog/` is vendored (copied in)

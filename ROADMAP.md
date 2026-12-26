@@ -85,9 +85,7 @@ spoken pass of the acceptance sentences), 128 (edge cases) and 129 (spoken comma
 in v0.33.0 (`d5b07273`) and installed there.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
-**Candidates for the next batch** (market-research.md, December looks): `handy-recorder` 0.1.2
-(a larger Windows sound buffer; its author measured half the sound lost over Remote Desktop
-without it), which changes how the microphone is read, so it waits for a live test; a hint to use a
+**Candidates for the next batch** (market-research.md, December looks): a hint to use a
 wired microphone after a dictation over Bluetooth; British spelling; correcting before the paste; a
 marked-up screenshot sent with the words; a headset's
 Play/Pause key as the shortcut (Windows sends no release for it, so it needs a headset to test). Later: a model for each shortcut. Opus files
@@ -636,6 +634,10 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
      the memory after ten idle minutes, and a model that cannot start fails at once instead of after a minute. Small text
      in a screen question's box is enlarged first (performance.md). In a test
      copy the 4B model answered 34 of 34 (32 at half size), the 2B 31 (32). On `main`, not released.
+135. **Iteration 135** (sound lost while the computer is busy, seen once in the installed app's log): `handy-recorder` 0.1.0 to 0.1.2,
+     which asks Windows for a 500 ms sound buffer and takes the usual one if the microphone refuses. Its code change was read in full first.
+     Under heavy load the old version lost sound in 6 of 10 recordings, the new one in none, and starting is no slower
+     (the lab's performance.md). CI and the Windows ARM64 build passed. On `main`, not released.
 
 ## Backlog
 
