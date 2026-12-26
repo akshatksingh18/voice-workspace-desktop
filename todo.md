@@ -138,7 +138,7 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
       signing needs a paid certificate and an automatic updater a new crate and a signing secret,
       each Akshat's decision. Sustained meeting soak tests and a recovery exercise are open.
 
-## Spoken commands (in v0.33.0 to v0.36.0, not tried by voice)
+## Spoken commands (in v0.33.0 to v0.37.0, not tried by voice)
 
 Rules: [architecture.md](architecture.md#spoken-commands). Open:
 
@@ -167,8 +167,8 @@ first; a new crate, network host, sign-in or online AI needs Akshat's OK:
       model (Iteration 139) in v0.36.0. Open: a real voice, real windows, the
       x64 laptop, and a screen with another scale.
 - [ ] The step-by-step helper (design A in its smaller version, Akshat's picks; Iteration 140; rules in
-      [architecture.md](architecture.md#the-step-by-step-helper)): built and quick, tried on this laptop with made-up windows only (a form, a web page and a settings window). Open:
-      Akshat's OK to release and install it, a real voice, real apps, Escape and the mouse as a stop, the x64
+      [architecture.md](architecture.md#the-step-by-step-helper)): in v0.37.0; quick, tried on this laptop with made-up windows only (a form, a web page and a settings window). Open:
+      a real voice, real apps, Escape and the mouse as a stop, the x64
       laptop, and a screen with another scale.
 
 ## Deferred / requires another decision

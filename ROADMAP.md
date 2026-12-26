@@ -87,6 +87,7 @@ Iterations 130 to 136 (more spoken commands, "Hey Bhoji", the engine for questio
 computer) were released in v0.34.0 (`84a9e314`) and installed there.
 Iterations 137 and 138 (questions about the screen, the notch) were released in v0.35.0 (`628dd49c`) and installed there.
 Iteration 139 (faster screen answers) was released in v0.36.0 (`6865f4f6`) and installed there.
+Iteration 140 (the step-by-step helper) was released in v0.37.0 (`fabd424a`) and installed there.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
 **Candidates for the next batch** (market-research.md, December looks): a hint to use a
@@ -663,7 +664,7 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
      model and none wrongly, and lists that hide their options are opened for a moment to read them. The model answers in short lines, about twice
      as fast, and what it reads at every start is kept in a file. Spoken on a web page and a settings window, all seven requests led to the right
      steps: 1.6 to 4.1 s from the last word to the end, or to the first question, without the model; 5.5 s with it, 19 s when it has to start.
-     Not released (performance.md).
+     Not tried with a real voice or real apps (performance.md).
 
 ## Backlog
 

@@ -208,7 +208,7 @@ The only place where a language model answers in its own words, so it may read a
 
 ## The step-by-step helper
 
-Built (`src-tauri/src/step_helper/`), not released yet ([todo.md](todo.md)). The only place where something is
+Built (`src-tauri/src/step_helper/`), in v0.37.0; not yet tried in real apps ([todo.md](todo.md)). The only place where something is
 pressed or typed in another app. It fills in forms and changes simple settings in the window in front. A request that
 says what is in the window ("set the title to lunch and press Save", "sort by price") is read without a model (`said.rs`), so it starts at once:
 every word has to be explained by a control, its window or everyday speech, only one control may fit, and a question or a "don't" that fits nothing is

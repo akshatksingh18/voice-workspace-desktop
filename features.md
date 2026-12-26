@@ -855,7 +855,7 @@ Akshat's pick), which suggests Alt+Shift+C; without them nothing is registered.
   picture, question and answer are forgotten when the card closes. In a test on battery the
   first answer came 11 s after the spoken command (3 to 7 s after the question, as the model loads and reads while you draw and
   speak) and the next 1.9 s after its question. An answer can be wrong, and it only answers: it never clicks or types.
-- **Help in a window** (`step_helper/`; Windows, not released yet): pick keys on the Commands page (it suggests Alt+Shift+D)
+- **Help in a window** (`step_helper/`; Windows, since v0.37.0): pick keys on the Commands page (it suggests Alt+Shift+D)
   and say what you want, or say "in this window, set the title to lunch with Sam". It works in the window in front, one step at a time:
   it types words you said, ticks boxes, picks from lists, presses buttons and scrolls, at most 15 steps. A card at the bottom of
   the window shows each step before it happens, and a frame marks the control. It asks before it saves, sends, deletes,
