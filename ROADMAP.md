@@ -631,6 +631,11 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
      its own local server, with the pinned download that fits the computer's memory. No screen uses it until Akshat picks a
      design. In a test copy on the ARM64 laptop the
      app scored what the lab did, 33 and 31 of 34 (performance.md). On `main`, not released.
+134. **Iteration 134** (the local engine's memory, found while checking what a picture leaves behind): llama.cpp kept every earlier
+     request in memory, up to 8 GB; now none (Local Cleanup, voice edit, screen questions). The voice edit's model leaves
+     the memory after ten idle minutes, and a model that cannot start fails at once instead of after a minute. Small text
+     in a screen question's box is enlarged first (performance.md). In a test
+     copy the 4B model answered 34 of 34 (32 at half size), the 2B 31 (32). On `main`, not released.
 
 ## Backlog
 

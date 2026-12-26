@@ -22,6 +22,7 @@ use std::hash::{BuildHasher, Hasher};
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime};
 
@@ -66,6 +67,11 @@ pub struct Server {
     context: u32,
     /// More llama-server arguments.
     extra: &'static [&'static str],
+    /// [`Server::chat`] stops the server, and so frees its memory, this long
+    /// after the last request.
+    idle: Duration,
+    /// Counts requests, so only the last one's idle time ends the server.
+    uses: AtomicU64,
     running: Mutex<Option<Running>>,
 }
 
@@ -76,6 +82,9 @@ static CLEANUP: Server = Server {
     projector_file: None,
     context: 2048,
     extra: &[],
+    // Not through `chat`: it runs as long as the setting is on.
+    idle: Duration::MAX,
+    uses: AtomicU64::new(0),
     running: Mutex::new(None),
 };
 
@@ -89,12 +98,22 @@ pub static EDIT: Server = Server {
     context: 4096,
     // The chat template, so `/v1/chat/completions` formats Granite's turns.
     extra: &["--jinja"],
+    idle: Duration::from_secs(600),
+    uses: AtomicU64::new(0),
     running: Mutex::new(None),
 };
 
 /// A picture larger than 600 tokens is scaled down: a whole screen would
-/// take 80 s to read instead of about 13 s (the lab's performance.md).
-const SCREEN_EXTRA: &[&str] = &["--jinja", "--image-max-tokens", "600"];
+/// take 80 s to read instead of about 13 s. One smaller than 256 is scaled
+/// up: small text was read right in 32 questions of 34 instead of 24 to 26
+/// (the lab's performance.md).
+const SCREEN_EXTRA: &[&str] = &[
+    "--jinja",
+    "--image-min-tokens",
+    "256",
+    "--image-max-tokens",
+    "600",
+];
 
 /// The server for questions about the screen, from `Data/screen-questions/`.
 pub static SCREEN: Server = Server {
@@ -104,6 +123,8 @@ pub static SCREEN: Server = Server {
     projector_file: Some(crate::screen_question::PROJECTOR_FILE),
     context: 4096,
     extra: SCREEN_EXTRA,
+    idle: Duration::from_secs(180),
+    uses: AtomicU64::new(0),
     running: Mutex::new(None),
 };
 
@@ -115,6 +136,8 @@ pub static SCREEN_LIGHT: Server = Server {
     projector_file: Some(crate::screen_question::LIGHT_PROJECTOR_FILE),
     context: 4096,
     extra: SCREEN_EXTRA,
+    idle: Duration::from_secs(180),
+    uses: AtomicU64::new(0),
     running: Mutex::new(None),
 };
 
@@ -216,6 +239,10 @@ impl Server {
             .args(["--host", "127.0.0.1", "--port", &port.to_string()])
             .args(["-c", &self.context.to_string(), "--temp", "0", "-np", "1"])
             .args(["--no-webui", "--no-slots", "--offline", "--log-disable"])
+            // Keep no earlier request: by default llama.cpp collects up to 8 GB
+            // of them: about 17 MB per dictation, 150 MB per voice edit and
+            // 210 MB per picture.
+            .args(["--cache-ram", "0"])
             .args(self.extra)
             .env("LLAMA_API_KEY", &key)
             .current_dir(server.parent().unwrap_or(data_dir))
@@ -271,17 +298,49 @@ impl Server {
         }
     }
 
-    /// Waits until this server answers `/health`, up to `limit`.
-    pub async fn wait_ready(&self, limit: Duration) -> bool {
-        match self.endpoint() {
-            Some(Endpoint { port, .. }) => health_within(port, limit).await,
-            None => false,
+    /// Waits until this server answers `/health`, up to `limit`; `false` at
+    /// once if it exits (a model that does not fit in memory).
+    async fn wait_ready(&self, limit: Duration) -> bool {
+        let started = Instant::now();
+        while started.elapsed() < limit {
+            let Some(Endpoint { port, .. }) = self.endpoint() else {
+                return false;
+            };
+            if healthy(port).await {
+                return true;
+            }
+            tokio::time::sleep(Duration::from_millis(200)).await;
         }
+        false
+    }
+
+    /// Stops the server if no request comes within its idle time.
+    fn stop_when_idle(&'static self) {
+        let this_use = self.uses.fetch_add(1, Ordering::SeqCst) + 1;
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(self.idle).await;
+            if self.uses.load(Ordering::SeqCst) == this_use {
+                self.stop();
+            }
+        });
     }
 
     /// Sends a `/v1/chat/completions` request, starting the server first if
     /// it is not running. `Ok(None)` means it is not installed.
     pub async fn chat(
+        &'static self,
+        data_dir: &Path,
+        body: &serde_json::Value,
+        limit: Duration,
+    ) -> Result<Option<serde_json::Value>, String> {
+        // An earlier request's idle time must not end this one.
+        self.uses.fetch_add(1, Ordering::SeqCst);
+        let reply = self.request(data_dir, body, limit).await;
+        self.stop_when_idle();
+        reply
+    }
+
+    async fn request(
         &self,
         data_dir: &Path,
         body: &serde_json::Value,
@@ -342,10 +401,17 @@ pub fn sync(app: &tauri::AppHandle) {
 
 /// Waits until the cleanup server answers `/health`, up to `limit`.
 pub async fn wait_ready(limit: Duration) -> bool {
-    health_within(endpoint().port, limit).await
+    let started = Instant::now();
+    while started.elapsed() < limit {
+        if healthy(endpoint().port).await {
+            return true;
+        }
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+    false
 }
 
-async fn health_within(port: u16, limit: Duration) -> bool {
+async fn healthy(port: u16) -> bool {
     let Ok(client) = reqwest::Client::builder()
         .timeout(Duration::from_millis(500))
         .no_proxy()
@@ -353,18 +419,11 @@ async fn health_within(port: u16, limit: Duration) -> bool {
     else {
         return false;
     };
-    let started = Instant::now();
-    while started.elapsed() < limit {
-        let health = client
-            .get(format!("http://127.0.0.1:{port}/health"))
-            .send()
-            .await;
-        if matches!(health, Ok(ref response) if response.status().is_success()) {
-            return true;
-        }
-        tokio::time::sleep(Duration::from_millis(200)).await;
-    }
-    false
+    client
+        .get(format!("http://127.0.0.1:{port}/health"))
+        .send()
+        .await
+        .is_ok_and(|response| response.status().is_success())
 }
 
 fn free_port() -> std::io::Result<u16> {
@@ -480,6 +539,49 @@ mod tests {
         // Cleanup's own model is still missing.
         assert_eq!(installed(&dir), None);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A stand-in process instead of llama-server (no job object off Windows).
+    #[cfg(unix)]
+    fn stand_in(server: &Server, program: &str, argument: &str) {
+        *server.running.lock().unwrap() = Some(Running {
+            child: Command::new(program).arg(argument).spawn().unwrap(),
+            port: free_port().unwrap(),
+            key: new_key(),
+        });
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_server_stops_after_its_last_request_and_not_before() {
+        static BUSY: Server = Server {
+            name: "Test",
+            folder: "",
+            model_file: "",
+            projector_file: None,
+            context: 0,
+            extra: &[],
+            idle: Duration::from_millis(600),
+            uses: AtomicU64::new(0),
+            running: Mutex::new(None),
+        };
+        stand_in(&BUSY, "sleep", "30");
+        BUSY.stop_when_idle();
+        std::thread::sleep(Duration::from_millis(400));
+        BUSY.stop_when_idle();
+        std::thread::sleep(Duration::from_millis(400));
+        // The first request's time is over, the second's is not.
+        assert!(BUSY.endpoint().is_some());
+        std::thread::sleep(Duration::from_millis(600));
+        assert!(BUSY.endpoint().is_none());
+
+        // A server that exits is not waited for.
+        stand_in(&BUSY, "sleep", "0");
+        let started = Instant::now();
+        assert!(!tauri::async_runtime::block_on(
+            BUSY.wait_ready(Duration::from_secs(20))
+        ));
+        assert!(started.elapsed() < Duration::from_secs(10));
     }
 
     #[test]

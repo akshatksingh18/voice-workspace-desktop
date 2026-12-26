@@ -721,7 +721,8 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   app runs the server itself (`local_cleanup_server.rs`): a free loopback port, a random API key
   passed in the environment, no web page, slot monitor, logs or network access, started when the
   setting is on and stopped when it goes off or the app quits; on Windows a job object also ends
-  it if the app crashes. The model loads in about 2 s; a dictation before that keeps its text.
+  it if the app crashes. The model loads in about 2 s; a dictation before that keeps its text. Since Iteration 134 the server keeps
+  no earlier dictation: before, it collected them in memory, about 17 MB each.
   Without those files it uses a server started by hand on `127.0.0.1:8189`. The **Local Cleanup
   Files** row below it downloads them only on a click (`local_cleanup_install.rs`, Windows ARM64
   and x64): llama.cpp b13341's CPU build from its GitHub release and the model with its LICENSE
@@ -765,7 +766,8 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   **Voice Edit Model** row and run on Local Cleanup Files' llama.cpp as a second server) rewrites
   it (`voice_edit.rs`). The overlay's card shows what was said and the change marked inline
   (`wordDiff.ts`); Enter or Replace pastes it over the selection without a trailing space or
-  auto-submit, Esc or Keep original (or 30 s) leaves it, and Ctrl+Z in the app undoes it. If
+  auto-submit, Esc or Keep original (or 30 s) leaves it, and Ctrl+Z in the app undoes it. Since Iteration 134 the
+  model leaves the memory ten minutes after the last edit and keeps no earlier edits (about 150 MB each before). If
   another window is in front by then, the edit goes to the clipboard with the "not pasted"
   notice. With the overlay off, or on Linux, the edit is pasted at once. No selection (but see
   _New text by voice_ above), a missing model, an over-long selection or a failed or unchanged answer each shows a notice; the spoken
