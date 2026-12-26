@@ -138,7 +138,7 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
       signing needs a paid certificate and an automatic updater a new crate and a signing secret,
       each Akshat's decision. Sustained meeting soak tests and a recovery exercise are open.
 
-## Spoken commands (in v0.33.0, not tried by voice)
+## Spoken commands (in v0.33.0 and v0.34.0, not tried by voice)
 
 Rules: [architecture.md](architecture.md#spoken-commands). Open:
 
@@ -155,11 +155,11 @@ Akshat approved eight additions, built in this order. Each new screen is a mocku
 first; a new crate, network host, sign-in or online AI needs Akshat's OK:
 
 - [ ] Websites by name, reminders and alarms at a clock time, and to-do lists (Iteration 130), and a named
-      song (Iteration 131): built, to be released and tried by voice. Playing the exact song needs a sign-in, a
+      song (Iteration 131): in v0.34.0; open: a try by voice. Playing the exact song needs a sign-in, a
       separate question for Akshat.
 - [ ] The notch (three designs drawn, waiting for a pick): a status area at the top of the screen (what is playing, timers, lists). Titles of
       what is playing may be shown, never stored or logged.
-- [ ] "Hey Bhoji" (Akshat's phrase): built (Iteration 131), off by default. Open: Akshat's own voice (five
+- [ ] "Hey Bhoji" (Akshat's phrase): in v0.34.0, off by default. Open: Akshat's own voice (five
       readings asked for), a real room with talk or a video in it, and battery use over an hour. If it misses
       or wakes too often, bring Akshat the numbers; the phrase stays theirs to choose.
 - [ ] Questions about the screen (rules in [architecture.md](architecture.md#questions-about-the-screen-rules-only-the-engine-is-built); models compared in the

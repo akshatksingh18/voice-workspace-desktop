@@ -83,6 +83,8 @@ other words, comes from a live dictation where the abandoned start stayed; it wa
 v0.32.0 (`5d69f1d1`) and installed there. Iterations 127 (misses from the first
 spoken pass of the acceptance sentences), 128 (edge cases) and 129 (spoken commands) were released
 in v0.33.0 (`d5b07273`) and installed there.
+Iterations 130 to 136 (more spoken commands, "Hey Bhoji", the engine for questions about the screen, and no sound lost on a busy
+computer) were released in v0.34.0 (`84a9e314`) and installed there.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
 **Candidates for the next batch** (market-research.md, December looks): a hint to use a
@@ -615,12 +617,12 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
      56 synthetic clips right, 2 refused, none wrong; over 123,208 ordinary sentences the only new
      matches were one real "remind me to" sentence and one "visit" sentence that names no site, so
      neither did anything. Also fixed: with the bar along the top edge, cards with several rows
-     were upside down. A test copy rang a late reminder with its words, kept them over **+10 min**, rang an alarm 0.2 s after its minute and opened a list in Notes. On `main`, not released.
+     were upside down. A test copy rang a late reminder with its words, kept them over **+10 min**, rang an alarm 0.2 s after its minute and opened a list in Notes. In v0.34.0.
 131. **Iteration 131** (the next two approved additions): "play …" with a song's name opens a search in the player, and
      "Hey Bhoji" starts a command without the keys, off by default (features.md). Over 123,208 ordinary
      sentences the song rule matches 2, both near-literal. Tried with synthetic voices through the
      laptop's speakers and microphone in a test copy; the lab's performance.md has the misses, false wakes and processor use.
-     Also "what time is it?". On `main`, not released.
+     Also "what time is it?". In v0.34.0.
 132. **Iteration 132** (approved item 5, the groundwork): the rules for questions about the screen (architecture.md), six local
      vision models and Windows' text recognition compared in the lab (performance.md), and three designs drawn for Akshat's pick.
      Qwen3.5-4B is the most dependable and Qwen3.5-2B the one for computers short of memory; both run on the
@@ -628,20 +630,20 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
 133. **Iteration 133** (approved item 5, the engine): `screen_question.rs` reads a picture ahead and answers questions about it on
      its own local server, with the pinned download that fits the computer's memory. No screen uses it until Akshat picks a
      design. In a test copy on the ARM64 laptop the
-     app scored what the lab did, 33 and 31 of 34 (performance.md). On `main`, not released.
+     app scored what the lab did, 33 and 31 of 34 (performance.md). In v0.34.0.
 134. **Iteration 134** (the local engine's memory, found while checking what a picture leaves behind): llama.cpp kept every earlier
      request in memory, up to 8 GB; now none (Local Cleanup, voice edit, screen questions). The voice edit's model leaves
      the memory after ten idle minutes, and a model that cannot start fails at once instead of after a minute. Small text
      in a screen question's box is enlarged first (performance.md). In a test
-     copy the 4B model answered 34 of 34 (32 at half size), the 2B 31 (32). On `main`, not released.
+     copy the 4B model answered 34 of 34 (32 at half size), the 2B 31 (32). In v0.34.0.
 135. **Iteration 135** (sound lost while the computer is busy, seen once in the installed app's log): `handy-recorder` 0.1.0 to 0.1.2,
      which asks Windows for a 500 ms sound buffer and takes the usual one if the microphone refuses. Its code change was read in full first.
      Under heavy load the old version lost sound in 6 of 10 recordings, the new one in none, and starting is no slower
-     (the lab's performance.md). CI and the Windows ARM64 build passed. On `main`, not released.
+     (the lab's performance.md). CI and the Windows ARM64 build passed. In v0.34.0.
 136. **Iteration 136** (the whole app tried in a test copy, with the first real model download through a page): a download row left and
      reopened during its download stayed at "Downloading… 99%" after the end; now it notices (`useRecheck.ts`; Voice Edit Model, Local
      Cleanup Files, the meeting speakers model), and the voice edit row notices by itself when Local Cleanup Files arrive. Fine in the copy:
-     both microphone tests, every page, cancelling, and the 1.9 GB download, checksum included, in 89 s. On `main`, not released.
+     both microphone tests, every page, cancelling, and the 1.9 GB download, checksum included, in 89 s. In v0.34.0.
 
 ## Backlog
 

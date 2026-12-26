@@ -635,7 +635,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     behind another (98 ms) and from minimized (121 ms). Not checked: speech, a real microphone
     unplugged, or a real mouse button.
 - **Nothing lost, less noise (since v0.16.0, not live-tested):**
-  - _No sound lost while the computer is busy_ (Iteration 135; on `main`, not released): Windows holds up to half a second of
+  - _No sound lost while the computer is busy_ (since v0.34.0): Windows holds up to half a second of
     microphone sound for the app, more than its default, so a short stall no longer cuts words. Measured with the
     recorder library; the app's own microphone test also works with it. Not yet tried with a dictation.
   - _Going on after a lost microphone:_ when the microphone fails or is unplugged during a
@@ -724,7 +724,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   app runs the server itself (`local_cleanup_server.rs`): a free loopback port, a random API key
   passed in the environment, no web page, slot monitor, logs or network access, started when the
   setting is on and stopped when it goes off or the app quits; on Windows a job object also ends
-  it if the app crashes. The model loads in about 2 s; a dictation before that keeps its text. Since Iteration 134 the server keeps
+  it if the app crashes. The model loads in about 2 s; a dictation before that keeps its text. Since v0.34.0 the server keeps
   no earlier dictation: before, it collected them in memory, about 17 MB each.
   Without those files it uses a server started by hand on `127.0.0.1:8189`. The **Local Cleanup
   Files** row below it downloads them only on a click (`local_cleanup_install.rs`, Windows ARM64
@@ -769,7 +769,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   **Voice Edit Model** row and run on Local Cleanup Files' llama.cpp as a second server) rewrites
   it (`voice_edit.rs`). The overlay's card shows what was said and the change marked inline
   (`wordDiff.ts`); Enter or Replace pastes it over the selection without a trailing space or
-  auto-submit, Esc or Keep original (or 30 s) leaves it, and Ctrl+Z in the app undoes it. Since Iteration 134 the
+  auto-submit, Esc or Keep original (or 30 s) leaves it, and Ctrl+Z in the app undoes it. Since v0.34.0 the
   model leaves the memory ten minutes after the last edit and keeps no earlier edits (about 150 MB each before). If
   another window is in front by then, the edit goes to the clipboard with the "not pasted"
   notice. With the overlay off, or on Linux, the edit is pasted at once. No selection (but see
@@ -790,7 +790,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
 
 ## Spoken commands
 
-Windows only, and not tried with a real voice yet. Websites, reminders, alarms, to-do lists, named songs and "Hey Bhoji" are on `main`, not released. A separate shortcut does what you say
+Windows only, and not tried with a real voice yet. Websites, reminders, alarms, to-do lists, named songs and "Hey Bhoji" came with v0.34.0. A separate shortcut does what you say
 instead of typing it. It has no keys until some are picked on the **Commands** page (design C,
 Akshat's pick), which suggests Alt+Shift+C; without them nothing is registered.
 
