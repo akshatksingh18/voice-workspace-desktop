@@ -297,6 +297,14 @@ pub fn page_window<'a>(
     builder
 }
 
+/// The screen this physical pixel is on.
+pub fn get_monitor_at(app_handle: &AppHandle, at: (i32, i32)) -> Option<tauri::Monitor> {
+    let monitors = app_handle.available_monitors().ok()?;
+    monitors
+        .into_iter()
+        .find(|monitor| is_mouse_within_monitor(at, monitor.position(), monitor.size()))
+}
+
 pub fn get_monitor_with_cursor(app_handle: &AppHandle) -> Option<tauri::Monitor> {
     if let Some(mouse_location) = input::get_cursor_position(app_handle) {
         if let Ok(monitors) = app_handle.available_monitors() {

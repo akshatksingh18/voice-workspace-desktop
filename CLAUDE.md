@@ -49,7 +49,7 @@ the hands-on sitting in the lab's `testing-guide.md`, then meeting notes ([todo.
 - `tests/` — Playwright tests against a stand-in backend: app smoke tests, the Notes and Meetings
   pages and the everyday screens (first start, Dictation with its status panel, microphone test,
   Insights, Dictionary and its file, Snippets, Style, History search, editing, learning, restoring,
-  export, _Delete shown_, program names, Saved Edits, the Voice Edit Model row, Commands, the notch and
+  export, _Delete shown_, program names, Saved Edits, the Voice Edit Model row, Commands, the notch, the step-by-step helper and
   screen questions).
 - `.github/workflows/` — code quality, Rust tests (on Linux), Playwright, the manual Windows
   ARM64 and x64 builds and macOS build, and `release.yml`, which builds the two Windows builds and

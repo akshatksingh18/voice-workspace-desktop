@@ -855,6 +855,16 @@ Akshat's pick), which suggests Alt+Shift+C; without them nothing is registered.
   picture, question and answer are forgotten when the card closes. In a test on battery the
   first answer came 11 s after the spoken command (3 to 7 s after the question, as the model loads and reads while you draw and
   speak) and the next 1.9 s after its question. An answer can be wrong, and it only answers: it never clicks or types.
+- **Help in a window** (`step_helper/`; Windows, not released yet): pick keys on the Commands page (it suggests Alt+Shift+D)
+  and say what you want, or say "in this window, set the title to lunch with Sam". It works in the window in front, one step at a time:
+  it types words you said, ticks boxes, picks from lists, presses buttons and scrolls, at most 15 steps. A card at the bottom of
+  the window shows each step before it happens, and a frame marks the control. It asks before it saves, sends, deletes,
+  writes over text or changes a setting; **Stop**, Escape, any key, a click or a mouse move ends it. It never says it is done: the last card
+  says "This is as far as I got" and lists what it did. It refuses windows with a password or card field, sign-ins, payments,
+  terminals and administrator windows. Everyday wordings that say what is in the window ("sort by price", "my email is …", "mute the
+  notifications and make the text large", "look for blue mugs") need no model and start at once, in any kind of window; of 43 requests in five
+  made-up windows it had not been written for, 33 were read this way and none wrongly. Freer ones ("make everything bigger"), and those that lead
+  through several pages, need an optional download (3.0 GB) and about 4 GB of memory. The rules are in [architecture.md](architecture.md#the-step-by-step-helper).
 - **The notch** (`notch.rs`; Commands page → _Music and timers on top_, on by default; since v0.35.0): a small tab at the top of the screen
   while something plays or a timer runs, with the title and the time left. The mouse over it opens the player's buttons,
   all timers and reminders, the first five open lines of the "To-do" note with boxes to tick, and _Hide for 1 hour_.

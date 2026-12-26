@@ -27,6 +27,7 @@ const LISTED_SHORTCUTS = [
   "voice_edit",
   "voice_command",
   "ask_screen",
+  "step_helper",
 ];
 
 type MicCheck =

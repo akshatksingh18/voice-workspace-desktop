@@ -14,7 +14,8 @@
 //! The voice edit's model (`crate::voice_edit`) runs on a second server of
 //! the same kind ([`EDIT`]), from the same llama.cpp, started when an edit
 //! needs it. Questions about the screen (`crate::screen_question`) get theirs
-//! the same way, with the file that lets the model see.
+//! the same way, with the file that lets the model see, and so does the
+//! step-by-step helper (`crate::step_helper`).
 
 use log::{info, warn};
 use std::collections::hash_map::RandomState;
@@ -37,6 +38,9 @@ pub const MANUAL_PORT: u16 = 8189;
 const SERVER_EXE: &str = "llama-server.exe";
 #[cfg(not(windows))]
 const SERVER_EXE: &str = "llama-server";
+
+const CHAT: &str = "/v1/chat/completions";
+const COMPLETION: &str = "/completion";
 
 /// Where to send a cleanup request.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -67,7 +71,9 @@ pub struct Server {
     context: u32,
     /// More llama-server arguments.
     extra: &'static [&'static str],
-    /// [`Server::chat`] stops the server, and so frees its memory, this long
+    /// Where [`Server::ask`] sends its requests.
+    path: &'static str,
+    /// [`Server::ask`] stops the server, and so frees its memory, this long
     /// after the last request.
     idle: Duration,
     /// Counts requests, so only the last one's idle time ends the server.
@@ -82,7 +88,8 @@ static CLEANUP: Server = Server {
     projector_file: None,
     context: 2048,
     extra: &[],
-    // Not through `chat`: it runs as long as the setting is on.
+    path: COMPLETION,
+    // Not through `ask`: it runs as long as the setting is on.
     idle: Duration::MAX,
     uses: AtomicU64::new(0),
     running: Mutex::new(None),
@@ -98,6 +105,7 @@ pub static EDIT: Server = Server {
     context: 4096,
     // The chat template, so `/v1/chat/completions` formats Granite's turns.
     extra: &["--jinja"],
+    path: CHAT,
     idle: Duration::from_secs(600),
     uses: AtomicU64::new(0),
     running: Mutex::new(None),
@@ -123,6 +131,25 @@ pub static SCREEN: Server = Server {
     projector_file: Some(crate::screen_question::PROJECTOR_FILE),
     context: 4096,
     extra: SCREEN_EXTRA,
+    path: CHAT,
+    idle: Duration::from_secs(180),
+    uses: AtomicU64::new(0),
+    running: Mutex::new(None),
+};
+
+/// The step-by-step helper's server, from `Data/step-helper/`.
+pub static STEPS: Server = Server {
+    name: "Step helper",
+    folder: crate::step_helper::FOLDER,
+    model_file: crate::step_helper::MODEL_FILE,
+    projector_file: None,
+    // A full window is read again at every step.
+    context: 8192,
+    // Without a second copy of the model in memory, that of its file: 4 GB
+    // instead of 6.5 GB, and as fast (the lab's performance.md).
+    extra: &["--load-mode", "none"],
+    // The words before the request are sent ahead, which chat turns cannot be.
+    path: COMPLETION,
     idle: Duration::from_secs(180),
     uses: AtomicU64::new(0),
     running: Mutex::new(None),
@@ -173,6 +200,7 @@ pub fn stop_all() {
     CLEANUP.stop();
     EDIT.stop();
     SCREEN.stop();
+    STEPS.stop();
 }
 
 impl Server {
@@ -229,6 +257,8 @@ impl Server {
             // of them: about 17 MB per dictation, 150 MB per voice edit and
             // 210 MB per picture.
             .args(["--cache-ram", "0"])
+            .arg("--slot-save-path")
+            .arg(model.parent().unwrap_or(data_dir))
             .args(self.extra)
             .env("LLAMA_API_KEY", &key)
             .current_dir(server.parent().unwrap_or(data_dir))
@@ -331,25 +361,50 @@ impl Server {
         Ok(true)
     }
 
-    /// Sends a `/v1/chat/completions` request, starting the server first if
-    /// it is not running. `Ok(None)` means it is not installed.
-    pub async fn chat(
+    /// Sends a request, starting the server first if it is not running.
+    /// `Ok(None)` means it is not installed.
+    pub async fn ask(
         &'static self,
         data_dir: &Path,
-        body: &serde_json::Value,
+        body: &(impl serde::Serialize + Sync),
+        limit: Duration,
+    ) -> Result<Option<serde_json::Value>, String> {
+        self.ask_at(self.path, data_dir, body, limit).await
+    }
+
+    /// Keeps what the server has read in a file beside the model ("save"), or
+    /// puts it back ("restore").
+    pub async fn keep(
+        &'static self,
+        action: &str,
+        data_dir: &Path,
+        file: &str,
+        limit: Duration,
+    ) -> Result<(), String> {
+        let path = format!("/slots/0?action={action}");
+        let body = serde_json::json!({ "filename": file });
+        self.ask_at(&path, data_dir, &body, limit).await.map(|_| ())
+    }
+
+    async fn ask_at(
+        &'static self,
+        path: &str,
+        data_dir: &Path,
+        body: &(impl serde::Serialize + Sync),
         limit: Duration,
     ) -> Result<Option<serde_json::Value>, String> {
         // An earlier request's idle time must not end this one.
         self.uses.fetch_add(1, Ordering::SeqCst);
-        let reply = self.request(data_dir, body, limit).await;
+        let reply = self.request(path, data_dir, body, limit).await;
         self.stop_when_idle();
         reply
     }
 
     async fn request(
         &self,
+        path: &str,
         data_dir: &Path,
-        body: &serde_json::Value,
+        body: &(impl serde::Serialize + Sync),
         limit: Duration,
     ) -> Result<Option<serde_json::Value>, String> {
         if !self.ready(data_dir).await? {
@@ -362,7 +417,7 @@ impl Server {
             .build()
             .map_err(|e| e.to_string())?;
         let mut request = client
-            .post(format!("http://127.0.0.1:{port}/v1/chat/completions"))
+            .post(format!("http://127.0.0.1:{port}{path}"))
             .json(body);
         if let Some(key) = key {
             request = request.bearer_auth(key);
@@ -558,6 +613,7 @@ mod tests {
     #[test]
     fn a_server_stops_after_its_last_request_and_not_before() {
         static BUSY: Server = Server {
+            path: CHAT,
             name: "Test",
             folder: "",
             model_file: "",

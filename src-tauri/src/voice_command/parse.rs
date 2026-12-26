@@ -49,6 +49,8 @@ pub enum Command {
     WhatCanISay,
     /// A question about a part of the screen; it is asked after the box.
     AskScreen,
+    /// Something to do in the window in front, as it was said.
+    InWindow(String),
 }
 
 /// What "up" and "down" move without a number.
@@ -78,6 +80,7 @@ pub fn parse(heard: &str) -> Option<Command> {
     }
     help(&words)
         .or_else(|| screen(&words))
+        .or_else(|| in_window(&spoken).map(Command::InWindow))
         .or_else(|| volume(&words))
         .or_else(|| media(&words))
         .or_else(|| songs::parse(&spoken).map(Command::PlaySong))
@@ -184,6 +187,29 @@ fn screen(words: &[&str]) -> Option<Command> {
         _ => return None,
     };
     matches!(rest, ["my" | "the" | "this", "screen"]).then_some(Command::AskScreen)
+}
+
+/// "In this window, …" or "… in this window": always with "this", so that
+/// nothing meant for another command ends here.
+fn in_window(words: &[Word]) -> Option<String> {
+    let names_it = |words: &[Word]| {
+        matches!(
+            [0, 1, 2].map(|i| words.get(i).map_or("", |word| word.key.as_str())),
+            [
+                "in" | "on",
+                "this",
+                "window" | "app" | "page" | "program" | "form"
+            ]
+        )
+    };
+    let request = if names_it(words) {
+        &words[3..]
+    } else {
+        let start = words.len().checked_sub(3)?;
+        names_it(&words[start..]).then_some(&words[..start])?
+    };
+    let request = closing_words(request);
+    (!request.is_empty()).then_some(request)
 }
 
 fn volume(words: &[&str]) -> Option<Command> {
@@ -792,6 +818,14 @@ mod tests {
             ("Look at my screen.", AskScreen),
             ("What’s on the screen?", AskScreen),
             ("Ask a question about my screen", AskScreen),
+            (
+                "In this window, add an event called Team Lunch on Friday.",
+                InWindow("Add an event called Team Lunch on Friday".into()),
+            ),
+            (
+                "Please turn on dark mode in this app.",
+                InWindow("Turn on dark mode".into()),
+            ),
         ]);
     }
 
@@ -835,6 +869,8 @@ mod tests {
             "Where is he?",
             "Open the door and then tell them we are coming in a minute.",
             "Can you?",
+            "In this window.",
+            "It is in this window somewhere.",
         ] {
             assert_eq!(parse(heard), None, "{heard}");
         }

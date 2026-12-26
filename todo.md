@@ -166,9 +166,10 @@ first; a new crate, network host, sign-in or online AI needs Akshat's OK:
       [architecture.md](architecture.md#questions-about-the-screen)): in v0.35.0, the smaller, faster
       model (Iteration 139) in v0.36.0. Open: a real voice, real windows, the
       x64 laptop, and a screen with another scale.
-- [ ] The step-by-step agent, last: a short list of allowed actions, every step shown, Escape stops
-      it, and it asks before anything that sends, deletes, buys, submits or changes settings. Text on
-      the screen is data, never instructions.
+- [ ] The step-by-step helper (design A in its smaller version, Akshat's picks; Iteration 140; rules in
+      [architecture.md](architecture.md#the-step-by-step-helper)): built and quick, tried on this laptop with made-up windows only (a form, a web page and a settings window). Open:
+      Akshat's OK to release and install it, a real voice, real apps, Escape and the mouse as a stop, the x64
+      laptop, and a screen with another scale.
 
 ## Deferred / requires another decision
 

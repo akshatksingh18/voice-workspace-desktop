@@ -10,18 +10,18 @@ const SMALLEST = 16;
 /** How far each bar follows the voice. */
 const BARS = [0.45, 0.8, 1, 0.7, 0.4];
 
-const screenSize = () => ({ width: innerWidth, height: innerHeight });
+export const screenSize = () => ({ width: innerWidth, height: innerHeight });
 
 /** The same place as shares of the window, which the display's scale and the
  *  text size do not change. */
-const share = (box: Box): AreaShare => ({
+export const share = (box: Box): AreaShare => ({
   x: box.x / innerWidth,
   y: box.y / innerHeight,
   width: box.width / innerWidth,
   height: box.height / innerHeight,
 });
 
-const Bars: React.FC = () => {
+export const Bars: React.FC = () => {
   const [level, setLevel] = useState(0);
   useEffect(() => {
     const unlisten = listen<number>("screen-ask-level", ({ payload }) =>
@@ -216,7 +216,10 @@ export const ScreenAsk: React.FC = () => {
   );
 };
 
-const Frame: React.FC<{ box: Box; cutout?: boolean }> = ({ box, cutout }) => (
+export const Frame: React.FC<{ box: Box; cutout?: boolean }> = ({
+  box,
+  cutout,
+}) => (
   <div
     className={`sa-frame ${cutout ? "cutout" : ""}`}
     style={{ left: box.x, top: box.y, width: box.width, height: box.height }}

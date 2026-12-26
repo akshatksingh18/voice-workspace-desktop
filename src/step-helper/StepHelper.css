@@ -1,0 +1,57 @@
+.sh-card {
+  padding-top: 12px;
+}
+.sh-label {
+  color: var(--color-ink-2);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sh-text {
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.sh-label + .sh-text,
+.sh-label + .sa-line,
+.sh-text + .sh-note {
+  margin-top: 4px;
+}
+.sh-note {
+  color: var(--color-ink-2);
+  font-size: 12.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.sh-steps {
+  max-height: min(240px, 40vh);
+  overflow-y: auto;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.sh-steps li {
+  position: relative;
+  padding: 2px 0 2px 22px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.sh-steps li::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 7px;
+  width: 9px;
+  height: 5px;
+  border: solid var(--color-band-signal);
+  border-width: 0 0 2px 2px;
+  transform: rotate(-45deg);
+}
+.sh-card .sa-button {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -716,6 +716,10 @@
           "ask_screen": {
             "name": "Ask About the Screen",
             "description": "Draw a box around a part of the screen and ask about it by voice."
+          },
+          "step_helper": {
+            "name": "Step-by-Step Helper",
+            "description": "Say what you want done in the window in front, and it is done one step at a time."
           }
         },
         "errors": {
@@ -1774,6 +1778,59 @@
       "no-answer": "No answer this time."
     }
   },
+  "stepHelper": {
+    "listening": "Say what to do in this window",
+    "thinking": "Looking at the window…",
+    "count": "Step {{count}}",
+    "stop": "Stop",
+    "stopKey": "Stop, Esc",
+    "close": "Close",
+    "doing": {
+      "write": "Typing “{{text}}”",
+      "pick": "Choosing “{{text}}”",
+      "on": "Turning on “{{name}}”",
+      "off": "Turning off “{{name}}”",
+      "press": "Pressing “{{name}}”",
+      "scroll": "Scrolling down"
+    },
+    "ask": {
+      "write": "Type “{{text}}” into “{{name}}”?",
+      "unnamed": "Type “{{text}}” into the marked box?",
+      "pick": "Choose “{{text}}” in “{{name}}”?",
+      "on": "Turn on “{{name}}”?",
+      "off": "Turn off “{{name}}”?",
+      "press": "Press “{{name}}”?"
+    },
+    "over": "It replaces “{{text}}”.",
+    "yes": {
+      "write": "Type it",
+      "pick": "Choose it",
+      "on": "Turn it on",
+      "off": "Turn it off",
+      "press": "Press {{name}}"
+    },
+    "did": {
+      "write": "Typed “{{text}}”",
+      "pick": "Chose “{{text}}”",
+      "on": "Turned on “{{name}}”",
+      "off": "Turned off “{{name}}”",
+      "press": "Pressed “{{name}}”"
+    },
+    "afterYes": "{{step}}, after you said yes",
+    "end": {
+      "as-far-as-i-got": "This is as far as I got. Please check it.",
+      "nothing-found": "I found nothing in this window for that.",
+      "stopped": "Stopped.",
+      "off-limits": "I don’t work here: passwords, payments, sign-ins, terminals and administrator windows are yours.",
+      "other-window": "Another window came to the front, so I stopped.",
+      "nothing-to-use": "This window doesn’t tell me what is in it.",
+      "no-answer": "I couldn’t work out the next step.",
+      "already-so": "It is like that already.",
+      "needs-model": "For that I need my model, from the Commands page. Without it, name what is in the window: “Set the title to lunch and press Save.”",
+      "nothing-heard": "I didn’t hear anything.",
+      "no-microphone": "The microphone couldn’t be opened."
+    }
+  },
   "commandsPage": {
     "headline": "Say it, and it’s done.",
     "hold": "Hold, say one command, let go.",
@@ -1800,6 +1857,18 @@
       "keys": "Press them, draw a box, ask. Or say “look at my screen” as a command.",
       "noKeys": "Pick keys for it, or say “look at my screen” as a command.",
       "needsModel": "It needs a model that can look at pictures: Qwen 3.5 by Alibaba (Apache-2.0, from Hugging Face), checked against its published checksum.",
+      "download": "Download ({{size}})",
+      "downloading": "Downloading… {{percent}}%",
+      "cancel": "Cancel",
+      "remove": "Remove model"
+    },
+    "helper": {
+      "title": "Help in a window",
+      "headline": "Say it, and watch it being done.",
+      "about": "“Set the title to lunch with Sam, turn on all day and press Save.” It works in the window in front: types what you said, ticks boxes, picks from lists and presses buttons. You see every step, and it asks before it saves, sends or deletes anything. Escape, a key or the mouse stops it. It can get things wrong and never says it is done, so check the window at the end.",
+      "keys": "Press them and say what to do. Or start a command with “in this window”.",
+      "noKeys": "Pick keys for it, or start a command with “in this window”.",
+      "needsModel": "Naming what is in the window works right away. For requests in your own words, like “add lunch with Sam every week”, it also needs a model: Qwen 3.5 4B by Alibaba (Apache-2.0, from Hugging Face), checked against its published checksum. It uses about 4 GB of memory while it works, and a step can take several seconds. What it reads stays on this computer and is forgotten when its card closes.",
       "download": "Download ({{size}})",
       "downloading": "Downloading… {{percent}}%",
       "cancel": "Cancel",
@@ -1861,6 +1930,10 @@
       "time": {
         "say": "“What time is it?”, “what’s the date?”",
         "does": "Shows both"
+      },
+      "window": {
+        "say": "“In this window, turn on dark mode”",
+        "does": "Does it one step at a time"
       },
       "help": {
         "say": "“What can I say?”",

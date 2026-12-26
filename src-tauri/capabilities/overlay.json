@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "overlay",
-  "description": "The dictation bar, the notch and the screen question listen to the app and nothing more",
-  "windows": ["recording_overlay", "screen_ask", "notch"],
+  "description": "The dictation bar, the notch, the screen question and the step-by-step helper listen to the app and nothing more",
+  "windows": ["recording_overlay", "screen_ask", "step_helper", "notch"],
   "permissions": ["core:event:default"]
 }

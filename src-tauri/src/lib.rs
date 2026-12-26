@@ -30,6 +30,7 @@ mod llm_client;
 mod local_cleanup;
 mod local_cleanup_install;
 mod local_cleanup_server;
+mod local_model;
 mod lower_audio;
 mod managers;
 mod meeting;
@@ -48,6 +49,7 @@ mod settings;
 mod shortcut;
 mod signal_handle;
 mod spoken_send;
+mod step_helper;
 mod system_languages;
 mod target_window;
 mod transcription_coordinator;
@@ -882,6 +884,14 @@ pub fn run(cli_args: CliArgs) {
             screen_question::download_screen_question_model,
             screen_question::cancel_screen_question_download,
             screen_question::remove_screen_question_model,
+            step_helper::step_helper_view,
+            step_helper::step_helper_card,
+            step_helper::step_helper_answer,
+            step_helper::step_helper_close,
+            step_helper::step_helper_model_status,
+            step_helper::download_step_helper_model,
+            step_helper::cancel_step_helper_download,
+            step_helper::remove_step_helper_model,
             shortcut::change_chinese_script_setting,
             shortcut::change_app_language_setting,
             shortcut::change_keyboard_implementation_setting,

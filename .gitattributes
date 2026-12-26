@@ -1,1 +1,2 @@
 src-tauri/src/catalog/catalog.json -text
+src-tauri/src/step_helper/*.txt text eol=lf

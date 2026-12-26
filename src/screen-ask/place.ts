@@ -18,6 +18,35 @@ export const boxBetween = (
   height: Math.abs(a.y - b.y),
 });
 
+/** Where the step-by-step helper's card goes: at the bottom of the window it
+ *  works in, or at its top when it would hide the control in use. */
+export const placeInWindow = (
+  window: Box | null,
+  control: Box | null,
+  card: Size,
+  screen: Size,
+): Box => {
+  const around = window ?? { x: 0, y: 0, ...screen };
+  const x = within(
+    around.x + (around.width - card.width) / 2,
+    card.width,
+    screen.width,
+  );
+  const bottom = within(
+    around.y + around.height - card.height - 2 * GAP,
+    card.height,
+    screen.height,
+  );
+  const top = within(around.y + 4 * GAP, card.height, screen.height);
+  const hides = (y: number) =>
+    control !== null &&
+    x < control.x + control.width + GAP &&
+    x + card.width + GAP > control.x &&
+    y < control.y + control.height + GAP &&
+    y + card.height + GAP > control.y;
+  return { ...card, x, y: hides(bottom) && !hides(top) ? top : bottom };
+};
+
 /** Where the card goes: beside the box where there is room for it (`below` for
  *  the small one), else over the box's lower right corner. */
 export const placeCard = (

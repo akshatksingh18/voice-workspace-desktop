@@ -17,7 +17,7 @@ export default defineConfig(async () => ({
     },
   },
 
-  // Multiple entry points: the main app, the overlay, the notch and the screen question
+  // Multiple entry points: the main app, the overlay, the notch, the screen question and the step-by-step helper
   build: {
     rollupOptions: {
       input: {
@@ -25,6 +25,7 @@ export default defineConfig(async () => ({
         overlay: resolve(__dirname, "src/overlay/index.html"),
         notch: resolve(__dirname, "src/notch/index.html"),
         screenAsk: resolve(__dirname, "src/screen-ask/index.html"),
+        stepHelper: resolve(__dirname, "src/step-helper/index.html"),
       },
     },
   },

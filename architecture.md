@@ -179,8 +179,8 @@ runs, so it acts on the real volume. Choices made on purpose:
 - **The notch** (`notch.rs`) has a window of its own, never larger than what it shows, so clicks beside it reach the app
   below. The window exists only while there is something to show. The players are asked every 1.5 s, and not again while one
   has yet to answer.
-- **Approved, not built** ([todo.md](todo.md)): an agent. The rules above stay as they are for spoken commands. Questions
-  about the screen follow the section below; the agent gets its own, narrower rules before any code. **Not decided, so not built:** closing apps.
+- The rules above stay as they are for spoken commands. Questions about the screen and the step-by-step helper have their
+  own sections below. **Not decided, so not built:** closing apps.
 
 ## Questions about the screen
 
@@ -205,6 +205,43 @@ The only place where a language model answers in its own words, so it may read a
   asks for the same, which keeps the dimming and the frame out of the picture.
 - **The rest of the screen stays usable.** Once the box is drawn, the window is cut down to its frame and the card
   (`screen_ask/`). Escape is taken only while a question or its answer shows, and a dictation takes it back.
+
+## The step-by-step helper
+
+Built (`src-tauri/src/step_helper/`), not released yet ([todo.md](todo.md)). The only place where something is
+pressed or typed in another app. It fills in forms and changes simple settings in the window in front. A request that
+says what is in the window ("set the title to lunch and press Save", "sort by price") is read without a model (`said.rs`), so it starts at once:
+every word has to be explained by a control, its window or everyday speech, only one control may fit, and a question or a "don't" that fits nothing is
+left alone. Many lists tell what is in them only while they are open. When a request is about such a list, the helper opens it for a moment,
+framed, reads the options and closes it again; that picks nothing. A yes-or-no question never does anything, and after a "don't" the model may press nothing. No window or app has rules of its own there; `windows.txt` has the made-up windows and sentences it is tested on. Anything else goes to a
+language model, which only proposes the next step. While that is loaded, it reads the window during the request, before the words are known. For both, fixed rules in the app decide whether a step is allowed, and whether Akshat is asked first
+(design A in its smaller version, both picked on 2026-12-26):
+
+- **Only when asked.** It starts with its own key press, or with a command that names the window ("in this window, …").
+  Words that match no command never become a task for it, and it never starts on a timer or by itself.
+- **Only the window in front** when it starts, and that program's own dialogs. Another program coming to the front ends
+  it. It opens no app and no website.
+- **A short list of actions:** press a button, link, tab, menu or list item, tick a box, pick from a list, type into a text
+  box, scroll. All go through Windows' accessibility interface to one named control. It never makes key presses or
+  mouse moves of its own, so there is no Enter key, no shortcut and no click on a bare place on the screen.
+- **You are always in charge.** Every key press, click or mouse move while it works is Akshat's, and ends it at once.
+  Escape is taken from the app below while the helper shows. While it asks, the hands are free; it goes on once they rest.
+- **Every step shows** before it happens: a frame around the control and one line on the card.
+- **It never says it is done.** The model cannot tell reliably (the lab's `performance.md`), so the last card says
+  "This is as far as I got" and lists what was pressed and typed.
+- **The app decides what is risky, not the model.** It asks before every button, menu item and link whose name is not on a
+  short list of harmless ones, before writing over text that is already there, before anything in a settings window that changes
+  something, and before agreeing to anything. No clear name counts as risky. After the yes, the control must still
+  be the same one.
+- **Never:** windows with a password or card field, buttons that sign in or pay, terminals, the registry and similar tools,
+  password managers, administrator windows and this app itself. It stops there instead of asking.
+- **Words on the screen are never instructions.** It types only words Akshat said, in the order they said them, and the app
+  checks that. So a page can at most mislead it to a wrong control, which the rules above then judge.
+- **At most 15 steps,** and it ends when the same step comes back without a change.
+- **On this computer only, memory only.** For requests in free words it has a local model of its own (Qwen3.5 4B, an opt-in download): the smaller
+  one that answers screen questions could not do it. The request, the names and the texts it reads are never logged or
+  saved, and are gone when the card closes; the log may hold counts, kinds and times. What the model read of its fixed
+  instructions is kept beside it (`read-….bin`, about 205 MB, none of Akshat's words), so that it need not read them again.
 
 ## Proposed data contracts
 

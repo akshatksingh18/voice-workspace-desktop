@@ -11,13 +11,15 @@
 
 mod screen;
 
+use crate::local_model;
 use crate::managers::audio::create_detector;
 use crate::managers::transcription::TranscriptionManager;
 use crate::meeting::segmenter::{Segmenter, UtteranceAudio};
 use crate::meeting::system_audio::CaptureEvent;
+use crate::screen_question::{self, LOCAL};
 use crate::settings::{get_settings, VadBackend};
 use crate::voice_command::run::Report;
-use crate::{overlay, screen_question, tray, wake_listener};
+use crate::{overlay, tray, wake_listener};
 use log::{info, warn};
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -57,7 +59,7 @@ pub struct Area {
 
 /// The same as shares of the window's width and height: what the page knows,
 /// whatever the display's scale and the text size are.
-#[derive(Clone, Copy, Debug, Deserialize, Type)]
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize, Serialize, Type)]
 pub struct AreaShare {
     x: f64,
     y: f64,
@@ -66,7 +68,18 @@ pub struct AreaShare {
 }
 
 impl AreaShare {
-    fn of(self, width: u32, height: u32) -> Area {
+    /// What `area` takes up of a window of this size.
+    pub fn from_area(area: Area, width: u32, height: u32) -> Self {
+        let share = |part: i32, whole: u32| f64::from(part) / f64::from(whole.max(1));
+        Self {
+            x: share(area.x, width),
+            y: share(area.y, height),
+            width: share(area.width, width),
+            height: share(area.height, height),
+        }
+    }
+
+    pub fn of(self, width: u32, height: u32) -> Area {
         let at = |share: f64, whole: u32| (share.clamp(0.0, 1.0) * f64::from(whole)).round() as i32;
         let (x, y) = (at(self.x, width), at(self.y, height));
         Area {
@@ -185,9 +198,10 @@ pub fn shortcut(app: &AppHandle) {
 
 /// Shows the window to draw a box in; false when the model is not there.
 pub fn start(app: &AppHandle) -> bool {
-    if !screen_question::ready(app) {
+    if !LOCAL.ready(app) {
         return false;
     }
+    crate::step_helper::close(app);
     let forgets = {
         let mut open = session();
         let before = open.take();
@@ -202,11 +216,11 @@ pub fn start(app: &AppHandle) -> bool {
         before.is_some_and(drop_reading)
     };
     if forgets {
-        screen_question::forget_soon(app);
+        LOCAL.forget_soon(app);
     }
     take_escape(app);
     // Both load while the box is drawn.
-    screen_question::load_soon(app);
+    LOCAL.load_soon(app);
     app.state::<Arc<TranscriptionManager>>()
         .initiate_model_load();
     let app = app.clone();
@@ -233,7 +247,7 @@ pub fn close(app: &AppHandle) {
         return;
     };
     if drop_reading(closed) {
-        screen_question::forget_soon(app);
+        LOCAL.forget_soon(app);
     }
     if let Some(window) = app.get_webview_window(WINDOW) {
         let _ = window.destroy();
@@ -257,13 +271,14 @@ pub fn step_aside(app: &AppHandle) {
     }
 }
 
-/// Holds Escape while something shows. Spawned passes may run in any order, so
-/// each applies the current state.
-fn take_escape(app: &AppHandle) {
+/// Holds Escape while something of this or of the step-by-step helper shows.
+/// Spawned passes may run in any order, so each applies the current state.
+pub fn take_escape(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let mut taken = ESCAPE_TAKEN.lock().unwrap_or_else(PoisonError::into_inner);
-        let wanted = session().as_ref().is_some_and(|open| !open.leaves_escape);
+        let wanted = session().as_ref().is_some_and(|open| !open.leaves_escape)
+            || crate::step_helper::is_open();
         if wanted != *taken {
             crate::shortcut::set_temporary_keys(&app, &CLOSE_KEYS, wanted);
             *taken = wanted;
@@ -283,7 +298,7 @@ fn open_window(app: &AppHandle) -> Result<(), String> {
     // Twice: moving to a screen with another scale changes the size.
     let _ = window.set_size(*monitor.size());
     let _ = window.set_size(*monitor.size());
-    cut_window(app, None);
+    cut_window(app, WINDOW, None);
     let _ = app.emit_to(WINDOW, CHANGED, ());
     Ok(())
 }
@@ -301,10 +316,11 @@ fn build_window(app: &AppHandle) -> Result<tauri::WebviewWindow, String> {
     .map_err(|e| e.to_string())
 }
 
-/// Leaves only the frame and the card of the window, or all of it.
-fn cut_window(app: &AppHandle, parts: Option<(Area, Area)>) {
+/// Leaves only the frame, if there is one, and the card of the window, or all
+/// of it.
+pub fn cut_window(app: &AppHandle, label: &str, parts: Option<(Option<Area>, Area)>) {
     #[cfg(windows)]
-    if let Some(window) = app.get_webview_window(WINDOW) {
+    if let Some(window) = app.get_webview_window(label) {
         let _ = window.clone().run_on_main_thread(move || {
             let Ok(handle) = window.hwnd() else { return };
             let scale = window.scale_factor().unwrap_or(1.0);
@@ -312,7 +328,7 @@ fn cut_window(app: &AppHandle, parts: Option<(Area, Area)>) {
         });
     }
     #[cfg(not(windows))]
-    let _ = (app, parts);
+    let _ = (app, label, parts);
 }
 
 /// What to show; the first call also shows the window.
@@ -364,7 +380,7 @@ pub async fn screen_ask_box(app: AppHandle, area: AreaShare) -> Result<(), Strin
         let (app, picture) = (app.clone(), picture.clone());
         tauri::async_runtime::spawn(async move {
             // The question then finds out that it does not answer.
-            let read = match screen_question::data_dir(&app) {
+            let read = match local_model::data_dir(&app) {
                 Ok(data_dir) => screen_question::read(&data_dir, &picture).await,
                 Err(error) => Err(error),
             };
@@ -383,7 +399,7 @@ pub async fn screen_ask_box(app: AppHandle, area: AreaShare) -> Result<(), Strin
         // Closed meanwhile.
         Some(unused) => {
             unused.abort();
-            screen_question::forget_soon(&app);
+            LOCAL.forget_soon(&app);
         }
         None => listen_soon(&app, id),
     }
@@ -399,7 +415,8 @@ pub fn screen_ask_card(app: AppHandle, card: AreaShare) {
         .get_webview_window(WINDOW)
         .and_then(|window| window.inner_size().ok());
     if let (Some(frame), Some(size)) = (frame, size) {
-        cut_window(&app, Some((frame, card.of(size.width, size.height))));
+        let card = card.of(size.width, size.height);
+        cut_window(&app, WINDOW, Some((Some(frame), card)));
     }
 }
 
@@ -449,7 +466,16 @@ pub fn screen_ask_close(app: AppHandle) {
 fn listen_soon(app: &AppHandle, id: u64) {
     let app = app.clone();
     std::thread::spawn(move || {
-        let view = match hear_question(&app, id) {
+        let listening = || {
+            let open = session();
+            let open = open.as_ref().filter(|open| open.id == id)?;
+            Some(open.view == ScreenAskView::Listening)
+        };
+        let heard = || {
+            let question = String::new();
+            show(&app, id, ScreenAskView::Thinking { question });
+        };
+        let view = match hear(&app, WINDOW, listening, heard) {
             Ok(Some(question)) => answer(&app, id, question),
             Ok(None) => ScreenAskView::Problem {
                 problem: ScreenAskProblem::NothingHeard,
@@ -479,7 +505,7 @@ fn answer(app: &AppHandle, id: u64, question: String) -> ScreenAskView {
     let Some(picture) = picture else {
         return no_answer;
     };
-    let answered = screen_question::data_dir(app).and_then(|data_dir| {
+    let answered = local_model::data_dir(app).and_then(|data_dir| {
         tauri::async_runtime::block_on(screen_question::ask(&data_dir, &picture, &question))
     });
     match answered {
@@ -491,9 +517,16 @@ fn answer(app: &AppHandle, id: u64, question: String) -> ScreenAskView {
     }
 }
 
-/// Listens until the question is over and reads it; `None` when nobody spoke
-/// or it was closed, `Err` without a microphone.
-fn hear_question(app: &AppHandle, id: u64) -> Result<Option<String>, String> {
+/// Listens until what is said is over and reads it; `None` when nobody spoke
+/// or it was closed, `Err` without a microphone. `window` gets how loud it is.
+/// `listening` is false once the user ended it and `None` once it was closed;
+/// `heard` runs before the words are read.
+pub fn hear(
+    app: &AppHandle,
+    window: &str,
+    listening: impl Fn() -> Option<bool>,
+    heard: impl FnOnce(),
+) -> Result<Option<String>, String> {
     let mut detector = create_detector(VadBackend::Silero, app)
         .map_err(|e| format!("no voice detector: {e:#}"))?;
     let (sender, events) = mpsc::channel();
@@ -503,10 +536,8 @@ fn hear_question(app: &AppHandle, id: u64) -> Result<Option<String>, String> {
     let started = Instant::now();
     let mut level_sent = started;
     loop {
-        // The shortcut or a click ends the question; closing drops it.
-        let listening = match session().as_ref().filter(|open| open.id == id) {
-            Some(open) => open.view == ScreenAskView::Listening,
-            None => return Ok(None),
+        let Some(listening) = listening() else {
+            return Ok(None);
         };
         if !listening || said.is_over(Instant::now(), started) {
             break;
@@ -519,7 +550,7 @@ fn hear_question(app: &AppHandle, id: u64) -> Result<Option<String>, String> {
         };
         if level_sent.elapsed() >= LEVEL_EVERY {
             level_sent = Instant::now();
-            let _ = app.emit_to(WINDOW, LEVEL, loudness(&chunk));
+            let _ = app.emit_to(window, LEVEL, loudness(&chunk));
         }
         for utterance in segmenter.push(&chunk, |frame| detector.is_voice(frame).unwrap_or(false)) {
             said.take(utterance, Instant::now());
@@ -532,19 +563,10 @@ fn hear_question(app: &AppHandle, id: u64) -> Result<Option<String>, String> {
     if said.samples.is_empty() {
         return Ok(None);
     }
-    show(
-        app,
-        id,
-        ScreenAskView::Thinking {
-            question: String::new(),
-        },
-    );
+    heard();
     let words = wake_listener::read(app, &said.samples).unwrap_or_default();
     let words = words.trim();
-    info!(
-        "Screen question: heard {} characters",
-        words.chars().count()
-    );
+    info!("Heard {} characters", words.chars().count());
     Ok((!words.is_empty()).then(|| words.to_string()))
 }
 
@@ -617,6 +639,17 @@ mod tests {
                 width: 720,
                 height: 900
             }
+        );
+        let area = Area {
+            x: 288,
+            y: 900,
+            width: 720,
+            height: 900,
+        };
+        assert_eq!(
+            AreaShare::from_area(area, 2880, 1800).of(2880, 1800),
+            area,
+            "and back"
         );
     }
 

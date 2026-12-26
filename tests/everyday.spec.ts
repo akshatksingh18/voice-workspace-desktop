@@ -94,6 +94,7 @@ const installBackend = (options: { spoken: string[] }) => {
       word_for_word: binding("word_for_word", "alt+shift+x"),
       voice_command: binding("voice_command", ""),
       ask_screen: binding("ask_screen", ""),
+      step_helper: binding("step_helper", ""),
     },
   };
   const backend = {
@@ -132,6 +133,13 @@ const installBackend = (options: { spoken: string[] }) => {
     download_bytes: 3_100_000_000,
   };
   backend.screenView = { step: "mark" };
+  backend.helperModel = {
+    installed: false,
+    downloading: false,
+    download_bytes: 3_000_000_000,
+  };
+  backend.helperView = null;
+  backend.helperDone = [];
   backend.screenDone = [];
   backend.voiceEdit = {
     installed: false,
@@ -554,6 +562,21 @@ const installBackend = (options: { spoken: string[] }) => {
     remove_screen_question_model: () => {
       backend.screenModel = { ...backend.screenModel, installed: false };
       return null;
+    },
+    step_helper_model_status: () => backend.helperModel,
+    download_step_helper_model: () => {
+      backend.helperModel = { ...backend.helperModel, installed: true };
+      return null;
+    },
+    step_helper_view: () => backend.helperView,
+    step_helper_card: ({ card }) => {
+      backend.helperCard = card;
+    },
+    step_helper_answer: ({ yes }) => {
+      backend.helperDone.push(yes);
+    },
+    step_helper_close: () => {
+      backend.helperDone.push("close");
     },
     screen_ask_view: () => backend.screenView,
     screen_ask_box: ({ area }) => {
@@ -1826,6 +1849,116 @@ test.describe("Everyday screens", () => {
     await expect(page.getByText("I didn’t hear a question.")).toBeVisible();
     await page.getByRole("button", { name: "Close" }).click();
     expect(await backend("screenDone")).toEqual(["copy", "again", "close"]);
+  });
+
+  test("the step-by-step helper has its keys before its model", async ({
+    page,
+  }) => {
+    await page.addInitScript(installBackend, { spoken: ["en"] });
+    await page.goto("/");
+    await page
+      .getByRole("navigation", { name: "Pages" })
+      .getByRole("button", { name: "Commands" })
+      .click();
+    const use = page.getByRole("button", { name: "Use Alt + Shift + D" });
+    await use.scrollIntoViewIfNeeded();
+    await shot(page, "step helper ready");
+    await use.click();
+    await expect(
+      page.getByRole("img", { name: /Alt.*Shift.*D/ }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Download (3000 MB)" }).click();
+    await expect(
+      page.getByRole("button", { name: "Remove model" }),
+    ).toBeVisible();
+  });
+
+  test("the helper shows each step, asks first and lists what it did", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1000, height: 600 });
+    await page.addInitScript(installBackend, { spoken: ["en"] });
+    await page.goto("/src/step-helper/index.html");
+    const backend = (name: string) =>
+      page.evaluate((key) => (window as any).backend[key], name);
+    const step = (kind: string, name: string, more = {}) => ({
+      kind,
+      name,
+      text: "",
+      over: "",
+      asked: false,
+      ...more,
+    });
+    const typed = step("write", "Title", { text: "lunch with Sam" });
+    const save = step("press", "Save", { asked: true });
+    const show = (stage: object, more = {}) =>
+      page.evaluate(
+        (next) => {
+          const { backend } = window as any;
+          backend.helperView = next;
+          backend.emit("step-helper-changed");
+        },
+        {
+          stage,
+          request: "Add lunch with Sam",
+          steps: [] as object[],
+          place: { x: 0.1, y: 0.1, width: 0.6, height: 0.8 },
+          frame: null,
+          ...more,
+        },
+      );
+    const button = (name: string) =>
+      page.getByRole("button", { name, exact: true });
+
+    await show({ stage: "listening" }, { request: "" });
+    await expect(page.getByText("Say what to do in this window")).toBeVisible();
+    await show({ stage: "thinking" });
+    await expect(page.getByText("Add lunch with Sam")).toBeVisible();
+    await shot(page, "step helper thinking");
+
+    const frame = { x: 0.15, y: 0.3, width: 0.3, height: 0.06 };
+    await show({ stage: "doing", step: typed }, { frame });
+    await expect(page.getByText("Step 1")).toBeVisible();
+    await expect(page.getByText("Typing “lunch with Sam”")).toBeVisible();
+    await shot(page, "step helper doing");
+    // At the bottom of the window it works in, in its middle.
+    const card = await backend("helperCard");
+    expect(card.x + card.width / 2).toBeCloseTo(0.4, 2);
+    expect(card.y + card.height).toBeCloseTo(0.9 - 20 / 600, 2);
+
+    await show(
+      { stage: "asking", step: save },
+      { steps: [typed], frame: { x: 0.35, y: 0.8, width: 0.1, height: 0.05 } },
+    );
+    await expect(page.getByText("Press “Save”?")).toBeVisible();
+    await shot(page, "step helper asking");
+    // It does not hide the button it asks about.
+    const above = await backend("helperCard");
+    expect(above.y + above.height).toBeLessThan(0.8);
+    await button("Press Save").click();
+
+    const over = step("write", "Place", {
+      text: "Cafe",
+      over: "Office",
+      asked: true,
+    });
+    await show({ stage: "asking", step: over }, { steps: [typed] });
+    await expect(page.getByText("It replaces “Office”.")).toBeVisible();
+    await button("Stop").click();
+
+    await show(
+      { stage: "finished", end: "as-far-as-i-got" },
+      { steps: [typed, over, save] },
+    );
+    await expect(page.getByText("This is as far as I got.")).toBeVisible();
+    await expect(page.getByRole("listitem")).toHaveText([
+      "Typed “lunch with Sam”",
+      "Typed “Cafe”, after you said yes",
+      "Pressed “Save”, after you said yes",
+    ]);
+    await shot(page, "step helper finished");
+    await button("Close").click();
+    expect(await backend("helperDone")).toEqual([true, "close", "close"]);
   });
 
   test("the small overlay shows how long it has recorded", async ({ page }) => {

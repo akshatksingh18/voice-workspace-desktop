@@ -1298,6 +1298,19 @@ pub fn get_default_settings() -> AppSettings {
             current_binding: String::new(),
         },
     );
+    // Works through Windows' accessibility interface.
+    #[cfg(target_os = "windows")]
+    bindings.insert(
+        crate::step_helper::BINDING.to_string(),
+        ShortcutBinding {
+            id: crate::step_helper::BINDING.to_string(),
+            name: "Step-by-Step Helper".to_string(),
+            description: "Does what you say in the window in front, one step at a time."
+                .to_string(),
+            default_binding: String::new(),
+            current_binding: String::new(),
+        },
+    );
     bindings.insert(
         crate::add_word::BINDING.to_string(),
         ShortcutBinding {

@@ -141,8 +141,15 @@ Voice Workspace is a cross-platform desktop speech-to-text application built wit
   opt-in download of the vision model (pinned) into `Data/screen-questions/`. The lab runs it with `--ask-picture <PNG> --question <text>`. Its two servers are in `local_cleanup_server.rs`
 - `screen_ask/` - The window for such a question: `mod.rs` runs the steps (box, spoken question, answer) and forgets
   everything at the end, `screen.rs` takes the picture and lets clicks through; the page is `src/screen-ask/`
+- `step_helper/` - The step-by-step helper: `rules.rs` decides what is allowed and what is asked about first (the rules are in
+  [architecture.md](architecture.md#the-step-by-step-helper)), `steps.rs` goes from step to step through the `Desk` trait
+  (tests use a stand-in), `said.rs` reads requests that need no model (`windows.txt`: made-up windows and
+  sentences for its test and the lab's), `ask.rs` asks the model and checks its answer (`question.txt`, written by `start("lines")` of the lab's `run_steps.py`), `window.rs` reads and uses the
+  window through UI Automation, `hands.rs` notices the user's own input, and `mod.rs` holds the session and its window; the page is
+  `src/step-helper/`, which borrows the screen question's card
+- `local_model.rs` - A model in a folder of its own with its download, its server and when both leave memory; the two above use it
 - `notch.rs` - The tab at the top of the screen (Windows): when it shows, its size and its clicks; the page is
-  `src/notch/`. `overlay::page_window` makes this window and the one above
+  `src/notch/`. `overlay::page_window` makes this window and the two above
 - `commands/` - Tauri command handlers for frontend communication
 - `cli.rs` - CLI argument definitions (clap derive)
 - `shortcut.rs` - Global keyboard shortcut handling
@@ -175,7 +182,7 @@ Voice Workspace is a cross-platform desktop speech-to-text application built wit
 - `stores/settingsStore.ts` - Zustand store for settings
 - `stores/noteDictationStore.ts` - The dictation into a note, followed while the Notes page is closed
 - `bindings.ts` - Auto-generated Tauri type bindings (via tauri-specta)
-- `overlay/` - Recording overlay window entry point; `screen-ask/` and `notch/` are windows of their own too
+- `overlay/` - Recording overlay window entry point; `screen-ask/`, `step-helper/` and `notch/` are windows of their own too
 - `hooks/useModelDownload.ts` - The state of an optional model's download row
 - `lib/types.ts` - Shared TypeScript type definitions
 - `lib/settingsSearch.ts` - The settings the search box knows; a new setting needs a row here

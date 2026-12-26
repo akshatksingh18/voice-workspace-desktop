@@ -104,10 +104,10 @@ mod native {
         }
     }
 
-    /// Cuts `window` down to a frame around the box and the card, both within
+    /// Cuts `window` down to a frame around the box, if any, and the card, both within
     /// the window: what is cut away is neither drawn nor clickable. `None`
     /// gives the whole window back.
-    pub fn let_clicks_through(window: HWND, parts: Option<(Area, Area, f64)>) {
+    pub fn let_clicks_through(window: HWND, parts: Option<(Option<Area>, Area, f64)>) {
         let round = |area: Area, grow: i32, corner: i32| unsafe {
             CreateRoundRectRgn(
                 area.x - grow,
@@ -122,9 +122,10 @@ mod native {
         unsafe {
             let region = parts.map(|(frame, card, scale)| {
                 let px = |points: f64| (points * scale).round() as i32;
+                let card = round(card, 0, px(32.0));
+                let Some(frame) = frame else { return card };
                 let shape = round(frame, px(3.0), px(20.0));
                 let inside = round(frame, -px(2.0), px(12.0));
-                let card = round(card, 0, px(32.0));
                 CombineRgn(Some(shape), Some(shape), Some(inside), RGN_DIFF);
                 CombineRgn(Some(shape), Some(shape), Some(card), RGN_OR);
                 let delete = |region: HRGN| {

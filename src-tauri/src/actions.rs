@@ -687,6 +687,7 @@ impl ShortcutAction for TranscribeAction {
         crate::voice_edit::reject(app);
         crate::command_runner::close_choice(app);
         crate::screen_ask::step_aside(app);
+        crate::step_helper::close(app);
 
         if self.purpose == Purpose::Command {
             crate::voice_command::apps::read_soon();
@@ -1685,12 +1686,24 @@ impl ShortcutAction for AskScreenAction {
     fn stop(&self, _app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {}
 }
 
-/// Escape while a question about the screen shows.
+/// "Step-by-Step Helper": starts it, ends what is being said, or stops it.
+struct StepHelperAction;
+
+impl ShortcutAction for StepHelperAction {
+    fn start(&self, app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {
+        crate::step_helper::shortcut(app);
+    }
+
+    fn stop(&self, _app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {}
+}
+
+/// Escape while a question about the screen or the helper's card shows.
 struct CloseScreenAskAction;
 
 impl ShortcutAction for CloseScreenAskAction {
     fn start(&self, app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {
         crate::screen_ask::close(app);
+        crate::step_helper::escape(app);
     }
 
     fn stop(&self, _app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {}
@@ -2035,6 +2048,10 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
     map.insert(
         crate::screen_ask::BINDING.to_string(),
         Arc::new(AskScreenAction) as Arc<dyn ShortcutAction>,
+    );
+    map.insert(
+        crate::step_helper::BINDING.to_string(),
+        Arc::new(StepHelperAction) as Arc<dyn ShortcutAction>,
     );
     for (id, _) in crate::screen_ask::CLOSE_KEYS {
         map.insert(

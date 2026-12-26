@@ -48,6 +48,10 @@ impl Computer for ThisComputer<'_> {
         crate::screen_ask::start(self.0)
     }
 
+    fn work_in_window(&self, request: &str) -> bool {
+        crate::step_helper::start(self.0, Some(request.to_string()))
+    }
+
     fn apps(&self) -> Vec<App> {
         apps::known()
     }
@@ -272,7 +276,9 @@ pub fn hear(app: &AppHandle, heard: &str) {
 
 fn show(app: &AppHandle, report: Report) {
     match report {
-        Report::PageOpened | Report::ScreenAsked => overlay::hide_recording_overlay(app),
+        Report::PageOpened | Report::ScreenAsked | Report::HelperStarted => {
+            overlay::hide_recording_overlay(app)
+        }
         Report::Choose {
             ref apps,
             only_switch,

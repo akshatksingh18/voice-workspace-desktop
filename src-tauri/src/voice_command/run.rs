@@ -169,6 +169,8 @@ pub enum Report {
     PageOpened,
     /// The window to draw a box in opened, so the bar shows nothing.
     ScreenAsked,
+    /// The step-by-step helper's card shows, so the bar shows nothing.
+    HelperStarted,
     /// Questions about the screen need their model first.
     NoScreenModel,
     /// Nothing was done.
@@ -184,6 +186,8 @@ pub trait Computer {
     fn open_commands_page(&self);
     /// False without the model.
     fn ask_screen(&self) -> bool;
+    /// Starts the step-by-step helper; false where there is none.
+    fn work_in_window(&self, request: &str) -> bool;
     fn apps(&self) -> Vec<App>;
     fn has_window(&self, app: &App) -> bool;
     fn bring_front(&self, app: &App) -> bool;
@@ -250,7 +254,8 @@ pub fn run(heard: &str, computer: &impl Computer) -> Report {
             Report::PageOpened
         }
         Some(AskScreen) if computer.ask_screen() => Report::ScreenAsked,
-        Some(AskScreen) => Report::NoScreenModel,
+        Some(InWindow(request)) if computer.work_in_window(&request) => Report::HelperStarted,
+        Some(AskScreen | InWindow(_)) => Report::NoScreenModel,
         Some(Open(name)) => open(name, computer),
         Some(FindFile(name)) => find_file(name, computer, true),
         Some(SwitchTo(name)) => find_app(&name, computer, true),
@@ -581,6 +586,7 @@ impl Report {
             Self::ListFailed => "a list could not be changed",
             Self::PageOpened => "a page of the app opened",
             Self::ScreenAsked => "asking about the screen",
+            Self::HelperStarted => "the step-by-step helper started",
             Self::NoScreenModel => "no model for the screen",
             Self::NotUnderstood { .. } => "not understood",
         }
@@ -685,6 +691,10 @@ mod tests {
         }
         fn ask_screen(&self) -> bool {
             self.asked.borrow_mut().push("screen".to_string());
+            true
+        }
+        fn work_in_window(&self, request: &str) -> bool {
+            self.asked.borrow_mut().push(format!("window {request}"));
             true
         }
         fn apps(&self) -> Vec<App> {
@@ -808,6 +818,11 @@ mod tests {
             ("Previous track", "Previous", Report::Previous),
             ("What can I say?", "page", Report::PageOpened),
             ("Look at my screen", "screen", Report::ScreenAsked),
+            (
+                "In this window, turn dark mode on.",
+                "window Turn dark mode on",
+                Report::HelperStarted,
+            ),
         ] {
             let heard = computer.hears(words);
             assert_eq!(heard, (report, vec![asked.to_string()]), "{words}");

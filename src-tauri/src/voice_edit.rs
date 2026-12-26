@@ -238,7 +238,7 @@ async fn ask(app: &AppHandle, selection: &str, body: Value) -> Result<String, Ed
     let data_dir = crate::portable::app_data_dir(app)
         .map_err(|e| EditError::Unavailable(format!("no data folder: {e}")))?;
     let reply = EDIT
-        .chat(&data_dir, &body, ANSWER_LIMIT)
+        .ask(&data_dir, &body, ANSWER_LIMIT)
         .await
         .map_err(EditError::Unavailable)?
         .ok_or(EditError::NotInstalled)?;

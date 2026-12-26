@@ -5,7 +5,7 @@ import { useSettings } from "../../hooks/useSettings";
 import { SettingsGroup } from "../ui/SettingsGroup";
 import { ToggleSwitch } from "../ui/ToggleSwitch";
 import { CommandFolders } from "./CommandFolders";
-import { ScreenQuestions } from "./ScreenQuestions";
+import { ModelShortcut, SCREEN_QUESTIONS, STEP_HELPER } from "./ModelShortcut";
 import { ShortcutKeys } from "./ShortcutKeys";
 import { TimerRows } from "./TimerRows";
 
@@ -22,6 +22,7 @@ const PHRASES = [
   "media",
   "songs",
   "time",
+  "window",
   "help",
 ];
 
@@ -101,7 +102,8 @@ export const CommandsPage: React.FC = () => {
         </p>
       </SettingsGroup>
 
-      <ScreenQuestions />
+      <ModelShortcut feature={SCREEN_QUESTIONS} />
+      <ModelShortcut feature={STEP_HELPER} />
 
       <CommandFolders />
     </div>

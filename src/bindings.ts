@@ -829,7 +829,7 @@ async screenAskCopy() : Promise<Result<null, string>> {
 async screenAskClose() : Promise<void> {
     await TAURI_INVOKE("screen_ask_close");
 },
-async screenQuestionStatus() : Promise<ScreenQuestionStatus> {
+async screenQuestionStatus() : Promise<LocalModelStatus> {
     return await TAURI_INVOKE("screen_question_status");
 },
 async downloadScreenQuestionModel() : Promise<Result<null, string>> {
@@ -849,6 +849,55 @@ async cancelScreenQuestionDownload() : Promise<void> {
 async removeScreenQuestionModel() : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("remove_screen_question_model") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * What to show; the first call also shows the window.
+ */
+async stepHelperView() : Promise<StepHelperView | null> {
+    return await TAURI_INVOKE("step_helper_view");
+},
+/**
+ * Where the card is, so that clicks beside it reach what is there.
+ */
+async stepHelperCard(card: AreaShare) : Promise<void> {
+    await TAURI_INVOKE("step_helper_card", { card });
+},
+/**
+ * The answer to the step it asks about.
+ */
+async stepHelperAnswer(yes: boolean) : Promise<void> {
+    await TAURI_INVOKE("step_helper_answer", { yes });
+},
+/**
+ * The card's Stop and Close.
+ */
+async stepHelperClose() : Promise<void> {
+    await TAURI_INVOKE("step_helper_close");
+},
+async stepHelperModelStatus() : Promise<LocalModelStatus> {
+    return await TAURI_INVOKE("step_helper_model_status");
+},
+async downloadStepHelperModel() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("download_step_helper_model") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async cancelStepHelperDownload() : Promise<void> {
+    await TAURI_INVOKE("cancel_step_helper_download");
+},
+/**
+ * Stops the server and deletes the model.
+ */
+async removeStepHelperModel() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("remove_step_helper_model") };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -2924,7 +2973,7 @@ export type ScreenAskView =
  * Empty while the words are still being read.
  */
 { step: "thinking"; question: string } | { step: "answer"; question: string; answer: string } | { step: "problem"; problem: ScreenAskProblem }
-export type ScreenQuestionStatus = { 
+export type LocalModelStatus = { 
 /**
  * The model and its llama.cpp.
  */
@@ -2933,6 +2982,62 @@ installed: boolean; downloading: boolean;
  * Bytes still to fetch for this computer.
  */
 download_bytes: number }
+export type Step = { kind: StepKind; 
+/**
+ * The control's.
+ */
+name: string; 
+/**
+ * What is written, or the option that is picked.
+ */
+text: string; 
+/**
+ * What a box held before.
+ */
+over: string; 
+/**
+ * Done only after the user's yes.
+ */
+asked: boolean }
+export type StepHelperEnd = 
+/**
+ * Never "done".
+ */
+"as-far-as-i-got" | 
+/**
+ * Nothing in the window leads to it, and nothing was changed.
+ */
+"nothing-found" | 
+/**
+ * What was asked for was so before.
+ */
+"already-so" | "stopped" | "off-limits" | "other-window" | "nothing-to-use" | "no-answer" | 
+/**
+ * It was not said in a way that needs no model, and there is none.
+ */
+"needs-model" | "nothing-heard" | "no-microphone"
+export type StepHelperStage = { stage: "listening" } | { stage: "thinking" } | { stage: "doing"; step: Step } | { stage: "asking"; step: Step } | { stage: "finished"; end: StepHelperEnd }
+/**
+ * What the page shows.
+ */
+export type StepHelperView = { stage: StepHelperStage; 
+/**
+ * Empty until it was heard.
+ */
+request: string; 
+/**
+ * What it did so far.
+ */
+steps: Step[]; 
+/**
+ * Where the window it works in is.
+ */
+place: AreaShare | null; 
+/**
+ * The control in use.
+ */
+frame: AreaShare | null }
+export type StepKind = "write" | "pick" | "on" | "off" | "press" | "scroll"
 export type SecretMap = Partial<{ [key in string]: string }>
 export type SecureInputStatus = {
 /**

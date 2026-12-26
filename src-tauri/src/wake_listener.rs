@@ -190,11 +190,12 @@ fn listen(app: &AppHandle) -> Result<(), String> {
             Ok(CaptureEvent::Failed(reason)) => return Err(reason),
             Err(RecvTimeoutError::Disconnected) => return Err("capture stopped".to_string()),
         };
-        // A draft or an edit on the bar is waiting for its own answer, and a
-        // question about the screen is not a command.
+        // A draft or an edit on the bar is waiting for its own answer, and what
+        // is said to a question about the screen or to the helper is no command.
         if tray::dictation_in_progress(app)
             || overlay::holds_a_draft()
             || crate::screen_ask::is_asking()
+            || crate::step_helper::is_busy()
         {
             segmenter.skip(0);
             ear = Ear::default();

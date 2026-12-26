@@ -75,6 +75,10 @@ export const SETTING_ROWS: SettingRow[] = [
     section: "commands",
     when: ({ settings }) => !!settings.bindings?.ask_screen,
   }),
+  shortcut("step_helper", {
+    section: "commands",
+    when: ({ settings }) => !!settings.bindings?.step_helper,
+  }),
   row("general", "settings.general.shortcutExcluded.label", {
     description: "settings.general.shortcutExcluded.hint",
     words: "shortcut",

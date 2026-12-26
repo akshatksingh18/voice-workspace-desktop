@@ -42,6 +42,8 @@ longer tracks Handy's code or downloads anything from Handy's servers.
   let it listen for "Hey Bhoji" (off by default).
 - **Questions about the screen** (Windows, optional download): draw a box, ask aloud, and a model on this computer
   answers beside it. The picture is never saved.
+- **Help in a window** (Windows, optional download): say what to fill in or change in the window in front, and a model on
+  this computer does it one visible step at a time. It asks before it saves, sends or deletes, and any key or mouse move stops it.
 - **Music and timers on top** (Windows): a small tab at the top of the screen while something plays or a timer runs.
 - **Notes** with tags and search, and **meetings** transcribed live from your
   microphone ("You") and what the computer plays ("Others"), started by hand

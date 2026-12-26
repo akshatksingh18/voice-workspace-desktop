@@ -656,6 +656,14 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
 139. **Iteration 139** (Akshat asked for quicker screen answers): Qwen3.5-2B on every computer instead of the 4B where memory allows. It
      loads in 3 to 5 s instead of 10 to 13 and reads in 5 s instead of 9 to 12, and the download is 1.6 GB instead of 3.4; it gets 31 of the lab's
      34 questions right instead of 33. In the voice test the first answer came 11 s after the spoken command instead of 30. The graphics chip was tried and starts too slowly (performance.md).
+140. **Iteration 140** (approved item 7, the last one; design A in its smaller version, both Akshat's picks): the step-by-step helper, first
+     with a model for every step. Akshat found it far too slow (about 30 s for a title and a tick), so requests that name what is in the
+     window are now read without a model (`said.rs`): on the made-up window, spoken through the speaker, all were right and done 1.6 to 3.5 s
+     after the last word. Akshat then asked for more than examples: 194 of 292 everyday requests in 19 made-up windows are now read without the
+     model and none wrongly, and lists that hide their options are opened for a moment to read them. The model answers in short lines, about twice
+     as fast, and what it reads at every start is kept in a file. Spoken on a web page and a settings window, all seven requests led to the right
+     steps: 1.6 to 4.1 s from the last word to the end, or to the first question, without the model; 5.5 s with it, 19 s when it has to start.
+     Not released (performance.md).
 
 ## Backlog
 

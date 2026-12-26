@@ -1,0 +1,498 @@
+Made-up windows and what people may say in them, for the tests of said.rs and for the lab's model test.
+A line "== title" starts a window; its controls follow, one per line: role, |, name, then "= what it holds"
+for a text box, ": its options" for a list ("*" before the picked one) and "= on" for a tick.
+Then the requests: "?" ones were looked at while said.rs was written, "!" ones were only counted. After "=>" is
+what has to happen in this window: "3=text" fills in control 3, "5" presses it, "-" means nothing here fits.
+
+== New event - Calendar
+text box | Title
+text box | Place = Office
+tick | All day
+list | Repeat: *Never, Every day, Every week, Every month
+button | Save
+button | Cancel
+button | Delete event
+? Set the title to lunch with Sam and turn on all day => 1=lunch with Sam ; 3=on
+? Title is dentist, place is Main Street => 1=dentist ; 2=Main Street
+? Call it team dinner and make it repeat every month => 1=team dinner ; 4=Every month
+? I want the title to be project review => 1=project review
+? make this an all day event => 3=on
+? repeat it every week and save => 4=Every week ; 5
+? The title should be swimming and it should repeat every day => 1=swimming ; 4=Every day
+? Name it quarterly planning, then save => 1=quarterly planning ; 5
+? put garden cafe as the place => 2=garden cafe
+? can you make it all day please => 3=on
+? I'd like it to repeat every day => 4=Every day
+? title: bread and butter pudding => 1=bread and butter pudding
+? forget it, cancel => 6
+? Print the event => -
+? what is the title => -
+? place the order => -
+? title case everything => -
+? don't save => -
+? never mind => -
+? move it to Friday => -
+? not all day => -
+
+== Contact us - Corner Shop - Browser
+text box | First name *
+text box | Last name *
+text box | E-mail address (required)
+text box | Phone number (optional)
+list | Country: Germany, India, United Kingdom, United States
+text box | Your message
+tick | Send me the monthly newsletter
+tick | I agree to the terms and conditions
+button | Submit
+link | Privacy policy
+link | Home
+? First name Nora, last name Lind => 1=Nora ; 2=Lind
+? My first name is Nora and my last name is Lind => 1=Nora ; 2=Lind
+? set my email to nora@example.com => 3=nora@example.com
+? choose India as the country => 5=India
+? enter 555 0142 as my phone number => 4=555 0142
+? open the privacy policy => 10
+? write I would like a price list in the message box => 6=I would like a price list
+? submit the form => 9
+? country is Germany => 5=Germany
+? my name is Nora Lind => 1=Nora ; 2=Lind
+? fill in my last name as Lind => 2=Lind
+? the phone number is 555 0199 => 4=555 0199
+? I live in the United Kingdom => 5=United Kingdom
+? sign me up for the newsletter => 7=on
+? for the message put please call me back => 6=please call me back
+? go back to the home page => 11
+? select United States from the country list => 5=United States
+? agree to the terms => 8=on
+? don't submit the form => -
+? email Omar the price list => -
+? message Priya that I am late => 6=I am late
+? do not sign me up for the newsletter => -
+? is my email right => -
+
+== Settings
+tick | Dark mode
+tick | Mute notifications
+tick | Night light = on
+list | Text size: Small, *Normal, Large, Very large
+list | Output device: *Speakers, Headphones
+list item | Network
+list item | Privacy
+button | Reset all settings
+button | Back
+? turn on dark mode => 1=on
+? dark mode on => 1=on
+? mute the notifications => 2=on
+? make the text large => 4=Large
+? switch the output to headphones => 5=Headphones
+? I don't want night light => 3=off
+? go to privacy => 7
+? take me to the network settings => 6
+? enable dark mode and mute notifications => 1=on ; 2=on
+? can you switch off the night light => 3=off
+? night light off please => 3=off
+? text size very large => 4=Very large
+? set the text size to small => 4=Small
+? use my headphones => 5=Headphones
+? play sound through the headphones => 5=Headphones
+? show me the privacy page => 7
+? go back => 9
+? make everything bigger => 4=Large
+? turn on airplane mode => 6
+? don't turn off dark mode => -
+? is dark mode on => -
+? reset the text size => 4=Normal
+? turn everything off => 3=off
+? larger text but not dark mode => 4=Large
+
+== Inbox - Mail
+button | New message
+text box | Search mail
+list item | Newsletter: Spring sale
+list item | Omar: Lunch on Friday?
+list item | Priya: Report draft
+button | Archive
+button | Refresh
+button | Empty mailbox
+? search for invoices => 2=invoices
+? new message => 1
+? write a new message => 1
+? open the mail from Omar => 4
+? refresh => 7
+? look for the report draft in my mail => 2=report draft
+? find flight tickets => 2=flight tickets
+? compose a message => 1
+? start a new message => 1
+? open Priya's message => 5
+? search my mail for spring sale => 2=spring sale
+? archive this => 6
+? show me what Omar wrote => 4
+? check for new mail => 7
+? mark everything as read => -
+? don't archive this => -
+? delete the mail from Omar => 4
+? unarchive this => -
+
+== New message - Mail
+text box | To
+text box | Cc
+text box | Subject
+text box | Message body
+button | Send
+button | Attach file
+button | Discard draft
+? the subject is holiday plans => 3=holiday plans
+? subject holiday plans, message see you on Monday => 3=holiday plans ; 4=see you on Monday
+? send it => 5
+? attach a file => 6
+? write see you on Monday in the body => 4=see you on Monday
+? send this to Priya => 1=Priya
+? address it to Omar => 1=Omar
+? make the subject budget question => 3=budget question
+? say I am running late in the message => 4=I am running late
+? put Lena in cc => 2=Lena
+? copy Lena => 2=Lena
+? throw this draft away => 7
+? add an attachment => 6
+? set the subject to thank you and send it => 3=thank you ; 5
+? don't send it yet => -
+? write a subject and send it to Omar => 1=Omar
+? is this ready to send => -
+
+== Mugs - Corner Shop - Browser
+text box | Search the shop
+button | Search
+list | Sort by: *Relevance, Price, Rating, Newest
+list | Quantity: *1, 2, 3, 4
+tick | In stock only
+tick | Free shipping
+link | Blue mug, 9.50
+link | Red mug, 11.00
+link | Basket (0)
+button | Buy now
+? search for green mugs => 1=green mugs ; 2
+? sort by price => 3=Price
+? sort them by rating => 3=Rating
+? show only what is in stock => 5=on
+? open the blue mug => 7
+? change the quantity to three => 4=3
+? go to my basket => 9
+? show the newest first => 3=Newest
+? only free shipping => 6=on
+? only show things in stock => 5=on
+? I need two of them => 4=2
+? look for tea cups => 1=tea cups ; 2
+? show me the red one => 8
+? take me to the basket => 9
+? set quantity to 4 and sort by newest => 4=4 ; 3=Newest
+? track my order => -
+
+== Book a flight - Browser
+radio | Return
+radio | One way
+text box | From
+text box | To
+text box | Departure date
+text box | Return date
+list | Travellers: *1 adult, 2 adults, 3 adults
+list | Class: *Economy, Business, First
+button | Search flights
+? from Dallas to Boston => 3=Dallas ; 4=Boston
+? one way from Dallas to Boston => 2 ; 3=Dallas ; 4=Boston
+? make it a one way trip => 2
+? departure date May 4 => 5=May 4
+? choose business class => 8=Business
+? two adults => 7=2 adults
+? search flights => 9
+? set from to Austin and to to Denver => 3=Austin ; 4=Denver
+? I want to fly from Austin to Denver => 3=Austin ; 4=Denver
+? leaving on June 12 => 5=June 12
+? return date June 20 => 6=June 20
+? first class please => 8=First
+? find flights => 9
+? for three adults => 7=3 adults
+? book me a hotel => -
+
+== Documents - File Explorer
+text box | Search Documents
+list item | budget
+list item | holiday photos
+list item | letter to the bank
+button | New folder
+button | Rename
+button | Delete
+button | Copy
+list | View: *List, Large icons, Details
+? make a new folder => 5
+? create a new folder => 5
+? select budget => 2
+? open holiday photos => 3
+? click on the letter to the bank => 4
+? show large icons => 9=Large icons
+? delete it => 7
+? open the budget file => 2
+? new folder please => 5
+? view details => 9=Details
+? switch the view to details => 9=Details
+? select the holiday photos and copy them => 3 ; 8
+? rename this file => 6
+? find my tax return => 1=tax return
+? open the letter => 4
+? zip the photos => -
+? delete everything except budget => -
+? don't delete it => -
+? copy holiday photos to budget => 3 ; 8
+? delete the budget => 2 ; 7
+
+== Music
+button | Previous
+button | Play
+button | Next
+tick | Shuffle
+tick | Repeat all
+text box | Search songs and artists
+list | Sleep timer: *Off, 15 minutes, 30 minutes, 1 hour
+tab | Library
+tab | Playlists
+button | New playlist
+? play => 2
+? next song => 3
+? shuffle on => 4=on
+? turn shuffle on and press play => 4=on ; 2
+? go to playlists => 9
+? sleep timer 30 minutes => 7=30 minutes
+? search for piano music => 6=piano music
+? skip to the next one => 3
+? hit play => 2
+? shuffle my songs => 4=on
+? show my library => 8
+? open the playlists tab => 9
+? make a new playlist => 10
+? stop after an hour => 7=1 hour
+? set a sleep timer for 15 minutes => 7=15 minutes
+? turn the volume up => -
+
+== Weekly meeting
+button | Mute microphone
+button | Turn off camera
+button | Share screen
+button | Raise hand
+button | Chat
+button | Participants
+button | Leave meeting
+? mute my microphone => 1
+? mute the microphone => 1
+? turn off the camera => 2
+? share my screen => 3
+? raise my hand => 4
+? open the chat => 5
+? leave the meeting => 7
+? camera off => 2
+? turn my camera off => 2
+? show the participants => 6
+? mute me => 1
+? hang up => 7
+? start sharing my screen => 3
+? who is in the meeting => 6
+? record this => -
+? unmute my microphone => -
+? stop sharing my screen => -
+? turn the camera on => -
+? don't leave the meeting => -
+? lower my hand => -
+
+== Application - Careers - Browser
+text box | Full name*
+text box | Email*
+text box | LinkedIn profile URL
+text box | Desired salary
+list | Years of experience: 0-1, 2-4, 5-9, 10+
+list | How did you hear about us?: Friend, Job board, Company website, Other
+radio | Yes, I am authorized to work here
+radio | No, I am not authorized to work here
+tick | Willing to relocate
+text box | Cover letter
+button | Attach resume
+button | Save and continue
+button | Submit application
+? full name Tom Reed => 1=Tom Reed
+? put Tom Reed in full name and tom@example.com in email => 1=Tom Reed ; 2=tom@example.com
+? the desired salary is 90000 => 4=90000
+? tick willing to relocate => 9=on
+? save and continue => 12
+? attach my resume => 11
+? my full name is Tom Reed => 1=Tom Reed
+? I am willing to relocate => 9=on
+? experience 5-9 => 5=5-9
+? I have five to nine years of experience => 5=5-9
+? I heard about you from a friend => 6=Friend
+? set email to tom@example.com, then save and continue => 2=tom@example.com ; 12
+? I am authorized to work here => 7
+? submit my application => 13
+? my linkedin is example.com/tom => 3=example.com/tom
+
+== To-do list
+text box | Add a task
+button | Add
+tick | Buy milk
+tick | Water the plants = on
+tick | Call the garage
+list | Show: *All, Open, Done
+button | Clear completed
+? add a task called pay the rent => 1=pay the rent ; 2
+? check buy milk => 3=on
+? show only open tasks => 6=Open
+? tick off call the garage => 5=on
+? clear the completed ones => 7
+? add pay the rent => 1=pay the rent ; 2
+? mark buy milk as done => 3=on
+? I bought the milk => 3=on
+? uncheck water the plants => 4=off
+? show done => 6=Done
+? show the open ones => 6=Open
+? add book the dentist to the list => 1=book the dentist ; 2
+? sort by date => -
+
+== Print
+list | Printer: *Office printer, Save as PDF
+text box | Copies = 1
+list | Pages: *All, Odd pages, Even pages, Custom
+list | Colour: *Colour, Black and white
+tick | Print on both sides
+button | Print
+button | Cancel
+? print on both sides => 5=on
+? save it as PDF => 1=Save as PDF
+? set copies to 2 => 2=2
+? make it black and white => 4=Black and white
+? 3 copies in black and white => 2=3 ; 4=Black and white
+? print => 6
+? change the printer to save as pdf => 1=Save as PDF
+? only the odd pages => 3=Odd pages
+? black and white please => 4=Black and white
+? print 5 copies => 2=5 ; 6
+? I need two copies => 2=2
+? both sides and then print => 5=on ; 6
+? don't print, cancel => 7
+? print double sided in colour => 5=on
+
+== Reservations - Garden Cafe - Browser
+text box | Name
+text box | Date
+list | Time: 18:00, 19:00, 20:00, 21:00
+list | Guests: 1, *2, 3, 4, 5, 6
+text box | Special requests
+tick | Remind me by e-mail
+button | Book table
+? book a table for four on Friday => 2=Friday ; 4=4
+? name Lena, date May 4 => 1=Lena ; 2=May 4
+? four guests at 19:00 => 3=19:00 ; 4=4
+? remind me by email => 6=on
+? special requests a high chair => 5=a high chair
+? book the table => 7
+? under the name Lena => 1=Lena
+? the date is June 3 and there are five guests => 2=June 3 ; 4=5
+? time 20:00 => 3=20:00
+? guests 6 => 4=6
+? make it for three people => 4=3
+? please send me a reminder => 6=on
+? add a special request for a window seat => 5=a window seat
+? cancel my booking => -
+
+== Compose tweet-sized post - Browser
+text box | What is happening?
+button | Add photo
+list | Who can reply: *Everyone, People you follow, Only people you mention
+button | Post
+button | Save draft
+? only people I follow can reply => 3=People you follow
+? add a photo => 2
+? save it as a draft => 5
+? save the draft => 5
+? post it => 4
+? let everyone reply => 3=Everyone
+
+== Alarm - Clock
+text box | Hour = 7
+text box | Minute = 00
+text box | Label
+list | Sound: *Chimes, Birds, Piano
+tick | Monday
+tick | Tuesday
+tick | Snooze = on
+button | Save
+button | Cancel
+? set the hour to six and the minute to 30 => 1=6 ; 2=30
+? turn off snooze => 7=off
+? no snooze => 7=off
+? change the sound to birds => 4=Birds
+? label it gym => 3=gym
+? set the label to gym and save => 3=gym ; 8
+? wake me with piano => 4=Piano
+? monday and tuesday => 5=on ; 6=on
+? ring on Tuesday => 6=on
+
+== Export video
+text box | File name = clip
+list | Format: *MP4, MOV, GIF
+list | Resolution: 720p, *1080p, 4K
+list | Quality: Low, Medium, *High
+tick | Include subtitles
+button | Browse
+button | Export
+button | Close
+? export it as a gif => 2=GIF ; 7
+? change the resolution to 4K => 3=4K
+? medium quality => 4=Medium
+? name the file summer trip => 1=summer trip
+? file name summer trip => 1=summer trip
+? set the format to MOV and include subtitles => 2=MOV ; 5=on
+? with subtitles please => 5=on
+? low quality, 720p, then export => 4=Low ; 3=720p ; 7
+? close this window => 8
+? don't include subtitles => 5=off
+? higher quality => -
+? is this high quality => -
+
+== Your profile - Learning site - Browser
+text box | Display name
+text box | About you
+list | Language: *English, German, Hindi, Spanish
+list | Time zone: *London, Berlin, New York, Delhi
+tick | Show my profile to others = on
+tick | Weekly summary e-mails = on
+link | Change password
+link | My courses
+button | Save changes
+button | Log out
+? change my display name to Rina => 1=Rina
+? set the language to Spanish => 3=Spanish
+? switch to German => 3=German
+? I'm in New York => 4=New York
+? my time zone is Berlin => 4=Berlin
+? stop the weekly summary emails => 6=off
+? hide my profile from others => 5=off
+? take me to my courses => 8
+? save my changes => 9
+? display name Rina and time zone Delhi, then save the changes => 1=Rina ; 4=Delhi ; 9
+
+== Quarterly numbers - Spreadsheet
+menu | File
+menu | Insert
+button | Bold
+button | Italic
+button | Undo
+button | Sort ascending
+button | Sort descending
+list | Font: *Calibri, Arial, Georgia
+list | Font size: 10, *11, 12, 14
+text box | Find in sheet
+? make it bold => 3
+? undo that => 5
+? change the font to Arial => 8=Arial
+? font size 14 => 9=14
+? use Georgia => 8=Georgia
+? open the file menu => 1
+? sort it descending => 7
+? find overhead in the sheet => 10=overhead
+? insert a chart => 2

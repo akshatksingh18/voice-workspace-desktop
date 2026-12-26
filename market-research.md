@@ -465,8 +465,23 @@ a snipping-style box and gives its text to a local Qwen3-VL 2B, so charts and co
 OpenBlob send screenshots to a model server the user sets up. Aqua Voice's Screenshot pen does it in the cloud. In the lab
 ([performance.md](https://github.com/akshatksingh18/voice-workspace/blob/main/performance.md)) a model that sees the picture beat text alone, and Qwen3.5-4B was the most dependable; the app runs the 2B, which answers in half the time.
 
+**Working a window step by step, quickly** (project pages and papers, December 26, not tried unless said):
+
+- OpenAI's Skydive (December 2026) feels instant because one large model watches a live video of the whole desktop and listens at the same
+  time, so it starts acting before the request ends. That runs on OpenAI's side as far as its pages tell, so the
+  screen leaves the computer. Not an option here (architecture.md, _On this computer only_).
+- Taken: no model where the words already name the control; and, from papers about agents on phones (DroidPrefill, Tandem), the fixed
+  part of the question first so that it is read once, the window read before the request is known, and an answer that chooses instead of
+  explaining.
+- Not taken: the Snapdragon's AI chip through llama.cpp reads about three times faster than the processor but writes at half its speed,
+  and Windows only lets it run in test-signing mode, which nobody should have to switch on. Guessing words ahead (speculative decoding)
+  made short answers slower in Tandem. A tiny model such as FunctionGemma 270M would need its own training on made-up windows first.
+
 ## Sources
 
+Speed look: learn.chatgpt.com/docs/features/skydive, macstories.net (Skydive), arxiv.org/html/2611.20772 (DroidPrefill),
+arxiv.org/html/2610.26660 (Tandem), github.com/ggml-org/llama.cpp docs/backend/snapdragon, pkowalski.com/local-llms-snapdragon-x-elite,
+ai.google.dev/gemma/docs/functiongemma.
 Twelfth look: wisprflow.ai/whats-new, releasebot.io/updates/wispr-flow, digitaltrends.com (Wispr Flow
 asked its haters), ca.trustpilot.com/review/wisprflow.ai, willowvoice.com/changelog,
 superwhisper.com/changelog, github.com issues of cjpais/Handy, OpenWhispr/openwhispr and
