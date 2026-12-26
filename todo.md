@@ -138,7 +138,7 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
       signing needs a paid certificate and an automatic updater a new crate and a signing secret,
       each Akshat's decision. Sustained meeting soak tests and a recovery exercise are open.
 
-## Spoken commands (in v0.33.0 to v0.35.0, not tried by voice)
+## Spoken commands (in v0.33.0 to v0.36.0, not tried by voice)
 
 Rules: [architecture.md](architecture.md#spoken-commands). Open:
 
@@ -163,8 +163,8 @@ first; a new crate, network host, sign-in or online AI needs Akshat's OK:
       readings asked for), a real room with talk or a video in it, and battery use over an hour. If it misses
       or wakes too often, bring Akshat the numbers; the phrase stays theirs to choose.
 - [ ] Questions about the screen (design A: the answer beside the box; Iteration 137; rules in
-      [architecture.md](architecture.md#questions-about-the-screen)): in v0.35.0; the smaller, faster
-      model (Iteration 139) is built, not released. Open: a real voice, real windows, the
+      [architecture.md](architecture.md#questions-about-the-screen)): in v0.35.0, the smaller, faster
+      model (Iteration 139) in v0.36.0. Open: a real voice, real windows, the
       x64 laptop, and a screen with another scale.
 - [ ] The step-by-step agent, last: a short list of allowed actions, every step shown, Escape stops
       it, and it asks before anything that sends, deletes, buys, submits or changes settings. Text on

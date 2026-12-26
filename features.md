@@ -848,12 +848,13 @@ Akshat's pick), which suggests Alt+Shift+C; without them nothing is registered.
   right-click the bar or open the tray menu to stop it. It pauses during a dictation, a draft, a
   meeting and on the lock screen. Anyone in the room, or a video, can say it. "Hey Joji" wakes it too.
 
-- **Questions about the screen** (`screen_ask/`, `screen_question.rs`; since v0.35.0, which still has a larger, slower model): pick keys on the Commands page
+- **Questions about the screen** (`screen_ask/`, `screen_question.rs`; since v0.35.0, with a faster model since v0.36.0): pick keys on the Commands page
   (it suggests Alt+Shift+A) or say "ask about my screen". The screen dims, you draw a box, say the question and stop talking; the answer
   shows on a card beside the box, with **Ask again**, **Copy** and **Close** (or Escape). It needs an optional download on
   that page (1.6 GB), removable there. Everything stays on this computer; the
   picture, question and answer are forgotten when the card closes. In a test on battery the
-  first answer came 2.8 s after the question and the next after 1.9 s; the model loads and reads while you draw and speak. An answer can be wrong, and it only answers: it never clicks or types.
+  first answer came 11 s after the spoken command (3 to 7 s after the question, as the model loads and reads while you draw and
+  speak) and the next 1.9 s after its question. An answer can be wrong, and it only answers: it never clicks or types.
 - **The notch** (`notch.rs`; Commands page → _Music and timers on top_, on by default; since v0.35.0): a small tab at the top of the screen
   while something plays or a timer runs, with the title and the time left. The mouse over it opens the player's buttons,
   all timers and reminders, the first five open lines of the "To-do" note with boxes to tick, and _Hide for 1 hour_.
