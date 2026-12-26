@@ -40,6 +40,7 @@ mod pinned_download;
 pub mod portable;
 mod review;
 mod screen_lock;
+mod screen_question;
 mod secure_input;
 mod settings;
 mod shortcut;
@@ -505,6 +506,11 @@ fn run_headless_transcription(app: &AppHandle, args: &CliArgs) -> i32 {
         return crate::meeting::diarize::run_file(wav, model);
     }
 
+    // --ask-picture: the lab's check of questions about the screen.
+    if let Some(picture) = &args.ask_picture {
+        return crate::screen_question::run_file(app, picture, &args.question);
+    }
+
     // --list-devices: print registered compute devices (with indices) and exit.
     // Useful on multi-GPU machines to discover the index for --device-index.
     if args.list_devices {
@@ -856,6 +862,10 @@ pub fn run(cli_args: CliArgs) {
             voice_edit::download_voice_edit_model,
             voice_edit::cancel_voice_edit_download,
             voice_edit::remove_voice_edit_model,
+            screen_question::screen_question_status,
+            screen_question::download_screen_question_model,
+            screen_question::cancel_screen_question_download,
+            screen_question::remove_screen_question_model,
             shortcut::change_chinese_script_setting,
             shortcut::change_app_language_setting,
             shortcut::change_keyboard_implementation_setting,
@@ -1041,6 +1051,7 @@ pub fn run(cli_args: CliArgs) {
     // note below), not forward to an already-running app.
     let headless_mode = cli_args.transcribe_file.is_some()
         || cli_args.diarize_file.is_some()
+        || cli_args.ask_picture.is_some()
         || cli_args.list_devices
         || cli_args.list_models;
 

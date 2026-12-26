@@ -743,6 +743,31 @@ async removeVoiceEditModel() : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+async screenQuestionStatus() : Promise<ScreenQuestionStatus> {
+    return await TAURI_INVOKE("screen_question_status");
+},
+async downloadScreenQuestionModel() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("download_screen_question_model") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async cancelScreenQuestionDownload() : Promise<void> {
+    await TAURI_INVOKE("cancel_screen_question_download");
+},
+/**
+ * Stops the server and deletes the model.
+ */
+async removeScreenQuestionModel() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("remove_screen_question_model") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async changeChineseScriptSetting(script: ChineseScript) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("change_chinese_script_setting", { script }) };
@@ -2781,6 +2806,15 @@ ends_at: number; length_ms: number;
  */
 text: string | null }
 export type RetiredModel = { id: string; name: string; size_mb: number; replacement_repo: string }
+export type ScreenQuestionStatus = { 
+/**
+ * llama.cpp is in place (from Local Cleanup Files); the model needs it.
+ */
+llama_installed: boolean; installed: boolean; downloading: boolean; 
+/**
+ * Bytes the download fetches for this computer.
+ */
+download_bytes: number }
 export type SecretMap = Partial<{ [key in string]: string }>
 export type SecureInputStatus = {
 /**

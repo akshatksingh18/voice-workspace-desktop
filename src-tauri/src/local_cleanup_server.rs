@@ -13,7 +13,8 @@
 //!
 //! The voice edit's model (`crate::voice_edit`) runs on a second server of
 //! the same kind ([`EDIT`]), from the same llama.cpp, started when an edit
-//! needs it.
+//! needs it. Questions about the screen (`crate::screen_question`) get theirs
+//! the same way, with the file that lets the model see.
 
 use log::{info, warn};
 use std::collections::hash_map::RandomState;
@@ -59,6 +60,8 @@ pub struct Server {
     /// The model's folder under the app's data folder, and its file name.
     folder: &'static str,
     model_file: &'static str,
+    /// The projector file beside the model, for a model that looks at pictures.
+    projector_file: Option<&'static str>,
     /// Context size in tokens.
     context: u32,
     /// More llama-server arguments.
@@ -70,6 +73,7 @@ static CLEANUP: Server = Server {
     name: "Local cleanup",
     folder: FOLDER,
     model_file: MODEL_FILE,
+    projector_file: None,
     context: 2048,
     extra: &[],
     running: Mutex::new(None),
@@ -81,11 +85,42 @@ pub static EDIT: Server = Server {
     name: "Voice edit",
     folder: crate::voice_edit::FOLDER,
     model_file: crate::voice_edit::MODEL_FILE,
+    projector_file: None,
     context: 4096,
     // The chat template, so `/v1/chat/completions` formats Granite's turns.
     extra: &["--jinja"],
     running: Mutex::new(None),
 };
+
+/// A picture larger than 600 tokens is scaled down: a whole screen would
+/// take 80 s to read instead of about 13 s (the lab's performance.md).
+const SCREEN_EXTRA: &[&str] = &["--jinja", "--image-max-tokens", "600"];
+
+/// The server for questions about the screen, from `Data/screen-questions/`.
+pub static SCREEN: Server = Server {
+    name: "Screen question",
+    folder: crate::screen_question::FOLDER,
+    model_file: crate::screen_question::MODEL_FILE,
+    projector_file: Some(crate::screen_question::PROJECTOR_FILE),
+    context: 4096,
+    extra: SCREEN_EXTRA,
+    running: Mutex::new(None),
+};
+
+/// The same with the smaller model, for computers with little memory.
+pub static SCREEN_LIGHT: Server = Server {
+    name: "Screen question",
+    folder: crate::screen_question::FOLDER,
+    model_file: crate::screen_question::LIGHT_MODEL_FILE,
+    projector_file: Some(crate::screen_question::LIGHT_PROJECTOR_FILE),
+    context: 4096,
+    extra: SCREEN_EXTRA,
+    running: Mutex::new(None),
+};
+
+/// How long a request waits for its model: seconds, up to 16 for the largest
+/// one the first time.
+const LOAD_LIMIT: Duration = Duration::from_secs(60);
 
 /// llama-server, installed with Local Cleanup Files.
 pub fn llama_server(data_dir: &Path) -> Option<PathBuf> {
@@ -127,14 +162,18 @@ pub fn stop() {
 pub fn stop_all() {
     CLEANUP.stop();
     EDIT.stop();
+    SCREEN.stop();
+    SCREEN_LIGHT.stop();
 }
 
 impl Server {
-    /// llama-server and this server's model, if both are installed.
+    /// llama-server and this server's model, if everything is installed.
     pub fn installed(&self, data_dir: &Path) -> Option<(PathBuf, PathBuf)> {
-        let model = data_dir.join(self.folder).join(self.model_file);
+        let folder = data_dir.join(self.folder);
+        let model = folder.join(self.model_file);
+        let sees = |file: &str| folder.join(file).is_file();
         llama_server(data_dir)
-            .filter(|_| model.is_file())
+            .filter(|_| model.is_file() && self.projector_file.is_none_or(sees))
             .map(|server| (server, model))
     }
 
@@ -183,6 +222,9 @@ impl Server {
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null());
+        if let Some(projector) = self.projector_file {
+            command.arg("--mmproj").arg(model.with_file_name(projector));
+        }
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
@@ -235,6 +277,50 @@ impl Server {
             Some(Endpoint { port, .. }) => health_within(port, limit).await,
             None => false,
         }
+    }
+
+    /// Sends a `/v1/chat/completions` request, starting the server first if
+    /// it is not running. `Ok(None)` means it is not installed.
+    pub async fn chat(
+        &self,
+        data_dir: &Path,
+        body: &serde_json::Value,
+        limit: Duration,
+    ) -> Result<Option<serde_json::Value>, String> {
+        if !self.start(data_dir)? {
+            return Ok(None);
+        }
+        if !self.wait_ready(LOAD_LIMIT).await {
+            return Err("it did not load".into());
+        }
+        let Endpoint { port, key } = self.endpoint().ok_or("it stopped")?;
+        let client = reqwest::Client::builder()
+            .timeout(limit)
+            .no_proxy()
+            .build()
+            .map_err(|e| e.to_string())?;
+        let mut request = client
+            .post(format!("http://127.0.0.1:{port}/v1/chat/completions"))
+            .json(body);
+        if let Some(key) = key {
+            request = request.bearer_auth(key);
+        }
+        request
+            .send()
+            .await
+            .and_then(|response| response.error_for_status())
+            .map_err(|e| {
+                if e.is_timeout() {
+                    "too slow"
+                } else {
+                    "no answer"
+                }
+                .to_string()
+            })?
+            .json()
+            .await
+            .map(Some)
+            .map_err(|_| "unreadable answer".to_string())
     }
 }
 

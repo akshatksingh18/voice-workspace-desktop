@@ -75,6 +75,8 @@ isolang = "2"
 chrono = "0.4"
 rusqlite = { version = "0.37", features = ["bundled"] }
 sha2 = "0.10"
+# Hands a picture to the local model (screen_question.rs); already pulled in by Tauri.
+base64 = "0.22"
 libc = "0.2"
 # Every model runs through transcribe-cpp (GGUF/ggml, native backends).
 # Per-platform backend features are added in the target tables (Cargo unifies
@@ -127,6 +129,8 @@ windows = { version = "0.61.3", features = [
   "Win32_System_Ole",
   # Whether the screen is locked (screen_lock.rs).
   "Win32_System_StationsAndDesktops",
+  # How much memory there is, to pick a model (screen_question.rs).
+  "Win32_System_SystemInformation",
   "Win32_System_Memory",
   "Win32_System_Threading",
   "Win32_System_Variant",

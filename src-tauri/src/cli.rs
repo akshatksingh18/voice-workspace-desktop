@@ -78,4 +78,14 @@ pub struct CliArgs {
     /// Diarizer GGUF file for --diarize-file (a Sortformer model).
     #[arg(long, value_name = "GGUF")]
     pub diarizer: Option<PathBuf>,
+
+    /// Lab check: answer each --question about this PNG or BMP picture with
+    /// the downloaded screen question model and exit. Prints JSON with the
+    /// answers and times. For made-up pictures: the answers are printed.
+    #[arg(long, value_name = "PICTURE")]
+    pub ask_picture: Option<PathBuf>,
+
+    /// A question for --ask-picture; may be given more than once.
+    #[arg(long, value_name = "TEXT")]
+    pub question: Vec<String>,
 }

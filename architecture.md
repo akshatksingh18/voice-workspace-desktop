@@ -101,7 +101,7 @@ source-linked review is `voice-workspace-research.md` in the lab repository's Gi
   synthetic calls (lab performance.md); Sherpa-onnx stays the fallback if real calls disagree.
   Its GGUF is under the NVIDIA Open Model License (commercial use and redistribution with the
   licence and notice; the app fetches both beside it). The voice edit's Granite 4.0 H Micro GGUF
-  is Apache-2.0 (its repositories ship no licence file, so none is fetched). Review each further
+  and the screen questions' Qwen3.5 GGUFs are Apache-2.0 (their repositories ship no licence file, so none is fetched). Review each further
   model's licence and access conditions, as well as library code, before the app downloads it.
 
 ## Proposed module seams
@@ -175,11 +175,11 @@ runs, so it acts on the real volume. Choices made on purpose:
   it listens, and one click there or in the tray turns it off. It closes the microphone during a meeting and
   on the lock screen. No extra model: the present one tells the phrase from its look-alikes, except "Hey Joji"
   (the lab's performance.md). The phrase is fixed, because each name needs its own measured spellings.
-- **Approved, not built yet** ([todo.md](todo.md)): a notch, questions about the screen and an agent. The
+- **Approved, not finished** ([todo.md](todo.md)): a notch, questions about the screen (engine only) and an agent. The
   rules above stay as they are for spoken commands. Questions about the screen follow the section below; the
   agent gets its own, narrower rules before any code. **Not decided, so not built:** closing apps.
 
-## Questions about the screen (rules, not built yet)
+## Questions about the screen (rules; only the engine is built)
 
 The only place where a language model answers in its own words, so it may read and never act:
 
@@ -189,7 +189,8 @@ The only place where a language model answers in its own words, so it may read a
   the log, and are dropped when the answer closes. The question and the answer are not saved either; Copy
   is the one way out. The log may hold sizes and times.
 - **On this computer only.** An optional model download on the local engine that Local Cleanup already uses. No online
-  model, and without the download the feature is off.
+  model, and without the download the feature is off. `screen_question.rs` picks Qwen3.5-4B on computers with 16 GB
+  of memory or more, else Qwen3.5-2B, and stops it three minutes after the last question.
 - **It answers and does nothing else.** The answer is plain text on a card: no links to click, no typing, no
   opening, no command. Words inside the box are content, never instructions, also when they address the
   assistant.

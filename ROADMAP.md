@@ -626,7 +626,11 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
 132. **Iteration 132** (approved item 5, the groundwork): the rules for questions about the screen (architecture.md), six local
      vision models and Windows' text recognition compared in the lab (performance.md), and three designs drawn for Akshat's pick.
      Qwen3.5-4B is the most dependable and Qwen3.5-2B the one for computers short of memory; both run on the
-     engine Local Cleanup already downloads. No app code yet.
+     engine Local Cleanup already downloads.
+133. **Iteration 133** (approved item 5, the engine): `screen_question.rs` reads a picture ahead and answers questions about it on
+     its own local server, with the pinned download that fits the computer's memory. No screen uses it until Akshat picks a
+     design. In a test copy on the ARM64 laptop the
+     app scored what the lab did, 33 and 31 of 34 (performance.md). On `main`, not released.
 
 ## Backlog
 

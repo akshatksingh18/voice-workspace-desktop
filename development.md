@@ -137,6 +137,9 @@ Voice Workspace is a cross-platform desktop speech-to-text application built wit
   the preview (Enter/Esc registered only while it shows) and the opt-in download of Granite 4.0
   H Micro (pinned) into `Data/voice-edit/`; `clipboard::copy_selection` reads the selection and
   keeps the clipboard; the overlay's `voice-edit` state draws the card with `wordDiff.ts`
+- `screen_question.rs` - Questions about a box on the screen: reads a picture ahead, answers from it, and the
+  opt-in download of the vision model (pinned) into `Data/screen-questions/`. No screen uses it yet; the lab
+  runs it with `--ask-picture <PNG> --question <text>`. Its two servers are in `local_cleanup_server.rs`
 - `commands/` - Tauri command handlers for frontend communication
 - `cli.rs` - CLI argument definitions (clap derive)
 - `shortcut.rs` - Global keyboard shortcut handling

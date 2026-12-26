@@ -7415,6 +7415,7 @@ name = "voice-workspace"
 version = "0.33.0"
 dependencies = [
  "anyhow",
+ "base64 0.22.1",
  "chrono",
  "clap",
  "cpal",

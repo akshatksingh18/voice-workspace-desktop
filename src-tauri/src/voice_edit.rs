@@ -17,7 +17,7 @@
 //! preview here; with the overlay turned off the change is pasted at once.
 
 use crate::edit_check::{self, EditCheck};
-use crate::local_cleanup_server::{self, Endpoint, EDIT};
+use crate::local_cleanup_server::{self, EDIT};
 use crate::pinned_download::{self, Pin};
 use crate::voice_write;
 use log::{info, warn};
@@ -179,9 +179,7 @@ impl std::fmt::Display for EditError {
     }
 }
 
-/// The first answer waits for the model to load (a few seconds); later ones
-/// take about 2 s, 5 s for the slowest the lab saw.
-const LOAD_LIMIT: Duration = Duration::from_secs(30);
+/// An answer takes about 2 s, 5 s for the slowest the lab saw.
 const ANSWER_LIMIT: Duration = Duration::from_secs(20);
 
 /// Rewrites `selection` as `instruction` asks, on the app's own server
@@ -239,42 +237,11 @@ async fn ask(app: &AppHandle, selection: &str, body: Value) -> Result<String, Ed
     }
     let data_dir = crate::portable::app_data_dir(app)
         .map_err(|e| EditError::Unavailable(format!("no data folder: {e}")))?;
-    match EDIT.start(&data_dir) {
-        Ok(true) => {}
-        Ok(false) => return Err(EditError::NotInstalled),
-        Err(error) => return Err(EditError::Unavailable(error)),
-    }
-    if !EDIT.wait_ready(LOAD_LIMIT).await {
-        return Err(EditError::Unavailable("it did not load".into()));
-    }
-    let Some(Endpoint { port, key }) = EDIT.endpoint() else {
-        return Err(EditError::Unavailable("it stopped".into()));
-    };
-    let client = reqwest::Client::builder()
-        .timeout(ANSWER_LIMIT)
-        .no_proxy()
-        .build()
-        .map_err(|e| EditError::Unavailable(e.to_string()))?;
-    let mut request = client
-        .post(format!("http://127.0.0.1:{port}/v1/chat/completions"))
-        .json(&body);
-    if let Some(key) = key {
-        request = request.bearer_auth(key);
-    }
-    let reply: Value = request
-        .send()
+    let reply = EDIT
+        .chat(&data_dir, &body, ANSWER_LIMIT)
         .await
-        .and_then(|response| response.error_for_status())
-        .map_err(|e| {
-            EditError::Unavailable(if e.is_timeout() {
-                "too slow".into()
-            } else {
-                "no answer".into()
-            })
-        })?
-        .json()
-        .await
-        .map_err(|_| EditError::Unavailable("unreadable answer".into()))?;
+        .map_err(EditError::Unavailable)?
+        .ok_or(EditError::NotInstalled)?;
     answer_from(&reply, selection).map_err(EditError::Refused)
 }
 

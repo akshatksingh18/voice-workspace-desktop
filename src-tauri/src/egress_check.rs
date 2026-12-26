@@ -17,7 +17,7 @@ const ALLOWED: &[(&str, &str)] = &[
     // Downloads, only when the user clicks Download; each is checksum-pinned.
     (
         "huggingface.co",
-        "speech, speaker and cleanup model downloads",
+        "speech, speaker, cleanup, edit and vision model downloads",
     ),
     ("github.com", "llama.cpp download and links to this project"),
     (
