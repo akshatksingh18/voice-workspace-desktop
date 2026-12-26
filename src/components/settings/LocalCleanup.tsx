@@ -4,6 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { ToggleSwitch } from "../ui/ToggleSwitch";
 import { SettingContainer } from "../ui/SettingContainer";
 import { Button } from "../ui/Button";
+import { useRecheck } from "../../hooks/useRecheck";
 import { useSettings } from "../../hooks/useSettings";
 import { commands, type LocalCleanupStatus } from "@/bindings";
 
@@ -42,6 +43,7 @@ export const LocalCleanup: React.FC<LocalCleanupProps> = React.memo(
         unlisten.then((stop) => stop());
       };
     }, [refresh]);
+    useRecheck(status?.downloading ?? false, refresh);
 
     const download = async () => {
       setError(null);

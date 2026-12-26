@@ -637,7 +637,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
 - **Nothing lost, less noise (since v0.16.0, not live-tested):**
   - _No sound lost while the computer is busy_ (Iteration 135; on `main`, not released): Windows holds up to half a second of
     microphone sound for the app, more than its default, so a short stall no longer cuts words. Measured with the
-    recorder library on the laptop, not yet with a dictation in the app.
+    recorder library; the app's own microphone test also works with it. Not yet tried with a dictation.
   - _Going on after a lost microphone:_ when the microphone fails or is unplugged during a
     dictation, the app keeps what it heard and goes on with the next microphone in the order above
     (up to five times in one recording). If none opens within about two seconds, the dictation can

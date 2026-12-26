@@ -638,6 +638,10 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
      which asks Windows for a 500 ms sound buffer and takes the usual one if the microphone refuses. Its code change was read in full first.
      Under heavy load the old version lost sound in 6 of 10 recordings, the new one in none, and starting is no slower
      (the lab's performance.md). CI and the Windows ARM64 build passed. On `main`, not released.
+136. **Iteration 136** (the whole app tried in a test copy, with the first real model download through a page): a download row left and
+     reopened during its download stayed at "Downloading… 99%" after the end; now it notices (`useRecheck.ts`; Voice Edit Model, Local
+     Cleanup Files, the meeting speakers model), and the voice edit row notices by itself when Local Cleanup Files arrive. Fine in the copy:
+     both microphone tests, every page, cancelling, and the 1.9 GB download, checksum included, in 89 s. On `main`, not released.
 
 ## Backlog
 

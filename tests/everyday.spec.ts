@@ -1444,9 +1444,7 @@ test.describe("Everyday screens", () => {
     const needsLlama = page.getByText("Download Local Cleanup Files first");
     await expect(needsLlama).toBeVisible();
     await page.getByRole("button", { name: "Download (666 MB)" }).click();
-    // The row reads its status when it opens: leave the page and come back.
-    await goTo(page, "General");
-    await goTo(page, "Advanced");
+    // The row below notices by itself.
     const button = page.getByRole("button", { name: "Download (1943 MB)" });
     await expect(button).toBeVisible();
     expect(
@@ -1460,6 +1458,23 @@ test.describe("Everyday screens", () => {
     expect(
       await page.evaluate(() => (window as any).backend.voiceEditDownloads),
     ).toBe(1);
+
+    // A download that was running when the page was opened: its end shows too.
+    const downloading = (on: boolean) =>
+      page.evaluate((on) => {
+        const { backend } = window as any;
+        backend.voiceEdit = {
+          ...backend.voiceEdit,
+          downloading: on,
+          installed: !on,
+        };
+      }, on);
+    await downloading(true);
+    await goTo(page, "General");
+    await goTo(page, "Advanced");
+    await expect(page.getByText("Downloading… 0%")).toBeVisible();
+    await downloading(false);
+    await expect(page.getByText("Installed", { exact: true })).toHaveCount(2);
   });
 
   test("history search and recording lengths", async ({ page }) => {
