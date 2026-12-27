@@ -138,7 +138,7 @@ Order and gates for notes and meetings: [plans/meeting-notes.md](plans/meeting-n
       signing needs a paid certificate and an automatic updater a new crate and a signing secret,
       each Akshat's decision. Sustained meeting soak tests and a recovery exercise are open.
 
-## Spoken commands (in v0.33.0 to v0.39.0, not tried by voice)
+## Spoken commands (in v0.33.0 to v0.40.0, not tried by voice)
 
 Rules: [architecture.md](architecture.md#spoken-commands). Open:
 
