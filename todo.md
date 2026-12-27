@@ -160,7 +160,7 @@ first; a new crate, network host, sign-in or online AI needs Akshat's OK:
 - [ ] The notch (design B: on top, the bar stays at the bottom; Iteration 138): in v0.35.0. Open: Akshat's own
       players, two screens, and whether it is in the way over browser tabs.
 - [ ] "Hey Bhoji" (Akshat's phrase): in v0.34.0, off by default. Open: Akshat's own voice (five
-      readings asked for), a room with talk or a video in it (built after v0.37.0, for a voice much louder than the others; in the test copy, over the laptop's own speaker, still missed 2 of 2 before the last fix), and battery use over an hour. If it misses
+      readings asked for), a room with talk or a video in it (built after v0.37.0, for a voice much louder than the others; in the test copy, over the laptop's own speaker, heard 1 of 3), and battery use over an hour. If it misses
       or wakes too often, bring Akshat the numbers; the phrase stays theirs to choose.
 - [ ] Questions about the screen (design A: the answer beside the box; Iteration 137; rules in
       [architecture.md](architecture.md#questions-about-the-screen)): in v0.35.0, the smaller, faster

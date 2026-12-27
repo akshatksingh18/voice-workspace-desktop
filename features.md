@@ -849,7 +849,7 @@ Akshat's pick), which suggests Alt+Shift+C; without them nothing is registered.
   meeting and on the lock screen. Anyone in the room, or a video, can say it. "Hey Joji" wakes it too.
   With talk or a video in the room it also listens for a voice clearly louder than that (`near_voice.rs`; after v0.37.0), and so do questions
   about the screen and the step-by-step helper, which then stop listening about 2 s after that voice. It helps only when the user is
-  much louder at the microphone than the others; one person talking about as loud still hides the phrase.
+  much louder at the microphone than the others; one person talking about as loud still hides the phrase, and the softer end of a request can be left out.
 
 - **Questions about the screen** (`screen_ask/`, `screen_question.rs`; since v0.35.0, with a faster model since v0.36.0): pick keys on the Commands page
   (it suggests Alt+Shift+A) or say "ask about my screen". The screen dims, you draw a box, say the question and stop talking; the answer
