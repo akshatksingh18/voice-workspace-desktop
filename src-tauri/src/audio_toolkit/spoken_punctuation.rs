@@ -179,8 +179,172 @@ const WEAK_CUES: &[&str] = &["period", "kama", "kamma"];
 const NAMING_BEFORE: &[&str] = &[
     "the", "a", "an", "this", "that", "these", "those", "each", "every", "no", "any", "one",
     "another", "extra", "missing", "double", "triple", "of", "my", "your", "his", "her", "our",
-    "their", "its", "colon",
+    "their", "its", "colon", "or",
 ];
+
+/// Everyday adjectives that, after "a" or "the", promise a noun: "a wonderful
+/// period", "a big question mark". Endings cover many more
+/// ([`promises_a_noun`]).
+const ADJECTIVES: &[&str] = &[
+    "quick",
+    "fast",
+    "slow",
+    "new",
+    "old",
+    "big",
+    "large",
+    "huge",
+    "small",
+    "tiny",
+    "great",
+    "good",
+    "bad",
+    "nice",
+    "whole",
+    "strange",
+    "weird",
+    "damn",
+    "single",
+    "giant",
+    "bold",
+    "red",
+    "mature",
+    "delicate",
+    "intense",
+    "indefinite",
+    "definite",
+    "separate",
+    "japanese",
+    "chinese",
+    "greek",
+    "spanish",
+    "arabic",
+    "english",
+    "french",
+    "latin",
+    "final",
+    "first",
+    "second",
+    "last",
+    "next",
+    "extra",
+    "sad",
+    "dark",
+    "rough",
+    "wild",
+    "stable",
+    "calm",
+    "strong",
+    "weak",
+    "narrow",
+    "wide",
+    "sweet",
+];
+/// Adverbs that can stand between "a" and such an adjective.
+const DEGREES: &[&str] = &[
+    "very", "so", "quite", "rather", "really", "pretty", "most", "more",
+];
+/// Nouns that share an adjective's ending ("the red table comma").
+const NOT_ADJECTIVES: &[&str] = &[
+    "table",
+    "cable",
+    "variable",
+    "vegetable",
+    "deliverable",
+    "timetable",
+    "drive",
+    "archive",
+    "executive",
+    "initiative",
+    "objective",
+    "alternative",
+    "representative",
+    "detective",
+    "directive",
+    "narrative",
+    "perspective",
+    "incentive",
+    "collective",
+    "relative",
+    "derivative",
+    "negative",
+    "positive",
+    "native",
+    "motive",
+    "professional",
+    "national",
+    "international",
+    "priest",
+    "periodical",
+    "hundred",
+    "medical",
+    "musical",
+    "technical",
+    "chemical",
+];
+
+/// Whether the word before a cue, with "a", "the" or a name's "'s" shortly
+/// before it, is an adjective still waiting for its noun: then the cue is
+/// that noun ("It was a wonderful period.", "the inverted question mark").
+fn promises_a_noun(tokens: &[&str], at: usize) -> bool {
+    let adjective = |token: &str| {
+        let word = core(token);
+        let ends = |end: &str, least: usize| word.len() >= least && word.ends_with(end);
+        !token.ends_with(|c| MARKS.contains(c))
+            && !NOT_ADJECTIVES.contains(&word.as_str())
+            && (ADJECTIVES.contains(&word.as_str())
+                || ends("ous", 5)
+                || ends("ful", 6)
+                || ends("less", 6)
+                || ends("able", 6)
+                || ends("ible", 6)
+                || ends("ive", 6)
+                || ends("ional", 7)
+                || ends("ical", 7)
+                || ends("iest", 6)
+                || ends("ddest", 6)
+                || ends("ttest", 6)
+                || (ends("ed", 6) && !word.ends_with("eed")))
+    };
+    if !adjective(tokens[at - 1]) {
+        return false;
+    }
+    let mut start = at - 1;
+    while start > 0 && at - start < 4 {
+        let before = core(tokens[start - 1]);
+        if tokens[start - 1].ends_with(|c| MARKS.contains(c)) {
+            return false;
+        }
+        if matches!(
+            before.as_str(),
+            "a" | "an"
+                | "the"
+                | "this"
+                | "that"
+                | "my"
+                | "your"
+                | "his"
+                | "her"
+                | "our"
+                | "their"
+                | "its"
+                | "one"
+                | "another"
+        ) || before.ends_with("'s")
+            || before.ends_with("\u{2019}s")
+        {
+            return true;
+        }
+        if !adjective(tokens[start - 1])
+            && !DEGREES.contains(&before.as_str())
+            && !before.ends_with("ly")
+        {
+            return false;
+        }
+        start -= 1;
+    }
+    false
+}
 
 /// Words after a cue that make it a noun.
 const NOUN_AFTER: &[&str] = &[
@@ -200,6 +364,9 @@ const NOUN_AFTER: &[&str] = &[
     "key",
     "sign",
     "splice",
+    "splices",
+    "polyp",
+    "polyps",
     "colon",
 ];
 
@@ -308,6 +475,17 @@ const PERIOD_NOUN_BEFORE: &[&str] = &[
     "first",
     "second",
     "third",
+    "fourth",
+    "fifth",
+    "sixth",
+    "seventh",
+    "eighth",
+    "economic",
+    "healing",
+    "gestation",
+    "rotation",
+    "postpartum",
+    "interwar",
     "difficult",
     "hard",
     "tough",
@@ -433,6 +611,7 @@ fn period_counts_alone(tokens: &[&str], at: usize) -> bool {
         before.chars().skip(1).any(char::is_uppercase) && before.chars().any(char::is_lowercase);
     let noun = NAMING_BEFORE.contains(&word.as_str())
         || PERIOD_NOUN_BEFORE.contains(&word.as_str())
+        || promises_a_noun(tokens, at)
         || word.contains(|c: char| c.is_ascii_digit() || c == '-')
         || (before.starts_with(char::is_uppercase) && word != "i" && !opens_sentence && !product)
         || !word.chars().all(|c| c.is_alphabetic() || c == '\'');
@@ -494,7 +673,14 @@ pub fn spoken_marks(text: &str) -> SpokenMarks {
             let bare_quote_after_cue_word = mark == OPEN_QUOTE
                 && len == 1
                 && matches!(before.as_str(), "open" | "begin" | "end" | "close");
+            // "the patient's colon": only a colon can belong to someone.
+            let owned = mark == ':'
+                && (before.ends_with("'s") || before.ends_with("\u{2019}s"))
+                && at >= 2
+                && core(tokens[at - 2]) == "the";
             if !NAMING_BEFORE.contains(&before.as_str())
+                && !owned
+                && !promises_a_noun(&tokens, at)
                 && !NOUN_AFTER.contains(&after.as_str())
                 && !bare_quote_after_cue_word
             {
@@ -1024,5 +1210,19 @@ mod tests {
     fn a_question_cue_split_by_a_full_stop_is_not_a_cue() {
         let text = "That was the question. Mark it as done.";
         assert_eq!(apply_spoken_punctuation(text), text);
+    }
+
+    // Kinds of sentences found in the everyday sentences of tatoeba.org.
+    #[test]
+    fn marks_named_in_everyday_sentences_stay_words() {
+        for text in [
+            "It was a wonderful period.",
+            "It has a slow rotational period.",
+            "The trial period or the full version.",
+            "The doctor looked at the colon.",
+            "It was a very long dash to the station.",
+        ] {
+            assert_eq!(spoken_marks(text).text, text, "{text}");
+        }
     }
 }

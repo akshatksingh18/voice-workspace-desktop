@@ -133,7 +133,7 @@ const MAX_CHANGED_WORDS: usize = 4;
 /// A number with an optional unit, then a cue, then the number meant instead.
 /// Number words may run together ("five thousand", "twenty-five", and the
 /// recognizer's "eleven: thirty" for a time).
-pub(super) const NUMBER: &str = r"(?:\d[\d:.,]*\d|\d|(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million)\b(?:(?:\s+|-|:\s*)(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million)\b)*)";
+pub(super) const NUMBER: &str = r"(?:(?:\d{3}[\s-])?\d{3}[\s-]\d{4}\b|\d[\d:.,]*\d|\d|(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million)\b(?:(?:\s+|-|:\s*)(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million)\b)*)";
 pub(super) const UNIT: &str = r"(?:\s*(?:a\.m\.|p\.m\.|am|pm)|\s+(?:o'clock|percent|milliseconds?|seconds?|minutes?|hours?|days?|weeks?|months?|years?|dollars?|rupees?|euros?|cents?|kilometers?|kilometres?|meters?|metres?|miles?|feet|inches|gigabytes?|megabytes?|items?|people))?%?";
 
 /// "7 pm, sorry, 6 pm," or "7 pm—sorry, 6 pm—", and without commas for the
@@ -155,6 +155,14 @@ const WHEN: &str = r"(?:(?:on\s+)?(?:today|tomorrow|tonight|monday|tuesday|wedne
 /// A small word said again before the new value: "at 2, sorry, at 3".
 const PREPOSITION: &str = r"(?:at|on|by|for|around)\s+";
 
+/// "…, no one", "…, no two people": no comma after "no".
+static NO_ONE: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"(?i)[,—–-]\s*no\s+(?:one|two|three)\b[^,]*$").unwrap());
+/// Another correction right after the last one.
+static CUE_FOLLOWS: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"(?i)^(?:no|sorry|i mean|or rather|wait|actually)\s*,?\s+(?:no\s*,?\s+)?(?:\w+\s+)?(?:\d|[a-z]+day\b)").unwrap()
+});
+
 /// The days of the week, which a repair swaps like numbers.
 pub(super) const DAY: &str = r"(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b";
 
@@ -175,7 +183,7 @@ static NAME_REPAIR: Lazy<Regex> = Lazy::new(|| {
 fn inline_repair(clock: &str, value: &str, unit: &str, when: &str) -> Regex {
     // "no" before or after another cue makes it clear too: "Tuesday no
     // actually Wednesday", "at 7 no wait 8", "Tuesday wait no Thursday".
-    let clear = r"(?:no\s*,?\s+)?(?:(?:actually\s*,?\s+)?(?:make (?:it|that)|sorry|i mean|or rather|wait(?:\s*,?\s+no)?)|actually)";
+    let clear = r"(?:no\s*,?\s+)?(?:(?:actually\s*,?\s+)?(?:make (?:it|that)|sorry|i mean|or rather|wait(?:\s*,?\s+no)?)|(?:or\s+)?actually)";
     Regex::new(&format!(
         r"(?i)\b(?P<old_clock>{clock})?(?P<old>{value})(?P<old_unit>{unit})(?P<old_when>{when})?(?:\s*(?:,|—|–|\s-)\s*(?:{clear}|no|rather)|\s+(?:{clear}))\s*,?\s+(?P<again>{PREPOSITION})?(?P<new_cur>[$€£₹])?(?P<new_clock>{clock})?(?P<new>{value})(?P<new_unit>{unit})(?P<new_when>{when})?(?P<end>\s*(?:,|—|–|\s-\s?)\s*)?"
     ))
@@ -533,6 +541,14 @@ const SMALL_WORDS: &[&str] = &[
 /// that" and "had had" can be meant.
 const SAID_ONCE: &[&str] = &[
     "the", "a", "an", "to", "of", "and", "we", "i", "my", "our", "your", "their", "with", "from",
+    "he", "she", "they", "i'm", "it's", "we're", "he's", "she's", "they're", "there's",
+];
+
+/// "The problem is is that …": after these the second "is" is a slip, unlike
+/// "What it is is …".
+const SLIPS_BEFORE_IS: &[&str] = &[
+    "problem", "thing", "issue", "question", "point", "reason", "fact", "truth", "idea", "goal",
+    "plan", "trouble", "answer", "concern",
 ];
 
 /// What a question opens with.
@@ -564,6 +580,18 @@ const CUT_SHORT: &[&str] = &[
     "how do",
 ];
 
+/// "a friend of a friend of a friend", "a guy who knows a guy who knows": a
+/// noun with its "a" said round and round is a chain, not a slip.
+fn chained(phrase: &[&str]) -> bool {
+    let small = |word: &str| {
+        [SMALL_WORDS, OPENERS, UNFINISHED]
+            .iter()
+            .any(|list| list.contains(&word))
+    };
+    phrase.iter().any(|word| ["a", "an"].contains(word))
+        && (["a", "an"].contains(&phrase[0]) || !small(phrase[0]))
+}
+
 /// "we need to we need to finish" → "we need to finish": an unfinished phrase
 /// said again right away keeps its first copy.
 fn drop_repeated_phrase(sentence: &str) -> String {
@@ -576,6 +604,7 @@ fn drop_repeated_phrase(sentence: &str) -> String {
     let unfinished = |phrase: &[String]| {
         DANGLING.contains(&phrase[phrase.len() - 1].as_str())
             && (phrase.len() > 2 || SMALL_WORDS.contains(&phrase[0].as_str()))
+            && !chained(&phrase.iter().map(String::as_str).collect::<Vec<_>>())
     };
     // "I think I think we should go", "can we can we move it": the start of a
     // thought said twice, with the rest of it to come. Only where a sentence
@@ -606,9 +635,14 @@ fn drop_repeated_phrase(sentence: &str) -> String {
         let counts = tokens
             .get(index + 2)
             .is_some_and(|next| ["hundred", "thousand", "million"].contains(&bare(next).as_str()));
+        let slip =
+            one == "is" && index > 0 && SLIPS_BEFORE_IS.contains(&bare(tokens[index - 1]).as_str());
         if plain
             && one == two
+            // "My my! Don't you look handsome!"
+            && !(one == "my" && tokens[index + 1].ends_with(['!', ',']))
             && (SAID_ONCE.contains(&one.as_str())
+                || slip
                 || (counts && NUMBER_WORDS.contains(&one.as_str())))
         {
             tokens.remove(index + 1);
@@ -671,6 +705,35 @@ fn drop_repeated_phrase(sentence: &str) -> String {
         sentence.to_string()
     }
 }
+
+/// What a preposition can lead to: "It depends on how you …".
+const ASKED_ABOUT: &[&str] = &["what", "how", "why", "where", "when", "who", "which"];
+
+/// Words a "like" hangs after: "something like", "it was like".
+const LIKE_AFTER: &[&str] = &[
+    "something",
+    "anything",
+    "things",
+    "stuff",
+    "is",
+    "was",
+    "are",
+    "were",
+    "be",
+    "it",
+    "looks",
+    "look",
+    "feels",
+    "feel",
+    "seems",
+    "sounds",
+    "just",
+    "and",
+    "but",
+    "so",
+    "know",
+    "of",
+];
 
 /// The longest fragment a false start may leave before the restart.
 const MAX_FALSE_START_WORDS: usize = 8;
@@ -783,6 +846,43 @@ const THINKING: &[&str] = &[
 const STATING: &[&str] = &[
     "is", "are", "was", "were", "has", "have", "had", "will", "would", "can", "could", "should",
     "does", "did",
+];
+
+/// Further words that go on about a thing just named: "the mirror, the mirror
+/// looks", "the beach, the beach comes to you".
+const GOES_ON: &[&str] = &[
+    "may", "might", "must", "shall", "do", "just", "always", "never", "also", "still", "often",
+    "then", "said", "says", "comes", "came", "goes", "went", "looks", "chose", "became", "becomes",
+    "makes", "made", "took", "takes", "gave", "gives", "got", "gets", "keeps", "kept", "needs",
+    "wants", "knows", "knew", "thinks", "thought", "told", "ran", "runs", "fell", "began", "left",
+    "saw", "sees", "works", "seems", "feels", "felt", "found", "lost", "won", "broke", "stood",
+];
+
+/// Words that open a clause the main one follows after a comma: "When it
+/// rains, it rains", "If we lose the war, the war goes on".
+const SUBORDINATE: &[&str] = &[
+    "when", "whenever", "if", "as", "while", "after", "before", "once", "wherever", "where",
+    "since", "until", "unless", "because", "though", "although", "time", "that", "whatever",
+    "whoever",
+];
+
+/// "The more you have, the more you want."
+const COMPARED: &[&str] = &[
+    "more", "less", "fewer", "better", "longer", "faster", "bigger", "harder", "older", "higher",
+    "sooner", "closer",
+];
+
+/// Hedges a restart may follow: "We should probably, we should ask first".
+const HEDGES: &[&str] = &[
+    "probably",
+    "definitely",
+    "really",
+    "just",
+    "basically",
+    "maybe",
+    "also",
+    "always",
+    "still",
 ];
 
 /// Said between other words; the words after them are no second try.
@@ -938,6 +1038,15 @@ fn find_restart(tokens: &[String]) -> Option<(usize, Vec<usize>, Vec<usize>)> {
             || is(index, SMALL_WORDS)
             || is(index, STUTTERED)
     };
+    let goes_on = |index: usize| {
+        index < words.len()
+            && (is(index, STATING)
+                || is(index, GOES_ON)
+                || words[index].ends_with("n't")
+                || (words[index].ends_with("ed") && words[index].len() > 4))
+    };
+    // "Sometimes they want to, sometimes they don't."
+    let own_words = |index: usize| is(index, &["sometimes"]);
     for restart in 1..words.len() {
         for first in (restart.saturating_sub(MAX_LONG_FALSE_START_WORDS)..restart).rev() {
             if words[first].is_empty() || words[first] != words[restart] {
@@ -968,7 +1077,12 @@ fn find_restart(tokens: &[String]) -> Option<(usize, Vec<usize>, Vec<usize>)> {
                         && plain(first - 1)
                         && !small(first - 1)
                         && !is(first - 1, THINKING));
-            let open = is(before, UNFINISHED) || words[before].ends_with("n't");
+            // "I got an A, I got …": a grade, not an article.
+            let grade = before > 0
+                && words[before - 1] == "an"
+                && tokens[at[before]].starts_with('A')
+                && words[before] == "a";
+            let open = !grade && (is(before, UNFINISHED) || words[before].ends_with("n't"));
             // "Take the big one, the big one is better": told more about.
             let own = own
                 || first > 0
@@ -976,10 +1090,49 @@ fn find_restart(tokens: &[String]) -> Option<(usize, Vec<usize>, Vec<usize>)> {
                     && is(first, DETERMINERS)
                     && !small(before)
                     && !is(first - 1, JOINING)
-                    && is(restart + same, STATING);
+                    && goes_on(restart + same);
             let content = !small(before) && !is(before, HANGING) && !is(before, COMPLETING);
+            // A clause that "when" or "if" opens ends before the main one.
+            let clause = (0..first)
+                .rev()
+                .take_while(|&index| plain(index))
+                .find(|&index| is(index, SUBORDINATE));
+            // "Not only sports that I like", "Go where he will, he will …".
+            let finished = content
+                || same == 2
+                    && is(first, SUBJECTS)
+                    && is(
+                        before,
+                        &["like", "will", "would", "can", "could", "is", "are", "do"],
+                    )
+                    && clause
+                        .is_some_and(|opener| first - opener == 1 && !is(opener, &["because"]));
+            let own = own
+                || finished
+                    && !CUT_SHORT.contains(&phrase.as_str())
+                    && clause
+                        .is_some_and(|opener| first - opener > 1 || is(first, SUBJECTS))
+                // "for tomorrow, for tomorrow will be"
+                || content && first > 0 && same > 1 && !is(first, OPENERS) && goes_on(restart + same)
+                // "The less you have, the less …"
+                || same > 2 && words[first] == "the" && is(first + 1, COMPARED)
+                // "…, as they have, have you?"
+                || same == 1
+                    && is(first, STATING)
+                    && restart + 2 == words.len()
+                    && is(restart + 1, SUBJECTS)
+                || is(first, &["sometimes"])
+                || content && is(first, &["some"]);
             let broken_off = match (broken[restart], left, same) {
                 (true, 0, 1) => !own && is(first, STUTTERED),
+                // "the store, uh, the grocery store".
+                (true, 1, 1) => {
+                    !own && is(first, DETERMINERS)
+                        && at[restart] > at[before] + 1
+                        && content
+                        && restart + 2 < words.len()
+                        && words[restart + 2] == words[before]
+                }
                 // "a rough, a rough situation", "have you, have you seen".
                 (true, 0, 2) => {
                     !own && small(first)
@@ -988,14 +1141,27 @@ fn find_restart(tokens: &[String]) -> Option<(usize, Vec<usize>, Vec<usize>)> {
                 }
                 (true, 0, _) => !own && (open || content && small(first)),
                 (true, 1 | 2, 2..) => {
-                    open && small(first)
+                    !own_words(first)
+                        && !(clause.is_some() && is(first, SUBJECTS) && is(before, DANGLING))
+                        && (open || is(before, HEDGES))
+                        && small(first)
                         && (same >= 4 || !is(before, ENDS_A_CLAUSE))
                         && !ASIDES.iter().any(|aside| phrase.starts_with(aside))
                 }
                 (false, 0, 2) => is(before, DETERMINERS),
                 (false, 0, 3..) => {
-                    (open || same >= 5)
+                    // "a friend of a friend of a friend", "the more you have the more …"
+                    !(chained(&words[first..restart])
+                        || words[first] == "the" && is(first + 1, COMPARED))
+                        && (open || same >= 5)
                         && (first + 1..restart).all(|index| words[index] != words[first])
+                }
+                // "We should probably we should definitely tell them."
+                (false, 1, 2..4) => {
+                    is(before, &["probably", "definitely", "basically"])
+                        && is(first, SUBJECTS)
+                        && clause.is_none()
+                        && !own
                 }
                 (false, 1 | 2, 4..) => {
                     small(first)
@@ -1065,8 +1231,29 @@ fn drop_false_start(sentence: &str) -> String {
         let (_, same) = shared_start(&said[first..restart], &said[restart..]);
         // "The top of the hill to the top of the tree": two things on purpose,
         // unless the recognizer heard a break.
-        let two_things =
-            !opens(first) && !is(before, DETERMINERS) && !ends_with_mark(tokens[before]) && !breaks;
+        let named = tokens[restart].starts_with(char::is_uppercase)
+            && tokens
+                .get(restart + 1)
+                .is_some_and(|token| token.starts_with(char::is_uppercase));
+        let two_things = !opens(first)
+            && !ends_with_mark(tokens[before])
+            && (!is(before, DETERMINERS) || named || restart - first - same > 3);
+        // "What he said fits with what he does", "Do it or ask her to do it",
+        // "I don't know who he was with and I don't ask".
+        let completed = !ends_with_mark(tokens[before])
+            && !is(before, DETERMINERS)
+            && ((is(before, DANGLING) || is(before, HANGING)) && is(restart, ASKED_ABOUT)
+                || is(before, &["to"]) && is(restart, &["do"])
+                || is(before, &["like"]) && !is(before - 1, LIKE_AFTER)
+                || is(restart, &["and", "but"]) && thought(first) == first);
+        // "Sometimes they want to, sometimes they don't."; "I got an A, I got
+        // it in maths": a grade.
+        if completed
+            || before > first && said[before][0] == "a" && said[before - 1][0] == "an"
+            || is(restart, &["sometimes"])
+        {
+            continue;
+        }
         let strict = short && same >= 2 && is(before, DANGLING) && clean(first) && !two_things;
 
         // The same thought again with more of its words, so its first try may
@@ -1418,8 +1605,15 @@ fn clause(text: &str) -> &str {
 /// "7 pm, sorry, 6 pm, and …" → "6 pm and …"; "5 pm, actually 6" → "6 pm";
 /// then weekdays, then names ("to Boston, sorry, Denver" → "to Denver").
 fn repair_inline(sentence: &str) -> String {
-    let swapped = swap_inline(&INLINE_REPAIR, sentence);
-    let swapped = swap_inline(&DAY_REPAIR, &swapped);
+    // Again on the result: "Monday, no, Tuesday, no, Wednesday".
+    let mut swapped = sentence.to_string();
+    for _ in 0..3 {
+        let next = swap_inline(&DAY_REPAIR, &swap_inline(&INLINE_REPAIR, &swapped));
+        if next == swapped {
+            break;
+        }
+        swapped = next;
+    }
     NAME_REPAIR
         .replace_all(&swapped, |caps: &Captures| {
             let end = if caps.name("end").is_some() { " " } else { "" };
@@ -1440,6 +1634,20 @@ fn swap_inline(pattern: &Regex, sentence: &str) -> String {
             }
             let before = &sentence[..whole.start()];
             let rest = &sentence[whole.end()..];
+            // "After 8 pm, no one answers", "At 5, no two people agree".
+            if NO_ONE.is_match(whole.as_str())
+                && caps["new_unit"]
+                    .trim()
+                    .chars()
+                    .next()
+                    .is_none_or(|c| c == 'p')
+                && !caps["new_unit"].trim().to_lowercase().starts_with("pm")
+                && !caps["new_unit"].trim().to_lowercase().starts_with("p.m")
+                && (!caps["new_unit"].trim().is_empty()
+                    || rest.trim_start().starts_with(char::is_alphabetic))
+            {
+                return whole.as_str().to_string();
+            }
             let (old_when, new_when) = (group(caps, "old_when"), group(caps, "new_when"));
             let new_unit = &caps["new_unit"];
             // "5 today, sorry, 6 people called" is no repair: across "today"
@@ -1498,6 +1706,7 @@ fn swap_inline(pattern: &Regex, sentence: &str) -> String {
                 _ => new,
             };
             match caps.name("end") {
+                Some(_) if CUE_FOLLOWS.is_match(rest) => format!("{new}, "),
                 Some(_) => format!("{new} "),
                 None => new,
             }
@@ -2346,6 +2555,73 @@ mod tests {
             "Tell them I am sorry tell them I am busy.",
         ] {
             assert_eq!(apply_spoken_repairs(prose), prose, "{prose}");
+        }
+    }
+
+    // Kinds of sentences found in the everyday sentences of tatoeba.org.
+    #[test]
+    fn sentences_that_repeat_on_purpose_keep_their_words() {
+        for text in [
+            "After 8 pm, no one picks up.",
+            "At 5 pm, no two clocks agree.",
+            "When it snows, it snows for days.",
+            "When you win, you win together.",
+            "If we lose the house, the house goes to the bank.",
+            "Go where he will, he will find friends.",
+            "Sometimes they want to, sometimes they don't.",
+            "What he said today is not in line with what he said.",
+            "How calm you are depends on how calm you feel.",
+            "Bake it yourself or ask your sister to bake it for you.",
+            "She is a friend of a friend of a friend.",
+            "I know a guy who knows a guy who fixes bikes.",
+            "The more you have, the more you want.",
+            "The more you have the more you have to clean.",
+            "Do you swear to tell the truth, the whole truth, and nothing else?",
+            "I got an A, I got it in maths.",
+            "It's not only tea that I like, I like coffee, too.",
+            "Whatever tools they worked with, they worked hard.",
+            "My my! What a hat.",
+            "What it is is a mess.",
+        ] {
+            assert_eq!(apply_spoken_repairs(text), text, "{text}");
+        }
+    }
+
+    #[test]
+    fn more_kinds_of_messy_speech_come_out_clean() {
+        for (spoken, written) in [
+            (
+                "Let's meet on Monday, no, Tuesday, no, Wednesday.",
+                "Let's meet on Wednesday.",
+            ),
+            (
+                "My number is 555 0123, sorry, 555 0124.",
+                "My number is 555 0124.",
+            ),
+            (
+                "The budget is $5,000, or actually $15,000.",
+                "The budget is $15,000.",
+            ),
+            (
+                "The problem is is that nobody replied.",
+                "The problem is that nobody replied.",
+            ),
+            ("He he said he would come.", "He said he would come."),
+            ("It's it's not working.", "It's not working."),
+            (
+                "We went to the store, uh, the grocery store.",
+                "We went to the grocery store.",
+            ),
+            (
+                "We should probably we should definitely tell them.",
+                "We should definitely tell them.",
+            ),
+            (
+                "We should probably, we should definitely tell them.",
+                "We should definitely tell them.",
+            ),
+        ] {
+            assert_eq!(apply_spoken_repairs(spoken), written, "{spoken}");
         }
     }
 }

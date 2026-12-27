@@ -90,6 +90,7 @@ Iteration 139 (faster screen answers) was released in v0.36.0 (`6865f4f6`) and i
 Iteration 140 (the step-by-step helper) was released in v0.37.0 (`fabd424a`) and installed there.
 Iteration 141 (the helper in more windows, and hearing a voice over other sound in the room) was released in v0.38.0 (`b28334e0`) and installed there.
 Iteration 142 (thoughts broken off anywhere in a sentence, and the notch's lighter look at what plays) was released in v0.39.0 (`667d564a`) and installed there.
+Iteration 143 (text rules checked on two million everyday sentences) is on `main`, not released.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
 **Candidates for the next batch** (market-research.md, December looks): a hint to use a
@@ -678,6 +679,10 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
      "REST API" swallowed every "the rest of the …". The notch now keeps its connection to Windows' list of players for 30 s: in v0.38.0 it made
      a new one every 1.5 s, and once, during a video, the app and that Windows service together kept about four processor cores busy
      until the app was restarted. That state could not be brought about again, so the cause is likely, not proven.
+143. **Iteration 143** (Akshat: look for more edge cases like these): every text rule run over two million everyday sentences, also with the
+     commas taken out and joined in pairs, to find normal sentences they spoil; changes fell from 4,840 to 1,937, most of the rest right.
+     Fixed as kinds, not as sentences: question marks, spoken mark names, lists, technical words, addresses, commas after conditions, and
+     repeats that are meant. New slips caught too: corrections in a row, phone numbers, "is is" (features.md, performance.md).
 
 ## Backlog
 

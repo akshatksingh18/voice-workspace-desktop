@@ -119,7 +119,8 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   "What time is"), "Why not", "What about", a whole-sentence check-in ("Any questions", "Sound
   good", "Make sense") or a tag ending (", right", ", isn't it"); a short lead ("So", "Hey
   John,") is skipped. "Do it now.", "Have a good day.", "What I mean is …", "Sounds good." and
-  "So do I." stay. Styles keep the question mark (Casual drops only a period). An hour in words
+  "So do I." stay, and so do conditions ("Should you need help, call me"), orders ("Don't you worry") and wishes ("May we never …"; these, "What kind
+  of …", "How many … do we" and the comma before "maybe" or "all you have to do is" are on `main`, not released). Styles keep the question mark (Casual drops only a period). An hour in words
   before a.m. or p.m. gets digits ("quarter to three p.m." → "quarter to 3 p.m."; since v0.24.0);
   "which one am I" and "one PM per team" stay. A decimal clock time
   gets a colon ("3.30 pm" → "3:30 pm"; "Thursday at 3.30" → "3:30" when at, around, until, till,
@@ -388,8 +389,14 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     without one only a longer repeat counts. Meant repeats stay: "the more I see, the more I like it", "very, very good", "where
     there's a will, there's a way", "We live in a world where we live in a bubble", "Take the big one, the big one is better". On
     27,053 broken-off sentences from real phone calls it makes 36% exactly right (2% before) and it wrongly cuts in about 1 of 200
-    others at most (most of those are real stutters nobody had marked). In 56,829 book sentences it changes 18 paragraphs. A second try in other words ("a
+    others at most (most of those are real stutters nobody had marked). In 56,829 book sentences it changes 14 paragraphs. A second try in other words ("a
     community center, it's a community hall") is not caught; Local Cleanup catches some of those (performance.md).
+  - _Repeats that are meant, and more slips_ (on `main`, not released; not tried with a real voice): found by running every text rule over two million
+    everyday sentences (performance.md). Kept: a clause after "when", "if" or "whatever" ("When it rains, it rains"), chains ("a friend of a
+    friend of mine"), "the truth, the whole truth", "sometimes they want to, sometimes they don't", "what he said … what he said",
+    and "After 8 pm, no one answers" (no correction). Now also fixed: two corrections in a row ("Monday, no, Tuesday, no, Wednesday"),
+    phone numbers ("555 0123, sorry, 555 0124"), "or actually", "the problem is is", "he he", "it's it's", and a
+    noun made more exact after an "uh" ("the store, uh, the grocery store").
   - _Repeated phrases_ (`3893c9e5`): a two-to-four-word phrase said twice in a row that ends on a
     word that cannot end a thought keeps one copy ("we need to we need to finish" → "we need to
     finish", "one of the one of the"); a two-word phrase must start with a small word, and "the
