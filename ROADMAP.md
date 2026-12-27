@@ -89,6 +89,7 @@ Iterations 137 and 138 (questions about the screen, the notch) were released in 
 Iteration 139 (faster screen answers) was released in v0.36.0 (`6865f4f6`) and installed there.
 Iteration 140 (the step-by-step helper) was released in v0.37.0 (`fabd424a`) and installed there.
 Iteration 141 (the helper in more windows, and hearing a voice over other sound in the room) was released in v0.38.0 (`b28334e0`) and installed there.
+Iteration 142 (thoughts broken off anywhere in a sentence, and the notch's lighter look at what plays) is on `main`, not released.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
 **Candidates for the next batch** (market-research.md, December looks): a hint to use a
@@ -671,6 +672,12 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
      box took what it was given. It leaves out the date and time boxes of web pages, which take nothing, and reads "forty" as 40 however the
      speech model wrote it. Try-outs by voice on the made-up windows found the last three (performance.md). "Hey Bhoji", screen questions and the
      helper also cut out a voice clearly louder than other talk in the room; a request heard that way asks before every step.
+142. **Iteration 142** (Akshat: clean up whatever is said again, anywhere in a sentence, not only the examples): one general rule for a
+     thought broken off and said again, measured on 101,130 sentences from real phone calls instead of made-up ones; Local Cleanup is now also asked
+     about small words said again (features.md, performance.md). Trying it on synthetic voices turned up a second fault, now fixed: a listed
+     "REST API" swallowed every "the rest of the …". The notch now keeps its connection to Windows' list of players for 30 s: in v0.38.0 it made
+     a new one every 1.5 s, and once, during a video, the app and that Windows service together kept about four processor cores busy
+     until the app was restarted. That state could not be brought about again, so the cause is likely, not proven.
 
 ## Backlog
 

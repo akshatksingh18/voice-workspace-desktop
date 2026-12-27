@@ -55,7 +55,9 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   6/12 sound-alike ordinary words became a term ("queen" → Qwen), as before. Since `acd979c3`
   fuzzy matching leaves a single common English word alone (ESDB size 35 list in
   `audio_toolkit/common_words.txt`) but still fixes its case and misheard non-words: 28/36 terms
-  and 12/12 controls kept (lab performance.md). A prefix fix keeps
+  and 12/12 controls kept (lab performance.md). Since Iteration 142 it also leaves two or three common words alone when one of
+  them is a small word the term does not have: "the rest of the files" had become "the REST API the files" whenever REST API
+  was listed. In parts of 8 books, 15 usual terms now swallow everyday words 156 times instead of 912. A prefix fix keeps
   ordinary preceding words when a better suffix match exists ("a post-Gree SQL" → "a
   PostgreSQL"). The test profile seeds PostgreSQL, Kubernetes and REST API at threshold 0.18;
   this is manual, not learning.
@@ -379,6 +381,15 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     see is what you get") and "I know I know" stay. Over 119,156 sentences from 14 public-domain
     books and the lab's 4,052 saved output sentences it adds no change; with every comma taken
     out of the books it adds 20, nearly all of them repeated openings.
+  - _A thought broken off anywhere_ (Iteration 142): the words come again and go on, at the start, in the middle or across a
+    period, and only the last try stays: "It was busy during the, during the week before the launch", "we can, we can ship it",
+    "I need a plan where I need a plan which is about money", "I need a new plan. I need a new plan which works", "The problem with this page is that, the problem with this page is the color". It is one rule
+    over kinds of words, not a list of sentences (`find_restart` in `spoken_repair.rs`). A comma or an "uh" must show the break;
+    without one only a longer repeat counts. Meant repeats stay: "the more I see, the more I like it", "very, very good", "where
+    there's a will, there's a way", "We live in a world where we live in a bubble", "Take the big one, the big one is better". On
+    27,053 broken-off sentences from real phone calls it makes 36% exactly right (2% before) and it wrongly cuts in about 1 of 200
+    others at most (most of those are real stutters nobody had marked). In 56,829 book sentences it changes 18 paragraphs. A second try in other words ("a
+    community center, it's a community hall") is not caught; Local Cleanup catches some of those (performance.md).
   - _Repeated phrases_ (`3893c9e5`): a two-to-four-word phrase said twice in a row that ends on a
     word that cannot end a thought keeps one copy ("we need to we need to finish" → "we need to
     finish", "one of the one of the"); a two-word phrase must start with a small word, and "the
@@ -718,7 +729,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     real call.
 - **Local Cleanup (experimental, off by default; since v0.13.0, CI-tested and bench-tested
   only):** Advanced → Experimental → Local Cleanup sends dictation that the messy-text gate flags
-  (fillers, spoken corrections, false starts, run-ons; `audio_toolkit/cleanup_gate.rs`) to
+  (fillers, spoken corrections, false starts, small words said again, run-ons; `audio_toolkit/cleanup_gate.rs`) to
   Spokenly Cleanup 1 by Spokenly on a llama.cpp server (`local_cleanup.rs`). When llama.cpp
   (`llama/llama-server`) and `cleanup-1-q8_0.gguf` are in the data folder's `local-cleanup/`, the
   app runs the server itself (`local_cleanup_server.rs`): a free loopback port, a random API key
@@ -740,7 +751,8 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   is skipped with AI cleanup or Roman Hinglish on and for laid-out text, and logs carry no text.
   Through a lab bench copy running its own server, 17 of 28 messy clips came out exact and
   0 of 78 clean texts changed; a sent text took a median 465 ms. Killing the app ended
-  its server.
+  its server. After the rules above, on 70 real phone-call sentences with longer restarts, it brings the
+  exactly right ones from 9 to 21 (Iteration 142).
 - **Finding your way (since v0.22.0, not live-tested):**
   - _Find a setting_ (above the Settings list; Ctrl+F there): finds a setting by its name, its
     description or a few other words for it (`src/lib/settingsSearch.ts`), and says which page it is
