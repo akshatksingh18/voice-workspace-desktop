@@ -88,7 +88,7 @@ computer) were released in v0.34.0 (`84a9e314`) and installed there.
 Iterations 137 and 138 (questions about the screen, the notch) were released in v0.35.0 (`628dd49c`) and installed there.
 Iteration 139 (faster screen answers) was released in v0.36.0 (`6865f4f6`) and installed there.
 Iteration 140 (the step-by-step helper) was released in v0.37.0 (`fabd424a`) and installed there.
-Iteration 141 (the helper in more windows, and hearing a voice over other sound in the room) is built, not released.
+Iteration 141 (the helper in more windows, and hearing a voice over other sound in the room) was released in v0.38.0 (`b28334e0`) and installed there.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
 **Candidates for the next batch** (market-research.md, December looks): a hint to use a

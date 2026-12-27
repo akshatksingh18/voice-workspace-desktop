@@ -847,7 +847,7 @@ Akshat's pick), which suggests Alt+Shift+C; without them nothing is registered.
   whole phrase. While it listens the microphone is open, Windows shows its microphone sign and the bar's pill has a dot;
   right-click the bar or open the tray menu to stop it. It pauses during a dictation, a draft, a
   meeting and on the lock screen. Anyone in the room, or a video, can say it. "Hey Joji" wakes it too.
-  With talk or a video in the room it also listens for a voice clearly louder than that (`near_voice.rs`; after v0.37.0), and so do questions
+  With talk or a video in the room it also listens for a voice clearly louder than that (`near_voice.rs`; since v0.38.0), and so do questions
   about the screen and the step-by-step helper, which then stop listening about 2 s after that voice. It helps only when the user is
   much louder at the microphone than the others; one person talking about as loud still hides the phrase, and the softer end of a request can be left out.
 
@@ -860,10 +860,10 @@ Akshat's pick), which suggests Alt+Shift+C; without them nothing is registered.
   speak) and the next 1.9 s after its question. An answer can be wrong, and it only answers: it never clicks or types.
 - **Help in a window** (`step_helper/`; Windows, since v0.37.0): pick keys on the Commands page (it suggests Alt+Shift+D)
   and say what you want, or say "in this window, set the title to lunch with Sam". It works in the window in front, one step at a time:
-  it types words you said, ticks boxes, picks from lists, moves sliders ("set the brightness to 40", "volume up"; after v0.37.0), presses buttons and scrolls, at most 15 steps. A card at the bottom of
+  it types words you said, ticks boxes, picks from lists, moves sliders ("set the brightness to 40", "volume up"; since v0.38.0), presses buttons and scrolls, at most 15 steps. A card at the bottom of
   the window shows each step before it happens, and a frame marks the control. It asks before it saves, sends, deletes,
-  writes over text or changes a setting, and before every step when others were talking behind the request (after v0.37.0); **Stop**, Escape, any key, a click or a mouse move ends it. It never says it is done: the last card
-  says "This is as far as I got" and lists what it did. Since then it also has **Put it back** (or say "undo that"), which undoes what it filled in or
+  writes over text or changes a setting, and before every step when others were talking behind the request (since v0.38.0); **Stop**, Escape, any key, a click or a mouse move ends it. It never says it is done: the last card
+  says "This is as far as I got" and lists what it did. Since v0.38.0 it also has **Put it back** (or say "undo that"), which undoes what it filled in or
   switched, and **Say more** for the next request in the same window; where nothing fits, it names what it can use there.
   It cannot fill in the date and time boxes of web pages; it says so and stops before it presses anything. It refuses windows with a password or card field, sign-ins, payments,
   terminals and administrator windows. Everyday wordings that say what is in the window ("sort by price", "my email is …", "mute the
