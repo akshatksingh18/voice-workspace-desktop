@@ -33,12 +33,27 @@ const ORDINALS: &[&[&str]] = &[
 /// "a number two pencil", "finished first").
 const PROSE_BEFORE: &[&str] = &[
     "the", "a", "my", "your", "his", "her", "our", "their", "its", "this", "that", "each", "every",
-    "of", "came", "finished", "placed", "ranked", "rated",
+    "of", "came", "finished", "placed", "ranked", "rated", "be", "become", "became", "becoming",
+    "than", "am", "i'm", "he's", "she's", "we're", "you're", "they're",
+];
+
+/// Words after "number one" that make it a rank ("number one in sales",
+/// "number one priority").
+const NUMBER_PROSE_AFTER: &[&str] = &[
+    "in", "on", "priority", "choice", "reason", "fan", "seller", "spot", "rule", "cause", "team",
+    "among", "than",
 ];
 
 /// Words after an ordinal that make it prose ("first of all", "first time").
 const ORDINAL_PROSE_AFTER: &[&str] = &[
-    "of", "time", "times", "place", "half", "hand", "and", "or", "to", "thing",
+    "of", "time", "times", "place", "half", "hand", "and", "or", "to", "thing", "came", "is",
+    "was", "are", "were",
+];
+
+/// First words that make "1 apple, 2 pears and 3 plums" amounts in a sentence.
+const SENTENCE_OPENERS: &[&str] = &[
+    "i", "we", "you", "he", "she", "they", "it", "there", "in", "on", "at", "after", "with",
+    "i've", "we've",
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -108,7 +123,12 @@ fn find_markers(tokens: &[&str]) -> Vec<Marker> {
         let word = words[at].as_str();
         let before = at.checked_sub(1).map_or("", |i| words[i].as_str());
         if word == "number" && !tokens[at].ends_with(MARKS) && !PROSE_BEFORE.contains(&before) {
-            if let Some(value) = words.get(at + 1).and_then(|next| number_value(next)) {
+            let after = words.get(at + 2).map_or("", String::as_str);
+            if let Some(value) = words
+                .get(at + 1)
+                .and_then(|next| number_value(next))
+                .filter(|_| !NUMBER_PROSE_AFTER.contains(&after))
+            {
                 markers.push(Marker {
                     kind: Kind::Number,
                     value,
@@ -206,6 +226,29 @@ fn clean_item(tokens: &[&str]) -> Option<String> {
     Some(words.join(" "))
 }
 
+/// Whether digits name parts or amounts in a sentence rather than items:
+/// "Chapter 1 is long, chapter 2 …", "I ate 1 apple, 2 pears and 3 plums".
+fn counts_things(tokens: &[&str], run: &[Marker]) -> bool {
+    if run[0].kind != Kind::Digit {
+        return false;
+    }
+    let before = |marker: &Marker| marker.start.checked_sub(1).map(|i| core(tokens[i]));
+    let label = before(&run[0]);
+    let labelled =
+        label.is_some() && run.iter().all(|marker| before(marker) == label) && run[0].start < 4;
+    let plural = |marker: &Marker| {
+        tokens.get(marker.start + 1).is_some_and(|word| {
+            let word = core(word);
+            word.ends_with('s') || matches!(word.as_str(), "people" | "men" | "women" | "children")
+        })
+    };
+    let amounts = SENTENCE_OPENERS.contains(&core(tokens[0]).as_str())
+        && run[0].start > 0
+        && !plural(&run[0])
+        && run[1..].iter().all(plural);
+    labelled || amounts
+}
+
 /// Turns a spoken numbered list into "1. …" lines after its lead-in.
 pub fn format_numbered_list(text: &str) -> String {
     if text.contains('\n') {
@@ -215,6 +258,9 @@ pub fn format_numbered_list(text: &str) -> String {
     let Some(run) = find_run(&find_markers(&tokens)) else {
         return text.to_string();
     };
+    if counts_things(&tokens, &run) {
+        return text.to_string();
+    }
 
     let mut lines = Vec::with_capacity(run.len() + 1);
     let lead = tokens[..run[0].start].join(" ");
@@ -297,6 +343,12 @@ mod tests {
             "Version 2 replaced version 1 last week.",
             "Our number one goal is a number two pencil.",
             "Number one number two",
+            "He is number one in maths and number two in science.",
+            "Better number one in a village than number two in a city.",
+            "I ate 1 apple, 2 pears and 3 plums.",
+            "In 1 week, 2 people did 3 tasks.",
+            "Chapter 1 is long, chapter 2 is short, chapter 3 is fine.",
+            "First came Tom, second came Ann, third came Bob.",
             "The plan is to rank number one first.",
             "Line one\nline two",
         ] {

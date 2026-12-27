@@ -5,8 +5,10 @@
 //!   auxiliary before its subject ("Can you", "Is it", "Did the"), a question
 //!   word before an auxiliary ("What is", "How do", "What time is"), a few
 //!   fixed phrases ("Why not", "What about") and tag endings (", right",
-//!   ", isn't it"). "Do it now.", "Have a good day.", "What I mean is …" and
-//!   "So do I." stay as spoken.
+//!   ", isn't it"). "Do it now.", "Have a good day.", "What I mean is …",
+//!   "So do I.", conditions ("Should you need help, call me"), orders ("Don't
+//!   you worry") and wishes ("May we never …") stay as spoken. Checked on two
+//!   million everyday sentences (features.md).
 //! - A clock time written as a decimal gets a colon: "at 3.30" → "at 3:30"
 //!   when am, pm or o'clock follows, or when "at", "around", "until", "till",
 //!   "before" or "after" comes first and the sentence names a day, a part of
@@ -27,7 +29,9 @@
 //!   "will", "should", "'ll", …) start the main clause three to ten words in,
 //!   no mark comes before, and the word before is not one that takes the
 //!   pronoun into the first clause ("If you think we can", "If I or she
-//!   should"). In the same books 93 of 133 such clauses have the comma, and
+//!   should"). "all you have to do is", "maybe" and a question's "would"
+//!   take the comma before them; "If there's anything I can do" takes none.
+//!   In the same books 93 of 133 such clauses have the comma, and
 //!   the other 40 read as well with one. "When can we meet?" and "When do you
 //!   think we can meet?" stay.
 //! - "otherwise" joining a new clause starts a sentence: "merge it otherwise
@@ -156,11 +160,44 @@ const LEADS: &[&str] = &[
     "so", "and", "but", "also", "okay", "ok", "oh", "well", "alright", "hey", "hi", "hello",
     "sorry", "then", "now",
 ];
+/// Verbs that make "Don't you …" an order.
+const ORDERED: &[&str] = &[
+    "dare",
+    "worry",
+    "forget",
+    "go",
+    "try",
+    "touch",
+    "tell",
+    "move",
+    "even",
+    "lie",
+    "quit",
+    "hang",
+    "disrespect",
+    "threaten",
+];
+/// Verbs that make "Don't you ever …" one.
+const ORDERED_EVER: &[&str] = &[
+    "speak", "talk", "hang", "touch", "call", "come", "say", "tell", "do", "forget", "dare",
+    "threaten", "let", "try", "lie", "leave", "raise", "put", "use",
+];
+/// Past and present verbs that make "Who …" a question on their own.
+const WHO_VERBS: &[&str] = &[
+    "told", "gave", "wants", "said", "wrote", "taught", "made", "took", "has", "needs", "won",
+    "broke", "left", "put", "paid", "called", "sent", "else",
+];
+static CONTRACTED_SUBJECT: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"(?i)^(?:i|you|we|they|he|she|it|that|there)['’](?:ll|d|s|m|re)\b")
+        .expect("contracted subject pattern")
+});
 /// Words with a period that do not end a sentence ("e.g.", "Dr.", "J.").
 const ABBREVIATIONS: &[&str] = &[
-    "mr", "mrs", "ms", "dr", "prof", "st", "vs", "etc", "jr", "sr", "inc", "ltd", "co", "no",
+    "mr", "mrs", "ms", "dr", "prof", "st", "vs", "etc", "jr", "sr", "inc", "ltd", "co", "no", "mt",
 ];
-const BE_LATER: &[&str] = &["is", "are", "was", "were"];
+const BE_LATER: &[&str] = &[
+    "is", "are", "was", "were", "isn't", "aren't", "wasn't", "weren't",
+];
 /// Whole sentences that are questions on their own ("Any questions.").
 const CHECK_INS: &[&str] = &[
     "any questions",
@@ -209,6 +246,12 @@ fn is_question(sentence: &str) -> bool {
         if !raw[0].ends_with(',') && raw.len() > 2 && raw[1].ends_with(',') {
             start = 2;
         }
+    } else if words.len() > 3 && words[0] == "excuse" && words[1] == "me" {
+        start = 2;
+    }
+    // "Now is the time." is a statement, "Now, is it ready" a question.
+    if words[0] == "now" && !raw[0].ends_with(',') && BE.contains(&words[1].as_str()) {
+        return false;
     }
     let rest = &words[start..];
     let at = |i: usize| rest.get(i).map(String::as_str).unwrap_or("");
@@ -236,32 +279,107 @@ fn is_question(sentence: &str) -> bool {
         && raw_second.chars().next().is_some_and(char::is_uppercase);
     let numbered = second.chars().next().is_some_and(|c| c.is_ascii_digit());
     let subject = SUBJECTS.contains(&second) || named || numbered;
+    // "Were I younger I would go", "Would that it were so", "How times have
+    // changed".
+    if matches!(
+        (first, second, at(2)),
+        ("were", "i", _) | ("would", "that", "i" | "it" | "we" | "he" | "she" | "they")
+    ) || rest.join(" ") == "how times have changed"
+    {
+        return false;
+    }
     if (MODALS.contains(&first) || BE.contains(&first) || DOES.contains(&first)) && subject {
-        return true;
+        return !(matches!(first, "should" | "were") && states_a_condition(&raw[start..]));
     }
     match first {
-        "do" | "don't" => return matches!(second, "i" | "you" | "we" | "they"),
+        // "Do Sam a favor." asks nothing.
+        "do" => {
+            return named && !matches!(at(2), "a" | "the" | "this" | "that")
+                || matches!(second, "i" | "you" | "we" | "they")
+        }
+        // "Don't you dare." orders; "Don't you agree." asks.
+        "don't" => {
+            return matches!(second, "i" | "you" | "we" | "they")
+                && !(second == "you"
+                    && (ORDERED.contains(&at(2))
+                        || at(2) == "ever" && ORDERED_EVER.contains(&at(3))))
+        }
         "have" | "haven't" => return matches!(second, "i" | "you" | "we" | "they"),
         "has" | "hasn't" => return subject && !matches!(second, "a" | "an"),
-        "shall" | "may" | "might" => return matches!(second, "i" | "we"),
+        // "May we never forget." is a wish.
+        "shall" | "may" | "might" => {
+            return matches!(second, "i" | "we")
+                && !(first == "may" && matches!(at(2), "all" | "never" | "always" | "both"))
+        }
         _ => {}
     }
 
     // "What is …", "How do …", "What time is …", "Where's …"; not "What is
     // done is done" or "What I mean is …".
     let be_later = |from: usize| rest[from..].iter().any(|w| BE_LATER.contains(&w.as_str()));
+    // "What is written cannot be undone", "What's true for one may not be
+    // true for another".
+    let state = at(if first == "what's" { 1 } else { 2 });
+    if (first == "what's" || first == "what" && matches!(second, "is" | "was"))
+        && (matches!(state, "true" | "done" | "right" | "good")
+            || state.ends_with("ing")
+            || state.ends_with("en"))
+        && rest[2..].windows(2).any(|pair| {
+            matches!(
+                pair[0].as_str(),
+                "cannot" | "can't" | "may" | "might" | "won't" | "must"
+            ) && matches!(pair[1].as_str(), "be" | "not")
+        })
+    {
+        return false;
+    }
     if WH_CONTRACTIONS.contains(&first) {
-        return !be_later(1);
+        // "What's more, …" and "What's worse, …" add a point.
+        let adds_a_point = first == "what's" && matches!(second, "more" | "worse");
+        return !adds_a_point && !be_later(1);
     }
     let wh = matches!(
         first,
         "what" | "where" | "when" | "why" | "who" | "how" | "whose"
     );
     if wh && WH_AUX.contains(&second) {
+        // "How do you know he is here" asks, whatever comes later.
+        let subject_next = SUBJECTS.contains(&at(2))
+            || raw
+                .get(start + 2)
+                .is_some_and(|word| word.starts_with(char::is_uppercase));
+        let asked = !BE.contains(&second) && subject_next;
+        // "What doesn't kill you makes you stronger."
+        let subject_clause = first == "what"
+            && matches!(second, "doesn't" | "didn't" | "can't" | "won't")
+            && !subject_next;
+        return asked || !(subject_clause || be_later(2));
+    }
+    // "Where exactly is it", "Who else did you ask".
+    if wh && matches!(second, "else" | "exactly") && WH_AUX.contains(&at(2)) {
+        return true;
+    }
+    if first == "who" && WHO_VERBS.contains(&second) {
         return !be_later(2);
     }
-    // "What time is it", "Which file did you change", "How many people are".
-    if (wh || first == "which") && WH_AUX.contains(&at(2)) {
+    // "What kind of plan is it", "How many good people do we need".
+    let counted = match (first, second) {
+        ("what", "kind" | "kinds" | "sort" | "sorts" | "type" | "types") => at(2) == "of",
+        ("how", "many" | "much") => !SUBJECTS.contains(&at(2)),
+        _ => false,
+    };
+    if counted {
+        let aux = (2..=5).find(|&i| WH_AUX.contains(&at(i)));
+        return aux.is_some_and(|i| !be_later(i + 1));
+    }
+    // "What time is it", "Which file did you change", "How old are you"; not
+    // "When I was young, …", "What Tom did helped" or "How it is made".
+    if matches!(first, "what" | "which" | "whose" | "how")
+        && !SUBJECTS.contains(&second)
+        && !matches!(second, "happened" | "matters" | "followed" | "remained")
+        && !named
+        && WH_AUX.contains(&at(2))
+    {
         return !be_later(3);
     }
     if first == "which" && WH_AUX.contains(&second) && !BE.contains(&second) {
@@ -270,6 +388,29 @@ fn is_question(sentence: &str) -> bool {
     first == "how"
         && matches!(second, "many" | "much" | "long" | "often" | "far" | "old")
         && WH_AUX.contains(&at(3))
+}
+
+/// Whether "Should …" or "Were …" sets a condition: "Should you need help,
+/// call me", "Were I you, I would wait". The main clause follows a comma.
+fn states_a_condition(raw: &[&str]) -> bool {
+    // "Should you change your mind let me know", without the comma.
+    if raw.len() > 4 && !matches!(plain(raw[1]).as_str(), "i" | "we") {
+        let promised = raw[3..].windows(2).any(|pair| {
+            matches!(
+                (plain(pair[0]).as_str(), plain(pair[1]).as_str()),
+                ("let", "me" | "us") | ("i" | "we", "will") | ("call" | "contact", "me" | "us")
+            ) || matches!(plain(pair[0]).as_str(), "i'll" | "we'll" | "please")
+        });
+        if promised {
+            return true;
+        }
+    }
+    raw.windows(2).any(|pair| {
+        pair[0].ends_with(',')
+            && (SUBJECTS.contains(&plain(pair[1]).as_str())
+                || matches!(plain(pair[1]).as_str(), "please" | "just" | "do" | "don't")
+                || CONTRACTED_SUBJECT.is_match(pair[1]))
+    })
 }
 
 /// The word just before byte `end`, without its final period.
@@ -307,10 +448,20 @@ fn mark_questions(text: &str) -> String {
             if c == '.' && !ends_text && is_abbreviation(text, i) {
                 continue;
             }
-            if c == '.' {
+            // "Well, yes ..." trails off and asks nothing.
+            if c == '.' && !text[..i].ends_with('.') {
                 periods.push((start, i));
             }
             start = i + 1;
+        } else if matches!(c, '.' | '!' | '?')
+            && matches!(next, Some('"' | '\u{201d}'))
+            && text[i + 1..]
+                .chars()
+                .nth(1)
+                .is_some_and(char::is_whitespace)
+        {
+            // "Are you there?" "I'm on my way.": a new speaker.
+            start = i + 1 + next.map_or(0, char::len_utf8);
         }
     }
 
@@ -336,8 +487,11 @@ fn mark_questions(text: &str) -> String {
 // ------------------------------------------------------------ "but" commas
 
 static BUT_CLAUSE: Lazy<Regex> = Lazy::new(|| {
-    Regex::new(r"(?P<prev>[\w'’%)]+)\s+but\s+(?:I|(?i:we|you|they|he|she|it|there))\b")
-        .expect("but clause pattern")
+    // A word must follow: "I've loved no one but you." has no clause.
+    Regex::new(
+        r"(?P<prev>[\w'’%)]+)\s+but\s+(?:I|(?i:we|you|they|he|she|it|there))(?:['’]\w+)?\s+\w",
+    )
+    .expect("but clause pattern")
 });
 
 /// Words before "but" that make it mean "except" or "than" ("nothing but").
@@ -411,6 +565,23 @@ const KEEPS_CLAUSE: &[&str] = &[
     "guess", "if", "than", "whether", "because", "so", "but", "what", "where", "how", "why",
     "when", "who", "which", "as", "tell", "told", "see", "wish", "sure", "suppose", "afraid",
     "find", "found", "ask", "asked", "then", "to", "for", "with", "of",
+];
+/// Nouns that "there is" leaves open: "If there's anything I can do".
+const OPEN_NOUNS: &[&str] = &[
+    "anything",
+    "something",
+    "nothing",
+    "anyone",
+    "anybody",
+    "someone",
+    "somebody",
+    "anywhere",
+    "way",
+    "chance",
+    "thing",
+    "one",
+    "place",
+    "reason",
 ];
 /// Auxiliaries that make "When …" a question ("When can we meet?").
 const QUESTION_AUX: &[&str] = &[
@@ -498,7 +669,48 @@ fn main_clause_start(text: &str, sentence: usize, start: usize) -> Option<usize>
         } else {
             words[index - 1].1
         };
-        if KEEPS_CLAUSE.contains(&plain(before).as_str()) {
+        let before = plain(before);
+        if KEEPS_CLAUSE.contains(&before.as_str()) {
+            return None;
+        }
+        let clause: Vec<String> = words[..index].iter().map(|(_, w)| plain(w)).collect();
+        let said = |word: &str| clause.iter().any(|w| w == word);
+        let earlier = |back: usize| index.checked_sub(back).map_or("", |i| clause[i].as_str());
+        // "If you need help all you have to do is call": the comma goes
+        // before "all".
+        if before == "all" && !matches!(earlier(2), "at" | "your" | "it" | "them") {
+            let tail = text[words[index].0..].split(['.', '?', '!']).next();
+            return (position > 4 && tail.is_some_and(|tail| tail.contains(" do is ")))
+                .then(|| text[..words[index - 1].0].trim_end().len());
+        }
+        // "If you had the job would you have taken it", "If you're cold maybe
+        // you should …": the comma goes before "would" or "maybe".
+        let asks = matches!(
+            before.as_str(),
+            "would" | "could" | "can" | "will" | "should" | "do" | "did"
+        ) && matches!(modal.as_str(), "have" | "need")
+            && !SUBJECTS.contains(&earlier(2))
+            && !matches!(earlier(2), "to" | "not")
+            && !earlier(2).ends_with("n't")
+            && index > 1
+            && !words[index - 2].1.starts_with(char::is_uppercase);
+        if position > 3 && index > 1 && (asks || matches!(before.as_str(), "maybe" | "perhaps")) {
+            let back = if asks && matches!(earlier(2), "what" | "why" | "how" | "where") {
+                2
+            } else {
+                1
+            };
+            return Some(text[..words[index - back].0].trim_end().len());
+        }
+        // "If there's anything I can do", "the first thing you should say",
+        // "how much time I have", "everything you can": the clause goes on.
+        let there = said("there") || said("there's");
+        if there && OPEN_NOUNS.contains(&before.as_str())
+            || matches!(before.as_str(), "thing" | "one" | "way")
+                && matches!(earlier(2), "first" | "only" | "last" | "best")
+            || said("how") && (said("much") || said("many"))
+            || before == "everything" && lower == "you" && matches!(modal.as_str(), "can" | "could")
+        {
             return None;
         }
         let (at, _) = words[index];
@@ -518,7 +730,8 @@ static OTHERWISE_CLAUSE: Lazy<Regex> = Lazy::new(|| {
 /// Words before "otherwise" that keep it inside the clause.
 const KEEPS_OTHERWISE: &[&str] = &[
     "but", "for", "which", "that", "and", "or", "who", "not", "than", "think", "thinks", "thought",
-    "say", "said", "decide", "decided", "know", "knew", "do", "did",
+    "say", "said", "decide", "decided", "know", "knew", "do", "did", "because", "since", "if",
+    "when",
 ];
 
 /// Starts a new sentence at an "otherwise" that joins two clauses.
@@ -602,7 +815,8 @@ const SUBJECT_OPENINGS: &[&str] = &[
 
 /// Words before the ending word that keep the next clause attached.
 const LINKS_BEFORE: &[&str] = &[
-    "and", "but", "or", "so", "until", "since", "because", "if", "when",
+    "and", "but", "or", "so", "until", "since", "because", "if", "when", "that", "how", "think",
+    "thought", "guess", "hope", "say", "a",
 ];
 
 /// Whether a clause `before` (split into `words`) ends on a word that ends a
@@ -651,7 +865,12 @@ fn split_run_ons_once(text: &str) -> String {
             let runs_on = ends_a_thought(before, &words)
                 && has_subject
                 && (next != "what do you think" || ends_sentence);
-            if !runs_on {
+            // "… that if I die today I'll haunt you": the clause "if" needs.
+            let promised = next.ends_with("ll")
+                && words
+                    .iter()
+                    .any(|w| matches!(plain(w).as_str(), "if" | "when" | "once" | "unless"));
+            if !runs_on || promised {
                 return whole.as_str().to_string();
             }
             format!("{}. {}", prev.as_str(), capitalized(next))
@@ -812,7 +1031,7 @@ static THANKS_RUN_ON: Lazy<Regex> = Lazy::new(|| {
     Regex::new(concat!(
         r"(?P<lead>^|[.!?]\s+)(?P<thanks>(?i:thanks|thank you)(?i: so much| very much| a lot)?",
         r" for\b[^,;:.!?\n]*?) (?P<next>I really|I appreciate|I owe|I(?:'|’)ll|I(?:'|’)m|I hope",
-        r"|it means|that means|it was|that was|this was|you(?:'|’)re)\b"
+        r"|it means|that means|it was|that was|this was)\b"
     ))
     .expect("thanks run-on pattern")
 });
@@ -831,6 +1050,13 @@ static CHANCE_RUN_ON: Lazy<Regex> = Lazy::new(|| {
 /// new clause runs on from.
 fn split_phrase_run_ons(text: &str) -> String {
     let thanked = THANKS_RUN_ON.replace_all(text, |caps: &Captures| {
+        // "Thanks for telling me that it was you."
+        if matches!(
+            word_before(&caps["thanks"], caps["thanks"].len()),
+            "that" | "what" | "how"
+        ) {
+            return caps[0].to_string();
+        }
         format!(
             "{}{}. {}",
             &caps["lead"],
@@ -1623,5 +1849,100 @@ mod tests {
             ),
             "Did the build pass? If not, check the logs, fix the test, and run it again."
         );
+    }
+
+    // Kinds of sentences found in the everyday sentences of tatoeba.org.
+    #[test]
+    fn everyday_statements_get_no_question_mark() {
+        for text in [
+            "Now is a good time to stop.",
+            "Should you need a ride, call me.",
+            "Should you need a ride let me know.",
+            "Were I you, I would wait.",
+            "Were I you I would wait.",
+            "Would that it were true.",
+            "Don't you ever touch my bike again.",
+            "Don't you worry about the cake.",
+            "Don't you threaten my brother.",
+            "May we never lose this.",
+            "What's more, the rent is lower.",
+            "What doesn't break you makes you tougher.",
+            "What's done cannot be undone.",
+            "How times have changed.",
+            "\"Where are you?\" \"I'm on my way. See you soon.\"",
+            "Well, yes ... it could be.",
+        ] {
+            assert_eq!(fix_english_punctuation(text), text, "{text}");
+        }
+    }
+
+    #[test]
+    fn everyday_questions_get_their_mark() {
+        for text in [
+            "What kind of bread is this",
+            "How many good people do we need",
+            "Where exactly is the shop",
+            "Who else was invited",
+            "What time is the bus leaving",
+            "Excuse me, where is the station",
+            "Do Sam and Priya know",
+            "What do you think is wrong",
+            "Should I tell her",
+        ] {
+            let spoken = format!("{text}.");
+            assert_eq!(
+                fix_english_punctuation(&spoken),
+                format!("{text}?"),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_comma_after_a_condition_finds_its_place() {
+        for (spoken, written) in [
+            (
+                "If you need help all you have to do is call.",
+                "If you need help, all you have to do is call.",
+            ),
+            (
+                "If you had won the prize would you have shared it?",
+                "If you had won the prize, would you have shared it?",
+            ),
+            (
+                "If the shop is shut maybe we should go home.",
+                "If the shop is shut, maybe we should go home.",
+            ),
+            (
+                "If there were no time we would skip it.",
+                "If there were no time, we would skip it.",
+            ),
+            (
+                "If there's anything I can do let me know.",
+                "If there's anything I can do let me know.",
+            ),
+            (
+                "If it is late the first thing you should do is rest.",
+                "If it is late the first thing you should do is rest.",
+            ),
+            (
+                "I have liked no one but you.",
+                "I have liked no one but you.",
+            ),
+            (
+                "I hope that if I leave today I'll be there by noon.",
+                "I hope that if I leave today I'll be there by noon.",
+            ),
+            (
+                "I'm sure that tomorrow I'll be fine.",
+                "I'm sure that tomorrow I'll be fine.",
+            ),
+            (
+                "Thank you for telling me that it was you.",
+                "Thank you for telling me that it was you.",
+            ),
+        ] {
+            assert_eq!(fix_english_punctuation(spoken), written, "{spoken}");
+        }
     }
 }

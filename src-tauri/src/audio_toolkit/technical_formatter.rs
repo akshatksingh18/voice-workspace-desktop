@@ -129,9 +129,38 @@ const EMAIL_CUES: &[&str] = &[
 /// Words that are never an email's name part, even after a cue ("contact us
 /// at acme dot com" stays a sentence).
 const NOT_EMAIL_NAMES: &[&str] = &[
-    "me", "us", "you", "him", "her", "them", "it", "this", "that", "here", "there", "home", "work",
-    "everyone", "all", "one", "the", "a", "an", "docs", "demo", "signup", "login", "repo", "faq",
+    "me",
+    "us",
+    "you",
+    "him",
+    "her",
+    "them",
+    "it",
+    "this",
+    "that",
+    "here",
+    "there",
+    "home",
+    "work",
+    "everyone",
+    "all",
+    "one",
+    "the",
+    "a",
+    "an",
+    "docs",
+    "demo",
+    "signup",
+    "login",
+    "repo",
+    "faq",
     "specs",
+    "online",
+    "website",
+    "site",
+    "page",
+    "live",
+    "available",
 ];
 
 /// A web address followed by spoken path parts: "example.com slash docs"
@@ -344,7 +373,6 @@ static TECHNICAL_TERMS: Lazy<Vec<(Regex, &'static str)>> = Lazy::new(|| {
         (r"(?i)\bgpu\b", "GPU"),
         (r"(?i)\bnpus\b", "NPUs"),
         (r"(?i)\bnpu\b", "NPU"),
-        (r"\bram\b", "RAM"),
         (r"(?i)\bdockerfiles\b", "Dockerfiles"),
         (r"(?i)\bdockerfile\b", "Dockerfile"),
         (r"(?i)\bdevops\b", "DevOps"),
@@ -372,6 +400,20 @@ const DETERMINERS: &[&str] = &[
     "no", "one", "our", "my", "your", "their", "its", "his", "her",
 ];
 
+/// Words that open a word of their own before ".com" ("or .net or .com").
+const NOT_A_HOST: &[&str] = &[
+    "or", "and", "with", "for", "to", "of", "as", "is", "like", "use", "from", "in", "than", "not",
+];
+
+/// Words in a sentence that make "ram" memory, not the animal or the verb.
+static MEMORY_TALK: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(
+        r"(?i)\b(?:\d+\s*(?:gb|mb)|gb|gigs?|gigabytes?|megabytes?|memory|cpu|gpu|disk|ssd|storage|laptop|desktop|server|computer|pc|machine|phone|swap|docker|browser|chrome|(?:more|much|enough|less|extra) ram|ram (?:usage|limit|stick|sticks|upgrade))\b",
+    )
+    .unwrap()
+});
+static RAM: Lazy<Regex> = Lazy::new(|| Regex::new(r"\bram\b").unwrap());
+
 /// Words that make a following "logical" an adjective ("it is logical and simple").
 const DESCRIPTIVE_CUES: &[&str] = &[
     "is",
@@ -396,6 +438,13 @@ const DESCRIPTIVE_CUES: &[&str] = &[
     "quite",
     "both",
     "perfectly",
+    "too",
+    "and",
+    "clear",
+    "completely",
+    "entirely",
+    "totally",
+    "only",
 ];
 
 /// The word before byte `at`, lowercased without surrounding punctuation. Empty after punctuation
@@ -599,6 +648,15 @@ pub fn format_shortcuts(text: &str) -> String {
         let side3 = caps.get(5).map(|m| m.as_str());
         let mod3 = caps.get(6).map(|m| m.as_str());
         let key = caps.get(7).map(|m| m.as_str()).unwrap();
+
+        // "win U.S. support", "super p-branes": the letter opens a word.
+        let mut after = text[end..].chars();
+        if key.len() == 1
+            && matches!(after.next(), Some('.' | '-' | '\'' | '\u{2019}'))
+            && after.next().is_some_and(char::is_alphanumeric)
+        {
+            continue;
+        }
 
         if mod2.is_none()
             && mod3.is_none()
@@ -963,7 +1021,8 @@ pub fn format_symbols(text: &str) -> String {
         formatted = replace_unless(&formatted, pattern, replacement, |text, m| {
             let prev = previous_word(text, m.start());
             m.as_str().to_ascii_lowercase().starts_with("logical")
-                && (DETERMINERS.contains(&prev.as_str())
+                && (text[..m.start()].trim_end().ends_with(',')
+                    || DETERMINERS.contains(&prev.as_str())
                     || DESCRIPTIVE_CUES.contains(&prev.as_str()))
         });
     }
@@ -973,7 +1032,8 @@ pub fn format_symbols(text: &str) -> String {
 pub fn format_web_and_ext(text: &str) -> String {
     WEB_AND_EXT_REGEX
         .replace_all(text, |caps: &Captures| {
-            if DETERMINERS.contains(&caps[1].to_ascii_lowercase().as_str()) {
+            let host = caps[1].to_ascii_lowercase();
+            if DETERMINERS.contains(&host.as_str()) || NOT_A_HOST.contains(&host.as_str()) {
                 caps[0].to_string()
             } else {
                 format!("{}.{}", &caps[1], &caps[2])
@@ -997,6 +1057,21 @@ fn join_address(spoken: &str) -> String {
 }
 
 fn has_email_cue(before: &str) -> bool {
+    let words: Vec<String> = before
+        .split_whitespace()
+        .map(str::to_ascii_lowercase)
+        .collect();
+    // "Send it to sales at …", "reach us at info at …".
+    let sent = words.last().is_some_and(|last| last == "to")
+        && words.iter().rev().take(6).any(|word| {
+            matches!(
+                word.as_str(),
+                "send" | "sent" | "sending" | "forward" | "reply" | "goes"
+            )
+        });
+    if sent || words.last().is_some_and(|last| last == "at") {
+        return true;
+    }
     before.split_whitespace().rev().take(3).any(|word| {
         let word = word
             .trim_matches(|c: char| !c.is_alphanumeric())
@@ -1023,7 +1098,14 @@ pub fn format_spoken_emails(text: &str) -> String {
             let rest = text[whole.end()..].trim_start();
             let is_web_path =
                 rest.starts_with('/') || rest.to_ascii_lowercase().starts_with("slash ");
+            // "Tatoeba at tatoeba.org" names a site, and "I'm at home" no one.
+            let own_site = !explicit
+                && caps[3]
+                    .to_ascii_lowercase()
+                    .starts_with(&format!("{lower}."));
             let is_email = !is_web_path
+                && !own_site
+                && !text[..start].ends_with(['\'', '\u{2019}'])
                 && (explicit
                     || joined
                     || (!NOT_EMAIL_NAMES.contains(&lower.as_str())
@@ -1056,11 +1138,31 @@ pub fn format_spoken_parens(text: &str) -> String {
     for (pattern, replacement) in SPOKEN_PARENS.iter() {
         formatted = pattern.replace_all(&formatted, *replacement).to_string();
     }
+    let spoken = formatted != text;
     for (pattern, replacement) in CLEAN_PAREN_SPACES.iter() {
         formatted = pattern.replace_all(&formatted, *replacement).to_string();
     }
-    formatted = PAREN_ATTACH.replace_all(&formatted, "$1($2").to_string();
-    formatted
+    PAREN_ATTACH
+        .replace_all(&formatted, |caps: &Captures| {
+            let start = caps.get(0).unwrap().start();
+            let inside = caps[2].trim_end_matches(')');
+            let year = inside.len() == 4 && inside.bytes().all(|b| b.is_ascii_digit());
+            let called = matches!(
+                previous_word(&formatted, start).as_str(),
+                "call" | "calls" | "calling" | "function" | "method" | "run" | "invoke"
+            );
+            let is_call = inside.is_empty()
+                || (spoken
+                    && !year
+                    && !inside.starts_with(char::is_uppercase)
+                    && (called || !super::text::is_common_word(&caps[1].to_ascii_lowercase())));
+            if is_call {
+                format!("{}({}", &caps[1], &caps[2])
+            } else {
+                caps[0].to_string()
+            }
+        })
+        .into_owned()
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -1233,6 +1335,15 @@ pub fn format_technical_terms(text: &str) -> String {
             if start > 0 && current[..start].ends_with('.') {
                 continue;
             }
+            // "http://…" and "github.com" are addresses, written small.
+            let rest = &current[end..];
+            if rest.starts_with("://")
+                || [".com", ".org", ".net", ".io", ".dev"]
+                    .iter()
+                    .any(|tld| rest.starts_with(tld))
+            {
+                continue;
+            }
 
             result.push_str(&current[last_end..start]);
             result.push_str(replacement);
@@ -1241,6 +1352,9 @@ pub fn format_technical_terms(text: &str) -> String {
 
         result.push_str(&current[last_end..]);
         current = result;
+    }
+    if RAM.is_match(&current) && MEMORY_TALK.is_match(&current) {
+        current = RAM.replace_all(&current, "RAM").into_owned();
     }
 
     current
@@ -1668,7 +1782,7 @@ mod tests {
                 "The docs are at example dot com slash docs slash setup.",
                 "The docs are at example.com/docs/setup.",
             ),
-            ("Open github dot com slash vercel", "Open GitHub.com/vercel"),
+            ("Open github dot com slash vercel", "Open github.com/vercel"),
         ] {
             assert_eq!(apply_technical_formatting(input), expected, "{input}");
         }
@@ -2026,6 +2140,35 @@ mod tests {
             "The API returned HTTP 429. Set the retry timeout to 500 milliseconds.",
         ] {
             assert_eq!(apply_technical_formatting(fixture), fixture);
+        }
+    }
+
+    // Kinds of sentences found in the everyday sentences of tatoeba.org.
+    #[test]
+    fn everyday_words_are_not_made_technical() {
+        for text in [
+            "The ram ran across the field.",
+            "I'm at home.com now.",
+            "The rest is up to you.",
+            "He left the U.S. in May.",
+        ] {
+            assert_eq!(apply_technical_formatting(text), text, "{text}");
+        }
+        for (spoken, written) in [
+            (
+                "Send it to sales at acme dot com.",
+                "Send it to sales@acme.com.",
+            ),
+            (
+                "Reach us at info at acme dot io.",
+                "Reach us at info@acme.io.",
+            ),
+            (
+                "The laptop has 16 GB of ram.",
+                "The laptop has 16 GB of RAM.",
+            ),
+        ] {
+            assert_eq!(apply_technical_formatting(spoken), written, "{spoken}");
         }
     }
 }
