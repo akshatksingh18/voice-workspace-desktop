@@ -436,8 +436,8 @@ mod work {
         request: Option<String>,
     ) -> Result<End, End> {
         let target = allowed(target)?;
-        let request = match request {
-            Some(request) => request,
+        let (request, unsure) = match request {
+            Some(request) => (request, false),
             None => {
                 let reader = app.clone();
                 std::thread::spawn(move || read_ahead(&reader, id, target));
@@ -447,6 +447,7 @@ mod work {
         let before = take_changes(id);
         let request = said::in_digits(&request);
         let mut helper = Helper::new(app, id, target, request)?;
+        helper.unsure = unsure;
         if !before.is_empty() && said::asks_to_put_back(&helper.request) {
             return Ok(steps::put_back(&mut helper, &before));
         }
@@ -516,7 +517,8 @@ mod work {
         }
     }
 
-    fn listen(app: &AppHandle, id: u64) -> Result<String, End> {
+    /// What was said, and whether it was heard over other sound.
+    fn listen(app: &AppHandle, id: u64) -> Result<(String, bool), End> {
         let listening = || {
             let open = session();
             let open = open.as_ref().filter(|open| open.id == id)?;
@@ -527,20 +529,20 @@ mod work {
         };
         // The microphone sets its thread up in a way that reading windows
         // cannot use, so it gets a thread of its own.
-        let words = std::thread::scope(|scope| {
+        let said = std::thread::scope(|scope| {
             scope
                 .spawn(|| screen_ask::hear(app, WINDOW, listening, heard))
                 .join()
         });
-        let words = words
+        let said = said
             .unwrap_or_else(|_| Err("listening failed".into()))
             .map_err(|error| {
                 warn!("Step helper: no microphone ({error})");
                 End::NoMicrophone
             })?
             .ok_or(End::NothingHeard)?;
-        change(app, id, |open| open.request = words.clone());
-        Ok(words)
+        change(app, id, |open| open.request = said.words.clone());
+        Ok((said.words, said.over_sound))
     }
 
     /// Stopped, closed or replaced; also looks at the hands right now.
@@ -612,6 +614,8 @@ mod work {
         app: &'a AppHandle,
         id: u64,
         request: String,
+        /// It was heard over other sound, so its words may be wrong.
+        unsure: bool,
         /// What is left of the request while it needs no model.
         unread: Option<String>,
         target: TargetWindow,
@@ -642,6 +646,7 @@ mod work {
                 id,
                 unread: Some(request.clone()),
                 request,
+                unsure: false,
                 target,
                 window,
                 acted: false,
@@ -828,6 +833,10 @@ mod work {
 
         fn stopped(&self) -> bool {
             is_stopped(self.id)
+        }
+
+        fn is_unsure(&self) -> bool {
+            self.unsure
         }
 
         fn act(&mut self, index: usize, control: &Control, act: &Act) -> Result<(), String> {

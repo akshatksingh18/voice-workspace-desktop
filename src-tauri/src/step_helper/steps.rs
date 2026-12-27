@@ -291,6 +291,10 @@ pub trait Desk {
     /// Shows it and waits for the user's yes.
     fn may(&mut self, index: usize, step: &Step) -> bool;
     fn stopped(&self) -> bool;
+    /// The request may not be what was said: every step asks first.
+    fn is_unsure(&self) -> bool {
+        false
+    }
     /// Does nothing when the control is no longer the same.
     fn act(&mut self, index: usize, control: &Control, act: &Act) -> Result<(), String>;
     fn scroll(&mut self) -> Result<(), String>;
@@ -346,7 +350,10 @@ pub fn run(desk: &mut impl Desk) -> End {
             let Some(control) = seen.controls.get(index) else {
                 return End::NoAnswer;
             };
-            let verdict = judge(&seen.place, control, &act, desk.is_own_text(index));
+            let verdict = match judge(&seen.place, control, &act, desk.is_own_text(index)) {
+                Verdict::Go if desk.is_unsure() => Verdict::Ask,
+                verdict => verdict,
+            };
             let step = Step::of(control, &act, verdict == Verdict::Ask);
             match verdict {
                 Verdict::Never => return End::OffLimits,
@@ -424,6 +431,7 @@ mod tests {
         form: bool,
         title: String,
         says_yes: bool,
+        unsure: bool,
         stops_at: Option<&'static str>,
         stopped: bool,
         breaks: bool,
@@ -472,6 +480,9 @@ mod tests {
         fn may(&mut self, _: usize, step: &Step) -> bool {
             self.log.push(format!("ask {}", step.words()));
             self.says_yes
+        }
+        fn is_unsure(&self) -> bool {
+            self.unsure
         }
         fn stopped(&self) -> bool {
             self.stopped
@@ -558,6 +569,18 @@ mod tests {
         };
         assert_eq!(run(&mut desk), End::Stopped);
         assert!(!desk.log.iter().any(|line| line == "do Save"));
+    }
+
+    #[test]
+    fn what_was_heard_over_other_sound_asks_at_every_step() {
+        let mut desk = StandIn {
+            unsure: true,
+            ..lunch()
+        };
+        assert_eq!(run(&mut desk), End::AsFarAsIGot);
+        let asked = desk.log.iter().filter(|line| line.starts_with("ask "));
+        assert_eq!(asked.count(), 3);
+        assert!(!desk.log.iter().any(|line| line.starts_with("show ")));
     }
 
     #[test]

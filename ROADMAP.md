@@ -669,7 +669,8 @@ in _Transcribe a file_ need a decoder that is not in `Cargo.lock`, so they need 
 141. **Iteration 141** (Akshat: more than examples, as fast as it can be): the helper moves sliders and fills number boxes; puts back what it changed,
      by a button or "undo that"; takes a further request on the same card ("Say more"); says what it can use when nothing fits; and checks that a
      box took what it was given. It leaves out the date and time boxes of web pages, which take nothing, and reads "forty" as 40 however the
-     speech model wrote it. Try-outs by voice on the made-up windows found the last three (performance.md).
+     speech model wrote it. Try-outs by voice on the made-up windows found the last three (performance.md). "Hey Bhoji", screen questions and the
+     helper also cut out a voice clearly louder than other talk in the room; a request heard that way asks before every step.
 
 ## Backlog
 

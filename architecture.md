@@ -232,7 +232,8 @@ language model, which only proposes the next step. While that is loaded, it read
   "This is as far as I got" and lists what was pressed and typed.
 - **The app decides what is risky, not the model.** It asks before every button, menu item and link whose name is not on a
   short list of harmless ones, before writing over text that is already there, before anything in a settings window that changes
-  something, and before agreeing to anything. No clear name counts as risky. After the yes, the control must still
+  something, and before agreeing to anything. No clear name counts as risky. A request heard while others went on talking asks
+  before every step, as the speech model may have heard wrong words. After the yes, the control must still
   be the same one.
 - **Never:** windows with a password or card field, buttons that sign in or pay, terminals, the registry and similar tools,
   password managers, administrator windows and this app itself. It stops there instead of asking.

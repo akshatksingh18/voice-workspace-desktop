@@ -32,7 +32,8 @@ fn name_end(text: &str) -> Option<usize> {
     let rest = word.strip_prefix(['b', 'p', 'h'])?;
     let rest = rest.strip_prefix('h').unwrap_or(rest);
     let rest = rest.strip_prefix('o')?;
-    let rest = rest.strip_prefix("zh").or_else(|| rest.strip_prefix('j'))?;
+    // "Hey Bochi" is what it writes when others talk behind the user.
+    let rest = (["zh", "ch", "j"].iter()).find_map(|middle| rest.strip_prefix(middle))?;
     matches!(rest, "e" | "i" | "ie" | "y" | "ee" | "ey").then_some(end)
 }
 
@@ -49,6 +50,7 @@ mod tests {
             ("Hey Hoji, next", "next"),
             ("Heboji, pause", "pause"),
             ("Hebhoji.", ""),
+            ("Hey Bochi. Pause.", "Pause."),
             ("… hey bhoji", ""),
         ] {
             assert_eq!(after(text), Some(rest), "{text}");
@@ -65,6 +67,8 @@ mod tests {
             "I said hey Bhoji",
             "Hey emoji",
             "Hey, bogey",
+            "Hey, both",
+            "Hey, hockey",
             "Hey bougie",
             "Hey Fuji",
             "Hey Bhaji",

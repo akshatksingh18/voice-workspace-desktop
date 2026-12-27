@@ -49,6 +49,8 @@ const LONGEST: Duration = Duration::from_secs(40);
 const ENDS_AFTER: Duration = Duration::from_millis(700);
 /// The same for a voice over other sound in the room.
 const NEAR_ENDS_AFTER: Duration = Duration::from_millis(1_500);
+/// That voice stands out only after its first words.
+const BEFORE_NEAR_MS: u64 = 700;
 const LEVEL_EVERY: Duration = Duration::from_millis(80);
 
 /// A part of the screen or of the window, in physical pixels.
@@ -479,7 +481,7 @@ fn listen_soon(app: &AppHandle, id: u64) {
             show(&app, id, ScreenAskView::Thinking { question });
         };
         let view = match hear(&app, WINDOW, listening, heard) {
-            Ok(Some(question)) => answer(&app, id, question),
+            Ok(Some(question)) => answer(&app, id, question.words),
             Ok(None) => ScreenAskView::Problem {
                 problem: ScreenAskProblem::NothingHeard,
             },
@@ -520,6 +522,13 @@ fn answer(app: &AppHandle, id: u64, question: String) -> ScreenAskView {
     }
 }
 
+/// What was said.
+pub struct Heard {
+    pub words: String,
+    /// Others went on talking: some of the words may be theirs, or wrong.
+    pub over_sound: bool,
+}
+
 /// Listens until what is said is over and reads it; `None` when nobody spoke
 /// or it was closed, `Err` without a microphone. `window` gets how loud it is.
 /// `listening` is false once the user ended it and `None` once it was closed;
@@ -529,7 +538,7 @@ pub fn hear(
     window: &str,
     listening: impl Fn() -> Option<bool>,
     heard: impl FnOnce(),
-) -> Result<Option<String>, String> {
+) -> Result<Option<Heard>, String> {
     let mut detector = create_detector(VadBackend::Silero, app)
         .map_err(|e| format!("no voice detector: {e:#}"))?;
     let (sender, events) = mpsc::channel();
@@ -538,18 +547,26 @@ pub fn hear(
     let mut said = Said::default();
     // With other sound in the room, `said` may never be over.
     let mut near = Said::default();
+    // All of it since the start, so that nothing between two parts is lost.
+    let mut sound: Vec<f32> = Vec::new();
+    let mut over_sound = false;
     let started = Instant::now();
     let mut level_sent = started;
     loop {
         let Some(listening) = listening() else {
             return Ok(None);
         };
-        if !listening || said.is_over(Instant::now(), started) {
+        if !listening {
+            break;
+        }
+        if said.is_over(Instant::now(), started) {
+            over_sound = said.speaking;
             break;
         }
         if near.went_quiet(Instant::now()) {
             info!("Heard one voice over the room");
-            said = near;
+            said.samples = near.stretch(&sound).to_vec();
+            over_sound = true;
             voice.skip();
             break;
         }
@@ -563,6 +580,7 @@ pub fn hear(
             level_sent = Instant::now();
             let _ = app.emit_to(window, LEVEL, loudness(&chunk));
         }
+        sound.extend_from_slice(&chunk);
         let heard = voice.push(&chunk, |frame| detector.is_voice(frame).unwrap_or(false));
         for utterance in heard.near {
             near.take(utterance, Instant::now());
@@ -582,7 +600,10 @@ pub fn hear(
     let words = wake_listener::read(app, &said.samples).unwrap_or_default();
     let words = words.trim();
     info!("Heard {} characters", words.chars().count());
-    Ok((!words.is_empty()).then(|| words.to_string()))
+    Ok((!words.is_empty()).then(|| Heard {
+        words: words.to_string(),
+        over_sound,
+    }))
 }
 
 fn loudness(chunk: &[f32]) -> f32 {
@@ -598,6 +619,8 @@ struct Said {
     speaking: bool,
     /// When the last utterance ended.
     quiet_since: Option<Instant>,
+    /// Where the first utterance started and the last one ended.
+    from_to_ms: Option<(u64, u64)>,
 }
 
 impl Said {
@@ -606,7 +629,16 @@ impl Said {
         if utterance.is_final {
             self.samples.extend(utterance.samples);
             self.quiet_since = Some(now);
+            let from = self.from_to_ms.map_or(utterance.start_ms, |(from, _)| from);
+            self.from_to_ms = Some((from, utterance.end_ms));
         }
+    }
+
+    /// All of `sound` from the first utterance to the last, in one piece.
+    fn stretch<'a>(&self, sound: &'a [f32]) -> &'a [f32] {
+        let (from, to) = self.from_to_ms.unwrap_or_default();
+        let at = |ms: u64| ((ms * 16) as usize).min(sound.len());
+        &sound[at(from.saturating_sub(BEFORE_NEAR_MS))..at(to)]
     }
 
     /// Nothing more from a voice that is louder than the room. It waits longer
@@ -696,6 +728,23 @@ mod tests {
         assert!(!question.went_quiet(at(18_000)));
         assert!(question.went_quiet(at(18_500)));
         assert_eq!(question.samples.len(), 20);
+    }
+
+    #[test]
+    fn a_voice_over_other_sound_is_read_in_one_piece() {
+        let sound: Vec<f32> = (0..10_000 * 16).map(|at| (at / 16) as f32).collect();
+        let mut near = Said::default();
+        assert!(near.stretch(&sound).is_empty());
+        for (start_ms, end_ms) in [(3_000, 4_000), (5_000, 6_000)] {
+            let one = UtteranceAudio {
+                start_ms,
+                end_ms,
+                ..said(true)
+            };
+            near.take(one, Instant::now());
+        }
+        let read = near.stretch(&sound);
+        assert_eq!((read[0], read[read.len() - 1]), (2_300.0, 5_999.0));
     }
 
     #[test]
