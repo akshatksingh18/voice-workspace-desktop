@@ -88,6 +88,8 @@ fn pick(control: Control, current: Option<usize>, playing: &[bool]) -> Option<us
 #[cfg(target_os = "windows")]
 mod system {
     use super::{pick, Control, Outcome, Playing};
+    use std::sync::{Mutex, PoisonError};
+    use std::time::{Duration, Instant};
     use windows::Media::Control::{
         GlobalSystemMediaTransportControlsSession as Player,
         GlobalSystemMediaTransportControlsSessionManager as Players,
@@ -112,9 +114,32 @@ mod system {
             .unwrap_or(true)
     }
 
+    /// The notch looks every 1.5 seconds, and a new connection to Windows' list
+    /// of players each time costs a second or more, so it keeps one. Not for
+    /// long, in case it stops following what plays.
+    const KEPT_FOR: Duration = Duration::from_secs(30);
+    static KEPT: Mutex<Option<(Players, Instant)>> = Mutex::new(None);
+
+    /// The kept connection, or a new one. The lock is never held while Windows
+    /// is asked, so a hung answer holds nobody else up.
+    fn kept_players() -> windows::core::Result<Players> {
+        let kept = KEPT.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        if let Some((players, since)) = kept {
+            if since.elapsed() < KEPT_FOR {
+                return Ok(players);
+            }
+        }
+        let players = Players::RequestAsync()?.get()?;
+        *KEPT.lock().unwrap_or_else(PoisonError::into_inner) =
+            Some((players.clone(), Instant::now()));
+        Ok(players)
+    }
+
     /// The player a control is for, and whether it is playing.
-    fn player_for(control: Control) -> windows::core::Result<Option<(Player, bool)>> {
-        let manager = Players::RequestAsync()?.get()?;
+    fn player_for(
+        manager: &Players,
+        control: Control,
+    ) -> windows::core::Result<Option<(Player, bool)>> {
         let sessions = manager.GetSessions()?;
         let mut players = Vec::new();
         for index in 0..sessions.Size()? {
@@ -131,7 +156,16 @@ mod system {
     }
 
     pub fn now_playing() -> windows::core::Result<Option<Playing>> {
-        let Some((player, playing)) = player_for(Control::Pause)? else {
+        let playing = kept_players().and_then(|players| playing_among(&players));
+        if playing.is_err() {
+            // The next look connects anew.
+            *KEPT.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        }
+        playing
+    }
+
+    fn playing_among(players: &Players) -> windows::core::Result<Option<Playing>> {
+        let Some((player, playing)) = player_for(players, Control::Pause)? else {
             return Ok(None);
         };
         let about = player.TryGetMediaPropertiesAsync()?.get()?;
@@ -152,7 +186,8 @@ mod system {
     }
 
     pub fn control(control: Control) -> windows::core::Result<Outcome> {
-        let Some((player, playing)) = player_for(control)? else {
+        let players = Players::RequestAsync()?.get()?;
+        let Some((player, playing)) = player_for(&players, control)? else {
             return Ok(Outcome::NothingPlaying);
         };
         let done = match control {
