@@ -27,6 +27,35 @@ fn rewrites_common_word(word: &str, replacement: &str) -> bool {
     key != build_match_key(replacement) && COMMON_WORDS.contains(key.as_str())
 }
 
+/// Small words that glue a sentence together. A term heard in pieces is never
+/// one of these plus another everyday word ("pie torch" is, "rest of" is not).
+const GLUE_WORDS: &[&str] = &[
+    "a", "an", "the", "of", "to", "in", "on", "at", "by", "for", "from", "with", "up", "off",
+    "out", "and", "or", "but", "if", "as", "so", "is", "it", "be", "was", "are", "has", "had",
+    "do", "not", "all", "i", "he", "we", "you", "me", "my", "us",
+];
+
+/// Whether a fuzzy match would turn everyday words into a term: one common
+/// word, or several of them with a small word the term does not have ("the rest
+/// of the files" -> "the REST API the files"). The same letters may still join
+/// up ("in design" -> "InDesign").
+fn rewrites_common_words(words: &[&str], replacement: &str) -> bool {
+    if let [word] = words {
+        return rewrites_common_word(word, replacement);
+    }
+    let keys: Vec<String> = words.iter().map(|word| build_match_key(word)).collect();
+    keys.concat() != build_match_key(replacement)
+        && keys
+            .iter()
+            .all(|key| COMMON_WORDS.contains(key.as_str()) || GLUE_WORDS.contains(&key.as_str()))
+        && keys.iter().any(|key| {
+            GLUE_WORDS.contains(&key.as_str())
+                && !replacement
+                    .split_whitespace()
+                    .any(|word| build_match_key(word) == *key)
+        })
+}
+
 /// Builds an n-gram string by cleaning and concatenating words
 ///
 /// Strips punctuation from each word, lowercases, and joins without spaces.
@@ -235,7 +264,7 @@ pub fn apply_custom_words(text: &str, custom_words: &[String], threshold: f64) -
             if let Some((replacement, score)) =
                 find_best_match(&ngram, custom_words, &custom_word_match_keys, threshold)
             {
-                if n == 1 && rewrites_common_word(ngram_words[0], replacement) {
+                if rewrites_common_words(ngram_words, replacement) {
                     continue;
                 }
                 let is_better = best_match
@@ -262,7 +291,7 @@ pub fn apply_custom_words(text: &str, custom_words: &[String], threshold: f64) -
                 .is_some_and(|(suffix_word, suffix_score)| {
                     suffix_word == replacement
                         && suffix_score < score
-                        && !(suffix.len() == 1 && rewrites_common_word(suffix[0], suffix_word))
+                        && !rewrites_common_words(suffix, suffix_word)
                 })
             });
             if better_suffix {
@@ -1306,6 +1335,25 @@ mod tests {
 
     /// The lab's sound-alike controls: a common word the recognizer wrote stays,
     /// while misheard non-words and case-only fixes still become the term.
+    #[test]
+    fn everyday_words_with_a_small_word_are_no_term() {
+        let words = ["REST API", "PyTorch", "InDesign"].map(String::from);
+        for (text, expected) in [
+            ("Send the rest of the files.", "Send the rest of the files."),
+            (
+                "Rest up, and the rest of it can wait.",
+                "Rest up, and the rest of it can wait.",
+            ),
+            ("Call the rest API.", "Call the REST API."),
+            (
+                "Open in design and pie torch.",
+                "Open InDesign and PyTorch.",
+            ),
+        ] {
+            assert_eq!(apply_custom_words(text, &words, 0.18), expected);
+        }
+    }
+
     #[test]
     fn test_apply_custom_words_leaves_common_words_alone() {
         let words: Vec<String> = [
