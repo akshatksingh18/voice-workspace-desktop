@@ -230,7 +230,9 @@ pub fn apply_spoken_repairs(text: &str) -> String {
             continue;
         }
         let sentence = repair_inside(&repair_mid_sentence(&repair_inline(&drop_mid_sentence(
-            &repair_unmarked(&drop_false_start(&drop_repeated_phrase(sentence))),
+            &repair_unmarked(&drop_false_start(&drop_restarts(&drop_repeated_phrase(
+                sentence,
+            )))),
         ))));
         let more = index + 1 < sentences.len();
         if let Some(repaired) = kept
@@ -690,6 +692,102 @@ const PAUSED_ON: &[&str] = &["like", "should", "would", "could", "might", "must"
 /// Determiners: a sentence of its own never ends in one ("Let's meet at the.").
 const DETERMINERS: &[&str] = &["the", "a", "an", "my", "our", "your", "their"];
 
+/// Words that tie more to a noun: "a feature where", "someone who".
+const TYING: &[&str] = &["where", "which", "who", "whose", "whom", "that", "when"];
+
+/// Nouns that need no "a" or "the" before them.
+const BARE_NOUNS: &[&str] = &[
+    "something",
+    "someone",
+    "somebody",
+    "anything",
+    "anyone",
+    "everything",
+    "everyone",
+    "people",
+    "things",
+    "one",
+    "ones",
+];
+
+/// Words a thought is still on its way after, unlike "it" or "on" ("I love
+/// it, I love it so much", "turn it on, turn it on now").
+const UNFINISHED: &[&str] = &[
+    "the", "a", "an", "my", "our", "your", "their", "its", "some", "any", "every", "to", "of",
+    "for", "with", "from", "into", "during", "within", "between", "at", "about", "like", "as",
+    "than", "where", "which", "who", "whose", "that", "when", "because", "if", "and", "or", "but",
+    "so", "while", "is", "are", "was", "were", "am", "be", "been", "has", "have", "had", "will",
+    "would", "can", "could", "should", "might", "must", "not", "i", "we", "he", "she", "they",
+];
+
+/// Of those, the ones that also end a clause: "What we need to do is, we need
+/// to …", "the way it was, …".
+const ENDS_A_CLAUSE: &[&str] = &[
+    "will", "is", "are", "was", "were", "am", "be", "been", "has", "have", "had", "that", "so",
+    "i", "we", "he", "she", "they",
+];
+
+/// Small words nobody says twice on purpose, even with a pause between.
+/// "Whatever it is, is fine", "come on, on you go" and "you, you" can be meant.
+const STUTTERED: &[&str] = &[
+    "the", "a", "an", "my", "our", "your", "their", "to", "of", "for", "with", "from", "into",
+    "at", "in", "and", "but", "or", "because", "if", "which", "i", "we", "he", "she", "they",
+    "have", "can", "could", "would", "should", "will", "i'm", "it's", "that's", "there's", "we're",
+    "you're", "they're", "he's", "she's", "i've", "we've", "you've", "they've", "i'll", "don't",
+    "didn't", "can't",
+];
+
+/// Small words that complete a thought ("I love him, I love him so much").
+const COMPLETING: &[&str] = &["him", "her", "me", "us", "them", "up", "out", "off", "down"];
+
+/// Words that open a clause of their own: "such as it is, it is true".
+const OF_ITS_OWN: &[&str] = &[
+    "as", "what", "whatever", "wherever", "however", "how", "though", "than", "said", "says", "nor",
+];
+
+/// Who a clause is about. Right after a noun it describes that noun: "the
+/// product I sell, I sell mostly to shops".
+const SUBJECTS: &[&str] = &["i", "we", "you", "he", "she", "they", "it"];
+
+/// What a clause may follow without describing it ("I think it was, it was").
+const THINKING: &[&str] = &[
+    "think",
+    "thought",
+    "know",
+    "knew",
+    "guess",
+    "say",
+    "said",
+    "mean",
+    "hope",
+    "believe",
+    "feel",
+    "see",
+    "suppose",
+    "sure",
+    "wish",
+    "bet",
+    "then",
+    "now",
+    "well",
+    "yeah",
+    "yes",
+    "no",
+    "okay",
+    "actually",
+    "maybe",
+    "basically",
+];
+
+/// What says more about a thing just named.
+const STATING: &[&str] = &[
+    "is", "are", "was", "were", "has", "have", "had", "will", "would", "can", "could", "should",
+    "does", "did",
+];
+
+/// Said between other words; the words after them are no second try.
+const ASIDES: &[&str] = &["you know", "i mean"];
+
 /// Words that join two like clauses on purpose ("I want to eat and I want to
 /// sleep", "what you see is what you get"), so what follows is no restart.
 const JOINING: &[&str] = &[
@@ -766,6 +864,161 @@ fn shared_start(one: &[Vec<String>], other: &[Vec<String>]) -> (usize, usize) {
     (count, tokens(one).min(tokens(other)))
 }
 
+/// Whether these words stop at a word that ties more to a noun ("a new feature
+/// where"), so what it ties never came.
+fn stops_at_tie(words: &[&str]) -> bool {
+    let Some((last, rest)) = words.split_last() else {
+        return false;
+    };
+    TYING.contains(last)
+        && (rest.last().is_some_and(|word| BARE_NOUNS.contains(word))
+            || rest
+                .iter()
+                .rev()
+                .skip(1)
+                .take(2)
+                .any(|word| DETERMINERS.contains(word)))
+}
+
+/// A thought broken off and said again anywhere in a sentence: "it was during
+/// the, during the war", "I need a plan that I need a plan which works".
+fn drop_restarts(sentence: &str) -> String {
+    let mut tokens: Vec<String> = sentence.split_whitespace().map(str::to_string).collect();
+    let mut changed = false;
+    while let Some((start, said, again)) = find_restart(&tokens) {
+        // "at the, At The door": the first try's small letters stay.
+        for (one, other) in said.iter().zip(&again) {
+            if !tokens[*one].chars().any(char::is_uppercase) {
+                tokens[*other] = tokens[*other].to_lowercase();
+            }
+        }
+        tokens.drain(start..again[0]);
+        changed = true;
+    }
+    if !changed {
+        return sentence.to_string();
+    }
+    let text = tokens.join(" ");
+    if sentence.starts_with(char::is_uppercase) {
+        capitalize_first(&text)
+    } else {
+        text
+    }
+}
+
+/// The first try that was broken off: where to cut from, where its words
+/// stand, and where the same words are said again. They must go on after that, and something must
+/// show the break: a comma or a hesitation, or without one a longer repeat.
+/// Measured on real phone calls and on books (features.md).
+fn find_restart(tokens: &[String]) -> Option<(usize, Vec<usize>, Vec<usize>)> {
+    // Hesitations are looked past.
+    let (mut words, mut at, mut broken) = (Vec::new(), Vec::new(), Vec::new());
+    let mut hesitated = false;
+    for (index, token) in tokens.iter().enumerate() {
+        let word = token
+            .trim_matches(|c: char| !c.is_alphanumeric())
+            .to_lowercase()
+            .replace('’', "'");
+        if HESITATIONS.contains(&word.as_str()) {
+            hesitated = true;
+            continue;
+        }
+        broken.push(hesitated || index > 0 && tokens[index - 1].ends_with([',', '—', '–']));
+        hesitated = false;
+        words.push(word);
+        at.push(index);
+    }
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    let is = |index: usize, list: &[&str]| list.contains(&words[index]);
+    let plain = |index: usize| tokens[at[index]].ends_with(char::is_alphanumeric);
+    // "we", "in", "it's", but not "Peter's".
+    let small = |index: usize| {
+        is(index, UNFINISHED)
+            || is(index, OPENERS)
+            || is(index, SMALL_WORDS)
+            || is(index, STUTTERED)
+    };
+    for restart in 1..words.len() {
+        for first in (restart.saturating_sub(MAX_LONG_FALSE_START_WORDS)..restart).rev() {
+            if words[first].is_empty() || words[first] != words[restart] {
+                continue;
+            }
+            let same = (first..restart)
+                .zip(restart..words.len())
+                .take_while(|&(one, other)| words[one] == words[other])
+                .count();
+            let (left, before) = (restart - first - same, restart - 1);
+            if restart + same >= words.len()
+                || !plain(restart + same - 1)
+                || !(first..before).all(plain)
+                || (restart + 1..restart + same).any(|index| broken[index])
+                || !(plain(before) || tokens[at[before]].ends_with([',', '—', '–']))
+            {
+                continue;
+            }
+            let phrase = words[first..restart].join(" ");
+            let subject = words[first].split('\'').next().unwrap_or_default();
+            let own = first > 0
+                && (is(first - 1, OF_ITS_OWN)
+                    || SUBJECTS.contains(&subject)
+                        && same > 1
+                        && !is(before, DANGLING)
+                        && !words[before].ends_with("n't")
+                        && !is(first - 1, COMPLETING)
+                        && plain(first - 1)
+                        && !small(first - 1)
+                        && !is(first - 1, THINKING));
+            let open = is(before, UNFINISHED) || words[before].ends_with("n't");
+            // "Take the big one, the big one is better": told more about.
+            let own = own
+                || first > 0
+                    && same > 1
+                    && is(first, DETERMINERS)
+                    && !small(before)
+                    && !is(first - 1, JOINING)
+                    && is(restart + same, STATING);
+            let content = !small(before) && !is(before, HANGING) && !is(before, COMPLETING);
+            let broken_off = match (broken[restart], left, same) {
+                (true, 0, 1) => !own && is(first, STUTTERED),
+                // "a rough, a rough situation", "have you, have you seen".
+                (true, 0, 2) => {
+                    !own && small(first)
+                        && !SAID_TWICE.contains(&phrase.as_str())
+                        && (open || content || is(first, UNFINISHED))
+                }
+                (true, 0, _) => !own && (open || content && small(first)),
+                (true, 1 | 2, 2..) => {
+                    open && small(first)
+                        && (same >= 4 || !is(before, ENDS_A_CLAUSE))
+                        && !ASIDES.iter().any(|aside| phrase.starts_with(aside))
+                }
+                (false, 0, 2) => is(before, DETERMINERS),
+                (false, 0, 3..) => {
+                    (open || same >= 5)
+                        && (first + 1..restart).all(|index| words[index] != words[first])
+                }
+                (false, 1 | 2, 4..) => {
+                    small(first)
+                        && !is(first, DANGLING)
+                        && (is(before, DANGLING)
+                            // "We live in a world where we live in a bubble."
+                            || (left == 1 || same >= 5) && stops_at_tie(&words[first..restart]))
+                }
+                _ => false,
+            };
+            if broken_off {
+                return Some((
+                    // An "Um" before it goes with it.
+                    if first == 0 { 0 } else { at[first] },
+                    at[first..first + same].to_vec(),
+                    at[restart..restart + same].to_vec(),
+                ));
+            }
+        }
+    }
+    None
+}
+
 fn ends_with_mark(token: &str) -> bool {
     token.ends_with(|c| matches!(c, ',' | ';' | ':'))
 }
@@ -821,11 +1074,16 @@ fn drop_false_start(sentence: &str) -> String {
         let (from, again) = (thought(first), thought(restart));
         let loose = from < restart && opens(from) && clean(from) && {
             let (words, same) = shared_start(&said[from..restart], &said[again..]);
+            let ties = words >= 5 && {
+                let said: Vec<String> = said[from..=before].iter().map(|w| w.join(" ")).collect();
+                stops_at_tie(&said.iter().map(String::as_str).collect::<Vec<_>>())
+            };
             let hangs = is(before, DANGLING)
+                || ties
                 || (is(before, HANGING)
                     && (!ends_with_mark(tokens[before]) || is(before, PAUSED_ON)));
             same >= 2
-                && !is(before, JOINING)
+                && (ties || !is(before, JOINING))
                 && ((words >= 3 && short && hangs) || (words >= 4 && (hangs || breaks)))
                 && tokens[from + 1..(from + same).min(restart)]
                     .iter()
@@ -886,9 +1144,8 @@ fn is_false_start_of(sentence: &str, next: &str) -> bool {
     // "We gave it an A." is a sentence.
     let hangs = DETERMINERS.contains(last);
     let something_like = tokens.ends_with(&["something", "like"]);
-    if !hangs && !something_like {
-        return false;
-    }
+    let lower = fragment.to_lowercase();
+    let ties = stops_at_tie(&lower.split_whitespace().collect::<Vec<_>>());
     let say = |tokens: &[&str]| -> Vec<Vec<String>> {
         let said: Vec<_> = tokens
             .iter()
@@ -904,11 +1161,29 @@ fn is_false_start_of(sentence: &str, next: &str) -> bool {
         say(&tokens),
         say(&next.split_whitespace().collect::<Vec<_>>()),
     );
+    let opens = one
+        .first()
+        .is_some_and(|words| OPENERS.contains(&words[0].as_str()));
+    // "I need a new plan. I need a new plan which works.": all of it is said
+    // again and goes on.
+    let (whole, longer) = (one.concat(), other.concat());
+    if opens && whole.len() >= 5 && longer.len() > whole.len() && longer.starts_with(&whole) {
+        return true;
+    }
+    if !hangs && !something_like && !ties {
+        return false;
+    }
     let (words, same) = shared_start(&one, &other);
-    one.first()
-        .is_some_and(|words| OPENERS.contains(&words[0].as_str()))
+    opens
         && same >= 2
-        && words >= if hangs { 2 } else { 3 }
+        && words
+            >= if hangs {
+                2
+            } else if ties {
+                4
+            } else {
+                3
+            }
 }
 
 /// Hesitation sounds, left out when comparing: repairs run before filler
@@ -1522,6 +1797,80 @@ mod tests {
     }
 
     #[test]
+    fn a_thought_broken_off_anywhere_keeps_the_second_try() {
+        for (said, meant) in [
+            // Reported from real use, in other words.
+            (
+                "I need a plan where I need a plan which is about money.",
+                "I need a plan which is about money.",
+            ),
+            (
+                "I am looking for a plan where I'm looking for a plan which is about money.",
+                "I'm looking for a plan which is about money.",
+            ),
+            (
+                "I'm looking for a plan where. I'm looking for a plan which is about money.",
+                "I'm looking for a plan which is about money.",
+            ),
+            (
+                "I need a new plan. I need a new plan which is about money.",
+                "I need a new plan which is about money.",
+            ),
+            (
+                "Then she said we need a new button that we need a new button which opens it.",
+                "Then she said we need a new button which opens it.",
+            ),
+            (
+                "So yesterday I was talking to the, I was talking to the bank about it.",
+                "So yesterday I was talking to the bank about it.",
+            ),
+            (
+                "It was busy during the, during the week before the launch.",
+                "It was busy during the week before the launch.",
+            ),
+            (
+                "The build is, uh, the build is green and we can, we can ship it.",
+                "The build is green and we can ship it.",
+            ),
+            (
+                "It was busy during the during the week, and he told me he doesn't, he doesn't care.",
+                "It was busy during the week, and he told me he doesn't care.",
+            ),
+            (
+                "The problem with this page is that, the problem with this page is the color.",
+                "The problem with this page is the color.",
+            ),
+            (
+                "Put it with the rest of the, uh, rest of the files.",
+                "Put it with the rest of the files.",
+            ),
+            (
+                "Some of the, some of the tests are slow, and he doesn't, he doesn't care.",
+                "Some of the tests are slow, and he doesn't care.",
+            ),
+        ] {
+            assert_eq!(apply_spoken_repairs(said), meant, "{said:?}");
+        }
+        for text in [
+            "We live in a world where we live in a bubble.",
+            "I am working on a project where I am working on the backend.",
+            "The more I see, the more I like it.",
+            "The product I sell, I sell mostly to shops.",
+            "Whatever it is, it is fine.",
+            "What we need to do is, we need to wait.",
+            "It is very, very good, and no, no, it is not late.",
+            "Take the big one, the big one is better.",
+            "I like that. I like that a lot.",
+            "I want to go home because I want to go to bed.",
+            "From the top of the hill to the top of the tree.",
+            "Where there's a will, there's a way.",
+            "I love him, I love him so much.",
+        ] {
+            assert_eq!(apply_spoken_repairs(text), text);
+        }
+    }
+
+    #[test]
     fn like_clauses_said_on_purpose_stay() {
         for text in [
             "I know I know it's late.",
@@ -1542,7 +1891,7 @@ mod tests {
             "I feel like I should go.",
             "I like it. I like it a lot.",
             "This is the one I was looking for. This is the one I want.",
-            "I am looking for a plan. I am looking for a plan that works.",
+            "We have a plan. We have a plan that works.",
             "We gave it an A. We gave it a gold star too.",
             "Can you send me the report? Can you send me the slides?",
             "You can go there, you can go anywhere.",
