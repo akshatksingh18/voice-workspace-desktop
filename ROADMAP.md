@@ -89,7 +89,7 @@ Iterations 137 and 138 (questions about the screen, the notch) were released in 
 Iteration 139 (faster screen answers) was released in v0.36.0 (`6865f4f6`) and installed there.
 Iteration 140 (the step-by-step helper) was released in v0.37.0 (`fabd424a`) and installed there.
 Iteration 141 (the helper in more windows, and hearing a voice over other sound in the room) was released in v0.38.0 (`b28334e0`) and installed there.
-Iteration 142 (thoughts broken off anywhere in a sentence, and the notch's lighter look at what plays) is on `main`, not released.
+Iteration 142 (thoughts broken off anywhere in a sentence, and the notch's lighter look at what plays) was released in v0.39.0 (`667d564a`) and installed there.
 Waiting on Akshat: his first live meeting test and voice edit test.
 
 **Candidates for the next batch** (market-research.md, December looks): a hint to use a

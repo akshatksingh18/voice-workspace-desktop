@@ -55,7 +55,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
   6/12 sound-alike ordinary words became a term ("queen" → Qwen), as before. Since `acd979c3`
   fuzzy matching leaves a single common English word alone (ESDB size 35 list in
   `audio_toolkit/common_words.txt`) but still fixes its case and misheard non-words: 28/36 terms
-  and 12/12 controls kept (lab performance.md). Since Iteration 142 it also leaves two or three common words alone when one of
+  and 12/12 controls kept (lab performance.md). Since v0.39.0 it also leaves two or three common words alone when one of
   them is a small word the term does not have: "the rest of the files" had become "the REST API the files" whenever REST API
   was listed. In parts of 8 books, 15 usual terms now swallow everyday words 156 times instead of 912. A prefix fix keeps
   ordinary preceding words when a better suffix match exists ("a post-Gree SQL" → "a
@@ -381,7 +381,7 @@ stays dormant for recovery, and its synthetic tests never proved acoustic or mea
     see is what you get") and "I know I know" stay. Over 119,156 sentences from 14 public-domain
     books and the lab's 4,052 saved output sentences it adds no change; with every comma taken
     out of the books it adds 20, nearly all of them repeated openings.
-  - _A thought broken off anywhere_ (Iteration 142): the words come again and go on, at the start, in the middle or across a
+  - _A thought broken off anywhere_ (since v0.39.0; not tried with a real voice): the words come again and go on, at the start, in the middle or across a
     period, and only the last try stays: "It was busy during the, during the week before the launch", "we can, we can ship it",
     "I need a plan where I need a plan which is about money", "I need a new plan. I need a new plan which works", "The problem with this page is that, the problem with this page is the color". It is one rule
     over kinds of words, not a list of sentences (`find_restart` in `spoken_repair.rs`). A comma or an "uh" must show the break;
